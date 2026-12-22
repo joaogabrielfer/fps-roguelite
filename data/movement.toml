@@ -1,0 +1,64 @@
+# How you move. Save this file while the game is running and it changes right away.
+# Metres, seconds, and metres per second.
+
+[body]
+width = 0.8
+height = 1.8
+slide_height = 1.0
+eye = 1.62
+slide_eye = 0.78
+step = 0.5              # steps up to this height are climbed without jumping
+
+[run]
+speed = 10.0
+accel = 95.0            # how fast you reach running speed
+brake = 60.0            # how fast you stop
+over_speed_drag = 9.0   # speed lost per second while running faster than `speed`
+turn = 7.0              # radians per second you can turn while running fast
+soft_cap = 42.0         # every gain shrinks towards this speed
+
+[air]
+gravity = 26.0
+accel = 34.0            # only up to running speed
+turn = 3.6              # radians per second you can steer. Never adds speed
+brake = 22.0            # holding back
+
+[jump]
+speed = 9.0             # about 1.5 m high
+from_slide = 12.5       # about 3 m high
+buffer = 0.1            # a jump pressed this early still happens
+coyote = 0.1            # a jump this late after an edge still happens
+
+[slide]
+boost = 3.0
+boost_below = 14.0      # no boost above this speed
+free_speed = 10.0       # faster than this, a slide loses `drag` of the rest per second
+drag = 0.62
+drag_min = 1.1
+turn = 2.4
+crawl = 4.0             # slowest speed while low
+hold_grace = 0.15       # slide and attack stay held this long after letting go
+
+[slam]
+speed = 20.0
+gravity = 1.7           # falls this many times harder
+damage = 40.0
+bounce_min = 13.0       # upwards speed after landing on an enemy, at least
+bounce_keep = 0.62      # or this part of the fall
+bounce_gain = 2.0       # and this much forward speed
+reach = 1.0             # how close you have to land
+
+[landing]
+window = 0.12           # how early or late a press can be and still be perfect
+perfect_speed = 0.34    # part of the fall that becomes speed when you press slide in time
+held_speed = 0.17       # and when slide is just held
+jump_height = 0.32      # part of the fall that becomes height when you jump in time
+jump_min_fall = 14.0    # softer landings than this give no extra height
+max_fall = 48.0
+
+[slope]
+slide_pull = 0.75       # how much of gravity a slide feels on a slope
+run_pull = 0.25
+jump_lift = 0.6         # running up a slope adds this part of your climb to a jump
+max_degrees = 50.0
+launch = 4.0            # upwards speed you must lose at the top of a slope to fly off it

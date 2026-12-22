@@ -1,0 +1,110 @@
+# Playing without a window
+
+The headless frontend is the whole game as text. It uses the same rules as the window, so anything an agent finds is true for players too.
+
+```sh
+cargo build --profile playtest -p headless      # fast, with extra checks on
+H=target/playtest/headless
+```
+
+## Talk to it
+
+One JSON object per line in, one per line out.
+
+```sh
+$H                                   # one program, talking on stdin and stdout
+$H serve &                           # or: a server that keeps games between calls
+$H call '{"op":"new","game":"ana"}' '{"op":"observe","game":"ana"}'
+```
+
+On Windows only the first way works, not `serve` and `call`. WSL has both.
+
+With `serve`, each agent uses its own `game` name. Games run side by side on all cores. An `id` in a request comes back in its answer.
+
+| op | What it does | Fields |
+|---|---|---|
+| `new` | Starts a game, or starts it over | `game`, `map`, `seed`, `weapon`, `skill` (perfect, good, new) |
+| `observe` | Position, speed, enemies with the angle to turn, free space, next gate | |
+| `map` | The map from above, in letters and heights | `cell`, `radius` |
+| `act` | Plays steps, then says what happened | `steps` |
+| `try` | Plays several plans from this moment, side by side, and changes nothing | `plans` (lists of steps) |
+| `search` | Looks for inputs that reach a goal | `goal`: `{"reach":[x,y,z]}`, `"speed"` or `"height"`. `seconds`, `tries`, `play` |
+| `save`, `load` | Keeps a moment and goes back to it | `slot` |
+| `set` | Changes one number in this game only | `path` such as `movement.jump.speed`, `value` |
+| `data` | Reads the data files | `path` |
+| `record` | Saves everything done so far as a recording | `path` |
+| `reload`, `list`, `close`, `help` | | |
+
+## Steps
+
+A step without `do` holds buttons for a while, exactly like hands:
+
+```json
+{"seconds": 0.5, "z": 1, "yaw": 90, "hold": ["slide", "jump"]}
+{"until": "falling", "hold": ["jump"]}
+```
+
+`x` and `z` are the stick (right and forward), angles are degrees, `turn` is relative. `until` can be `ground`, `air`, `falling`, `stopped` or `ready`.
+
+Ready-made steps press the same buttons for you:
+
+| do | Fields |
+|---|---|
+| `go_to` | `at` [x, z], or `enemy`, or neither for the next gate. `slide`, `near` |
+| `look_at` | `at` [x, y, z], or `enemy` |
+| `attack` | `enemy`, `times`, `near` (the distance to keep) |
+| `throw` | `enemy`, `yaw`. Whip only |
+| `slam_on` | `enemy` |
+| `land` | `with` slide, jump or nothing. `error_ms` is a mistake on purpose, negative is early. `slam` |
+| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}` |
+
+`enemy` is an id or `"nearest"`. The `skill` of a game adds aiming and timing errors to ready-made steps, so "new" plays like somebody new.
+
+## Movement, which is hard to reason about
+
+Don't work it out. Ask:
+
+- `try` compares ideas: "land 80 ms early", "land in time", "jump first".
+- `search` answers "can anyone get up there?" and "what is the fastest anyone can go?". It plays thousands of plans and gives back the steps of the best one. A miss isn't proof that it's impossible.
+
+On its first day `search` found that hopping on flat ground reached 35 m/s in 4 seconds. That is now a test in `crates/sim/tests/rules.rs`.
+
+## Faults
+
+After every step the game checks things that must always be true (`Sim::check`): positions are numbers, nobody is inside a wall, nothing moves at 200 m/s, and so on. When one fails, the game stops and writes a recording to `reports/`. The same fault is only written once.
+
+```sh
+$H replay reports/*.json                                     # does it still happen?
+cargo run --release -p game -- --replay reports/1234abcd.json   # watch it
+```
+
+New systems should add their own rules to `Sim::check`. That is what makes thousands of runs useful.
+
+## Many games at once
+
+```sh
+$H fuzz --games 4000 --seconds 90     # players that mash, run, fight and climb
+$H plan playtests/*.json              # scripted games with expected results
+$H bench
+```
+
+A plan is a list of requests. `expect` checks the answer: a value has to match, `[low, high]` is a range.
+
+```json
+[{"op": "new"},
+ {"op": "act", "steps": [{"do": "attack", "enemy": 1, "near": 4, "times": 2}], "expect": {"/sum/kills": 1}}]
+```
+
+## A brief for a testing agent
+
+> You are testing a fast FPS through `target/playtest/headless call`. Use the game name `<yours>`. Read docs/HEADLESS.md first. You play as: `<somebody who only wants speed / a first-timer / somebody who tries to get out of the map>`. Find things that are broken, unfair, boring or too good. For each: what you did (steps that repeat it from `new`), what happened, what you expected. Record the game if it helps. Don't change files.
+
+## Pictures
+
+An agent can also look at the game, without a window appearing:
+
+```sh
+cargo run --release -p game -- --replay my.json --shot 2.5:/tmp/a.png --size 1280x720
+```
+
+This one needs a display and a graphics card. The rest doesn't.

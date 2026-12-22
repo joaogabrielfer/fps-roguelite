@@ -1,0 +1,432 @@
+//! One running game. A frontend creates a [`Sim`], calls [`Sim::step`] and reads what happened.
+//! That is the whole interface: the raylib window and the headless JSON frontend both use only this.
+
+use crate::collide::Solid;
+use crate::data::{Data, MapDef};
+use crate::enemy::{self, Enemy};
+use crate::player::{Input, Player, flat};
+use crate::weapon::{self, Arms};
+use crate::{DT, HZ, Rng, map};
+use glam::Vec3;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+/// Things that aren't done with the hands. They are part of the replay.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Command {
+    Weapon(String),
+    /// Adds this many chasing dummies around you.
+    Crowd(u32),
+    ClearCrowd,
+    /// Goes to a named place on the map.
+    Place(String),
+    /// Goes to the start of the course.
+    Restart,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Timed {
+    Slide,
+    Jump,
+}
+
+/// What happened during a step. Frontends turn these into sound, effects and reports.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Event {
+    Jump { from_slide: bool, perfect: bool },
+    LeftGround,
+    Slam,
+    /// `fall` is how hard, `gained` how much speed it gave.
+    Land { fall: f32, slam: bool, gained: f32 },
+    /// How early (negative) or late (positive) a press was against the landing.
+    Timing { what: Timed, ms: f32, good: bool },
+    Bounce { enemy: u32 },
+    Attack { second: bool },
+    Line { from: Vec3, to: Vec3, wall: Option<Vec3>, enemy: bool, second: bool },
+    FloorHop,
+    Caught { enemy: u32 },
+    Threw { enemy: u32 },
+    Hit { enemy: u32, damage: f32, sweet: bool, at: Vec3 },
+    Kill { enemy: u32, at: Vec3, push: Vec3 },
+    Reloading,
+    Reloaded,
+    Gate { index: usize, seconds: f32 },
+    Lap { seconds: f32, best: bool },
+    /// Fell out of the map and was put back.
+    Fell,
+}
+
+pub struct Hurt {
+    pub damage: f32,
+    pub push: Vec3,
+    pub sweet: bool,
+    pub knock: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+pub struct Lap {
+    pub running: bool,
+    pub ticks: u32,
+    /// The gate to pass next.
+    pub next: usize,
+    pub last: Option<u32>,
+    pub best: Option<u32>,
+}
+
+/// Cloning a `Sim` is cheap and gives a full saved state.
+#[derive(Clone)]
+pub struct Sim {
+    pub data: Arc<Data>,
+    pub solid: Arc<Solid>,
+    pub map: String,
+    pub seed: u64,
+    pub tick: u64,
+    pub player: Player,
+    pub arms: Arms,
+    pub enemies: Vec<Enemy>,
+    pub lap: Lap,
+    pub rng: Rng,
+    /// What happened in the last step.
+    pub events: Vec<Event>,
+    next_id: u32,
+}
+
+impl Sim {
+    pub fn new(data: Arc<Data>, map_id: &str, seed: u64) -> Result<Sim, String> {
+        let def = data.maps.get(map_id).ok_or_else(|| {
+            format!("there is no map \"{map_id}\", only: {}", data.maps.keys().cloned().collect::<Vec<_>>().join(", "))
+        })?;
+        let solid = Arc::new(map::build(def)?);
+        let weapon = if data.weapons.contains_key("whip") { "whip" } else { data.weapons.keys().next().unwrap() };
+        let mut sim = Sim {
+            player: Player::new(def.spawn.at, def.spawn.yaw.to_radians()),
+            arms: Arms::new(weapon, &data),
+            solid,
+            map: map_id.into(),
+            seed,
+            tick: 0,
+            enemies: vec![],
+            lap: Lap::default(),
+            rng: Rng::new(seed),
+            events: vec![],
+            next_id: 1,
+            data: data.clone(),
+        };
+        for e in &def.enemy {
+            sim.add_enemy(&e.kind, e.at, e.yaw.to_radians());
+        }
+        Ok(sim)
+    }
+
+    pub fn map_def(&self) -> &MapDef {
+        &self.data.maps[&self.map]
+    }
+
+    /// Swaps in edited data while playing. Everything keeps its place unless the map itself changed.
+    pub fn set_data(&mut self, data: Arc<Data>) -> Result<(), String> {
+        let def = data.maps.get(&self.map).ok_or("the current map was removed")?;
+        let solid = Arc::new(map::build(def)?);
+        self.enemies.retain(|e| data.enemies.contains_key(&e.kind));
+        if !data.weapons.contains_key(&self.arms.weapon) {
+            self.arms = Arms::new(data.weapons.keys().next().unwrap(), &data);
+        }
+        self.solid = solid;
+        self.data = data;
+        Ok(())
+    }
+
+    fn add_enemy(&mut self, kind: &str, at: Vec3, yaw: f32) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.enemies.push(Enemy::new(id, kind, &self.data.enemies[kind], at, yaw));
+        id
+    }
+
+    pub fn enemy(&self, id: u32) -> Option<&Enemy> {
+        self.enemies.iter().find(|e| e.id == id)
+    }
+    pub fn enemy_mut(&mut self, id: u32) -> Option<&mut Enemy> {
+        self.enemies.iter_mut().find(|e| e.id == id)
+    }
+
+    /// Advances the game by one tick.
+    pub fn step(&mut self, input: &Input, commands: &[Command]) {
+        let mut input = input.clean();
+        self.events.clear();
+        self.tick += 1;
+        for c in commands {
+            self.command(c);
+            if matches!(c, Command::Place(_) | Command::Restart) {
+                // Arriving somewhere also decides where you look, whatever the hands were doing.
+                (input.yaw, input.pitch) = (self.player.yaw, 0.0);
+            }
+        }
+        let data = self.data.clone();
+        let m = &data.movement;
+        let pressed = input.buttons & !self.player.held;
+        self.player.step(&input, m, &self.solid.clone(), &mut self.events);
+        self.stomp();
+        weapon::step(self, &input, pressed);
+        let floor = self.map_def().floor;
+        enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor);
+        self.thrown();
+        self.make_room();
+        self.course();
+        if self.player.pos.y < floor {
+            let s = self.map_def().spawn;
+            self.go(s.at, s.yaw);
+            self.lap.running = false;
+            self.events.push(Event::Fell);
+        }
+    }
+
+    fn command(&mut self, c: &Command) {
+        match c {
+            Command::Weapon(w) => {
+                if self.data.weapons.contains_key(w) {
+                    self.let_go();
+                    self.arms = Arms::new(w, &self.data);
+                }
+            }
+            Command::Crowd(n) => {
+                let Some(kind) = ["runner", "dummy"].into_iter().find(|k| self.data.enemies.contains_key(*k)) else {
+                    return;
+                };
+                let d = &self.data.enemies[kind];
+                let half = Vec3::new(d.width, d.height, d.width) * 0.5;
+                for _ in 0..(*n).min(500) {
+                    for _ in 0..20 {
+                        let (s, c) = libm::sincosf(self.rng.range(0.0, std::f32::consts::TAU));
+                        let r = self.rng.range(8.0, 24.0);
+                        let at = self.player.pos + Vec3::new(s * r, half.y + 0.5, c * r);
+                        // Not inside a wall, and not on the other side of one.
+                        let to = at - self.player.middle(&self.data.movement);
+                        if self.solid.trace(at - to, to, half * 0.5).t >= 1.0 && self.solid.inside(at, half).is_none() {
+                            let id = self.add_enemy(kind, at - Vec3::Y * half.y, 0.0);
+                            self.enemy_mut(id).unwrap().crowd = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            Command::ClearCrowd => {
+                self.let_go();
+                self.enemies.retain(|e| !e.crowd)
+            }
+            Command::Place(id) => {
+                if let Some(p) = self.map_def().place.iter().find(|p| p.id == *id).cloned() {
+                    self.lap.running = false;
+                    self.go(p.at, p.yaw);
+                }
+            }
+            Command::Restart => {
+                let s = self.map_def().course.as_ref().map_or(self.map_def().spawn, |c| c.start);
+                self.lap.running = false;
+                self.go(s.at, s.yaw);
+            }
+        }
+    }
+
+    fn let_go(&mut self) {
+        if let Some(e) = self.arms.holding.take().and_then(|id| self.enemy_mut(id)) {
+            e.grabbed = false;
+        }
+    }
+
+    fn go(&mut self, at: Vec3, yaw: f32) {
+        self.let_go();
+        let held = self.player.held;
+        self.player = Player::new(at, yaw.to_radians());
+        self.player.held = held;
+    }
+
+    /// Falling onto an enemy throws you back up.
+    fn stomp(&mut self) {
+        if self.player.on_ground || self.player.vel.y > -3.0 {
+            return;
+        }
+        let data = self.data.clone();
+        let s = &data.movement.slam;
+        let feet = self.player.pos;
+        let mut best: Option<(u32, f32)> = None;
+        for e in self.enemies.iter().filter(|e| e.alive() && e.since_bounce > 0.25 && !e.grabbed) {
+            let d = &data.enemies[&e.kind];
+            let side = flat(e.pos - feet).length();
+            let above = feet.y - (e.pos.y + d.height);
+            if side < d.width * 0.5 + s.reach && above < 0.35 && above > -d.height * 0.8 && best.is_none_or(|b| side < b.1)
+            {
+                best = Some((e.id, side));
+            }
+        }
+        let Some((id, _)) = best else { return };
+        let slam = self.player.slamming;
+        self.player.bounce(&data.movement);
+        self.enemy_mut(id).unwrap().since_bounce = 0.0;
+        self.events.push(Event::Bounce { enemy: id });
+        let damage = if slam { s.damage } else { 0.0 };
+        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, knock: slam });
+    }
+
+    pub fn hurt(&mut self, id: u32, h: Hurt) {
+        let data = self.data.clone();
+        let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
+        let d = &data.enemies[&e.kind];
+        e.vel += h.push / d.weight;
+        if h.push.y > 1.0 {
+            e.on_ground = false;
+        }
+        if h.damage <= 0.0 {
+            return;
+        }
+        e.health -= h.damage;
+        e.since_hurt = 0.0;
+        if h.knock {
+            e.down = e.down.max(0.9);
+        }
+        let at = e.middle(d);
+        self.events.push(Event::Hit { enemy: id, damage: h.damage, sweet: h.sweet, at });
+        if e.health <= 0.0 {
+            e.health = 0.0;
+            e.dead_for = 0.0;
+            e.grabbed = false;
+            self.events.push(Event::Kill { enemy: id, at, push: h.push });
+        }
+    }
+
+    /// Thrown enemies knock over the ones they fly into.
+    fn thrown(&mut self) {
+        let mut hits = vec![];
+        for (i, t) in self.enemies.iter().enumerate().filter(|(_, e)| e.thrown > 0.0) {
+            let td = &self.data.enemies[&t.kind];
+            for e in self.enemies.iter().filter(|e| e.alive() && e.id != t.id && !t.thrown_hits.contains(&e.id)) {
+                let d = &self.data.enemies[&e.kind];
+                let reach = (td.width + d.width) * 0.5 + 0.35;
+                if flat(e.pos - t.pos).length() < reach && (e.middle(d).y - t.middle(td).y).abs() < d.height {
+                    hits.push((i, e.id, t.thrown, t.vel));
+                }
+            }
+        }
+        for (i, id, damage, vel) in hits {
+            self.enemies[i].thrown_hits.push(id);
+            self.enemies[i].vel *= 0.85;
+            self.hurt(id, Hurt { damage, push: flat(vel) * 0.6 + Vec3::Y * 4.0, sweet: false, knock: true });
+        }
+    }
+
+    /// Enemies step out of your way instead of stopping you dead.
+    fn make_room(&mut self) {
+        let p = &self.player;
+        let r = self.data.movement.body.width * 0.5;
+        for e in self.enemies.iter_mut().filter(|e| e.alive() && !e.grabbed) {
+            let d = &self.data.enemies[&e.kind];
+            let away = flat(e.pos - p.pos);
+            let min = r + d.width * 0.5;
+            let l = away.length();
+            if l < min && p.pos.y < e.pos.y + d.height && p.pos.y + 1.0 > e.pos.y {
+                let dir = if l > 0.01 { away / l } else { Vec3::X };
+                let push = ((min - l) * 30.0 + flat(p.vel).dot(dir).max(0.0) * 0.6).min(14.0);
+                let now = e.vel.dot(dir);
+                if now < push {
+                    e.vel += dir * (push - now);
+                }
+            }
+        }
+    }
+
+    fn course(&mut self) {
+        let data = self.data.clone();
+        let Some(c) = &data.maps[&self.map].course else { return };
+        let mid = self.player.middle(&data.movement);
+        let inside = |i: usize| {
+            let g = &c.gate[i];
+            let d = (mid - (g.at + Vec3::Y * g.size.y * 0.5)).abs();
+            d.x < g.size.x * 0.5 && d.y < g.size.y * 0.5 && d.z < g.size.z * 0.5
+        };
+        if self.lap.running {
+            self.lap.ticks += 1;
+        }
+        // Standing in the start gate keeps the clock at zero.
+        if inside(0) {
+            self.lap = Lap { running: true, ticks: 0, next: 1, ..self.lap };
+            return;
+        }
+        if !self.lap.running || self.lap.next >= c.gate.len() || !inside(self.lap.next) {
+            return;
+        }
+        let (index, seconds) = (self.lap.next, self.lap.ticks as f32 / HZ as f32);
+        self.events.push(Event::Gate { index, seconds });
+        self.lap.next += 1;
+        if self.lap.next == c.gate.len() {
+            let best = self.lap.best.is_none_or(|b| self.lap.ticks < b);
+            self.lap.running = false;
+            self.lap.last = Some(self.lap.ticks);
+            if best {
+                self.lap.best = Some(self.lap.ticks);
+            }
+            self.events.push(Event::Lap { seconds, best });
+        }
+    }
+
+    /// Things that must always be true. Headless runs check this after every step.
+    pub fn check(&self) -> Result<(), String> {
+        let p = &self.player;
+        if !(p.pos.is_finite() && p.vel.is_finite()) {
+            return Err(format!("the player's position or speed isn't a number: {} {}", p.pos, p.vel));
+        }
+        if p.vel.length() > 200.0 {
+            return Err(format!("the player moves at {:.0} m/s", p.vel.length()));
+        }
+        let m = &self.data.movement;
+        if let Some(b) = self.solid.inside(p.middle(m), p.half(m) - Vec3::splat(0.03)) {
+            let b = &self.solid.brushes[b];
+            return Err(format!("the player at {} is inside solid \"{}\" {}", p.pos, b.id, b.look));
+        }
+        if !(0.0..=9.0).contains(&self.arms.held_for) || self.arms.loaded > 1000 {
+            return Err("the weapon is in an impossible state".into());
+        }
+        if let Some(id) = self.arms.holding
+            && self.enemy(id).is_none()
+        {
+            return Err(format!("the weapon holds enemy {id}, which doesn't exist"));
+        }
+        for e in &self.enemies {
+            if !(e.pos.is_finite() && e.vel.is_finite()) {
+                return Err(format!("enemy {}'s position or speed isn't a number", e.id));
+            }
+            if e.vel.length() > 200.0 {
+                return Err(format!("enemy {} moves at {:.0} m/s", e.id, e.vel.length()));
+            }
+            if e.health < 0.0 {
+                return Err(format!("enemy {} has {} health", e.id, e.health));
+            }
+            if e.grabbed && self.arms.holding != Some(e.id) {
+                return Err(format!("enemy {} is held by nothing", e.id));
+            }
+        }
+        Ok(())
+    }
+
+    /// A number that is the same only if the whole game is the same.
+    pub fn fingerprint(&self) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        let mut add = |v: u64| h = (h ^ v).wrapping_mul(0x0000_0100_0000_01b3);
+        let mut vec = |v: Vec3| v.to_array().map(|f| add(f.to_bits() as u64));
+        vec(self.player.pos);
+        vec(self.player.vel);
+        for e in &self.enemies {
+            vec(e.pos);
+            vec(e.vel);
+            vec(Vec3::new(e.health, e.down, e.id as f32));
+        }
+        add(self.rng.0);
+        add(self.tick);
+        h
+    }
+
+    pub fn seconds(&self) -> f32 {
+        self.tick as f32 * DT
+    }
+}

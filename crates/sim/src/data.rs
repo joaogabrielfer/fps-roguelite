@@ -1,0 +1,470 @@
+//! Loads `data/` and lays `mods/` over it.
+//!
+//! The path of a file is its place in the tree: `data/weapons/whip.toml` is `weapons.whip`.
+//! A mod has the same folders. Its files are merged over the originals, so a mod only
+//! writes what it changes. Lists whose entries have an `id` are merged by that id.
+
+use glam::Vec3;
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use std::path::Path;
+use toml::{Table, Value};
+
+#[derive(Clone, Debug)]
+pub struct Data {
+    pub movement: Movement,
+    pub weapons: BTreeMap<String, Weapon>,
+    pub enemies: BTreeMap<String, Enemy>,
+    pub maps: BTreeMap<String, MapDef>,
+    /// Everything that was read, for parts of the program that have their own files (feel, controls, look).
+    pub raw: Table,
+    pub mods: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Movement {
+    pub body: Body,
+    pub run: Run,
+    pub air: Air,
+    pub jump: Jump,
+    pub slide: Slide,
+    pub slam: Slam,
+    pub landing: Landing,
+    pub slope: Slope,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Body {
+    pub width: f32,
+    pub height: f32,
+    pub slide_height: f32,
+    pub eye: f32,
+    pub slide_eye: f32,
+    pub step: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Run {
+    pub speed: f32,
+    pub accel: f32,
+    pub brake: f32,
+    pub over_speed_drag: f32,
+    pub turn: f32,
+    pub soft_cap: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Air {
+    pub gravity: f32,
+    pub accel: f32,
+    pub turn: f32,
+    pub brake: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Jump {
+    pub speed: f32,
+    pub from_slide: f32,
+    pub buffer: f32,
+    pub coyote: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slide {
+    pub boost: f32,
+    pub boost_below: f32,
+    pub free_speed: f32,
+    pub drag: f32,
+    pub drag_min: f32,
+    pub turn: f32,
+    pub crawl: f32,
+    pub hold_grace: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slam {
+    pub speed: f32,
+    pub gravity: f32,
+    pub damage: f32,
+    pub bounce_min: f32,
+    pub bounce_keep: f32,
+    pub bounce_gain: f32,
+    pub reach: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Landing {
+    pub window: f32,
+    pub perfect_speed: f32,
+    pub held_speed: f32,
+    pub jump_height: f32,
+    pub jump_min_fall: f32,
+    pub max_fall: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slope {
+    pub slide_pull: f32,
+    pub run_pull: f32,
+    pub jump_lift: f32,
+    pub max_degrees: f32,
+    pub launch: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Weapon {
+    pub name: String,
+    /// Which model the game draws in your hand.
+    #[serde(default)]
+    pub model: String,
+    /// Shots before a reload. 0 means it never runs out.
+    #[serde(default)]
+    pub magazine: u32,
+    #[serde(default)]
+    pub reload: f32,
+    pub attack: Attack,
+    pub second: Option<Attack>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Shape {
+    /// One or more straight lines, thick or thin.
+    #[default]
+    Line,
+    /// Everything in front of you.
+    Cone,
+    /// Holds an enemy until you let go, then throws it.
+    Grab,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Attack {
+    pub shape: Shape,
+    pub damage: f32,
+    pub range: f32,
+    pub cooldown: f32,
+    /// Time between the press and the hit.
+    pub windup: f32,
+    /// Ammunition used per attack.
+    pub cost: u32,
+    pub pellets: u32,
+    pub spread: f32,
+    /// How thick a line is.
+    pub thickness: f32,
+    pub pierce: bool,
+    /// Full angle of a cone, in degrees.
+    pub angle: f32,
+    /// Damage is multiplied by `sweet_damage` from this distance on.
+    pub sweet_from: Option<f32>,
+    pub sweet_damage: f32,
+    /// Damage is multiplied by `close_damage` up to this distance.
+    pub close_until: f32,
+    pub close_damage: f32,
+    /// Damage fades from here to the end of the range.
+    pub fade_from: Option<f32>,
+    pub push: f32,
+    pub lift: f32,
+    /// Pushes you away from where you aim, only in the air.
+    pub recoil: f32,
+    /// Upwards speed from hitting the ground while falling.
+    pub floor_hop: f32,
+    /// Longest time an enemy can be held.
+    pub hold: f32,
+    /// Damage a thrown enemy does to those it hits.
+    pub throw_damage: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mind {
+    #[default]
+    Stand,
+    Chase,
+    Hover,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Enemy {
+    pub name: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub mind: Mind,
+    pub health: f32,
+    pub width: f32,
+    pub height: f32,
+    #[serde(default)]
+    pub speed: f32,
+    #[serde(default)]
+    pub accel: f32,
+    /// How close a chaser gets.
+    #[serde(default)]
+    pub stop_at: f32,
+    /// 1 is a normal person. Twice as heavy moves half as far.
+    pub weight: f32,
+    /// Seconds until it stands up again. 0 means it stays dead.
+    #[serde(default)]
+    pub respawn: f32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct MapDef {
+    pub name: String,
+    pub spawn: Spot,
+    /// Falling below this puts you back.
+    pub floor: f32,
+    #[serde(rename = "box")]
+    pub boxes: Vec<BoxDef>,
+    pub ramp: Vec<RampDef>,
+    pub prop: Vec<PropDef>,
+    pub enemy: Vec<EnemySpot>,
+    pub place: Vec<Place>,
+    pub course: Option<Course>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Spot {
+    pub at: Vec3,
+    /// Degrees. 0 looks towards -z, 90 towards -x.
+    pub yaw: f32,
+}
+
+/// `at` is the middle of the bottom face.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoxDef {
+    #[serde(default)]
+    pub id: String,
+    pub at: Vec3,
+    pub size: Vec3,
+    #[serde(default)]
+    pub yaw: f32,
+    #[serde(default)]
+    pub look: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RampDef {
+    #[serde(default)]
+    pub id: String,
+    pub at: Vec3,
+    pub size: Vec3,
+    /// The side that is high: "+x", "-x", "+z" or "-z".
+    pub up: String,
+    #[serde(default)]
+    pub look: String,
+}
+
+/// Something with its own model. Solid if it has a `size`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropDef {
+    #[serde(default)]
+    pub id: String,
+    pub model: String,
+    pub at: Vec3,
+    #[serde(default)]
+    pub yaw: f32,
+    #[serde(default)]
+    pub size: Vec3,
+    #[serde(default)]
+    pub solid: bool,
+    #[serde(default)]
+    pub look: String,
+    /// The other end, for things that hang between two points.
+    #[serde(default)]
+    pub to: Vec3,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnemySpot {
+    #[serde(default)]
+    pub id: String,
+    pub kind: String,
+    pub at: Vec3,
+    #[serde(default)]
+    pub yaw: f32,
+}
+
+/// A named spot that can be jumped to.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub id: String,
+    pub name: String,
+    pub at: Vec3,
+    #[serde(default)]
+    pub yaw: f32,
+}
+
+/// Gates are boxes you pass through, in order. The first starts the clock and the last stops it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Course {
+    pub start: Spot,
+    pub gate: Vec<Gate>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gate {
+    pub id: String,
+    pub at: Vec3,
+    pub size: Vec3,
+}
+
+impl Data {
+    /// Reads `root/data` and every folder in `root/mods`, in alphabetical order.
+    pub fn load(root: &Path) -> Result<Data, String> {
+        let mut raw = read_dir(&root.join("data"))?;
+        let mut mods = vec![];
+        if let Ok(list) = std::fs::read_dir(root.join("mods")) {
+            let mut dirs: Vec<_> = list.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+            dirs.sort();
+            for d in dirs {
+                let name = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                // A folder starting with "_" is switched off.
+                if name.starts_with('_') || name.starts_with('.') {
+                    continue;
+                }
+                merge(&mut raw, read_dir(&d)?);
+                mods.push(name);
+            }
+        }
+        Self::from_table(raw, mods)
+    }
+
+    pub fn from_table(raw: Table, mods: Vec<String>) -> Result<Data, String> {
+        let data = Data {
+            movement: part(raw.get("movement").cloned(), "movement")?,
+            weapons: parts(&raw, "weapons")?,
+            enemies: parts(&raw, "enemies")?,
+            maps: parts(&raw, "maps")?,
+            raw,
+            mods,
+        };
+        data.check()?;
+        Ok(data)
+    }
+
+    /// Mistakes that parse fine but would break the game.
+    fn check(&self) -> Result<(), String> {
+        let m = &self.movement;
+        for (what, v) in [
+            ("run.speed", m.run.speed),
+            ("run.soft_cap", m.run.soft_cap),
+            ("body.width", m.body.width),
+            ("body.height", m.body.height),
+            ("body.slide_height", m.body.slide_height),
+            ("air.gravity", m.air.gravity),
+        ] {
+            if !(v > 0.0) {
+                return Err(format!("movement: {what} must be more than 0"));
+            }
+        }
+        if m.body.slide_height > m.body.height {
+            return Err("movement: body.slide_height is taller than body.height".into());
+        }
+        if self.weapons.is_empty() || self.maps.is_empty() {
+            return Err("at least one weapon and one map are needed".into());
+        }
+        for (id, e) in &self.enemies {
+            if !(e.weight > 0.0 && e.width > 0.0 && e.height >= e.width) {
+                return Err(format!("enemies/{id}: weight and width must be more than 0, and height at least width"));
+            }
+        }
+        for (id, map) in &self.maps {
+            for e in &map.enemy {
+                if !self.enemies.contains_key(&e.kind) {
+                    return Err(format!("maps/{id}: there is no enemy called \"{}\"", e.kind));
+                }
+            }
+            for r in &map.ramp {
+                if !["+x", "-x", "+z", "-z"].contains(&r.up.as_str()) {
+                    return Err(format!("maps/{id}: a ramp has up = \"{}\", use +x, -x, +z or -z", r.up));
+                }
+            }
+            if map.course.as_ref().is_some_and(|c| c.gate.len() < 2) {
+                return Err(format!("maps/{id}: a course needs at least two gates"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn part<T: serde::de::DeserializeOwned>(v: Option<Value>, name: &str) -> Result<T, String> {
+    v.ok_or(format!("data/{name}.toml is missing"))?.try_into().map_err(|e| format!("{name}: {e}"))
+}
+
+fn parts<T: serde::de::DeserializeOwned>(raw: &Table, folder: &str) -> Result<BTreeMap<String, T>, String> {
+    let mut out = BTreeMap::new();
+    if let Some(Value::Table(t)) = raw.get(folder) {
+        for (id, v) in t {
+            out.insert(id.clone(), part(Some(v.clone()), &format!("{folder}/{id}"))?);
+        }
+    }
+    Ok(out)
+}
+
+fn read_dir(dir: &Path) -> Result<Table, String> {
+    let mut out = Table::new();
+    let list = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for path in list.flatten().map(|e| e.path()) {
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        if stem.starts_with('.') {
+            continue;
+        }
+        let v = if path.is_dir() {
+            read_dir(&path)?
+        } else if path.extension().is_some_and(|e| e == "toml") {
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            text.parse::<Table>().map_err(|e| format!("{}: {e}", path.display()))?
+        } else {
+            continue;
+        };
+        out.insert(stem, Value::Table(v));
+    }
+    Ok(out)
+}
+
+/// Lays `over` on top of `base`.
+pub fn merge(base: &mut Table, over: Table) {
+    for (k, v) in over {
+        match (base.get_mut(&k), v) {
+            (Some(Value::Table(b)), Value::Table(o)) => merge(b, o),
+            (Some(Value::Array(b)), Value::Array(o)) if o.iter().all(|x| id_of(x).is_some()) => {
+                for item in o {
+                    let found = b.iter_mut().find(|x| id_of(x) == id_of(&item));
+                    match (found, item) {
+                        (Some(Value::Table(b)), Value::Table(o)) => merge(b, o),
+                        (_, item) => b.push(item),
+                    }
+                }
+            }
+            (_, v) => {
+                base.insert(k, v);
+            }
+        }
+    }
+}
+
+fn id_of(v: &Value) -> Option<&str> {
+    v.get("id")?.as_str()
+}

@@ -1,0 +1,32 @@
+name = "Whip"
+model = "whip"
+
+# A crack in a straight line. The tip is where it hurts.
+[attack]
+shape = "line"
+damage = 22.0
+range = 8.0
+thickness = 0.35
+pierce = true
+windup = 0.07
+cooldown = 0.42
+sweet_from = 7.0        # the last metre
+sweet_damage = 3.0
+close_until = 2.5
+close_damage = 0.4
+push = 4.0
+lift = 2.0
+floor_hop = 5.5         # cracking the floor while you fall
+
+# Catches a leg. Let go to trip them into whoever is behind.
+[second]
+shape = "grab"
+range = 8.5
+thickness = 0.6
+windup = 0.05
+cooldown = 0.5
+hold = 1.2
+damage = 10.0
+push = 17.0
+lift = 5.0
+throw_damage = 35.0

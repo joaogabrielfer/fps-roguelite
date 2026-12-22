@@ -1,0 +1,134 @@
+//! Plays badly on purpose, a lot, looking for things that should never happen.
+
+use crate::game::{Game, r1};
+use crate::pilot::{self, Step, Target};
+use crate::search::{each, threads};
+use serde_json::{Value, json};
+use sim::{Command, Data, Event, HZ, Input, Rng};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Instant;
+
+/// Ways to play. Each finds different faults.
+pub const WAYS: [&str; 4] = ["masher", "runner", "fighter", "climber"];
+
+pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, reports: &Path) -> Result<Value, String> {
+    // A wrong map name should fail once, not a thousand times.
+    Game::new(data.clone(), map, 0)?;
+    let from = Instant::now();
+    let all = each(games, |i| {
+        let mut g = Game::new(data.clone(), map, seed + i as u64).unwrap();
+        g.reports = Some(reports.to_path_buf());
+        let way = WAYS[i % WAYS.len()];
+        let mut r = Rng::new(seed * 7919 + i as u64);
+        let end = (seconds * HZ as f32) as u64;
+        let mut fault = None;
+        let mut kills = 0;
+        let mut top = 0.0f32;
+        while g.sim.tick < end && fault.is_none() {
+            g.forget();
+            fault = turn(&mut g, way, &mut r).err();
+            kills += g.log.iter().filter(|e| matches!(e.1, Event::Kill { .. })).count();
+            top = top.max(g.top_speed);
+        }
+        (way, g.sim.tick, kills, top, fault.map(|f| (seed + i as u64, f)))
+    });
+    let took = from.elapsed().as_secs_f32();
+    let ticks: u64 = all.iter().map(|a| a.1).sum();
+    let faults: Vec<_> = all.iter().filter_map(|a| a.4.as_ref().map(|f| (a.0, f))).collect();
+    let mut by: Vec<Value> = vec![];
+    for w in WAYS {
+        let mine: Vec<_> = all.iter().filter(|a| a.0 == w).collect();
+        if mine.is_empty() {
+            continue;
+        }
+        by.push(json!({ "way": w, "games": mine.len(), "kills_each": r1(mine.iter().map(|a| a.2).sum::<usize>() as f32 / mine.len() as f32),
+                        "top_speed": r1(mine.iter().fold(0.0, |m, a| m.max(a.3))) }));
+    }
+    Ok(json!({
+        "games": games, "game_seconds": ticks / HZ as u64, "took_seconds": r1(took),
+        "times_real_speed": (ticks as f32 / HZ as f32 / took).round(), "threads": threads(),
+        "faults": faults.len(),
+        "first_faults": faults.iter().take(10).map(|(w, (s, f))| json!({ "way": w, "seed": s, "problem": f })).collect::<Vec<_>>(),
+        "ways": by,
+    }))
+}
+
+/// A second or so of playing.
+fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
+    match way {
+        "masher" => {
+            for _ in 0..12 {
+                g.hands.buttons = r.next_u32() as u8 & 0x7f;
+                g.hands.x = r.range(-1.0, 1.0);
+                g.hands.z = r.range(-1.0, 1.0);
+                g.hands.yaw += r.range(-2.0, 2.0);
+                g.hands.pitch = r.range(-1.5, 1.5);
+                for _ in 0..1 + r.next_u32() % 20 {
+                    g.tick(&[])?;
+                }
+            }
+            if r.unit() < 0.1 {
+                let places: Vec<_> = g.sim.map_def().place.iter().map(|p| p.id.clone()).collect();
+                let c = match r.next_u32() % 5 {
+                    0 => Command::Crowd(20),
+                    1 => Command::ClearCrowd,
+                    2 => Command::Weapon(["whip", "shotgun"][r.next_u32() as usize % 2].into()),
+                    3 if !places.is_empty() => Command::Place(places[r.next_u32() as usize % places.len()].clone()),
+                    _ => Command::Restart,
+                };
+                g.tick(&[c])?;
+            }
+        }
+        "runner" => {
+            g.hands.z = 1.0;
+            g.hands.x = 0.0;
+            for _ in 0..8 {
+                g.hands.yaw += r.range(-0.5, 0.5);
+                g.hands.buttons = [0, Input::SLIDE, Input::JUMP, Input::SLIDE | Input::JUMP][r.next_u32() as usize % 4];
+                for _ in 0..4 + r.next_u32() % 50 {
+                    g.tick(&[])?;
+                }
+            }
+            // Turn away from walls.
+            if g.sim.player.speed() < 3.0 {
+                g.hands.yaw += r.range(1.5, 4.5);
+            }
+        }
+        "fighter" => {
+            let near = Some(Target::Name("nearest".into()));
+            let s = |what: &str| Step { what: Some(what.into()), enemy: near.clone(), timeout: Some(3.0), ..Default::default() };
+            let step = match r.next_u32() % 6 {
+                0 => s("throw"),
+                1 => s("slam_on"),
+                2 => Step { near: Some(2.0), slide: true, ..s("go_to") },
+                3 if r.unit() < 0.3 => Step {
+                    command: Some(Command::Weapon(["whip", "shotgun"][r.next_u32() as usize % 2].into())),
+                    ..s("command")
+                },
+                _ => Step { near: Some(r.range(1.0, 7.8)), times: Some(3), ..s("attack") },
+            };
+            let before = g.sim.tick;
+            pilot::run(g, &[step])?;
+            // Nobody left: walk on, so time always passes.
+            if g.sim.tick == before {
+                g.hands.z = 1.0;
+                g.hands.buttons = 0;
+                for _ in 0..30 {
+                    g.tick(&[])?;
+                }
+            }
+        }
+        _ => {
+            // Jumps against everything, looking for corners to get stuck in.
+            g.hands.z = 1.0;
+            g.hands.yaw += r.range(-0.8, 0.8);
+            for i in 0..90 {
+                g.hands.x = if i % 30 < 15 { -1.0 } else { 1.0 };
+                g.hands.buttons = if i % 24 < 6 { Input::JUMP } else { 0 } | if i % 40 > 34 { Input::SLIDE } else { 0 };
+                g.tick(&[])?;
+            }
+        }
+    }
+    Ok(())
+}

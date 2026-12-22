@@ -1,0 +1,295 @@
+//! Attacks. Every weapon is described in `data/weapons`, there is no code for a single weapon here.
+
+use crate::data::{Attack, Data, Shape};
+use crate::enemy::Enemy;
+use crate::player::Input;
+use crate::world::{Event, Hurt, Sim};
+use crate::{DT, Rng, look_dir};
+use glam::Vec3;
+use serde::Serialize;
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Arms {
+    pub weapon: String,
+    /// Shots left before a reload.
+    pub loaded: u32,
+    pub cooldown: f32,
+    /// Time left until the attack that was started hits. The bool is the second attack.
+    pub windup: Option<(f32, bool)>,
+    pub reloading: f32,
+    pub since_attack: f32,
+    pub since_second: f32,
+    /// The enemy on the end of the weapon.
+    pub holding: Option<u32>,
+    pub held_for: f32,
+    want: [f32; 2],
+}
+
+impl Arms {
+    pub fn new(weapon: &str, data: &Data) -> Self {
+        Arms {
+            weapon: weapon.into(),
+            loaded: data.weapons.get(weapon).map_or(0, |w| w.magazine),
+            cooldown: 0.0,
+            windup: None,
+            reloading: 0.0,
+            since_attack: 9.0,
+            since_second: 9.0,
+            holding: None,
+            held_for: 0.0,
+            want: [9.0; 2],
+        }
+    }
+}
+
+/// Runs the weapon for one step. `pressed` holds the buttons that went down just now.
+pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
+    let data = sim.data.clone();
+    let Some(w) = data.weapons.get(&sim.arms.weapon) else { return };
+    let grace = data.movement.slide.hold_grace;
+    let a = &mut sim.arms;
+    a.cooldown = (a.cooldown - DT).max(0.0);
+    a.since_attack = (a.since_attack + DT).min(9.0);
+    a.since_second = (a.since_second + DT).min(9.0);
+    for (i, b) in [Input::ATTACK, Input::SECOND].into_iter().enumerate() {
+        // The second attack needs a new press each time, the first repeats while held.
+        let on = if i == 0 { input.has(b) } else { pressed & b != 0 };
+        a.want[i] = if on { 0.0 } else { (a.want[i] + DT).min(9.0) };
+    }
+
+    if a.reloading > 0.0 {
+        a.reloading -= DT;
+        if a.reloading <= 0.0 {
+            a.reloading = 0.0;
+            a.loaded = w.magazine;
+            sim.events.push(Event::Reloaded);
+        }
+    } else if w.magazine > 0
+        && a.windup.is_none()
+        && (a.loaded == 0 && a.cooldown <= 0.0 || pressed & Input::RELOAD != 0 && a.loaded < w.magazine)
+    {
+        a.reloading = w.reload;
+        sim.events.push(Event::Reloading);
+    }
+
+    if sim.arms.holding.is_some() {
+        hold(sim, &data, input.has(Input::SECOND));
+        return;
+    }
+
+    let a = &mut sim.arms;
+    if let Some((left, second)) = a.windup {
+        let left = left - DT;
+        if left > 0.0 {
+            a.windup = Some((left, second));
+            return;
+        }
+        a.windup = None;
+        let def = if second { w.second.as_ref() } else { Some(&w.attack) };
+        if let Some(def) = def {
+            strike(sim, &data, def, second);
+        }
+        return;
+    }
+    if a.cooldown > 0.0 || a.reloading > 0.0 {
+        return;
+    }
+    for second in [false, true] {
+        let Some(def) = (if second { w.second.as_ref() } else { Some(&w.attack) }) else { continue };
+        if a.want[second as usize] > grace || (w.magazine > 0 && a.loaded < def.cost) {
+            continue;
+        }
+        a.want[second as usize] = 9.0;
+        a.loaded -= def.cost.min(a.loaded);
+        a.cooldown = def.cooldown;
+        a.windup = Some((def.windup, second));
+        if second {
+            a.since_second = 0.0
+        } else {
+            a.since_attack = 0.0
+        }
+        sim.events.push(Event::Attack { second });
+        if def.windup <= 0.0 {
+            sim.arms.windup = None;
+            strike(sim, &data, def, second);
+        }
+        return;
+    }
+}
+
+fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
+    let eye = sim.player.eye(&data.movement);
+    let look = sim.player.look();
+    match def.shape {
+        Shape::Line => {
+            let mut hits: Vec<(u32, f32, bool, f32)> = vec![];
+            for _ in 0..def.pellets.max(1) {
+                let dir = spread(look, def.spread, &mut sim.rng);
+                let (reach, wall) = sim.solid.ray(eye, dir, def.range);
+                let mut found = targets_on_line(&sim.enemies, data, eye, dir, reach, def.thickness);
+                if !def.pierce {
+                    found.truncate(1);
+                }
+                let end = if def.pierce { reach } else { found.first().map_or(reach, |f| f.1) };
+                sim.events.push(Event::Line {
+                    from: eye,
+                    to: eye + dir * end,
+                    wall: wall.filter(|_| end == reach).map(|h| h.n),
+                    enemy: !found.is_empty(),
+                    second,
+                });
+                if def.floor_hop > 0.0
+                    && !sim.player.on_ground
+                    && sim.player.vel.y < 0.0
+                    && wall.is_some_and(|h| h.n.y > 0.6)
+                {
+                    sim.player.vel.y = def.floor_hop;
+                    sim.player.slamming = false;
+                    sim.events.push(Event::FloorHop);
+                }
+                for (id, dist) in found {
+                    let (k, sweet) = strength(def, dist);
+                    match hits.iter_mut().find(|h| h.0 == id) {
+                        Some(h) => {
+                            h.1 += def.damage * k;
+                            h.2 |= sweet;
+                            h.3 += k;
+                        }
+                        None => hits.push((id, def.damage * k, sweet, k)),
+                    }
+                }
+            }
+            for (id, damage, sweet, k) in hits {
+                let force = k / def.pellets.max(1) as f32;
+                sim.hurt(id, Hurt { damage, push: look * def.push * force + Vec3::Y * def.lift * force, sweet, knock: false });
+            }
+        }
+        Shape::Cone => {
+            let cos = libm::cosf((def.angle * 0.5).to_radians());
+            let hits: Vec<u32> = sim
+                .enemies
+                .iter()
+                .filter(|e| e.alive())
+                .filter(|e| {
+                    let d = &data.enemies[&e.kind];
+                    let to = e.middle(d) - eye;
+                    let l = to.length();
+                    l < def.range + d.width * 0.5
+                        && (l < 1.0 || to.dot(look) / l > cos)
+                        && sim.solid.ray(eye, to / l.max(0.01), l).1.is_none()
+                })
+                .map(|e| e.id)
+                .collect();
+            for id in hits {
+                let push = look * def.push + Vec3::Y * def.lift;
+                sim.hurt(id, Hurt { damage: def.damage, push, sweet: false, knock: true });
+            }
+        }
+        Shape::Grab => {
+            let (reach, _) = sim.solid.ray(eye, look, def.range);
+            let found = targets_on_line(&sim.enemies, data, eye, look, reach, def.thickness);
+            let end = found.first().map_or(reach, |f| f.1);
+            sim.events.push(Event::Line { from: eye, to: eye + look * end, wall: None, enemy: !found.is_empty(), second });
+            if let Some(&(id, _)) = found.first() {
+                sim.arms.holding = Some(id);
+                sim.arms.held_for = 0.0;
+                if let Some(e) = sim.enemy_mut(id) {
+                    e.grabbed = true;
+                    e.vel = Vec3::ZERO;
+                }
+                sim.events.push(Event::Caught { enemy: id });
+            }
+        }
+    }
+    if def.recoil > 0.0 && !sim.player.on_ground {
+        sim.player.vel -= look * def.recoil;
+    }
+}
+
+/// An enemy is on the end of the weapon. Letting go trips it into whoever is behind.
+fn hold(sim: &mut Sim, data: &Data, button: bool) {
+    let Some(id) = sim.arms.holding else { return };
+    let def = data.weapons.get(&sim.arms.weapon).and_then(|w| w.second.clone()).unwrap_or_default();
+    sim.arms.held_for += DT;
+    let eye = sim.player.eye(&data.movement);
+    let look = sim.player.look();
+    let done = !button || sim.arms.held_for > def.hold;
+    let weight = |e: &Enemy| data.enemies[&e.kind].weight;
+    let Some(e) = sim.enemy_mut(id).filter(|e| e.alive()) else {
+        sim.arms.holding = None;
+        return;
+    };
+    let away = crate::player::flat(e.pos - eye);
+    if done || away.length() > def.range * 1.6 {
+        let dir = crate::player::flat(look).normalize_or(away.normalize_or_zero());
+        e.grabbed = false;
+        e.vel = (dir * def.push + Vec3::Y * def.lift) / weight(e);
+        e.down = 1.4;
+        e.on_ground = false;
+        e.thrown = def.throw_damage;
+        e.thrown_hits.clear();
+        sim.arms.holding = None;
+        sim.arms.cooldown = def.cooldown;
+        sim.events.push(Event::Threw { enemy: id });
+        sim.hurt(id, Hurt { damage: def.damage, push: Vec3::ZERO, sweet: false, knock: true });
+    } else {
+        e.vel *= 1.0 - 8.0 * DT;
+    }
+}
+
+/// How much of the damage arrives at a distance, and whether it was the sweet spot.
+pub fn strength(def: &Attack, dist: f32) -> (f32, bool) {
+    if def.sweet_from.is_some_and(|s| dist >= s) {
+        return (def.sweet_damage, true);
+    }
+    if dist < def.close_until {
+        return (def.close_damage, false);
+    }
+    match def.fade_from {
+        Some(f) if dist > f && def.range > f => (1.0 - 0.8 * (dist - f) / (def.range - f), false),
+        _ => (1.0, false),
+    }
+}
+
+fn spread(dir: Vec3, degrees: f32, rng: &mut Rng) -> Vec3 {
+    if degrees <= 0.0 {
+        return dir;
+    }
+    let (yaw, pitch) = crate::angles_to(dir);
+    let r = rng.unit().sqrt() * degrees.to_radians() * 0.5;
+    let (s, c) = libm::sincosf(rng.range(0.0, std::f32::consts::TAU));
+    look_dir(yaw + r * s / libm::cosf(pitch).max(0.2), pitch + r * c)
+}
+
+/// Living enemies touched by a thick line, nearest first, with the distance to the near side.
+pub fn targets_on_line(list: &[Enemy], data: &Data, from: Vec3, dir: Vec3, reach: f32, thick: f32) -> Vec<(u32, f32)> {
+    let mut out: Vec<(u32, f32)> = list
+        .iter()
+        .filter(|e| e.alive())
+        .filter_map(|e| {
+            let d = &data.enemies[&e.kind];
+            let r = d.width * 0.5;
+            let lying = e.down > 0.0 && e.on_ground;
+            let top = if lying { r } else { (d.height - r).max(r) };
+            let (dist, along) = line_to_post(from, dir, reach, e.pos + Vec3::Y * r, e.pos + Vec3::Y * top);
+            let limit = r + thick;
+            (dist <= limit).then(|| (e.id, (along - (limit * limit - dist * dist).max(0.0).sqrt()).max(0.0)))
+        })
+        .collect();
+    out.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+    out
+}
+
+/// Closest distance between a line and an upright segment, and how far along the line that is.
+fn line_to_post(from: Vec3, dir: Vec3, reach: f32, a: Vec3, b: Vec3) -> (f32, f32) {
+    let post = b - a;
+    let w = from - a;
+    let (bb, cc) = (dir.dot(post), post.dot(post).max(1e-6));
+    let (d, e) = (dir.dot(w), post.dot(w));
+    let den = cc - bb * bb;
+    let mut s = if den.abs() < 1e-6 { 0.0 } else { (bb * e - cc * d) / den };
+    s = s.clamp(0.0, reach);
+    let t = ((bb * s + e) / cc).clamp(0.0, 1.0);
+    s = (post * t - w).dot(dir).clamp(0.0, reach);
+    ((from + dir * s).distance(a + post * t), s)
+}

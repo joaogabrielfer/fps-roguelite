@@ -1,0 +1,13 @@
+# Remove the "_" from the folder's name to switch this mod on, then run:
+# cargo run --release -p game -- --weapon broom
+name = "Broom"
+model = "whip"
+
+[attack]
+shape = "cone"
+angle = 120.0
+range = 3.5
+damage = 12.0
+cooldown = 0.3
+push = 22.0
+lift = 7.0

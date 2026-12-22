@@ -1,0 +1,457 @@
+//! Each test is one sentence from DESIGN.md, checked by playing.
+
+use sim::replay::{Ghost, Replay};
+use sim::world::Timed;
+use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
+use std::path::Path;
+use std::sync::Arc;
+
+fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
+/// The real numbers, on a small map made for the test. Mods are left out.
+fn game(map: &str) -> Sim {
+    let mut raw = Data::load(root()).unwrap().raw;
+    let maps = raw.get_mut("maps").unwrap().as_table_mut().unwrap();
+    maps.insert("test".into(), toml::Value::Table(map.parse().unwrap()));
+    Sim::new(Arc::new(Data::from_table(raw, vec![]).unwrap()), "test", 1).unwrap()
+}
+
+const FLAT: &str = r#"
+name = "flat"
+floor = -50.0
+spawn = { at = [0.0, 0.05, 0.0] }
+[[box]]
+at = [0.0, -1.0, 0.0]
+size = [400.0, 1.0, 2000.0]
+"#;
+
+fn run(s: &mut Sim, seconds: f32, z: f32, buttons: u8) -> Vec<Event> {
+    let mut all = vec![];
+    for _ in 0..(seconds * HZ as f32).round() as u32 {
+        s.step(&Input { z, buttons, ..Default::default() }, &[]);
+        s.check().unwrap();
+        all.extend(s.events.clone());
+    }
+    all
+}
+
+/// Falls from `height` at running speed and presses `button` that many ticks before (+) or after (-) landing.
+fn land(height: f32, button: u8, before: i32, hold: bool) -> (Sim, Vec<Event>) {
+    let drop = |s: &mut Sim| {
+        s.player.pos.y = height;
+        s.player.peak = height;
+        s.player.vel = Vec3::new(0.0, 0.0, -10.0);
+    };
+    let mut probe = game(FLAT);
+    drop(&mut probe);
+    let mut n = 0;
+    while !probe.player.on_ground {
+        run(&mut probe, 1.0 / HZ as f32, 1.0, 0);
+        n += 1;
+    }
+    let mut s = game(FLAT);
+    drop(&mut s);
+    let mut all = vec![];
+    for t in 1..n + 40 {
+        let on = if hold { t >= n - before } else { t >= n - before && t < n - before + 6 };
+        all.extend(run(&mut s, 1.0 / HZ as f32, 1.0, if on { button } else { 0 }));
+        if t == n + 24 {
+            break;
+        }
+    }
+    (s, all)
+}
+
+#[test]
+fn running_reaches_its_speed_and_stops() {
+    let mut s = game(FLAT);
+    run(&mut s, 0.5, 1.0, 0);
+    assert!((s.player.speed() - 10.0).abs() < 0.05, "{}", s.player.speed());
+    run(&mut s, 0.4, 0.0, 0);
+    assert!(s.player.speed() < 0.01);
+}
+
+#[test]
+fn a_jump_keeps_speed_and_a_slide_jump_goes_higher() {
+    let height = |slide: bool| {
+        let mut s = game(FLAT);
+        run(&mut s, 0.5, 1.0, 0);
+        if slide {
+            run(&mut s, 0.1, 1.0, Input::SLIDE);
+        }
+        let v = s.player.speed();
+        let b = if slide { Input::SLIDE } else { 0 };
+        let mut top = 0.0f32;
+        run(&mut s, 0.02, 1.0, b | Input::JUMP);
+        assert!((s.player.speed() - v).abs() < 0.3);
+        for _ in 0..HZ {
+            run(&mut s, 1.0 / HZ as f32, 1.0, b);
+            top = top.max(s.player.pos.y);
+            if s.player.on_ground {
+                break;
+            }
+        }
+        top
+    };
+    let (jump, slide) = (height(false), height(true));
+    assert!((1.4..1.7).contains(&jump), "{jump}");
+    assert!((2.8..3.2).contains(&slide), "{slide}");
+}
+
+#[test]
+fn the_slide_boost_only_works_below_a_certain_speed() {
+    let mut s = game(FLAT);
+    run(&mut s, 0.5, 1.0, 0);
+    run(&mut s, 0.02, 1.0, Input::SLIDE);
+    assert!(s.player.speed() > 12.5);
+    let mut top = 0.0f32;
+    // Hammering the button doesn't add up.
+    for _ in 0..20 {
+        run(&mut s, 0.05, 1.0, Input::SLIDE);
+        run(&mut s, 0.2, 1.0, 0);
+        top = top.max(s.player.speed());
+    }
+    assert!(top <= 14.01, "{top}");
+}
+
+#[test]
+fn holding_slide_turns_part_of_the_fall_into_speed_and_timing_it_turns_more() {
+    let plain = land(12.0, 0, 0, false).0.player.speed();
+    let held = land(12.0, Input::SLIDE, 60, true).0;
+    // Pressed again just before the ground, without a slam from up high.
+    let (perfect, events) = land(12.0, Input::SLIDE, 4, true);
+    assert!(plain < 10.2, "{plain}");
+    assert!(held.player.speed() > 13.0, "{}", held.player.speed());
+    assert!(perfect.player.speed() > held.player.speed() + 1.0, "{} {}", perfect.player.speed(), held.player.speed());
+    assert!(events.iter().any(|e| matches!(e, Event::Timing { what: Timed::Slide, good: true, ms } if *ms <= 0.0)));
+}
+
+#[test]
+fn slightly_late_still_counts_and_too_late_is_reported() {
+    let (s, e) = land(12.0, Input::SLIDE, -10, true);
+    assert!(e.iter().any(|e| matches!(e, Event::Timing { good: true, ms, .. } if *ms > 0.0)), "{e:?}");
+    assert!(s.player.speed() > 14.0);
+    let (_, e) = land(12.0, Input::SLIDE, -20, true);
+    assert!(e.iter().any(|e| matches!(e, Event::Timing { good: false, ms, .. } if *ms > 120.0)), "{e:?}");
+}
+
+#[test]
+fn jumping_as_you_land_turns_the_fall_into_height() {
+    let (_, e) = land(12.0, Input::JUMP, 5, false);
+    assert!(e.iter().any(|e| matches!(e, Event::Jump { perfect: true, .. })), "{e:?}");
+    let (_, e) = land(12.0, Input::JUMP, 30, false);
+    assert!(!e.iter().any(|e| matches!(e, Event::Jump { .. })), "{e:?}");
+}
+
+#[test]
+fn a_landing_is_only_spent_once() {
+    // A perfect slide and then a jump right away: speed, or height, not both.
+    let mut s = game(FLAT);
+    s.player.pos.y = 12.0;
+    s.player.peak = 12.0;
+    s.player.vel.z = -10.0;
+    while !s.player.on_ground {
+        let near = s.player.pos.y < 1.5;
+        run(&mut s, 1.0 / HZ as f32, 1.0, if near { Input::SLIDE } else { 0 });
+    }
+    let e = run(&mut s, 0.02, 1.0, Input::SLIDE | Input::JUMP);
+    assert!(e.iter().any(|e| matches!(e, Event::Jump { perfect: false, from_slide: true })), "{e:?}");
+}
+
+#[test]
+fn steering_in_the_air_never_adds_speed() {
+    let mut s = game(FLAT);
+    s.player.pos.y = 60.0;
+    s.player.vel = Vec3::new(0.0, 0.0, -25.0);
+    let mut yaw = 0.0;
+    let mut turned = 0.0f32;
+    for t in 0..HZ * 2 {
+        yaw += if t % 80 < 40 { 0.03 } else { -0.03 };
+        s.step(&Input { x: if t % 80 < 40 { -1.0 } else { 1.0 }, z: 1.0, yaw, ..Default::default() }, &[]);
+        assert!(s.player.speed() <= 25.01);
+        turned = turned.max(s.player.vel.x.abs());
+    }
+    assert!(turned > 4.0);
+}
+
+#[test]
+fn the_soft_cap_makes_each_gain_smaller() {
+    let mut s = game(FLAT);
+    let m = s.data.movement.clone();
+    let mut last = f32::MAX;
+    for _ in 0..30 {
+        let g = s.player.gain(8.0, &m);
+        assert!(g < last && g > 0.0);
+        last = g;
+    }
+    assert!(s.player.speed() < m.run.soft_cap);
+}
+
+const HILL: &str = r#"
+name = "hill"
+floor = -50.0
+spawn = { at = [0.0, 0.05, 0.0] }
+[[box]]
+at = [0.0, -1.0, 0.0]
+size = [400.0, 1.0, 2000.0]
+[[ramp]]
+at = [0.0, 0.0, -20.0]
+size = [20.0, 8.0, 20.0]
+up = "-z"
+[[box]]
+at = [0.0, 0.0, -35.0]
+size = [20.0, 8.0, 10.0]
+[[ramp]]
+at = [0.0, 0.0, -60.0]
+size = [20.0, 8.0, 40.0]
+up = "+z"
+"#;
+
+#[test]
+fn slopes_speed_you_up_and_launch_you() {
+    let mut s = game(HILL);
+    s.player.vel.z = -30.0;
+    let mut e = vec![];
+    while s.player.pos.z > -32.0 {
+        e.extend(run(&mut s, 1.0 / HZ as f32, 1.0, Input::SLIDE));
+    }
+    assert!(e.contains(&Event::LeftGround), "never left the ground, {} {}", s.player.pos, s.player.vel);
+    assert!(s.player.pos.y > 8.1, "{}", s.player.pos.y);
+
+    // Walking pace: stays on the ground all the way over the top.
+    let mut s = game(HILL);
+    let e = run(&mut s, 3.8, 1.0, 0);
+    assert!(s.player.pos.z < -31.0 && !s.player.sliding);
+    let _ = e;
+
+    let slide = |b: u8| {
+        let mut s = game(HILL);
+        s.player.pos = Vec3::new(0.0, 7.9, -41.0);
+        s.player.vel.z = -10.0;
+        run(&mut s, 1.6, 1.0, b);
+        s.player.speed()
+    };
+    assert!(slide(Input::SLIDE) > slide(0) + 3.0, "{} {}", slide(Input::SLIDE), slide(0));
+}
+
+/// Found by the headless search: 35 m/s from hopping in place on flat ground.
+#[test]
+fn a_slam_tapped_at_the_end_of_a_small_hop_is_not_a_long_fall() {
+    let mut s = game(FLAT);
+    run(&mut s, 0.5, 1.0, 0);
+    let mut air = 0;
+    let mut hops = 0;
+    while hops < 6 {
+        let b = if s.player.on_ground {
+            air = 0;
+            if s.player.held & Input::JUMP == 0 { Input::JUMP } else { 0 }
+        } else {
+            air += 1;
+            if air > 70 { Input::SLIDE } else { 0 }
+        };
+        for e in run(&mut s, 1.0 / HZ as f32, 1.0, b) {
+            if let Event::Land { fall, .. } = e {
+                hops += 1;
+                assert!(fall < 21.0, "{fall}");
+            }
+        }
+    }
+    assert!(s.player.speed() < 24.0, "{}", s.player.speed());
+}
+
+/// Rounding against a surface must not eat part of the movement.
+#[test]
+fn you_really_move_as_fast_as_the_speed_says_on_slopes_and_along_walls() {
+    let check = |s: &mut Sim, yaw: f32, buttons: u8| {
+        for _ in 0..60 {
+            let (from, vel) = (s.player.pos, s.player.vel);
+            s.step(&Input { z: 1.0, yaw, buttons, ..Default::default() }, &[]);
+            let moved = (s.player.pos - from).length();
+            let said = vel.length().min(s.player.vel.length()) * sim::DT;
+            assert!(moved > said * 0.93, "moved {moved}, speed says {said}, at {}", s.player.pos);
+        }
+    };
+    let mut s = game(HILL);
+    s.player.pos = Vec3::new(0.0, 0.1, -9.0);
+    s.player.vel.z = -20.0;
+    run(&mut s, 0.1, 1.0, 0);
+    check(&mut s, 0.0, 0);
+    s.player.pos = Vec3::new(0.0, 7.0, -46.0);
+    run(&mut s, 0.4, 1.0, 0);
+    check(&mut s, 0.0, Input::SLIDE);
+    let mut s = game(&format!("{FLAT}\n[[box]]\nat = [-3.0, 0.0, -50.0]\nsize = [2.0, 5.0, 100.0]\nyaw = 7.0\n"));
+    run(&mut s, 1.5, 1.0, 0);
+    check(&mut s, 0.5, 0);
+}
+
+#[test]
+fn slamming_onto_an_enemy_bounces_you() {
+    let mut s = game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -3.0]\n"));
+    s.player.pos = Vec3::new(0.0, 8.0, -3.0);
+    let e = run(&mut s, 0.6, 0.0, Input::SLIDE);
+    assert!(e.iter().any(|e| matches!(e, Event::Bounce { .. })), "{e:?}");
+    assert!(s.player.vel.y > 0.0 || s.player.pos.y > 2.0);
+    assert!(e.iter().any(|e| matches!(e, Event::Hit { .. })));
+}
+
+#[test]
+fn low_steps_are_climbed_and_walls_stop_you() {
+    let mut s = game(&format!(
+        "{FLAT}\n[[box]]\nat = [0.0, 0.0, -6.0]\nsize = [10.0, 0.4, 6.0]\n[[box]]\nat = [0.0, 0.0, -14.0]\nsize = [10.0, 4.0, 4.0]\n"
+    ));
+    run(&mut s, 0.7, 1.0, 0);
+    assert!((s.player.pos.y - 0.4).abs() < 0.05, "{}", s.player.pos);
+    run(&mut s, 2.0, 1.0, 0);
+    assert!((s.player.pos.z - -11.6).abs() < 0.05, "{}", s.player.pos);
+}
+
+#[test]
+fn you_slide_under_low_things_and_dont_stand_up_inside_them() {
+    let mut s = game(&format!("{FLAT}\n[[box]]\nat = [0.0, 1.2, -12.0]\nsize = [10.0, 3.0, 12.0]\n"));
+    run(&mut s, 0.45, 1.0, 0);
+    run(&mut s, 0.4, 1.0, Input::SLIDE);
+    assert!(s.player.low);
+    run(&mut s, 0.3, 1.0, 0);
+    assert!(s.player.low && s.player.pos.z < -6.0, "{}", s.player.pos);
+    run(&mut s, 4.0, 1.0, 0);
+    assert!(!s.player.low && s.player.pos.z < -18.0, "{}", s.player.pos);
+}
+
+fn with_dummy(at: f32) -> Sim {
+    game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, {at:.2}]\n"))
+}
+
+fn damage(e: &[Event]) -> f32 {
+    e.iter().map(|e| if let Event::Hit { damage, .. } = e { *damage } else { 0.0 }).sum()
+}
+
+#[test]
+fn the_tip_of_the_whip_hurts_most_and_up_close_it_is_weak() {
+    let hit = |d: f32| damage(&run(&mut with_dummy(d), 0.2, 0.0, Input::ATTACK));
+    assert_eq!(hit(-7.8), 66.0);
+    assert_eq!(hit(-5.0), 22.0);
+    assert!((hit(-1.5) - 8.8).abs() < 0.01);
+    assert_eq!(hit(-9.5), 0.0);
+}
+
+#[test]
+fn letting_go_of_the_whip_trips_the_enemy_into_whoever_is_behind() {
+    let mut s = game(&format!(
+        "{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -6.0]\n[[enemy]]\nkind = \"dummy\"\nat = [0.2, 0.0, -10.0]\n"
+    ));
+    let e = run(&mut s, 0.4, 0.0, Input::SECOND);
+    assert!(e.iter().any(|e| matches!(e, Event::Caught { .. })), "{e:?}");
+    let e = run(&mut s, 0.8, 0.0, 0);
+    let hurt: Vec<u32> = e.iter().filter_map(|e| if let Event::Hit { enemy, .. } = e { Some(*enemy) } else { None }).collect();
+    assert_eq!(hurt.len(), 2, "{e:?}");
+}
+
+#[test]
+fn cracking_the_floor_while_falling_gives_a_small_hop() {
+    let mut s = game(FLAT);
+    s.player.pos.y = 4.0;
+    for _ in 0..40 {
+        s.step(&Input { pitch: -1.4, ..Default::default() }, &[]);
+    }
+    for _ in 0..12 {
+        s.step(&Input { pitch: -1.4, buttons: Input::ATTACK, ..Default::default() }, &[]);
+        if s.events.contains(&Event::FloorHop) {
+            assert!(s.player.vel.y > 0.0);
+            return;
+        }
+    }
+    panic!("no hop");
+}
+
+#[test]
+fn the_shotgun_runs_out_and_reloads() {
+    let mut s = game(FLAT);
+    s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+    let e = run(&mut s, 6.0, 0.0, Input::ATTACK);
+    let shots = e.iter().filter(|e| matches!(e, Event::Attack { .. })).count();
+    assert!((7..=9).contains(&shots), "{shots}");
+    assert!(e.contains(&Event::Reloaded));
+}
+
+#[test]
+fn the_same_inputs_give_the_same_game() {
+    let data = Arc::new(Data::load(root()).unwrap());
+    let mut rng = sim::Rng::new(5);
+    let mut a = Sim::new(data.clone(), "grey_room", 9).unwrap();
+    let mut rec = Replay::new("grey_room", 9);
+    for t in 0..HZ * 20 {
+        let input = Input {
+            x: rng.range(-1.0, 1.0).round(),
+            z: 1.0,
+            yaw: rng.range(-3.0, 3.0),
+            pitch: rng.range(-1.0, 0.5),
+            buttons: rng.next_u32() as u8 & 0x1f,
+        };
+        let cmd = if t == 60 { vec![Command::Crowd(20)] } else { vec![] };
+        rec.add(&input, &cmd);
+        a.step(&input, &cmd);
+        a.check().unwrap_or_else(|e| panic!("tick {t}: {e}"));
+    }
+    // Through text and back, as it would be from a file.
+    let text = serde_json::to_string(&rec).unwrap();
+    let rec: Replay = serde_json::from_str(&text).unwrap();
+    let b = rec.play(data, |_| true).unwrap();
+    assert_eq!(a.fingerprint(), b.fingerprint());
+}
+
+#[test]
+fn a_mod_only_writes_what_it_changes() {
+    let dir = std::env::temp_dir().join(format!("fps-mod-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let copy = |from: &str| {
+        for e in std::fs::read_dir(root().join(from)).unwrap().flatten() {
+            if e.path().is_file() {
+                std::fs::create_dir_all(dir.join(from)).unwrap();
+                std::fs::copy(e.path(), dir.join(from).join(e.file_name())).unwrap();
+            }
+        }
+    };
+    for d in ["data", "data/weapons", "data/enemies", "data/maps"] {
+        copy(d);
+    }
+    let put = |p: &str, t: &str| {
+        let p = dir.join(p);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, t).unwrap();
+    };
+    put("mods/long_whip/weapons/whip.toml", "attack = { range = 12.0 }");
+    put("mods/new_gun/weapons/pea.toml", "name = \"Pea\"\n[attack]\ndamage = 1.0\nrange = 9.0\ncooldown = 0.1");
+    put("mods/new_gun/maps/grey_room.toml", "[[box]]\nid = \"tunnel_roof\"\nat = [13.0, 3.0, 12.0]");
+    put("mods/_off/weapons/whip.toml", "name = \"Never\"");
+    let d = Data::load(&dir).unwrap();
+    assert_eq!(d.mods, ["long_whip", "new_gun"]);
+    assert_eq!(d.weapons["whip"].attack.range, 12.0);
+    assert_eq!(d.weapons["whip"].attack.damage, 22.0);
+    assert_eq!(d.weapons["whip"].name, "Whip");
+    assert!(d.weapons.contains_key("pea"));
+    let roof = d.maps["grey_room"].boxes.iter().find(|b| b.id == "tunnel_roof").unwrap();
+    assert_eq!((roof.at.y, roof.size.x), (3.0, 6.0));
+    // A typo is an error that says where it is.
+    put("mods/new_gun/weapons/pea.toml", "name = \"Pea\"\n[attack]\ndamge = 1.0");
+    let e = Data::load(&dir).unwrap_err();
+    assert!(e.contains("weapons/pea") && e.contains("damge"), "{e}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_ghost_plays_back_between_its_points() {
+    let g = Ghost { map: "x".into(), ticks: 8, path: vec![[0.0; 5], [4.0, 0.0, 0.0, 0.2, 0.0], [8.0, 0.0, 0.0, 0.4, 0.0]] };
+    assert_eq!(g.at(6.0).unwrap()[0], 6.0);
+    assert!(g.at(60.0).is_none());
+}
+
+#[test]
+fn restarting_faces_the_course_whichever_way_you_looked() {
+    let mut s = Sim::new(Arc::new(Data::load(root()).unwrap()), "grey_room", 1).unwrap();
+    let back = Input { yaw: 3.0, pitch: 1.0, ..Default::default() };
+    s.step(&back, &[]);
+    s.step(&back, &[Command::Restart]);
+    assert_eq!((s.player.yaw, s.player.pitch), (0.0, 0.0));
+}

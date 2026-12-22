@@ -1,0 +1,29 @@
+name = "Shotgun"
+model = "shotgun"
+magazine = 6
+reload = 1.1
+
+[attack]
+shape = "line"
+pellets = 10
+spread = 9.0
+damage = 9.0
+range = 45.0
+thickness = 0.06
+cost = 1
+cooldown = 0.62
+fade_from = 9.0
+push = 9.0
+lift = 2.5
+recoil = 2.5            # pushes you back while in the air
+
+# A shove with the stock.
+[second]
+shape = "cone"
+angle = 80.0
+range = 2.8
+damage = 15.0
+windup = 0.05
+cooldown = 0.6
+push = 13.0
+lift = 5.0

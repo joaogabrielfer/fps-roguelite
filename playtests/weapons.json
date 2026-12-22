@@ -1,0 +1,14 @@
+[
+  {"op": "new"},
+  {"about": "Two whip cracks at the tip kill a dummy, 66 damage each against 60 health, so one is enough.",
+   "op": "act", "steps": [{"do": "go_to", "at": [-3, 19]}, {"do": "attack", "enemy": 1, "near": 7.7, "times": 1}],
+   "expect": {"/ended": "done"}},
+  {"op": "new", "game": "gun", "weapon": "shotgun"},
+  {"about": "Two shotgun blasts from 4 metres kill a dummy.",
+   "op": "act", "game": "gun", "steps": [{"do": "attack", "enemy": 1, "near": 4, "times": 2}],
+   "expect": {"/sum/kills": 1}},
+  {"about": "Somebody new, with slow and shaky hands, still kills one in eight attacks.",
+   "op": "new", "game": "new", "skill": "new"},
+  {"op": "act", "game": "new", "steps": [{"do": "attack", "enemy": 1, "near": 6, "times": 8}],
+   "expect": {"/sum/kills": 1}}
+]

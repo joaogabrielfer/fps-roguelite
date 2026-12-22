@@ -1,0 +1,22 @@
+[
+  {"about": "A lap of the course, with nothing but running, sliding, jumping and one bounce.", "op": "new"},
+  {"op": "act", "steps": [
+    {"do": "command", "command": "restart"},
+    {"do": "go_to", "at": [-34, -26]},
+    {"do": "go_to", "at": [-34, -63], "slide": true},
+    {"seconds": 1, "hold": ["jump"], "z": 1},
+    {"do": "go_to", "at": [-30, -90]},
+    {"do": "go_to", "at": [-14, -108.5]}
+  ], "expect": {"/ended": "done", "/now/gate/id": "wall"}},
+  {"about": "The wall is 7 metres high. There has to be a way over it.",
+   "op": "search", "goal": {"reach": [8, 0.6, -100]}, "seconds": 5, "tries": 12000, "play": true,
+   "expect": {"/reached": true}},
+  {"op": "act", "steps": [
+    {"do": "go_to", "at": [34, -100]},
+    {"do": "go_to", "at": [33, -60], "slide": true},
+    {"do": "go_to", "at": [33, -20], "slide": true},
+    {"do": "go_to", "at": [33, -6]},
+    {"seconds": 0.6, "z": 1, "yaw": 180, "hold": ["slide"]},
+    {"do": "go_to", "at": [33, 22], "near": 2}
+  ], "expect": {"/ended": "done", "/now/lap/last": [10, 40]}}
+]

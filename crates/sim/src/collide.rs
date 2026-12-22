@@ -1,0 +1,171 @@
+//! Moving boxes against solid shapes made of planes, the way Quake does it.
+//! Any convex shape works, so maps from an editor such as TrenchBroom can be loaded later.
+
+use glam::Vec3;
+
+/// How far from a surface a move stops, so rounding never leaves you inside it.
+const SKIN: f32 = 0.004;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Plane {
+    pub n: Vec3,
+    pub d: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Brush {
+    pub planes: Vec<Plane>,
+    /// The first `faces` planes are real sides. The rest only stop boxes catching on sharp corners.
+    pub faces: usize,
+    pub min: Vec3,
+    pub max: Vec3,
+    pub look: String,
+    /// False for walls you can't see, at the edge of a map.
+    pub visible: bool,
+    pub id: String,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Hit {
+    /// How much of the move happened, 0 to 1.
+    pub t: f32,
+    pub n: Vec3,
+    pub brush: usize,
+    /// The move began inside something.
+    pub stuck: bool,
+}
+
+impl Brush {
+    pub fn new(mut planes: Vec<Plane>, look: &str, id: &str) -> Option<Brush> {
+        let faces = planes.len();
+        let corners = corners(&planes);
+        if corners.len() < 4 {
+            return None;
+        }
+        let min = corners.iter().fold(Vec3::INFINITY, |a, &b| a.min(b));
+        let max = corners.iter().fold(Vec3::NEG_INFINITY, |a, &b| a.max(b));
+        for (n, d) in [
+            (Vec3::X, max.x),
+            (Vec3::Y, max.y),
+            (Vec3::Z, max.z),
+            (Vec3::NEG_X, -min.x),
+            (Vec3::NEG_Y, -min.y),
+            (Vec3::NEG_Z, -min.z),
+        ] {
+            if !planes.iter().any(|p| p.n.dot(n) > 0.9999) {
+                planes.push(Plane { n, d });
+            }
+        }
+        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into() })
+    }
+
+    /// The outline of one side, counter-clockwise seen from outside.
+    pub fn polygon(&self, face: usize) -> Vec<Vec3> {
+        let f = self.planes[face];
+        let mut pts: Vec<Vec3> =
+            corners(&self.planes[..self.faces]).into_iter().filter(|p| (p.dot(f.n) - f.d).abs() < 0.002).collect();
+        if pts.len() < 3 {
+            return vec![];
+        }
+        let mid = pts.iter().sum::<Vec3>() / pts.len() as f32;
+        let u = (pts[0] - mid).normalize_or_zero();
+        let v = f.n.cross(u);
+        pts.sort_by(|a, b| {
+            let ang = |p: &Vec3| libm::atan2f((*p - mid).dot(v), (*p - mid).dot(u));
+            ang(a).total_cmp(&ang(b))
+        });
+        pts
+    }
+}
+
+/// Points where three planes meet and no other plane cuts them off.
+fn corners(planes: &[Plane]) -> Vec<Vec3> {
+    let mut out: Vec<Vec3> = vec![];
+    for i in 0..planes.len() {
+        for j in i + 1..planes.len() {
+            for k in j + 1..planes.len() {
+                let (a, b, c) = (planes[i], planes[j], planes[k]);
+                let det = a.n.dot(b.n.cross(c.n));
+                if det.abs() < 1e-5 {
+                    continue;
+                }
+                let p = (b.n.cross(c.n) * a.d + c.n.cross(a.n) * b.d + a.n.cross(b.n) * c.d) / det;
+                if planes.iter().all(|q| p.dot(q.n) <= q.d + 0.001) && !out.iter().any(|q| q.distance(p) < 0.001) {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Solid {
+    pub brushes: Vec<Brush>,
+}
+
+impl Solid {
+    /// Moves a box with half-size `half` from `from` by `delta`. `half` of zero is a ray.
+    pub fn trace(&self, from: Vec3, delta: Vec3, half: Vec3) -> Hit {
+        let to = from + delta;
+        let lo = from.min(to) - half - Vec3::splat(0.05);
+        let hi = from.max(to) + half + Vec3::splat(0.05);
+        let mut best = Hit { t: 1.0, n: Vec3::ZERO, brush: usize::MAX, stuck: false };
+        for (i, b) in self.brushes.iter().enumerate() {
+            if b.min.cmpgt(hi).any() || b.max.cmplt(lo).any() {
+                continue;
+            }
+            let (mut enter, mut leave) = (-1.0f32, 1.0f32);
+            let mut n = Vec3::ZERO;
+            let (mut starts_out, mut ends_out, mut missed) = (false, false, false);
+            for p in &b.planes {
+                let d = p.d + p.n.abs().dot(half);
+                let d1 = from.dot(p.n) - d;
+                let d2 = to.dot(p.n) - d;
+                starts_out |= d1 > 0.0;
+                ends_out |= d2 > 0.0;
+                if d1 > 0.0 && (d2 >= SKIN || d2 >= d1) {
+                    missed = true;
+                    break;
+                }
+                if d1 <= 0.0 && d2 <= 0.0 {
+                    continue;
+                }
+                if d1 > d2 {
+                    let t = ((d1 - SKIN) / (d1 - d2)).max(0.0);
+                    if t > enter {
+                        enter = t;
+                        n = p.n;
+                    }
+                } else {
+                    leave = leave.min((d1 + SKIN) / (d1 - d2));
+                }
+            }
+            if missed {
+                continue;
+            }
+            if !starts_out {
+                best.stuck = true;
+                if !ends_out {
+                    return Hit { t: 0.0, n: Vec3::Y, brush: i, stuck: true };
+                }
+                continue;
+            }
+            if enter < leave && enter > -1.0 && enter < best.t {
+                best = Hit { t: enter, n, brush: i, stuck: best.stuck };
+            }
+        }
+        best
+    }
+
+    /// Whether a box at `at` overlaps something, and what.
+    pub fn inside(&self, at: Vec3, half: Vec3) -> Option<usize> {
+        self.brushes.iter().position(|b| b.planes.iter().all(|p| at.dot(p.n) - p.d - p.n.abs().dot(half) < -0.001))
+    }
+
+    /// Distance to the first solid thing along `dir`, up to `max`.
+    pub fn ray(&self, from: Vec3, dir: Vec3, max: f32) -> (f32, Option<Hit>) {
+        let h = self.trace(from, dir * max, Vec3::ZERO);
+        if h.t < 1.0 { (h.t * max, Some(h)) } else { (max, None) }
+    }
+}

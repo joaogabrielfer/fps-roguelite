@@ -1,0 +1,12 @@
+[package]
+name = "game"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+sim.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+toml.workspace = true
+raylib = "6.0.0"
