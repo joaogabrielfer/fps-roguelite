@@ -1,6 +1,6 @@
 # FPS roguelite
 
-The design is in [DESIGN.md](DESIGN.md). So far there's a grey room to practise moving, and the candle test: eight short rooms with three enemies, a candle that kills keep burning, and level-up cards.
+The design is in [DESIGN.md](DESIGN.md). So far there's a grey room to practise moving, and a run: two acts of four rooms with a cane field between them, three enemies, a candle that kills keep burning, level-up cards, doors that say what they give, weapon parts, masks that grow, and a stall that takes gold teeth.
 
 ## Play
 
@@ -10,7 +10,7 @@ cargo run --release -p game
 
 It needs Rust, `cmake`, `clang` and a C compiler. On Arch: `sudo pacman -S --needed base-devel cmake clang rustup`.
 
-It opens on a menu: pick the candle test with the whip or the shotgun, or the grey room. The controls are on screen for the first seconds, and in the menu (Esc). In the menu, **Feel** has versions of each camera, weapon and hit effect, and **Picture** has versions of the look: texture size, dirt, colours, screens and fonts. Mark the ones you like and press **Copy report**.
+It opens on a menu: pick a run with the whip or the shotgun, or the grey room. The controls are on screen for the first seconds, and in the menu (Esc). In the menu, **Feel** has versions of each camera, weapon and hit effect, and **Picture** has versions of the look: texture size, dirt, colours, screens and fonts. Mark the ones you like and press **Copy report**.
 
 **Photo mode** is P, or the camera in the menu. It goes back through the last minute, and you fly a camera through it: slow motion, a path for the camera, your own character in the picture. F films it to `save/` as a smooth 60 fps video with sound, if `ffmpeg` is installed.
 
@@ -62,5 +62,6 @@ To look at one thing without playing up to it:
 ```sh
 cargo run --release -p game -- --run whip --wax 0.25 --shot 3:low.png                   # the candle at a quarter
 cargo run --release -p game -- --run whip --cards damage:2,luck:0 --shot 3:cards.png    # these cards. 2 is Royal
+cargo run --release -p game -- --run whip --room 7 --give mask/eel --shot 3:eel.png     # the seventh place, with a mask on
 cargo run --release -p game -- --run whip --tip --shot 3:tip.png                        # the first explanation
 ```

@@ -1,0 +1,168 @@
+# Masks hang from your belt. Each grows by doing the thing it is about.
+# `amounts`: what it does at level 1 and at level 10. `first` and `more`: how much of `by` the next level takes.
+# `stitch`: rare upgrades sewn onto it, at most two. What each one does is in the rules, by its name.
+
+[buzzard]
+name = "The Buzzard"
+text = "slower falls while you attack"
+grows = "Grows when you kill from the air"
+by = "air_kills"
+first = 3
+more = 1.5
+amounts = [0.25, 0.85]
+[buzzard.stitch.held_breath]
+name = "Held Breath"
+text = "After 1.5 seconds in the air, your next hit counts three times"
+[buzzard.stitch.updraft]
+name = "Updraft"
+text = "Every kill from the air throws you up a little"
+[buzzard.stitch.high_flame]
+name = "High Flame"
+text = "Kills from the air feed the candle twice as much"
+
+[eel]
+name = "The Eel"
+text = "longer slides"
+grows = "Grows when you kill while sliding"
+by = "slide_kills"
+first = 3
+more = 1.5
+amounts = [0.2, 0.8]
+[eel.stitch.shed_skin]
+name = "Shed Skin"
+text = "Nothing can hurt you in the first half second of a slide"
+[eel.stitch.slime]
+name = "Slime"
+text = "Every kill while sliding makes you faster"
+[eel.stitch.long_belly]
+name = "Long Belly"
+text = "Running into people doesn't slow you down any more"
+
+[fallen]
+name = "The Fallen"
+text = "wider and harder slams"
+grows = "Grows with everyone you slam into or away"
+by = "slams"
+first = 6
+more = 3.0
+amounts = [0.15, 1.0]
+[fallen.stitch.shells_from_above]
+name = "Shells from Above"
+text = "Everyone hit by a slam loads two shells"
+magazine = true
+[fallen.stitch.aftershock]
+name = "Aftershock"
+text = "A second wave follows every slam"
+[fallen.stitch.heavy_air]
+name = "Heavy Air"
+text = "Slams work from half the height"
+
+[toothless]
+name = "The Toothless"
+text = "damage for every ten teeth you carry"
+grows = "Grows when you pick up teeth"
+by = "teeth"
+first = 8
+more = 5.0
+amounts = [0.03, 0.09]
+[toothless.stitch.gold_plate]
+name = "Gold Plate"
+text = "Teeth take hits for you, one for every 3 health"
+[toothless.stitch.interest]
+name = "Interest"
+text = "Every door gives you a tenth more teeth"
+[toothless.stitch.gold_fever]
+name = "Gold Fever"
+text = "Every tooth heals you a little"
+
+[cheat]
+name = "The Cheat"
+text = "critical chance"
+grows = "Grows with critical hits"
+by = "crits"
+first = 4
+more = 2.5
+amounts = [0.04, 0.24]
+[cheat.stitch.first_impression]
+name = "First Impression"
+text = "Your first hit on anyone is always critical"
+[cheat.stitch.double_or_nothing]
+name = "Loaded Twice"
+text = "Critical hits can be critical again"
+[cheat.stitch.marked_cards]
+name = "Marked Cards"
+text = "One more card at every level-up"
+
+[bride]
+name = "The Porcelain Bride"
+text = "damage when you're nearly dead"
+grows = "Grows when you hurt people below half your health"
+by = "hurt_damage"
+first = 250
+more = 160.0
+amounts = [0.3, 1.2]
+[bride.stitch.veil]
+name = "Veil"
+text = "The first hit in every room does nothing to you"
+[bride.stitch.shatter]
+name = "Shatter"
+text = "When you're hit, it bursts around you"
+[bride.stitch.till_death]
+name = "Till Death"
+text = "Half your health, and everything you do hurts 60% more"
+
+[butcher]
+name = "The Butcher"
+text = "health for every kill up close"
+grows = "Grows when you kill up close"
+by = "close_kills"
+first = 5
+more = 2.5
+amounts = [1.0, 5.0]
+whole = true
+[butcher.stitch.overfull]
+name = "Overfull"
+text = "Healing past the top becomes a shield"
+[butcher.stitch.clean_cut]
+name = "Clean Cut"
+text = "Up close, whoever has less than a third of their health dies"
+[butcher.stitch.meat_hook]
+name = "Next, Please"
+text = "A kill up close pulls the next one in"
+
+[beggar]
+name = "The Beggar"
+text = "faster reload"
+grows = "Grows when you reload an empty gun"
+by = "empty_reloads"
+first = 3
+more = 1.5
+amounts = [0.1, 0.7]
+magazine = true
+[beggar.stitch.full_pockets]
+name = "Full Pockets"
+text = "The first shot after a reload fires twice"
+[beggar.stitch.hang_time]
+name = "Hang Time"
+text = "You hang in the air while you reload"
+[beggar.stitch.last_shell]
+name = "The Last Shell"
+text = "Reloading an empty gun bursts around you"
+
+[runaway]
+name = "The Runaway"
+text = "damage for every m/s above running"
+grows = "Grows with every metre at high speed"
+by = "fast_metres"
+first = 120
+more = 90.0
+amounts = [0.01, 0.045]
+[runaway.stitch.no_brakes]
+name = "No Brakes"
+text = "Running into people hurts them twice as much"
+[runaway.stitch.blur]
+name = "Blur"
+text = "Above 15 m/s nobody can tell where you're going"
+[runaway.stitch.wake]
+name = "Wake"
+text = "Teeth fly after you from anywhere"

@@ -2,7 +2,7 @@
 
 Only things João has decided go in this file. Proposals live in [IDEAS.md](IDEAS.md) and on the board (`board/index.html`), and move here once agreed.
 
-Last updated: 2026-12-23, after João played the candle test
+Last updated: 2026-12-23, while building the first full run
 
 ## The game in one paragraph
 
@@ -386,7 +386,8 @@ Two on the way, then the King.
 
 - The name and the line under it. Leading: Figure of Death or Cinzas, with "Somebody has to bring Wednesday." or "Nobody dies tonight."
 - **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
-- All numbers of the candle test: the candle, health, level-ups and damage are second guesses, fitted to João's own runs
+- All numbers of a run. The candle, health, level-ups and damage are second guesses, fitted to João's own runs. Teeth, prices, how often each door comes up, and what masks and parts do in numbers are first guesses
+- **What the first full run has so far, waiting for João's verdict:** two acts of four fights with the Cane Field and its stall between them, all nine masks with three stitches each, 10 parts for the whip and 11 for the shotgun, and six kinds of doors. Magazines, inscriptions, minibosses and the third act are still missing
 - The revolver's parts
 - **The second attacks.** The first ones of the whip and the shotgun weren't good enough. Three versions each are in the game, and V switches between them while you play:
   - Whip: *swing* them through the crowd and let go, *yank* (you fly at each other and they bounce on where you look), or the old *throw*

@@ -25,6 +25,7 @@ pub struct Brush {
     pub id: String,
     /// Landing on it throws you this many metres up.
     pub bounce: f32,
+    pub bell: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -58,7 +59,7 @@ impl Brush {
                 planes.push(Plane { n, d });
             }
         }
-        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0 })
+        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0, bell: false })
     }
 
     /// The height of the top at a point seen from above, if there is one and it isn't too steep to stand on.

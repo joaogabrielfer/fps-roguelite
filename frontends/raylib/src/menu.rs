@@ -85,8 +85,8 @@ const ORANGE: Rgb = [224, 156, 98];
 
 const PLAY: [Booklet; 4] = [
     Booklet("Go on", "go", ORANGE, "Back to where you were.", Goes::Asks(Ask::Resume)),
-    Booklet("The whip", "whip", YELLOW, "Candle test, 8 rooms. Kills feed the candle on your weapon. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
-    Booklet("The shotgun", "shotgun", TEAL, "Candle test. The same 8 rooms, up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
+    Booklet("The whip", "whip", YELLOW, "Two acts, 8 fights. Kills feed the candle on your weapon. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
+    Booklet("The shotgun", "shotgun", TEAL, "The same way through town, up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
 ];
 const REST: [Booklet; 7] = [

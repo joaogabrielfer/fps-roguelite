@@ -416,6 +416,22 @@ def run():
     # The way on is open: church bells, far off.
     bells = [(0, 2, 0, 62, 88), (0.45, 2, 0, 69, 80), (0.9, 3, 0, 74, 92)]
     save("open", room(band(midi(bells, 110, {0: 14}, 1.6).mean(0), 200, 5000), "church", 1.2, 3200, -14), -18)
+    # Gold teeth, picked up.
+    for i, n in enumerate(["chips-stack-1.ogg", "chips-stack-3.ogg", "chips-stack-5.ogg"]):
+        t = 2300 + i * 170
+        save("tooth_%d" % (i + 1), mix((fall(pitch(rec(n), 1.3), 30), -4, 0), (tone(0.16, t, None, 1, 26, ((2.76, 0.4, 34),)), -7, 0.004)), -25)
+    # Paid for.
+    save("paid", mix((fall(rec("item_coins_02.ogg"), 5), 0, 0), (fall(rec("wood_02.ogg"), 26), -4, 0.02), (drum(HI_AGOGO, 104, 0.7), -9, 0.1)), -18)
+    save("poor", mix((fall(pitch(rec("wood_02.ogg"), 0.6), 18), 0, 0), (fall(pitch(rec("wood_02.ogg"), 0.52), 18), -1, 0.13), (tone(0.2, 130, 80, 14, 16), -3, 0)), -19)
+    # Through a door into the next street.
+    save("door", room(mix((fall(rec("door_open.ogg"), 5), 0, 0), (swell(band(noise("street", 0.6), 200, 2600), 0.12, 0.4), -10, 0.05), (tone(0.35, 90, 48, 10, 11), -3, 0.02)), "door", 0.6, 3000, -14), -18)
+    # A mask grows: wood that stretches, then a small bell.
+    save("grew", room(mix((swell(pitch(rec("wooden_01.ogg"), 0.7), 0.1, 0.2), -2, 0), (midi([(0, 1.2, 0, 70, 90), (0.18, 1.2, 0, 77, 96), (0.36, 1.6, 0, 82, 104)], 120, {0: 11}, 0.9).mean(0), -3, 0.1)), "grew", 0.7, 4500, -15), -19)
+    # A church bell, right in front of you.
+    big = midi([(0, 5, 0, 45, 124), (0, 5, 0, 57, 96)], 60, {0: 14}, 0.6).mean(0)
+    save("bell", room(mix((fall(big / np.abs(big).max(), 1.3)[:int(3.2 * R)], 0, 0), (fall(rec("bfh1_metal_hit_03.ogg"), 12), -5, 0)), "tower", 1.4, 3600, -13), -12)
+    # Faster than sound.
+    save("bang", room(mix((fall(band(noise("boom", 0.5), 60, 5200), 14), 0, 0), (tone(0.5, 120, 34, 14, 8), 1, 0)), "bang", 0.9, 3600, -11), -11)
     # The candle is out and somebody knows you: a cracked bell, and a voice that is hardly there.
     b = midi([(0, 4, 0, 38, 120), (0, 4, 0, 39, 88), (0.1, 4, 1, 26, 90)], 60, {0: 14, 1: 14}, 0.2).mean(0)[:int(3.4 * R)]
     b = b / np.abs(b).max()

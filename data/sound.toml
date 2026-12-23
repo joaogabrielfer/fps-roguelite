@@ -68,6 +68,17 @@ vary = 0.0
 vary = 0.0
 [open]
 vary = 0.0
+[door]
+[tooth]            # picked up
+vary = 0.06
+rest = 0.05
+[paid]
+[poor]             # not enough teeth
+[grew]             # one of your masks
+vary = 0.0
+[bell]
+vary = 0.0
+[bang]
 [known]
 vary = 0.0
 [gone]

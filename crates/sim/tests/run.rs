@@ -3,6 +3,7 @@
 use sim::data::Stat;
 use sim::enemy::{Act, Enemy};
 use sim::replay::Replay;
+use sim::gifts::Thing;
 use sim::run::{Card, End, Phase, Run};
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
 use std::path::Path;
@@ -149,20 +150,20 @@ fn a_level_up_stops_time_until_you_choose_one_of_three_different_cards() {
     }
     let cards = the(&s).cards.clone();
     assert_eq!(cards.len(), 3);
-    assert!(cards[0].stat != cards[1].stat && cards[1].stat != cards[2].stat && cards[0].stat != cards[2].stat);
+    assert!(cards[0].what != cards[1].what && cards[1].what != cards[2].what && cards[0].what != cards[2].what);
     // The whip never reloads, so it's never offered shells.
-    assert!(cards.iter().all(|c| !s.data.run.cards[&c.stat].magazine));
+    assert!(cards.iter().all(|c| !matches!(c.what, Thing::Stat(k) if s.data.run.cards[&k].magazine)));
     let (wax, time) = (the(&s).wax, the(&s).time);
     wait(&mut s, 3.0);
     assert_eq!((the(&s).wax, the(&s).time), (wax, time));
     s.step(&Input::default(), &[Command::Pick(1)]);
-    assert!(the(&s).cards.is_empty() && the(&s).taken == vec![cards[1]]);
+    assert!(the(&s).cards.is_empty() && (the(&s).taken == vec![cards[1].clone()] || matches!(cards[1].what, Thing::Mask(_))));
     wait(&mut s, 0.1);
     assert!(the(&s).time > time);
 }
 
 fn take(s: &mut Sim, stat: Stat, rank: usize) {
-    s.run.as_mut().unwrap().cards = vec![Card { stat, rank }];
+    s.run.as_mut().unwrap().cards = vec![Card { what: Thing::Stat(stat), rank, price: 0 }];
     s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[Command::Pick(0)]);
 }
 

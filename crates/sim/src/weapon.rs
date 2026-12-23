@@ -85,11 +85,22 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         a.want[i] = if on { 0.0 } else { (a.want[i] + DT).min(9.0) };
     }
 
+    let part = |id: &str| sim.run.as_ref().is_some_and(|r| r.part(id));
+    let sewn = |id: &str| sim.run.as_ref().is_some_and(|r| r.stitched(id));
+    let (full, hang, last) = (sewn("full_pockets"), sewn("hang_time"), sewn("last_shell"));
+    let (seat, top, skid) = (part("ejector_seat"), part("spinning_top"), part("skid_plate"));
+    let mut bursts = false;
     if a.reloading > 0.0 {
+        if hang && !landed && !sim.player.slamming {
+            sim.player.vel.y = sim.player.vel.y.max(-1.2);
+        }
         a.reloading -= if quick { 9.0 } else { DT };
         if a.reloading <= 0.0 {
             a.reloading = 0.0;
             a.loaded = w.magazine;
+            if let Some(r) = sim.run.as_mut().filter(|_| full) {
+                r.twice = true;
+            }
             sim.events.push(Event::Reloaded);
         }
     } else if w.magazine > 0
@@ -97,7 +108,16 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         && (a.loaded == 0 || pressed & Input::RELOAD != 0 && a.loaded < w.magazine)
     {
         a.reloading = w.reload;
+        bursts = last && a.loaded == 0;
+        if seat && !landed {
+            sim.player.vel.y = sim.player.vel.y.max(8.5);
+            sim.player.slamming = false;
+        }
         sim.events.push(Event::Reloading);
+    }
+    if bursts {
+        let at = sim.player.middle(&data.movement);
+        crate::run::blast(sim, at, 4.5, 24.0);
     }
 
     if sim.arms.meeting > 0.0 {
@@ -106,6 +126,11 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     }
     if sim.arms.holding.is_some() {
         hold(sim, &data, input.has(Input::SECOND));
+        return;
+    }
+
+    if top && !landed && input.has(Input::ATTACK) && !sim.player.slamming {
+        spin(sim, &data, &w.attack, rate);
         return;
     }
 
@@ -143,6 +168,18 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             a.since_attack = 0.0
         }
         sim.events.push(Event::Attack { second });
+        if !second {
+            if skid && sim.player.sliding && sim.player.on_ground {
+                let m = sim.movement().clone();
+                sim.player.gain(3.0, &m);
+            }
+            if let Some(r) = &mut sim.run {
+                r.since_row = 0.0;
+                if w.magazine > 0 {
+                    r.row += 1;
+                }
+            }
+        }
         if def.windup <= 0.0 {
             sim.arms.windup = None;
             strike(sim, &data, def, second);
@@ -151,14 +188,93 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     }
 }
 
+/// Around and around, for as long as you hold it in the air.
+fn spin(sim: &mut Sim, data: &Data, def: &Attack, rate: f32) {
+    sim.player.vel.y = sim.player.vel.y.max(-3.0);
+    if sim.arms.cooldown > 0.0 {
+        return;
+    }
+    sim.arms.cooldown = 0.26 / rate;
+    sim.arms.since_attack = 0.0;
+    let at = sim.player.middle(&data.movement);
+    sim.events.push(Event::Spin { at });
+    let wide = def.range * 0.55;
+    let near: Vec<(u32, Vec3)> = sim
+        .enemies
+        .iter()
+        .filter(|e| e.alive() && !e.grabbed)
+        .map(|e| (e.id, e.middle(&data.enemies[&e.kind]) - at))
+        .filter(|(_, to)| to.length() < wide && sim.solid.ray(at, to.normalize_or_zero(), to.length()).1.is_none())
+        .collect();
+    for (id, to) in near {
+        let (damage, crit) = crate::run::worth(sim, id, def.damage * 0.6);
+        let push = crate::player::flat(to).normalize_or_zero() * def.push + Vec3::Y * def.lift;
+        sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false, crash: false });
+    }
+}
+
+/// What parts do to an attack at this moment.
+fn moved(sim: &mut Sim, data: &Data, def: &Attack) -> Attack {
+    let mut d = def.clone();
+    let speed = sim.player.speed();
+    let Some(r) = &mut sim.run else { return d };
+    if r.part("tailwhip") {
+        let k = 1.0 + (0.025 * (speed - 8.0)).clamp(0.0, 0.7);
+        d.range *= k;
+        d.damage *= k;
+    }
+    if r.part("bell_cord") {
+        let n = r.row.min(10) as f32;
+        d.damage *= 1.0 + 0.07 * n;
+        d.push *= 1.0 + 0.2 * n;
+    }
+    if r.part("faster_than_sound") && speed > 16.0 && r.since_bang > 4.0 {
+        r.since_bang = 0.0;
+        let at = sim.player.pos;
+        for e in sim.enemies.iter_mut().filter(|e| e.alive() && data.enemies[&e.kind].attack.is_some()) {
+            e.act = crate::enemy::Act::Rest(1.3);
+        }
+        sim.events.push(Event::Bang { at });
+    }
+    d
+}
+
 fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
+    if second {
+        return hit(sim, data, def, second);
+    }
+    let part = |sim: &Sim, id: &str| sim.run.as_ref().is_some_and(|r| r.part(id));
+    if part(sim, "loose_screw") && sim.rng.unit() < 1.0 / 12.0 {
+        let from = sim.player.pos + crate::player::flat(sim.player.look());
+        sim.events.push(Event::Burst { at: sim.player.eye(&data.movement) + sim.player.look() * 0.8, wide: 0.6, yours: false });
+        sim.harm(10.0, from);
+        return;
+    }
+    let def = moved(sim, data, def);
+    if part(sim, "brass_horn") {
+        // A gust that also turns balls of fire around.
+        let gust = Attack { shape: Shape::Cone, angle: 100.0, range: 5.0, push: 13.0, lift: 4.0, returns: 24.0, ..Default::default() };
+        hit(sim, data, &gust, false);
+    }
+    hit(sim, data, &def, false);
+    if sim.run.as_mut().is_some_and(|r| std::mem::take(&mut r.twice)) {
+        hit(sim, data, &def, false);
+    }
+}
+
+fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
     match def.shape {
         Shape::Line => {
             let mut hits: Vec<(u32, f32, bool, f32)> = vec![];
-            for _ in 0..def.pellets.max(1) {
-                let dir = spread(look, def.spread, &mut sim.rng);
+            let n = def.pellets.max(1);
+            for i in 0..n {
+                let mut dir = spread(look, def.spread, &mut sim.rng);
+                if def.fan > 0.0 && n > 1 {
+                    let (yaw, pitch) = crate::angles_to(look);
+                    dir = look_dir(yaw + (i as f32 / (n - 1) as f32 - 0.5) * def.fan.to_radians(), pitch);
+                }
                 let (reach, wall) = sim.solid.ray(eye, dir, def.range);
                 let mut found = targets_on_line(&sim.enemies, data, eye, dir, reach, def.thickness);
                 if !def.pierce {
@@ -198,11 +314,27 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             let pulls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Reach));
             let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
             let hurt: Vec<u32> = hits.iter().map(|h| h.0).collect();
+            let part = |id: &str| !second && sim.run.as_ref().is_some_and(|r| r.part(id));
+            let (hooks, widow, choke, bell) = (part("fish_hooks"), part("widow_maker"), part("reverse_choke"), part("bell_cord"));
+            if let Some(r) = sim.run.as_mut().filter(|_| bell) {
+                r.row = if hurt.is_empty() { 0 } else { r.row + 1 };
+                r.since_row = 0.0;
+            }
+            if choke && !hurt.is_empty() {
+                sim.player.push(look * 13.0, 22.0);
+                sim.player.slamming = false;
+            }
             let mut snapped = vec![];
             for (id, damage, sweet, k) in hits {
                 let force = k / def.pellets.max(1) as f32;
                 let damage = damage * air(sim, def, id);
-                let (damage, crit) = crate::run::worth(sim, id, damage);
+                let (mut damage, crit) = crate::run::worth(sim, id, damage);
+                if widow && let Some(e) = sim.enemy(id) {
+                    damage = damage.max(e.health);
+                }
+                if hooks && let Some(e) = sim.enemy_mut(id) {
+                    e.hooked = Some((0.55, damage * 0.45));
+                }
                 let mut push = look * def.push * force + Vec3::Y * def.lift * force;
                 if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {
                     push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);

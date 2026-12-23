@@ -1,23 +1,34 @@
-//! A run: rooms, the candle, level-ups and the Neighbour. Without one, a game is only practice.
+//! A run: acts and rooms, the candle, level-ups and the Neighbour. What the doors give is in `gifts`. Without one, a game is only practice.
 
 use crate::data::{Movement, Stat, Weapon};
 use crate::enemy::Ball;
+use crate::gifts::{self, Ask, Curse, Gift, Thing, Worn};
 use crate::nav::{Field, Nav};
 use crate::player::flat;
 use crate::world::{Event, Hurt, Sim, Timed};
 use crate::{DT, map};
 use glam::Vec3;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-/// A level-up choice. `rank` is 0 for Worn, 1 for Fine, 2 for Royal.
+pub use crate::gifts::Card;
+
+/// What a place on the way is for.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct Card {
-    pub stat: Stat,
-    pub rank: usize,
+#[serde(rename_all = "snake_case")]
+pub enum Stop {
+    Room,
+    Boss,
+    /// Nobody there who wants to hurt you.
+    Calm,
 }
-pub const RANKS: [&str; 3] = ["Worn", "Fine", "Royal"];
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Place {
+    pub map: String,
+    pub act: usize,
+    pub kind: Stop,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -29,7 +40,7 @@ pub enum Phase {
     Clear,
     Over(End),
 }
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum End {
     Killed,
@@ -48,8 +59,12 @@ pub struct Neighbour {
 #[derive(Clone, Debug)]
 pub struct Run {
     pub weapon: String,
-    /// The first is 0.
+    /// Everywhere this run goes, in order.
+    pub plan: Vec<Place>,
+    /// Where you are on it. The first is 0.
     pub room: u32,
+    /// How many fights came before this one. They get harder with it.
+    pub fights: u32,
     pub phase: Phase,
     /// Seconds played, without the pauses.
     pub time: f32,
@@ -66,8 +81,11 @@ pub struct Run {
     /// Kills towards the next level, and how many it takes.
     pub got: u32,
     pub need: u32,
-    /// The choice on the table. The game waits for it.
+    /// The choice on the table, and why. The game waits for it.
     pub cards: Vec<Card>,
+    pub ask: Ask,
+    /// What still has to be chosen after it.
+    pub gifts: VecDeque<Gift>,
     pub taken: Vec<Card>,
     /// Level-ups still to be chosen after this one.
     owed: u32,
@@ -75,6 +93,35 @@ pub struct Run {
     raised: BTreeMap<Stat, f32>,
     /// What a Royal card added, by what it raises.
     royal: Vec<Stat>,
+    pub masks: Vec<Worn>,
+    /// How many masks fit on the belt.
+    pub hooks: usize,
+    /// What each of them does at its level.
+    pub powers: BTreeMap<String, f32>,
+    pub parts: Vec<String>,
+    /// Parts that aren't on the weapon.
+    pub sack: Vec<String>,
+    pub teeth: u32,
+    /// What the ways out of this room offer, in the order of the map.
+    pub doors: Vec<crate::data::DoorKind>,
+    pub offered_curse: Curse,
+    pub curse: Option<Curse>,
+    /// For sale here.
+    pub stock: Vec<Card>,
+    /// This room has this many times more people.
+    pub fuller: f32,
+    /// Seconds in the air, and on this slide.
+    pub air: f32,
+    pub slide: f32,
+    /// Hits or shots in a row.
+    pub row: u32,
+    pub since_row: f32,
+    pub since_bang: f32,
+    /// The second wave of a slam: when, where and how hard.
+    pub(crate) after: Option<(f32, Vec3, f32)>,
+    pub(crate) veil_torn: bool,
+    /// The next shot fires twice.
+    pub(crate) twice: bool,
     pub since_perfect: f32,
     pub since_kill: f32,
     sure_crit: bool,
@@ -103,7 +150,19 @@ impl Run {
     /// How many times faster you attack.
     pub fn rate(&self) -> f32 {
         let twice = self.has(Stat::Rate) && self.since_perfect < 2.0;
-        1.0 + self.get(Stat::Rate) * if twice { 2.0 } else { 1.0 }
+        let row = if self.part("hair_trigger") { 1.0 + 0.11 * self.row.min(9) as f32 } else { 1.0 };
+        (1.0 + self.get(Stat::Rate) * if twice { 2.0 } else { 1.0 }) * row
+    }
+    pub fn place(&self) -> &Place {
+        &self.plan[(self.room as usize).min(self.plan.len() - 1)]
+    }
+    /// Gives health back. What goes past the top can become a shield.
+    pub fn heal(&mut self, by: f32) {
+        let over = (self.health + by - self.most_health).max(0.0);
+        self.health = (self.health + by).min(self.most_health);
+        if self.has(Stat::Health) || self.stitched("overfull") {
+            self.shield = (self.shield + over).min(self.most_health * 0.3);
+        }
     }
     /// Still to come out in this wave.
     pub fn coming(&self) -> usize {
@@ -127,7 +186,9 @@ pub fn start(sim: &mut Sim, weapon: &str) {
     sim.bag.clear();
     sim.run = Some(Run {
         weapon: weapon.into(),
+        plan: plan(sim),
         room: 0,
+        fights: 0,
         phase: Phase::Clear,
         time: 0.0,
         health: d.body.health,
@@ -142,11 +203,32 @@ pub fn start(sim: &mut Sim, weapon: &str) {
         got: 0,
         need: d.level.first,
         cards: vec![],
+        ask: Ask::LevelUp,
+        gifts: VecDeque::new(),
         taken: vec![],
         owed: 0,
         five: false,
         raised: BTreeMap::new(),
         royal: vec![],
+        masks: vec![],
+        hooks: d.masks.hooks,
+        powers: BTreeMap::new(),
+        parts: vec![],
+        sack: vec![],
+        teeth: 0,
+        doors: vec![],
+        offered_curse: Curse::ThinSkin,
+        curse: None,
+        stock: vec![],
+        fuller: 1.0,
+        air: 0.0,
+        slide: 0.0,
+        row: 0,
+        since_row: 9.0,
+        since_bang: 99.0,
+        after: None,
+        veil_torn: false,
+        twice: false,
         since_perfect: 9.0,
         since_kill: 9.0,
         sure_crit: false,
@@ -161,10 +243,37 @@ pub fn start(sim: &mut Sim, weapon: &str) {
     enter(sim, 0, 0.0);
 }
 
+/// The way through the night: every act's rooms in a new order, never the same one twice in a row.
+fn plan(sim: &mut Sim) -> Vec<Place> {
+    let data = sim.data.clone();
+    let mut out: Vec<Place> = vec![];
+    for (act, a) in data.run.act.iter().enumerate() {
+        let mut left: Vec<&String> = vec![];
+        for i in 0..a.length {
+            if left.is_empty() {
+                left = a.rooms.iter().collect();
+            }
+            let fits: Vec<usize> = (0..left.len()).filter(|k| out.last().is_none_or(|p| p.map != *left[*k])).collect();
+            // The very first room is always the same one: it is where you learn to walk.
+            let k = if act == 0 && i == 0 || fits.is_empty() { 0 } else { fits[sim.rng.next_u32() as usize % fits.len()] };
+            out.push(Place { map: left.remove(k).clone(), act, kind: Stop::Room });
+        }
+        for (map, kind) in [(&a.boss, Stop::Boss), (&a.after, Stop::Calm)] {
+            if !map.is_empty() {
+                out.push(Place { map: map.clone(), act, kind });
+            }
+        }
+    }
+    out
+}
+
 /// Goes into a room. You keep your speed.
 pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     let data = sim.data.clone();
-    let id = &data.run.rooms[number as usize % data.run.rooms.len()];
+    let Some(r) = &sim.run else { return };
+    let number = number.min(r.plan.len() as u32 - 1);
+    let place = r.plan[number as usize].clone();
+    let id = &place.map;
     let def = &data.maps[id];
     // Checked when the files were read.
     let Ok(solid) = map::build(def) else { return };
@@ -173,11 +282,21 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     sim.map = id.clone();
     sim.enemies.clear();
     sim.balls.clear();
+    sim.teeth.clear();
     sim.go(def.spawn.at, def.spawn.yaw);
     sim.player.vel = crate::look_dir(sim.player.yaw, 0.0) * speed;
     let Some(r) = &mut sim.run else { return };
+    if r.place().act != place.act {
+        r.curse = None;
+    }
     r.room = number;
-    r.phase = Phase::Arriving(data.run.room.arrive);
+    r.fights = r.plan[..number as usize].iter().filter(|p| p.kind != Stop::Calm).count() as u32;
+    let calm = place.kind == Stop::Calm;
+    r.phase = if calm { Phase::Clear } else { Phase::Arriving(data.run.room.arrive) };
+    r.veil_torn = false;
+    r.after = None;
+    r.doors.clear();
+    r.stock.clear();
     r.wax = r.wax.max(data.run.candle.start);
     r.neighbour = None;
     r.wave = 0;
@@ -185,13 +304,27 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.nav = Arc::new(nav);
     r.field = Arc::default();
     sim.events.push(Event::Room { number });
+    if calm {
+        gifts::doors(sim);
+    }
+    if def.room.as_ref().is_some_and(|r| r.stall.is_some()) {
+        gifts::stock(sim);
+    }
+}
+
+/// Finds out again where one can walk.
+pub fn walk_again(sim: &mut Sim) {
+    if let Some(r) = &mut sim.run {
+        r.nav = Arc::new(Nav::new(&sim.solid));
+    }
 }
 
 /// Puts new numbers into a run after the files changed.
 pub fn refresh(sim: &mut Sim) {
     let data = sim.data.clone();
     let Some(r) = &mut sim.run else { return };
-    let Some(mut w) = crate::weapon::chosen(&data, &sim.seconds, &r.weapon) else { return };
+    // Checked when the files were read.
+    let Ok(mut w) = gifts::fit(&data, &sim.seconds, &r.weapon, &r.parts) else { return };
     let reach = 1.0 + r.get(Stat::Reach);
     for a in std::iter::once(&mut w.attack).chain(&mut w.second) {
         a.range *= reach;
@@ -200,57 +333,111 @@ pub fn refresh(sim: &mut Sim) {
         a.push *= 1.0 + r.get(Stat::Shove);
         a.lift *= 1.0 + r.get(Stat::Shove) * 0.5;
     }
-    w.reload /= 1.0 + r.get(Stat::Handling);
-    w.magazine = (w.magazine as f32 * (1.0 + r.get(Stat::Capacity))).round() as u32;
+    w.reload /= 1.0 + r.get(Stat::Handling) + r.power("beggar");
+    if w.magazine > 1 {
+        w.magazine = (w.magazine as f32 * (1.0 + r.get(Stat::Capacity))).round() as u32;
+    }
     let mut m = data.movement.clone();
     m.run.speed *= 1.0 + r.get(Stat::Speed);
+    m.slide.drag *= 1.0 - r.power("eel");
+    m.slide.drag_min *= 1.0 - r.power("eel");
+    let wide = 1.0 + r.power("fallen");
+    m.ram.land_reach *= wide;
+    m.ram.land_push *= 1.0 + r.power("fallen") * 0.4;
+    if r.stitched("heavy_air") {
+        // Speed grows with the root of the height.
+        m.ram.land_from *= 0.7;
+    }
+    if r.stitched("long_belly") {
+        m.ram.keeps = 1.0;
+    }
+    if r.stitched("no_brakes") {
+        (m.ram.damage, m.ram.least) = (m.ram.damage * 2.0, m.ram.least * 2.0);
+    }
+    sim.arms.loaded = sim.arms.loaded.min(w.magazine);
     r.gear = Arc::new(w);
     r.legs = Arc::new(m);
-    r.nav = Arc::new(Nav::new(&sim.solid));
 }
 
 /// Takes a card, counting from 0.
 pub fn pick(sim: &mut Sim, which: usize) {
     let data = sim.data.clone();
     let Some(r) = &mut sim.run else { return };
-    let Some(&card) = r.cards.get(which) else { return };
-    let amount = data.run.cards[&card.stat].amounts[card.rank];
-    *r.raised.entry(card.stat).or_default() += amount;
-    r.taken.push(card);
+    let Some(card) = r.cards.get(which).cloned() else { return };
+    let selling = r.ask == Ask::Stall;
+    if selling {
+        if r.teeth < card.price {
+            sim.events.push(Event::Poor);
+            return;
+        }
+        r.teeth -= card.price;
+        r.stock.remove(which);
+    }
     r.cards.clear();
-    if card.rank == 2 && !r.has(card.stat) {
-        r.royal.push(card.stat);
-        if card.stat == Stat::Wax {
-            r.most_wax = 1.25;
+    if let Thing::Stat(stat) = card.what {
+        let amount = data.run.cards[&stat].amounts[card.rank];
+        *r.raised.entry(stat).or_default() += amount;
+        if card.rank == 2 && !r.has(stat) {
+            r.royal.push(stat);
+            if stat == Stat::Wax {
+                r.most_wax = 1.25;
+            }
+        }
+        r.five |= card.rank == 2 && stat == Stat::Luck;
+        if stat == Stat::Health {
+            r.most_health += amount;
+            r.health += amount;
         }
     }
-    r.five |= card.rank == 2 && card.stat == Stat::Luck;
-    if card.stat == Stat::Health {
-        r.most_health += amount;
-        r.health += amount;
+    if let Ask::Swap(new) = std::mem::take(&mut r.ask) {
+        gifts::swap(sim, &new, &card.what);
+    } else {
+        r.taken.push(card.clone());
+        gifts::give(sim, &card.what);
     }
-    let nav = r.nav.clone();
     sim.events.push(Event::Took { card });
     refresh(sim);
-    if let Some(r) = &mut sim.run {
-        // The map didn't change.
-        r.nav = nav;
-    }
     deal(sim);
+    // The stall stays open until you leave.
+    if let Some(r) = sim.run.as_mut().filter(|r| selling && r.cards.is_empty() && !r.stock.is_empty()) {
+        (r.ask, r.cards) = (Ask::Stall, r.stock.clone());
+    }
+}
+
+/// Nobody else comes in this room. For tests and pictures.
+pub fn empty(sim: &mut Sim) {
+    let waves = sim.map_def().room.as_ref().map_or(0, |r| r.wave.len());
+    if let Some(r) = &mut sim.run {
+        (r.wave, r.queue) = (waves, vec![]);
+    }
 }
 
 /// Puts cards on the table if a level-up is waiting.
 fn deal(sim: &mut Sim) {
     let data = sim.data.clone();
     let l = &data.run.level;
+    loop {
+        let Some(r) = &mut sim.run else { return };
+        if !r.cards.is_empty() {
+            return;
+        }
+        let Some(gift) = r.gifts.pop_front() else { break };
+        if let Some((ask, cards)) = gifts::unwrap(sim, gift)
+            && let Some(r) = &mut sim.run
+        {
+            (r.ask, r.cards) = (ask, cards);
+            sim.events.push(Event::Cards);
+        }
+    }
     let Some(r) = &mut sim.run else { return };
-    if r.owed == 0 || !r.cards.is_empty() {
+    if r.owed == 0 {
         return;
     }
     r.owed -= 1;
+    r.ask = Ask::LevelUp;
     let loads = r.gear.magazine > 0;
     let mut left: Vec<Stat> = data.run.cards.iter().filter(|(_, c)| loads || !c.magazine).map(|(s, _)| *s).collect();
-    let n = if std::mem::take(&mut r.five) { 5 } else { 3 };
+    let n = if std::mem::take(&mut r.five) { 5 } else { 3 + r.stitched("marked_cards") as usize };
     let luck = r.get(Stat::Luck) / l.luck.max(0.1);
     let royal = l.royal * (1.0 + luck);
     let fine = l.fine * (1.0 + luck * 0.5);
@@ -258,7 +445,15 @@ fn deal(sim: &mut Sim) {
         let stat = left.swap_remove(sim.rng.next_u32() as usize % left.len());
         let roll = sim.rng.unit();
         let rank = if roll < royal { 2 } else if roll < royal + fine { 1 } else { 0 };
-        r.cards.push(Card { stat, rank });
+        r.cards.push(Card { what: Thing::Stat(stat), rank, price: 0 });
+    }
+    // Now and then somebody left a mask between the cards.
+    if sim.rng.unit() < data.run.masks.at_level_up
+        && let Some(mask) = gifts::any_mask(sim)
+        && let Some(r) = &mut sim.run
+    {
+        r.cards.pop();
+        r.cards.push(mask);
     }
     sim.events.push(Event::Cards);
 }
@@ -276,11 +471,11 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32) -> (f32, bool) {
     if fresh && r.has(Stat::Damage) {
         d *= 2.0;
     }
-    let crit = std::mem::take(&mut r.sure_crit) || sim.rng.unit() < l.crit_chance + r.get(Stat::CritChance);
+    let crit = std::mem::take(&mut r.sure_crit) || sim.rng.unit() < l.crit_chance + r.get(Stat::CritChance) + r.power("cheat");
     if crit {
         d *= l.crit_damage + r.get(Stat::CritDamage);
     }
-    (d, crit)
+    gifts::worth(sim, id, d, crit, fresh)
 }
 
 /// After somebody died from a critical hit.
@@ -326,7 +521,14 @@ impl Sim {
         let mercy = self.data.run.body.mercy;
         let harder = self.data.run.room.harder;
         let Some(r) = self.run.as_mut().filter(|r| r.since_hurt >= mercy && !r.waits()) else { return };
-        let damage = damage * (1.0 + harder * r.room as f32);
+        let damage = damage * (1.0 + harder * r.fights as f32);
+        r.since_hurt = 0.0;
+        let damage = gifts::soften(self, damage);
+        if damage <= 0.0 {
+            self.events.push(Event::Blocked { from });
+            return;
+        }
+        let Some(r) = &mut self.run else { return };
         let blocked = r.shield.min(damage);
         r.shield -= blocked;
         r.health = (r.health - (damage - blocked)).max(0.0);
@@ -336,6 +538,7 @@ impl Sim {
             r.phase = Phase::Over(End::Killed);
             self.events.push(Event::Over { end: End::Killed });
         }
+        gifts::shatter(self);
     }
 }
 
@@ -353,23 +556,25 @@ pub fn step(sim: &mut Sim) {
     }
 
     // What this step's kills are worth.
-    let mut kills = vec![];
+    let (mut kills, mut places) = (vec![], vec![]);
     for e in &sim.events {
         match e {
-            Event::Kill { crash, .. } => kills.push(*crash),
+            Event::Kill { crash, at, .. } => {
+                kills.push(*crash);
+                places.push(*at);
+            }
             Event::Timing { good: true, what: Timed::Slide | Timed::Jump, .. } => r.since_perfect = 0.0,
             _ => {}
         }
     }
+    let high = r.stitched("high_flame") && !sim.player.on_ground;
     for crash in kills {
         r.kills += 1;
         r.since_kill = 0.0;
-        let k = if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 };
+        let k = if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 };
         r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
-        let over = (r.health + d.body.kill - r.most_health).max(0.0);
-        r.health = (r.health + d.body.kill).min(r.most_health);
-        if r.has(Stat::Health) {
-            r.shield = (r.shield + over).min(r.most_health * 0.3);
+        if r.curse != Some(Curse::DryMouth) {
+            r.heal(d.body.kill);
         }
         r.got += 1;
         if r.got >= r.need {
@@ -380,6 +585,11 @@ pub fn step(sim: &mut Sim) {
         }
     }
 
+    gifts::notice(sim, &places);
+    gifts::clocks(sim);
+    gifts::teeth(sim, &places);
+
+    let Some(r) = &mut sim.run else { return };
     let alive = sim.enemies.iter().filter(|e| e.alive()).count();
     let room = data.maps[&sim.map].room.as_ref();
     match r.phase {
@@ -387,10 +597,11 @@ pub fn step(sim: &mut Sim) {
         Phase::Arriving(_) => r.phase = Phase::Fight,
         Phase::Fight => {
             // Nobody around, nothing burns. So looking for the last ones costs nearly nothing.
-            let faster = (1.0 + d.candle.faster * r.room as f32) * (alive as f32 / d.candle.crowd).min(1.0);
+            let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };
+            let faster = draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
             r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
             if let Some(room) = room {
-                let more = 1.0 + d.room.more * r.room as f32;
+                let more = d.room.crowd(r.fights) * r.fuller;
                 if r.queue.is_empty() && room.wave.get(r.wave).is_some_and(|w| alive <= (w.when as f32 * more) as usize) {
                     r.queue = room.wave[r.wave].who.iter().map(|(k, n)| (k.clone(), (*n as f32 * more).round() as u32)).collect();
                     r.wave += 1;
@@ -399,11 +610,12 @@ pub fn step(sim: &mut Sim) {
                     r.phase = Phase::Clear;
                     r.neighbour = None;
                     sim.balls.clear();
-                    if r.room + 1 >= d.length {
+                    if r.room as usize + 1 >= r.plan.len() {
                         r.phase = Phase::Over(End::Won);
                         sim.events.push(Event::Over { end: End::Won });
                     } else {
                         sim.events.push(Event::Cleared);
+                        gifts::doors(sim);
                     }
                 }
             }
@@ -420,13 +632,16 @@ pub fn step(sim: &mut Sim) {
         && let Some(room) = room
     {
         let at = sim.player.middle(&data.movement);
-        let out = room.exit.iter().any(|x| {
+        let out = room.exit.iter().position(|x| {
             let d = (at - x.at - Vec3::Y * x.size.y * 0.5).abs();
             d.cmplt(x.size * 0.5).all()
         });
-        if out {
+        if let Some(i) = out {
+            let door = sim.run.as_ref().and_then(|r| r.doors.get(i).copied()).unwrap_or(crate::data::DoorKind::Onward);
+            gifts::through(sim, door);
             let (next, speed) = (sim.run.as_ref().map_or(0, |r| r.room + 1), sim.player.speed());
             enter(sim, next, speed);
+            deal(sim);
         }
     }
 }
@@ -447,7 +662,7 @@ fn come_out(sim: &mut Sim) {
     let n = def.row.max(1).min(r.queue[i].1);
     r.queue[i].1 -= n;
     r.queue.retain(|q| q.1 > 0);
-    let health = 1.0 + data.run.room.tougher * r.room as f32;
+    let health = 1.0 + data.run.room.tougher * r.fights as f32;
     let me = sim.player.pos;
     let mut doors: Vec<Vec3> = room.door.iter().copied().filter(|d| d.distance(me) > 11.0).collect();
     if doors.is_empty() {
@@ -534,6 +749,10 @@ pub fn print(sim: &Sim, mut add: impl FnMut(Vec3)) {
     let Some(r) = &sim.run else { return };
     add(Vec3::new(r.health, r.wax, r.got as f32));
     add(Vec3::new(r.time, r.room as f32, r.taken.len() as f32));
+    add(Vec3::new(r.teeth as f32, r.parts.len() as f32, r.masks.iter().map(|m| m.got + m.level as f32 * 1000.0).sum()));
+    for t in &sim.teeth {
+        add(t.at);
+    }
     add(r.neighbour.map_or(Vec3::ZERO, |n| n.at));
     for Ball { at, vel, .. } in &sim.balls {
         add(*at);

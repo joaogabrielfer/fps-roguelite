@@ -5,6 +5,7 @@ use crate::collide::Solid;
 use crate::data::{BlowKind, Data, MapDef, Movement, Weapon};
 use crate::enemy::{self, Ball, Enemy, Hunt};
 use crate::player::{Input, Player, flat};
+use crate::gifts::{self, Tooth};
 use crate::run::{self, Card, End, Phase, Run};
 use crate::weapon::{self, Arms};
 use crate::{DT, HZ, Rng, map};
@@ -28,8 +29,14 @@ pub enum Command {
     Run(String),
     /// Goes straight to a room of the run, for testing. The first is 0.
     Room(u32),
-    /// Takes a level-up card. The first is 0.
+    /// Takes a card. The first is 0.
     Pick(usize),
+    /// Takes none of them, or walks away from the stall. A level-up can't be refused.
+    Leave,
+    /// Talks to whoever is here.
+    Talk,
+    /// Gives you something, for testing: `{"part":"needle"}`, `{"mask":"eel"}`.
+    Give(gifts::Thing),
     /// Chooses the second attack of a weapon, by its name in the weapon's file.
     Second { weapon: String, name: String },
 }
@@ -99,6 +106,21 @@ pub enum Event {
     Harmed { damage: f32, from: Vec3 },
     Cards,
     Took { card: Card },
+    Left,
+    /// Not enough teeth for that.
+    Poor,
+    Door { kind: crate::data::DoorKind },
+    Teeth { got: u32 },
+    /// A mask reached a new level.
+    Grew { mask: String, level: u32 },
+    /// It would have hurt you, but something stopped it.
+    Blocked { from: Vec3 },
+    /// You spin the whip around you.
+    Spin { at: Vec3 },
+    /// You slammed on a bell.
+    Bell { at: Vec3 },
+    /// So loud that everybody stops.
+    Bang { at: Vec3 },
     Neighbour { here: bool },
     /// They reached you and pulled at the mask. Now they come again from far away.
     Pulled,
@@ -141,6 +163,7 @@ pub struct Sim {
     pub bag: Vec<Arms>,
     pub enemies: Vec<Enemy>,
     pub balls: Vec<Ball>,
+    pub teeth: Vec<Tooth>,
     pub run: Option<Run>,
     pub lap: Lap,
     /// The second attacks you chose, by weapon.
@@ -170,6 +193,7 @@ impl Sim {
             tick: 0,
             enemies: vec![],
             balls: vec![],
+            teeth: vec![],
             run: None,
             lap: Lap::default(),
             seconds: Default::default(),
@@ -202,6 +226,7 @@ impl Sim {
         self.data = data;
         self.fit();
         run::refresh(self);
+        run::walk_again(self);
         Ok(())
     }
 
@@ -256,10 +281,18 @@ impl Sim {
         if self.run.as_ref().is_some_and(|r| r.has(crate::data::Stat::Speed) && r.since_kill < 3.0) {
             m.run.soft_cap *= 1.5;
         }
+        if let Some(r) = &self.run {
+            let falls = !self.player.on_ground && self.player.vel.y < 0.0 && !self.player.slamming;
+            if falls && self.arms.since_attack.min(self.arms.since_second) < 0.7 {
+                m.air.gravity *= 1.0 - r.power("buzzard");
+            }
+            self.player.blur = r.stitched("blur") && self.player.speed() > 15.0;
+        }
         let pressed = input.buttons & !self.player.held;
         self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
         self.stomp();
         self.ram();
+        self.bell();
         weapon::step(self, &input, pressed);
         let floor = self.map_def().floor;
         if self.run.is_some() {
@@ -289,6 +322,13 @@ impl Sim {
         match c {
             Command::Run(w) => run::start(self, w),
             Command::Pick(i) => run::pick(self, *i),
+            Command::Leave => gifts::leave(self),
+            Command::Talk => gifts::knock(self),
+            Command::Give(what) if self.run.is_some() => {
+                gifts::give(self, what);
+                run::refresh(self);
+            }
+            Command::Give(_) => {}
             Command::Second { weapon, name } => {
                 self.let_go();
                 self.seconds.insert(weapon.clone(), name.clone());
@@ -377,6 +417,7 @@ impl Sim {
         }
         let data = self.data.clone();
         let s = &data.movement.slam;
+        let legs = self.movement().clone();
         let feet = self.player.pos;
         let mut best: Option<(u32, f32)> = None;
         for e in self.enemies.iter().filter(|e| e.alive() && e.since_bounce > 0.25 && !e.grabbed) {
@@ -396,7 +437,7 @@ impl Sim {
         self.events.push(Event::Bounce { enemy: id });
         let damage = if slam { s.damage } else { 0.0 };
         self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam });
-        let d = &data.movement.ram;
+        let d = &legs.ram;
         if slam && fall > d.land_from {
             let mut hits = vec![];
             let near = |e: &Enemy, reach: f32| {
@@ -453,7 +494,7 @@ impl Sim {
     /// Sliding or landing into people knocks them away, into each other if there is anyone to hit.
     fn ram(&mut self) {
         let data = self.data.clone();
-        let m = &data.movement;
+        let m = &self.movement().clone();
         let d = &m.ram;
         let (feet, vel, speed) = (self.player.pos, flat(self.player.vel), self.player.speed());
         // Who, how fast they fly and in which direction, and how hard it was.
@@ -483,9 +524,37 @@ impl Sim {
         self.knock(hits, speed);
     }
 
+    /// A slam on a bell: nobody attacks for a while.
+    fn bell(&mut self) {
+        if !self.events.iter().any(|e| matches!(e, Event::Land { slam: true, .. })) {
+            return;
+        }
+        let at = self.player.pos;
+        let on = self.solid.brushes.iter().any(|b| b.bell && (at.y - b.max.y).abs() < 0.3 && at.x > b.min.x - 0.3 && at.x < b.max.x + 0.3 && at.z > b.min.z - 0.3 && at.z < b.max.z + 0.3);
+        if on {
+            for e in self.enemies.iter_mut().filter(|e| e.alive()) {
+                e.act = enemy::Act::Rest(2.5);
+            }
+            self.events.push(Event::Bell { at });
+        }
+    }
+
+    /// A hard landing here, without you in it.
+    pub(crate) fn wave(&mut self, at: Vec3, fall: f32) {
+        let again = self.movement().ram.again;
+        let mut hits = vec![];
+        let near = |e: &Enemy, reach: f32| {
+            let to = flat(e.pos - at);
+            (e.alive() && !e.grabbed && e.since_ram > again * 0.5 && to.length() < reach * 1.3 + 0.8 && (e.pos.y - at.y).abs() < 2.4).then_some(to)
+        };
+        self.ring(fall, None, &mut hits, &near);
+        self.events.push(Event::Burst { at: at + Vec3::Y * 0.3, wide: self.movement().ram.land_reach * 1.3, yours: true });
+        self.knock(hits, 0.0);
+    }
+
     /// Everyone around a hard landing flies outwards.
     fn ring(&self, fall: f32, but: Option<u32>, hits: &mut Vec<(u32, Vec3, f32)>, close: &dyn Fn(&Enemy, f32) -> Option<Vec3>) {
-        let d = &self.data.movement.ram;
+        let d = &self.movement().ram;
         for e in &self.enemies {
             let Some(to) = close(e, d.land_reach).filter(|_| but != Some(e.id) && hits.iter().all(|h| h.0 != e.id)) else { continue };
             let less = 1.0 - 0.4 * (to.length() / (d.land_reach + 1.0)).min(1.0);
@@ -495,7 +564,7 @@ impl Sim {
 
     fn knock(&mut self, hits: Vec<(u32, Vec3, f32)>, speed: f32) {
         let data = self.data.clone();
-        let d = &data.movement.ram;
+        let d = &self.movement().ram.clone();
         let shove = self.run.as_ref().map_or(1.0, |r| 1.0 + r.get(crate::data::Stat::Shove));
         let all: Vec<u32> = hits.iter().map(|h| h.0).collect();
         let cos = libm::cosf(d.help.to_radians());
@@ -521,6 +590,10 @@ impl Sim {
             e.since_ram = 0.0;
             e.fling();
             self.events.push(Event::Ram { enemy: id, at, speed: hard });
+            if self.run.as_ref().is_some_and(|r| r.part("spur") && self.arms.loaded < r.gear.magazine) {
+                self.arms.loaded += 1;
+                self.events.push(Event::Loaded);
+            }
             let damage = d.least + (hard - d.from).max(0.0) * d.damage;
             self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
         }
@@ -612,6 +685,22 @@ impl Sim {
             let Some(e) = self.enemy(id) else { continue };
             let at = e.middle(&self.data.enemies[&e.kind]);
             run::blast(self, at, wide, damage);
+        }
+        let mut torn = vec![];
+        for e in self.enemies.iter_mut().filter(|e| e.alive()) {
+            if let Some((left, damage)) = &mut e.hooked {
+                *left -= DT;
+                if *left <= 0.0 {
+                    torn.push((e.id, *damage));
+                    e.hooked = None;
+                }
+            }
+        }
+        let me = self.player.pos;
+        for (id, damage) in torn {
+            let Some(e) = self.enemy(id) else { continue };
+            let push = flat(me - e.pos).normalize_or_zero() * 5.0 + Vec3::Y * 1.5;
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: false, crash: false });
         }
     }
 

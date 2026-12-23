@@ -1,6 +1,6 @@
 //! What an agent sees instead of a screen.
 
-use crate::game::{Game, r1, round3};
+use crate::game::{Game, r1, r2, round3};
 use serde_json::{Value, json};
 use sim::{Event, Vec3, angle_diff, angles_to, look_dir};
 
@@ -40,20 +40,32 @@ pub fn observe(g: &Game) -> Value {
                 "distance": r1(sim::player::flat(c.at - p.pos).length()) })
     });
     let run = s.run.as_ref().map(|r| {
-        let exits: Vec<Value> = s.map_def().room.iter().flat_map(|m| &m.exit).map(|x| {
-            json!({ "at": round3(x.at), "turn": bearing(x.at.with_y(eye.y)).0 })
+        let exits: Vec<Value> = s.map_def().room.iter().flat_map(|m| &m.exit).enumerate().map(|(i, x)| {
+            json!({ "at": round3(x.at), "turn": bearing(x.at.with_y(eye.y)).0, "behind": r.doors.get(i) })
         }).collect();
         let balls: Vec<Value> = s.balls.iter().map(|b| json!({ "at": round3(b.at), "going": round3(b.vel) })).collect();
         let named = |c: &sim::run::Card| {
-            let d = &s.data.run.cards[&c.stat];
-            json!({ "name": d.name, "rank": sim::run::RANKS[c.rank], "amount": d.amounts[c.rank], "text": d.text,
-                    "royal": (c.rank == 2).then_some(&d.royal) })
+            let w = sim::gifts::words(&s.data, r, c);
+            let mut v = json!({ "name": w.name, "rank": w.rank, "text": format!("{} {}", w.much, w.text).trim(), "more": w.more });
+            if c.price > 0 {
+                v["price"] = json!(c.price);
+            }
+            v
         };
+        let masks: Vec<Value> = r.masks.iter().filter_map(|m| {
+            let d = s.data.masks.get(&m.id)?;
+            Some(json!({ "name": d.name, "level": m.level, "grown": format!("{:.0} of {:.0}", m.got, r.needs(&s.data, m)), "grows": d.grows,
+                         "does": d.text, "amount": r2(r.power(&m.id)), "stitches": m.stitches.iter().filter_map(|n| d.stitch.get(n)).map(|n| format!("{}: {}", n.name, n.text)).collect::<Vec<_>>() }))
+        }).collect();
+        let parts = |l: &[String]| l.iter().filter_map(|p| s.data.parts.get(&r.weapon)?.get(p)).map(|p| format!("{} ({}): {}", p.name, p.place, p.text)).collect::<Vec<_>>();
         json!({
-            "room": r.room + 1, "rooms": s.data.run.length, "map": s.map_def().name, "phase": r.phase,
+            "room": r.room + 1, "rooms": r.plan.len(), "act": s.data.run.act[r.place().act].name, "place": r.place().kind, "map": s.map_def().name, "phase": r.phase,
             "health": r1(r.health), "most_health": r1(r.most_health), "candle": (r.wax as f64 * 100.0).round() / 100.0,
             "kills": r.kills, "level": r.level, "kills_to_level": r.need - r.got.min(r.need), "still_to_come": r.coming(),
             "choose": r.cards.iter().map(named).collect::<Vec<_>>(), "taken": r.taken.iter().map(named).collect::<Vec<_>>(),
+            "why": (!r.cards.is_empty()).then_some(&r.ask), "masks": masks, "hooks": r.hooks, "parts": parts(&r.parts), "sack": parts(&r.sack),
+            "teeth": r.teeth, "teeth_lying": s.teeth.len(), "curse": r.curse.map(|c| c.words().1), "curse_behind_cursed_doors": r.offered_curse.words().1,
+            "at_stall": sim::gifts::at_stall(s), "stall": s.map_def().room.as_ref().and_then(|m| m.stall).map(|p| round3(p.at)),
             "neighbour": r.neighbour.map(|n| json!({ "at": round3(n.at), "turn": bearing(n.at.with_y(eye.y)).0, "distance": r1(sim::player::flat(n.at - p.pos).length()) })),
             "balls": balls, "exits": exits,
         })

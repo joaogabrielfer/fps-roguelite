@@ -345,6 +345,22 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
             "church" => church(s, &mut g, p, solid),
             "bunting" => bunting(s, &mut g, p.at, p.to, p.look == "lights"),
             "lamp" => lamp(s, &mut g, p.at, p.yaw),
+            "water" => {
+                let (a, h) = (p.at + Vec3::Y * p.size.y, p.size * 0.5);
+                // In pieces, so the light on it isn't the same everywhere.
+                let n = 12;
+                for i in 0..n * n {
+                    let (x, z) = ((i % n) as f32 / n as f32 * 2.0 - 1.0, (i / n) as f32 / n as f32 * 2.0 - 1.0);
+                    let w = 2.0 / n as f32;
+                    let q = [(x, z), (x + w, z), (x + w, z + w), (x, z + w)].map(|(x, z)| a + v(x * h.x, 0.0, z * h.z));
+                    s.poly(&q, a - Vec3::Y * 5.0, hex("#23405a"), Paint::Metal);
+                }
+            }
+            "boat" => boat(s, p),
+            "cane" => cane(s, p, &mut r),
+            "stall" => stall(s, &mut g, p),
+            "bell" => bell(s, p.at),
+            "church_front" => church_front(s, &mut g, p),
             "candle" => {
                 candle(s, p.at, 1.6, 0.8);
                 g.lamp(p.at + Vec3::Y * 0.8, FLAME, 1.6, 6.0);
@@ -544,6 +560,167 @@ fn church(s: &mut Shape, g: &mut Glow, p: &PropDef, solid: &Solid) {
     }
     f.slab(s, -h, h, nave - 0.5, nave - 0.1, 0.3, gold);
     f.slab(s, -h, h, y - 2.0, y + 0.7, 0.1, shade(c, 0.55));
+}
+
+/// A wooden boat with its name painted out. Long along x.
+fn boat(s: &mut Shape, p: &PropDef) {
+    let (l, h, w) = (p.size.x * 0.5, p.size.y, p.size.z * 0.5);
+    let c = wall_color(&p.look);
+    let n = 10;
+    let rib = |i: usize, y: f32| {
+        let t = i as f32 / n as f32 * 2.0 - 1.0;
+        // Pointed at both ends, and higher there.
+        let k = (1.0 - t.abs().powf(2.6)).max(0.0).sqrt();
+        (p.at.x + t * l, p.at.y + y * (h * 0.52) + t.abs().powi(3) * 0.55 * y, w * k * (0.62 + 0.42 * y))
+    };
+    for i in 0..n {
+        for d in [-1.0f32, 1.0] {
+            for (y0, y1, col) in [(0.0, 0.62, shade(c, 0.55)), (0.62, 0.86, c), (0.86, 1.05, hex("#efe0b8"))] {
+                let q = [(i, y0), (i + 1, y0), (i + 1, y1), (i, y1)].map(|(i, y)| {
+                    let (x, h, z) = rib(i, y);
+                    v(x, h, p.at.z + z * d)
+                });
+                s.poly(&q, p.at + v(0.0, 0.3, 0.0), col, Paint::Wood);
+            }
+        }
+        let q = [(i, -1.0), (i + 1, -1.0), (i + 1, 1.0), (i, 1.0f32)].map(|(i, d)| {
+            let (x, _, z) = rib(i, 0.8);
+            v(x, p.at.y + 1.6 - 1.0, p.at.z + z * d)
+        });
+        s.poly(&q, p.at - Vec3::Y * 4.0, hex("#8a6a48"), Paint::Wood);
+    }
+}
+
+/// Sugar cane, taller than you. You run right through it.
+fn cane(s: &mut Shape, p: &PropDef, r: &mut Rng) {
+    let greens = ["#4f6b3a", "#6b7d3c", "#8a8a48", "#3f5a3a", "#a09a58"].map(hex);
+    let many = (p.size.x * p.size.z * 1.15).min(700.0) as usize;
+    for _ in 0..many {
+        let at = p.at + v(r.range(-0.5, 0.5) * p.size.x, 0.0, r.range(-0.5, 0.5) * p.size.z);
+        let tall = p.size.y * r.range(0.75, 1.25);
+        let a = r.range(0.0, 6.28);
+        let lean = v(a.sin(), 0.0, a.cos()) * r.range(0.1, 0.5);
+        let c = greens[r.next_u32() as usize % greens.len()];
+        s.limb(at, at + Vec3::Y * tall * 0.75 + lean * 0.6, 0.035, 0.028, shade(c, 0.8), Paint::Plain);
+        // Long leaves that bend over.
+        for k in 0..3 {
+            let b = a + k as f32 * 2.1 + r.range(-0.4, 0.4);
+            let out = v(b.sin(), 0.0, b.cos());
+            let side = v(out.z, 0.0, -out.x) * 0.06;
+            let from = at + Vec3::Y * tall * r.range(0.35, 0.75) + lean * 0.4;
+            let mid = from + out * 0.45 + Vec3::Y * 0.55;
+            let end = mid + out * 0.6 - Vec3::Y * r.range(0.1, 0.5);
+            s.poly(&[from - side, from + side, mid + side, mid - side], from - Vec3::Y, c, Paint::Plain);
+            s.tri([mid - side, mid + side, end], from - Vec3::Y, shade(c, 1.15), Paint::Plain);
+        }
+    }
+}
+
+/// A table under a striped roof, with whatever fell off somebody's belt.
+fn stall(s: &mut Shape, g: &mut Glow, p: &PropDef) {
+    let (sin, cos) = p.yaw.to_radians().sin_cos();
+    // x along the table, z towards whoever buys.
+    let k = |x: f32, y: f32, z: f32| p.at + v(x * cos + z * sin, y, z * cos - x * sin);
+    let wood = hex("#7a5238");
+    let (w, h, d) = (p.size.x * 0.5, p.size.y, p.size.z * 0.5);
+    for (x, z) in [(-w, d), (w, d), (-w, -d), (w, -d)] {
+        s.limb(k(x, 0.0, z), k(x, if z > 0.0 { h - 0.55 } else { h }, z), 0.05, 0.045, wood, Paint::Wood);
+    }
+    let n = 9;
+    for i in 0..n {
+        let (a, b) = ((i as f32 / n as f32 * 2.0 - 1.0) * (w + 0.35), ((i + 1) as f32 / n as f32 * 2.0 - 1.0) * (w + 0.35));
+        let c = if i % 2 == 0 { hex("#c8372e") } else { hex("#f0dcae") };
+        let q = [k(a, h + 0.05, -d - 0.2), k(b, h + 0.05, -d - 0.2), k(b, h - 0.6, d + 0.55), k(a, h - 0.6, d + 0.55)];
+        s.poly(&q, k(0.0, 0.0, 0.0), c, Paint::Cloth);
+        let m = (a + b) * 0.5;
+        s.poly(&[k(a, h - 0.6, d + 0.55), k(b, h - 0.6, d + 0.55), k(b, h - 0.82, d + 0.55), k(m, h - 0.95, d + 0.55), k(a, h - 0.82, d + 0.55)], k(m, h - 0.6, 0.0), shade(c, 0.85), Paint::Cloth);
+    }
+    // The table, with a cloth hanging down in front.
+    let top = [k(-w, 1.02, -0.75), k(w, 1.02, -0.75), k(w, 1.02, 0.55), k(-w, 1.02, 0.55)];
+    s.poly(&top, k(0.0, 0.0, 0.0), wood, Paint::Wood);
+    for i in 0..12 {
+        let (a, b) = (i as f32 / 12.0 * 2.0 - 1.0, (i + 1) as f32 / 12.0 * 2.0 - 1.0);
+        let c = [hex("#6b3379"), hex("#7d4290")][i % 2];
+        let f = |t: f32| 0.57 + (t * 21.0).sin() * 0.05;
+        s.poly(&[k(a * w, 1.03, 0.55), k(b * w, 1.03, 0.55), k(b * w, 0.12, f(b)), k(a * w, 0.12, f(a))], k(0.0, 0.5, -1.0), c, Paint::Cloth);
+    }
+    for (x, z, r, tall, c) in [(-1.35, 0.1, 0.11, 0.34, "#e8c86a"), (-1.12, -0.15, 0.09, 0.42, "#7fa07a"), (-0.9, 0.18, 0.10, 0.30, "#c98a3a"), (1.3, -0.1, 0.16, 0.22, "#b58a5a")] {
+        let at = k(x, 1.02, z);
+        s.lathe(at, &[[0.0, r, r], [tall * 0.6, r, r], [tall * 0.8, r * 0.4, r * 0.4], [tall, r * 0.35, r * 0.35]], 8, &[hex(c)], 0.0, &mut Rng::new(3));
+    }
+    candle(s, k(0.95, 1.02, 0.2), 0.7, 0.7);
+    candle(s, k(-0.2, 1.02, -0.4), 0.9, 0.5);
+    g.lamp(k(0.0, 2.0, 0.6), FLAME, 5.0, 11.0);
+}
+
+/// The face of a church, on a wall that looks to +z: a door, windows with light in them, and yellow stone around it all.
+fn church_front(s: &mut Shape, g: &mut Glow, p: &PropDef) {
+    let (w, h) = (p.size.x * 0.5, p.size.y);
+    let stone = hex("#d9973c");
+    let k = |x: f32, y: f32, z: f32| p.at + v(x, y, z);
+    let inside = p.at - Vec3::Z * 5.0;
+    for x in [-w + 0.35, -w * 0.42, w * 0.42, w - 0.35] {
+        s.block(k(x, 0.0, 0.12), v(0.7, h, 0.3), stone, Paint::Slabs);
+        s.block(k(x, 0.0, 0.2), v(0.95, 0.7, 0.5), shade(stone, 0.85), Paint::Slabs);
+    }
+    for (y, t) in [(h * 0.60, 0.32), (h - 0.2, 0.45)] {
+        s.block(k(0.0, y - t * 0.5, 0.2), v(w * 2.0 + 0.3, t, 0.5), stone, Paint::Slabs);
+        s.block(k(0.0, y - t, 0.14), v(w * 2.0 + 0.1, t * 0.5, 0.36), shade(stone, 0.8), Paint::Slabs);
+    }
+    // An arch: the opening, and a frame around it.
+    let mut arch = |x: f32, y: f32, wide: f32, tall: f32, c: Rgb, paint: Paint, frame: f32| {
+        let r = wide * 0.5;
+        let line = |r: f32, z: f32| -> Vec<Vec3> {
+            let mut q = vec![k(x - r, y, z), k(x + r, y, z)];
+            q.extend((0..=8).map(|i| i as f32 / 8.0 * PI).map(|a| k(x + a.cos() * r, y + tall - wide * 0.5 + a.sin() * r, z)));
+            q
+        };
+        s.poly(&line(r, 0.08), inside, c, paint);
+        let (a, b) = (line(r, 0.3), line(r + frame, 0.3));
+        for i in 1..a.len() {
+            let j = (i + 1) % a.len();
+            if j == 0 {
+                s.poly(&[a[i], b[i], b[0], a[0]], inside, stone, Paint::Slabs);
+            } else {
+                s.poly(&[a[i], a[j], b[j], b[i]], inside, stone, Paint::Slabs);
+            }
+            let (o, m) = (Vec3::Z * 0.22, k(x, y + tall * 0.5, 0.3));
+            // The inner edge, seen from inside the arch.
+            s.poly(&[a[i], a[j], a[j] - o, a[i] - o], a[i] + (a[i] - m), shade(stone, 0.7), Paint::Slabs);
+        }
+    };
+    arch(0.0, 0.0, 3.0, 4.6, hex("#4a2c22"), Paint::Wood, 0.45);
+    for x in [-w * 0.70, w * 0.70] {
+        arch(x, 1.6, 1.3, 2.7, hex("#ffcf70"), Paint::Glow, 0.28);
+    }
+    for x in [-w * 0.70, w * 0.70] {
+        arch(x, h * 0.66, 1.1, 2.1, hex("#2a2030"), Paint::Plain, 0.25);
+    }
+    // The round window over the door.
+    let (at, r) = (k(0.0, h * 0.79, 0.1), 0.95);
+    let ring = |r: f32, z: f32| -> Vec<Vec3> { (0..16).map(|i| i as f32 / 16.0 * TAU).map(|a| at + v(a.cos() * r, a.sin() * r, z)).collect() };
+    s.poly(&ring(r, 0.0), inside, hex("#ffb850"), Paint::Glow);
+    let (a, b) = (ring(r, 0.2), ring(r + 0.3, 0.2));
+    for i in 0..16 {
+        let j = (i + 1) % 16;
+        s.poly(&[a[i], a[j], b[j], b[i]], inside, stone, Paint::Slabs);
+        if i % 4 == 0 {
+            s.limb(at + Vec3::Z * 0.08, a[i] - Vec3::Z * 0.1, 0.05, 0.05, hex("#4a2c22"), Paint::Plain);
+        }
+    }
+    // Two halves of the door, with nails.
+    s.block(k(0.0, 0.0, 0.12), v(0.07, 3.8, 0.12), hex("#2a1816"), Paint::Plain);
+    for x in [-1.1, -0.45, 0.45, 1.1] {
+        for y in [0.7, 1.6, 2.5] {
+            s.block(k(x, y, 0.12), v(0.12, 0.12, 0.12), hex("#c8923a"), Paint::Metal);
+        }
+    }
+    g.lamp(k(0.0, 5.6, 1.6), FLAME, 4.0, 10.0);
+}
+
+fn bell(s: &mut Shape, at: Vec3) {
+    let brass = hex("#c8923a");
+    s.lathe(at, &[[0.0, 0.12, 0.12], [0.05, 0.42, 0.42], [0.2, 0.55, 0.55], [0.5, 0.42, 0.42], [0.8, 0.0, 0.0]], 12, &[brass], 0.0, &mut Rng::new(1));
 }
 
 fn bunting(s: &mut Shape, g: &mut Glow, a: Vec3, b: Vec3, lights: bool) {

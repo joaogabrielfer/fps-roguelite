@@ -65,7 +65,9 @@ Ready-made steps press the same buttons for you:
 `{"do":"command","command":{"run":"whip"}}` starts a run from any game. `observe` then has a `run` part: health, candle, the room and how it's going, the Neighbour, balls in the air and the exits. Each enemy's `attack` says when it's warning (`wind`) or rushing.
 
 - `ram` is you going into somebody on a slide or a hard landing, `crash` is somebody flying into someone else (`into` is who, or null for a wall). A kill with `crash` true feeds the candle more.
-- Time stands still while `run.choose` holds cards. Take one with `{"pick":0}`.
+- Time stands still while `run.choose` holds cards. Take one with `{"pick":0}`, or none with `"leave"`. A level-up can't be left.
+- `run.exits` says what each way out gives. Where there's a stall, stand at it and use `"talk"`.
+- For testing, `{"give":{"mask":"eel"}}` hands you something: `mask`, `part`, `{"stitch":{"mask":"eel","name":"slime"}}`, `"hook"` or `"drink"`.
 - `phase` is `arriving`, `fight`, `clear` (walk into an exit) or `over`. `"restart"` begins again.
 - `{"room":2}` jumps to a room, for testing. The first is 0.
 

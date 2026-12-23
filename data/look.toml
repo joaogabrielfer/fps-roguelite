@@ -33,6 +33,10 @@ cobble = { color = "#8c7c80", paint = "cobble" }
 post = { color = "#3f6f6a", paint = "plain" }
 roof = { color = "#a4503a", paint = "tiles", trim = "#f0c98c" }
 awning = { color = "#c23c3c", paint = "stripes" }
+planks = { color = "#8a6848", paint = "wood", trim = "#c8a070" }
+steps = { color = "#a88f86", paint = "slabs", trim = "#e8d4b4" }
+church = { color = "#d8cdb8", paint = "plaster", trim = "#e8a93a" }
+earth = { color = "#8a4a38", paint = "plaster" }
 row_teal = { color = "#3f8f86", paint = "plaster", trim = "#f0e2bd" }
 row_ochre = { color = "#d99a3a", paint = "plaster", trim = "#f0e2bd" }
 row_rose = { color = "#c07f98", paint = "plaster", trim = "#f0e2bd" }
@@ -44,6 +48,8 @@ ranks = [
     { paper = "#cdbd9c", metal = "#a07a4e", plate = "#2a1a20" },
     { paper = "#dccfae", metal = "#5fb0a2", plate = "#154a4c" },
     { paper = "#f3d98c", metal = "#f0b02c", plate = "#8c2420" },
+    { paper = "#dfb7a4", metal = "#c2503c", plate = "#4a1838" },    # a mask
+    { paper = "#c6c4d6", metal = "#8d78b8", plate = "#3a2658" },    # a stitch
 ]
 back = { paper = "#7e2a2c", metal = "#e8b048" }
 
@@ -61,4 +67,17 @@ shove = { scene = "wind", colors = ["#4a5a8c", "#b8c4d0"], wave = 1 }
 speed = { scene = "streaks", colors = ["#2f6496", "#d0e0dc"], wave = 0.3 }
 health = { scene = "leaves", colors = ["#c45a6c", "#4a8458"], turn = 3 }
 wax = { scene = "rays", colors = ["#40285c", "#e0a03c"], turn = 5 }
+part = { scene = "diamonds", colors = ["#4a5a50", "#b89a60"], turn = 3 }
+hook = { scene = "stars", colors = ["#5a2438", "#e0a848"], turn = 3 }
+drink = { scene = "leaves", colors = ["#c08a30", "#5f8a3a"], turn = 3 }
+stitch = { scene = "spiral", colors = ["#3a2e62", "#a288c8"], turn = 7 }
+buzzard = { scene = "wind", colors = ["#3a5478", "#c8b090"], wave = 0.8 }
+eel = { scene = "streaks", colors = ["#1f5a58", "#8fd0b8"], wave = 0.8 }
+fallen = { scene = "rays", colors = ["#4a2a50", "#d89a50"], turn = 5 }
+toothless = { scene = "party", colors = ["#7a4a20", "#f2c24a"], turn = 2 }
+cheat = { scene = "diamonds", colors = ["#7c2030", "#e8d8b0"], turn = 4 }
+bride = { scene = "leaves", colors = ["#6a7a90", "#e8e0dc"], turn = 3 }
+butcher = { scene = "flames", colors = ["#7a1820", "#d85a3c"], wave = 0.6 }
+beggar = { scene = "rings", colors = ["#5a5236", "#b8a878"], wave = 0.4 }
+runaway = { scene = "streaks", colors = ["#a8481e", "#f0c060"], wave = 0.4 }
 luck = { scene = "party", colors = ["#246a50", "#f0c45a"], turn = 2 }

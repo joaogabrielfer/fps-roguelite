@@ -149,7 +149,7 @@ impl Light {
 
     /// Lights every side of `shape`, tells it where each corner is in the picture, and returns the picture's
     /// height and dots.
-    pub fn bake(&self, shape: &mut Shape) -> (usize, Vec<u8>) {
+    pub fn bake(&self, shape: &mut Shape, quietly: bool) -> (usize, Vec<u8>) {
         let mut charts = self.charts(shape);
         // Tall ones first, in rows.
         let mut order: Vec<usize> = (0..charts.len()).collect();
@@ -183,6 +183,8 @@ impl Light {
         let work: Vec<(usize, usize)> = charts.iter().enumerate().flat_map(|(i, c)| (0..c.dots.1).map(move |r| (i, r))).collect();
         let next = AtomicUsize::new(0);
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        // While you play, most of the computer stays free for the game.
+        let threads = if quietly { (threads / 3).max(1) } else { threads };
         let charts = &charts;
         let done: Vec<(usize, Vec<Option<Vec4>>)> = std::thread::scope(|s| {
             let hands: Vec<_> = (0..threads)

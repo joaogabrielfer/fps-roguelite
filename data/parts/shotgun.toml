@@ -1,0 +1,64 @@
+# Parts for the shotgun. See whip.toml for how they work. `weapon` replaces numbers outside of [attack].
+
+[kickback]
+name = "Kickback"
+place = "Muzzle"
+rank = 1
+text = "Every shot in the air throws you the other way, hard"
+times = { recoil = 3.4, recoil_cap = 1.35 }
+[reverse_choke]
+name = "Reverse Choke"
+place = "Muzzle"
+rank = 1
+text = "Shots pull you to whoever they hit"
+[brass_horn]
+name = "Brass Horn"
+place = "Muzzle"
+rank = 1
+text = "Every shot blows away those close to you, and sends fireballs back"
+[long_tom]
+name = "Long Tom"
+place = "Barrel"
+rank = 0
+text = "All pellets in one line, through everybody"
+times = { spread = 0.3, fade_from = 1.8 }
+set = { pierce = true }
+[both_barrels]
+name = "Both Barrels"
+place = "Barrel"
+rank = 0
+text = "Two shells at once"
+times = { pellets = 2.1, spread = 1.35, cooldown = 1.25, recoil = 1.8 }
+set = { cost = 2 }
+[loose_screw]
+name = "Loose Screw"
+place = "Trigger"
+rank = 2
+text = "Everything hurts twice as much. One shot in twelve goes off in your face"
+times = { damage = 2.0 }
+[hair_trigger]
+name = "Hair Trigger"
+place = "Trigger"
+rank = 0
+text = "Every shot in a row comes sooner than the last"
+[widow_maker]
+name = "Widow Maker"
+place = "Stock"
+rank = 2
+text = "A single shell. Whoever it touches dies"
+weapon = { magazine = 1, reload = 0.75 }
+[ejector_seat]
+name = "Ejector Seat"
+place = "Stock"
+rank = 1
+text = "Starting a reload in the air throws you up"
+[spur]
+name = "Spur"
+place = "Underside"
+rank = 0
+text = "Everyone you run into loads a shell"
+[skid_plate]
+name = "Skid Plate"
+place = "Underside"
+rank = 0
+text = "Shooting while you slide makes you faster"

@@ -1,0 +1,61 @@
+# Parts for the whip. At most three at once, and one in each place.
+# `times` multiplies numbers of the [attack] in weapons/whip.toml, `set` replaces them. The rest is in the rules, by its name.
+# rank: 0 Worn, 1 Fine, 2 Royal.
+
+[riding_crop]
+name = "Riding Crop"
+place = "Handle"
+rank = 0
+text = "Half as long and twice as fast. It's strong up close too"
+times = { range = 0.6, cooldown = 0.5 }
+set = { sweet_from = 3.4, close_until = 0.0, sweet_damage = 1.8 }
+[spinning_top]
+name = "Spinning Top"
+place = "Handle"
+rank = 0
+text = "Hold attack in the air to spin. You fall slowly and hit everyone around you"
+[drovers_cord]
+name = "Drover's Cord"
+place = "Cord"
+rank = 0
+text = "A third longer. The strong part moves out with it"
+times = { range = 1.33, sweet_from = 1.33 }
+[skipping_rope]
+name = "Skipping Rope"
+place = "Cord"
+rank = 0
+text = "Crack the floor as you fall and it throws you up, high"
+times = { floor_hop = 1.9 }
+[bell_cord]
+name = "Bell Cord"
+place = "Cord"
+rank = 0
+text = "Every hit in a row hurts and shoves more, until you miss"
+[three_tails]
+name = "Three Tails"
+place = "Cord"
+rank = 1
+text = "Three cords in a fan. Each one hurts less"
+times = { damage = 0.62 }
+set = { pellets = 3, fan = 26.0 }
+[tailwhip]
+name = "Tailwhip"
+place = "Cord"
+rank = 1
+text = "The faster you move, the longer and harder it hits"
+[fish_hooks]
+name = "Fish Hooks"
+place = "Tip"
+rank = 0
+text = "They stay in. A moment later they tear out and it hurts again"
+[needle]
+name = "Needle"
+place = "Tip"
+rank = 1
+text = "The strong part is twice as long"
+set = { sweet_from = 3.0 }
+[faster_than_sound]
+name = "Faster Than Sound"
+place = "Tip"
+rank = 2
+text = "Crack above 16 m/s and the bang stops everyone for a second"

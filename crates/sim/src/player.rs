@@ -71,6 +71,8 @@ pub struct Player {
     pub fall_left: f32,
     /// How fast your way bends, in radians per second, over the last moments. Others read it to cut you off.
     pub bend: f32,
+    /// Nobody can tell where you're going.
+    pub blur: bool,
     /// The highest point since leaving the ground.
     pub peak: f32,
     /// What your own jumps still pay when you land, from 1 down to nearly nothing. See `again` in movement.toml.
@@ -116,6 +118,7 @@ impl Player {
             fall: 0.0,
             fall_left: 0.0,
             bend: 0.0,
+            blur: false,
             peak: pos.y,
             fresh: 1.0,
             pays: 1.0,
@@ -147,6 +150,9 @@ impl Player {
     }
     /// How far from here you'll be after this long, if you keep doing what you're doing.
     pub fn ahead(&self, time: f32) -> Vec3 {
+        if self.blur {
+            return Vec3::ZERO;
+        }
         let (v, w) = (flat(self.vel), self.bend);
         if w.abs() < 0.05 {
             return v * time;

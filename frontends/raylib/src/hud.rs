@@ -5,8 +5,10 @@ use crate::feel::Feel;
 use crate::gfx::{Rgb, arc, rect, ring, stroke};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
+use sim::data::DoorKind;
+use sim::gifts::{Thing, at_stall};
 use sim::replay::Ghost;
-use sim::run::{End, Phase};
+use sim::run::{End, Phase, Stop};
 use sim::world::Timed;
 use sim::{DT, HZ, Sim};
 
@@ -27,6 +29,22 @@ pub struct Hud<'a> {
     /// Thickness of thin lines, in whole pixels.
     pub u: i32,
     pub print: &'a Print,
+}
+
+/// What hangs in a way out, and where on the screen.
+struct Sign {
+    x: f32,
+    y: f32,
+    wide: f32,
+    high: f32,
+    side: f32,
+    k: i32,
+    line: f32,
+    cut: &'static str,
+    name: String,
+    more: Vec<String>,
+    bad: bool,
+    i: usize,
 }
 
 /// Numbers about the program itself.
@@ -113,6 +131,108 @@ impl<'a> Hud<'a> {
         if part > 0.0 {
             self.block(x, y, (w * part.min(1.0)).max(b * 2.0), h, c, 1.0);
         }
+    }
+
+    /// A gold tooth and how many, around the middle.
+    pub fn teeth(&self, x: f32, y: f32, n: u32, enough: bool) {
+        let t = n.to_string();
+        let (s, w) = (self.px(17.0), self.width(&t, 2));
+        let x = x - (s + self.px(4.0) + w) * 0.5;
+        self.print.picture("tooth", x, y - s * 0.5, s, s, INK, Some(GOLD), 1.0);
+        self.say(&t, x + s + self.px(4.0), y - self.px(11.0), 2, if enough { GOLD } else { RED });
+    }
+
+    /// The masks on your belt, how far each one is, and your teeth.
+    fn belt(&self, sim: &Sim, view: &View, x: f32, y: f32) {
+        let Some(r) = &sim.run else { return };
+        let side = self.px(34.0);
+        for (i, m) in r.masks.iter().enumerate() {
+            let new = view.grew.as_ref().filter(|g| g.0 == m.id).map_or(0.0, |g| (1.0 - g.1 / 0.7).max(0.0).powi(2));
+            let s = side * (1.0 + 0.6 * new);
+            let (mx, my) = (x + side * 0.5 + i as f32 * (side + self.px(9.0)), y - side * 0.5);
+            let paper = if new > 0.0 { [255, 224, 140] } else { [222, 206, 172] };
+            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0f32)] {
+                let d = self.u as f32;
+                self.print.layer(&m.id, true, mx - s * 0.5 + dx * d, my - s * 0.5 + dy * d, s, s, INK, 1.0);
+            }
+            self.print.layer(&m.id, true, mx - s * 0.5, my - s * 0.5, s, s, paper, 1.0);
+            self.print.layer(&m.id, false, mx - s * 0.5, my - s * 0.5, s, s, INK, 1.0);
+            let t = m.level.to_string();
+            self.say(&t, mx + side * 0.5 - self.width(&t, 1) * 0.7, y - self.px(13.0), 1, GOLD);
+            if m.level < sim.data.run.masks.levels {
+                self.bar(mx - side * 0.5, y + self.px(2.0), side, self.px(2.5), m.got / r.needs(&sim.data, m).max(0.01), PAPER);
+            }
+        }
+    }
+
+    /// What is behind each way out, on a sign that hangs in it.
+    fn signs(&self, sim: &Sim, view: &View) {
+        let Some(r) = sim.run.as_ref().filter(|r| r.phase == Phase::Clear && !r.waits()) else { return };
+        let mut out: Vec<Sign> = vec![];
+        for (at, i) in view.ways_out(sim) {
+            let kind = r.doors.get(i).copied().unwrap_or(DoorKind::Onward);
+            let d = &sim.data.run;
+            let (cut, name, more, bad) = match kind {
+                DoorKind::Onward => continue,
+                DoorKind::Part => ("door_part", "A weapon part".to_string(), String::new(), false),
+                DoorKind::Mask => ("door_mask", "A mask".into(), String::new(), false),
+                DoorKind::Vault => ("door_vault", format!("{} teeth", d.teeth.vault), String::new(), false),
+                DoorKind::Workbench => ("door_workbench", "Workbench".into(), "swap a part from your sack".into(), false),
+                DoorKind::Double => ("door_double", "A part and a mask".into(), "the next room is fuller".into(), true),
+                DoorKind::Cursed => ("door_cursed", "A Royal card".into(), format!("{} for the rest of {}", r.offered_curse.words().1, d.act[r.place().act].name), true),
+            };
+            let Some((sx, sy, far)) = view.on_screen(at + sim::Vec3::Y * 2.9) else { continue };
+            if sx.abs() > 1.15 || sy.abs() > 1.3 {
+                continue;
+            }
+            // As large as a real one, but never too small to read from the other end of the street.
+            let side = (self.h * 0.5 / view.half_view.max(0.1) / far * 1.5).clamp(self.px(44.0), self.px(104.0));
+            let pad = self.px(7.0);
+            let k = if side > self.px(70.0) { 2 } else { 1 };
+            let line = self.px(if k == 2 { 21.0 } else { 14.0 });
+            let more = self.split(&more, self.px(150.0));
+            let wide = more.iter().map(|l| self.width(l, 1)).fold(self.width(&name, k).max(side), f32::max) + pad * 2.0;
+            let high = side + line + more.len() as f32 * self.px(12.5) + pad * 2.0;
+            let (x, y) = (self.w * 0.5 * (1.0 + sx) - wide * 0.5, (self.h * 0.5 * (1.0 - sy) - high * 0.5).max(self.px(28.0)));
+            out.push(Sign { x, y, wide, high, side, k, line, cut, name, more, bad, i });
+        }
+        // Two ways out next to each other: the signs move apart, so you can read both.
+        out.sort_by(|a, b| a.x.total_cmp(&b.x));
+        for i in 1..out.len() {
+            let over = out[i - 1].x + out[i - 1].wide + self.px(6.0) - out[i].x;
+            if over > 0.0 && (out[i].y - out[i - 1].y).abs() < out[i].high {
+                out[i - 1].x -= over * 0.5;
+                out[i].x += over * 0.5;
+            }
+        }
+        for Sign { x, y, wide, high, side, k, line, cut, name, more, bad, i } in out {
+            let pad = self.px(7.0);
+            let paper: Rgb = if bad { [214, 128, 112] } else { [236, 214, 160] };
+            turned(x + wide * 0.5, y, [-1.3, 1.1, -0.7][i % 3], 1.0, || {
+                self.print.surface("block", x + self.px(3.0), y + self.px(4.0), wide, high, self.px(5.0), INK, 0.6);
+                self.print.surface("sheet", x, y, wide, high, self.px(20.0), paper, 1.0);
+                self.print.picture(cut, x + (wide - side) * 0.5, y + pad * 0.6, side, side, INK, None, 1.0);
+                let mid = |s: &str, k: i32| x + (wide - self.width(s, k)) * 0.5;
+                let mut ty = y + side + pad * 0.6;
+                self.write(&name, mid(&name, k), ty, k, INK);
+                ty += line;
+                for l in &more {
+                    self.write(l, mid(l, 1), ty, 1, if bad { [92, 16, 20] } else { INK });
+                    ty += self.px(12.5);
+                }
+            });
+        }
+    }
+
+    fn split(&self, text: &str, wide: f32) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for w in text.split(' ').filter(|w| !w.is_empty()) {
+            match out.last_mut() {
+                Some(l) if self.width(&format!("{l} {w}"), 1) <= wide => *l = format!("{l} {w}"),
+                _ => out.push(w.into()),
+            }
+        }
+        out
     }
 
     /// Damage, thrown up from every hit. They land big, shrink to their size and fall away.
@@ -308,11 +428,13 @@ impl<'a> Hud<'a> {
     }
 
     /// Everything on screen in a run. The candle isn't here on purpose: it's on your weapon.
-    pub fn run(&self, sim: &Sim, view: &View, overlay: bool) {
+    pub fn run(&self, sim: &Sim, view: &View, c: Option<&Controls>, overlay: bool) {
         let Some(r) = &sim.run else { return };
         if matches!(r.phase, Phase::Over(_)) {
             return;
         }
+        self.signs(sim, view);
+        let keys = c;
         let u = self.u as f32;
         let (x, y) = (self.px(18.0), self.h - self.px(40.0));
         let long = self.px(170.0);
@@ -323,20 +445,37 @@ impl<'a> Hud<'a> {
             self.block(x, y, long * (r.shield / r.most_health).min(1.0), self.px(4.0), [120, 190, 225], 1.0);
         }
         self.say(&format!("{:.0}", r.health.ceil()), x + long + self.px(9.0), y - self.px(6.0), 2, c);
+        if r.teeth > 0 {
+            let t = format!("{:.0}", r.health.ceil());
+            self.teeth(x + long + self.px(44.0) + self.width(&t, 2), y + self.px(5.0), r.teeth, true);
+        }
+        self.belt(sim, view, x, y - self.px(12.0));
+        if let Some(curse) = r.curse {
+            let up = if r.masks.is_empty() { 26.0 } else { 66.0 };
+            self.say(&format!("{}: {}", curse.words().0, curse.words().1), x, y - self.px(up), 1, RED);
+        }
         // Kills to the next level-up.
         self.bar(x, y + self.px(18.0), long, self.px(4.0), r.got as f32 / r.need.max(1) as f32, GOLD);
 
         let mid = self.w * 0.5;
         let left = sim.enemies.iter().filter(|e| e.alive()).count() + r.coming();
-        let mut t = format!("Room {} of {}", r.room + 1, sim.data.run.length);
+        let place = r.place();
+        let act = &sim.data.run.act[place.act].name;
+        let mut t = if place.kind == Stop::Calm { String::new() } else { format!("{act}   room {} of {}", r.fights + 1, rooms(r)) };
         if r.phase == Phase::Fight && left <= 5 && left > 0 && r.wave_is_last(sim) {
             t += &format!("   {left} left");
         }
         self.say_mid(&t, mid, self.px(12.0), 1, DIM);
-        if view.arrived < 2.4 {
+        if view.arrived < 2.4 && !r.waits() {
             self.say_mid(&sim.map_def().name, mid, self.h * 0.22, 4, PAPER);
+            if r.plan.get((r.room as usize).wrapping_sub(1)).is_none_or(|p| p.act != place.act) {
+                self.say_mid(act, mid, self.h * 0.22 - self.px(25.0), 2, GOLD);
+            }
         }
-        if r.phase == Phase::Clear && view.arrived > 1.0 {
+        if let Some(c) = keys.filter(|_| at_stall(sim)) {
+            self.say_mid(&format!("{}   see what's for sale", c.name("talk")), mid, self.h * 0.66, 2, GOLD);
+        }
+        if r.phase == Phase::Clear && place.kind != Stop::Calm && view.arrived > 1.0 {
             self.say_mid("The way out is open", mid, self.h * 0.11, 2, GOLD);
         } else if r.neighbour.is_some() {
             if view.pulled < 3.0 {
@@ -429,27 +568,30 @@ impl<'a> Hud<'a> {
             let across = x + wide - pad - left;
             let mut ty = self.lines(why, left, top, across, INK) + self.px(8.0);
             let time = format!("{}:{:02}", r.time as u32 / 60, r.time as u32 % 60);
-            for (big, small) in [(format!("{} of {}", r.room + 1, sim.data.run.length), "room"), (time, "minutes"), (r.kills.to_string(), "kills")] {
+            for (big, small) in [(format!("{} of {}", (r.fights + 1).min(rooms(r)), rooms(r)), "rooms"), (time, "minutes"), (r.kills.to_string(), "kills")] {
                 self.write(&big, left, ty, 2, INK);
                 self.write(small, left + self.width(&big, 2) + self.px(7.0), ty + self.px(8.0), 1, INK);
                 ty += self.px(23.0);
             }
             ty += self.px(8.0);
-            let mut seen = vec![];
+            // What you had on, and then what you had learned.
+            let mut seen: Vec<String> = r.masks.iter().filter_map(|m| Some(format!("{}, level {}", sim.data.masks.get(&m.id)?.name, m.level))).collect();
+            seen.extend(r.parts.iter().filter_map(|p| Some(sim.data.parts.get(&r.weapon)?.get(p)?.name.clone())));
+            let mut had = vec![];
             for card in &r.taken {
-                if !seen.contains(&card.stat) {
-                    seen.push(card.stat);
+                if let Thing::Stat(s) = card.what
+                    && !had.contains(&s)
+                {
+                    had.push(s);
+                    let d = &sim.data.run.cards[&s];
+                    let v = r.get(s);
+                    seen.push(if d.whole { format!("{} +{v:.0}", d.name) } else { format!("{} +{:.0}%", d.name, v * 100.0) });
                 }
             }
-            let row = |s: &_| {
-                let d = &sim.data.run.cards[s];
-                let v = r.get(*s);
-                if d.whole { format!("{} +{v:.0}", d.name) } else { format!("{} +{:.0}%", d.name, v * 100.0) }
-            };
             // Two columns, as many as fit.
             for (i, s) in seen.iter().enumerate().take(12) {
                 let (a, b) = (i % 2, i / 2);
-                self.write(&row(s), left + a as f32 * across * 0.52, ty + b as f32 * self.px(14.0), 1, INK);
+                self.write(s, left + a as f32 * across * 0.52, ty + b as f32 * self.px(14.0), 1, INK);
             }
             if best > 0 {
                 self.write(&format!("Your furthest so far is room {best}"), left, top + side - self.px(12.0), 1, INK);
@@ -562,6 +704,11 @@ impl<'a> Hud<'a> {
             self.write(l, self.w * 0.5 - self.width(l, 1) * 0.5, y, 1, if bad { [255, 130, 105] } else { GOLD });
         }
     }
+}
+
+/// How many rooms with a fight a run has.
+pub fn rooms(r: &sim::run::Run) -> u32 {
+    r.plan.iter().filter(|p| p.kind != Stop::Calm).count() as u32
 }
 
 /// Seconds of play, as text for the report.

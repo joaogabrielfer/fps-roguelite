@@ -17,6 +17,9 @@ use sim::world::Timed;
 use sim::{DT, Event, Rng, Sim, Vec3, angle_diff, look_dir};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, channel};
 use toml::{Table, Value};
 
 pub struct Picture {
@@ -129,15 +132,60 @@ struct Scene {
 
 impl Scene {
     fn new(def: &MapDef, solid: &Solid, pic: &Picture) -> Scene {
+        Plan::new(def, solid, &pic.looks, pic.air.night, false).build(&pic.air)
+    }
+}
+
+/// A map worked out, but not on the graphics card yet. Any thread can do this part.
+struct Plan {
+    shape: Shape,
+    light: Light,
+    dots: (usize, Vec<u8>),
+}
+
+impl Plan {
+    fn new(def: &MapDef, solid: &Solid, looks: &BTreeMap<String, Look>, night: Night, quietly: bool) -> Plan {
         let mut s = Shape::default();
-        models::level(&mut s, solid, &pic.looks);
+        models::level(&mut s, solid, looks);
         let glow = models::props(&mut s, &def.prop, solid);
         let mut stops = solid.clone();
         stops.brushes.retain(|b| b.visible);
         stops.brushes.extend(glow.stops);
-        let light = Light::new(pic.air.night, stops, glow.lamps);
-        let dots = light.bake(&mut s);
-        Scene { level: s.build(), sky: models::sky(&pic.air), light, dots }
+        let light = Light::new(night, stops, glow.lamps);
+        let dots = light.bake(&mut s, quietly);
+        Plan { shape: s, light, dots }
+    }
+    fn build(self, air: &Air) -> Scene {
+        Scene { level: self.shape.build(), sky: models::sky(air), light: self.light, dots: self.dots }
+    }
+}
+
+/// Works out the maps of a run in the background, so that going through a door never makes you wait.
+struct Ahead {
+    done: Receiver<(String, Plan)>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Ahead {
+    fn new(sim: &Sim, pic: &Picture) -> Ahead {
+        let (send, done) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (data, looks, night, halt) = (sim.data.clone(), pic.looks.clone(), pic.air.night, stop.clone());
+        std::thread::spawn(move || {
+            for id in data.run.maps() {
+                let def = &data.maps[id];
+                let Ok(solid) = sim::map::build(def) else { continue };
+                if halt.load(Ordering::Relaxed) || send.send((id.clone(), Plan::new(def, &solid, &looks, night, true))).is_err() {
+                    return;
+                }
+            }
+        });
+        Ahead { done, stop }
+    }
+}
+impl Drop for Ahead {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
     }
 }
 
@@ -209,6 +257,7 @@ pub struct View {
     pub pic: Picture,
     /// Every map seen so far, so going through a door never makes you wait.
     scenes: HashMap<String, Scene>,
+    ahead: Option<Ahead>,
     now: String,
     /// Light on everyone who moves, by enemy.
     lit: HashMap<u32, (Vec3, Probe)>,
@@ -267,6 +316,8 @@ pub struct View {
     pub opened: f32,
     /// Seconds since the Neighbour pulled at the mask.
     pub pulled: f32,
+    /// The mask that grew last, and how long ago.
+    pub grew: Option<(String, f32)>,
     pub edge: f32,
     /// How close the candle is to going out, 0 to 1, and how far through a heartbeat we are.
     dying: f32,
@@ -286,6 +337,14 @@ pub struct View {
     pub rumble: (f32, f32),
 }
 
+/// The middle of a way out on the side you come from, and half its width.
+fn front(sim: &Sim, x: &sim::data::Exit) -> (Vec3, Vec3) {
+    let along_z = x.size.z > x.size.x || sim.map_def().spawn.at.z.abs() < x.at.x.abs() && x.size.z == x.size.x;
+    let across = if along_z { Vec3::Z * x.size.z } else { Vec3::X * x.size.x } * 0.48;
+    let out = if along_z { Vec3::X * x.at.x.signum() * x.size.x * 0.5 } else { Vec3::Z * x.at.z.signum() * x.size.z * 0.5 };
+    (x.at - out, across)
+}
+
 fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
 }
@@ -300,6 +359,7 @@ impl View {
             arrived: 9.0,
             opened: 9.0,
             pulled: 9.0,
+            grew: None,
             numbers: vec![],
             lens_at: (Vec3::ZERO, Vec3::NEG_Z, Vec3::Y, 1.0),
             dying: 0.0,
@@ -311,6 +371,7 @@ impl View {
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
             scenes: HashMap::from([(sim.map.clone(), scene)]),
+            ahead: None,
             now: sim.map.clone(),
             lit: HashMap::new(),
             pic,
@@ -365,17 +426,16 @@ impl View {
         }
     }
 
-    /// Shows the map the game is on. A run builds all of its rooms before the first one.
+    /// Starts to work out all the maps of a run.
+    pub fn look_ahead(&mut self, sim: &Sim) {
+        self.ahead = Some(Ahead::new(sim, &self.pic));
+    }
+
+    /// Shows the map the game is on.
     pub fn follow(&mut self, sim: &Sim, g: &mut Gfx) {
-        if sim.run.is_some() {
-            for id in &sim.data.run.rooms {
-                if !self.scenes.contains_key(id) {
-                    let def = &sim.data.maps[id];
-                    if let Ok(solid) = sim::map::build(def) {
-                        self.scenes.insert(id.clone(), Scene::new(def, &solid, &self.pic));
-                    }
-                }
-            }
+        // One a frame: putting it on the graphics card takes a moment too.
+        if let Some((id, plan)) = self.ahead.as_ref().and_then(|a| a.done.try_recv().ok()) {
+            self.scenes.entry(id).or_insert_with(|| plan.build(&self.pic.air));
         }
         if self.now != sim.map {
             self.now = sim.map.clone();
@@ -392,11 +452,13 @@ impl View {
 
     /// The map or the look changed on disk.
     pub fn rebuild(&mut self, sim: &Sim, g: &mut Gfx, files: &Files) -> Result<(), String> {
+        self.ahead = None;
         (self.people, self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
         self.pic = Picture::load(&sim.data.raw)?;
         self.scenes.clear();
         self.scenes.insert(sim.map.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));
         self.now = sim.map.clone();
+        self.look_ahead(sim);
         self.light(g);
         self.lit.clear();
         Ok(())
@@ -663,7 +725,41 @@ impl View {
                     self.shake = self.shake.max(0.5 + damage / 40.0);
                     self.rumble = (0.9, 0.15);
                 }
-                Event::Cards => snd.play("level", 1.0, 1.0),
+                Event::Cards => match sim.run.as_ref().map(|r| &r.ask) {
+                    Some(sim::gifts::Ask::LevelUp) => snd.play("level", 1.0, 1.0),
+                    _ => snd.play("flip", 1.0, 0.9),
+                },
+                Event::Door { .. } => snd.play("door", 1.0, 1.0),
+                Event::Teeth { got } => snd.play(if *got > 5 { "paid" } else { "tooth" }, 1.0, 1.0),
+                Event::Poor => snd.play("poor", 1.0, 1.0),
+                Event::Grew { mask, .. } => {
+                    snd.play("grew", 1.0, 1.0);
+                    self.grew = Some((mask.clone(), 0.0));
+                }
+                Event::Blocked { .. } => {
+                    snd.play("gate", 0.9, 0.7);
+                    self.edge = self.edge.max(0.5);
+                }
+                Event::Spin { at } => {
+                    snd.play("swing", 1.0, 1.25);
+                    let n = 24;
+                    for i in 0..n {
+                        let (s, c) = (i as f32 / n as f32 * PI * 2.0).sin_cos();
+                        self.puff(*at + Vec3::new(s, 0.0, c) * 2.6, 1.5);
+                    }
+                }
+                Event::Bell { at } | Event::Bang { at } => {
+                    snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
+                    self.shake = self.shake.max(1.0);
+                    self.rumble = (0.8, 0.2);
+                    // A ring of dust that runs away from it.
+                    for i in 0..40 {
+                        let (s, c) = (i as f32 / 40.0 * PI * 2.0).sin_cos();
+                        self.puff(*at + Vec3::Y * 0.4, 1.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.vel, b.size, b.left) = (Vec3::new(s, 0.05, c) * 17.0, b.size * 2.2, 0.55);
+                    }
+                }
                 Event::Neighbour { here } => {
                     self.opened = 0.0;
                     snd.play(if *here { "known" } else { "gone" }, 1.0, 1.0);
@@ -898,6 +994,7 @@ impl View {
         self.arrived += dt;
         self.opened += dt;
         self.pulled += dt;
+        self.grew = self.grew.take().filter(|g| g.1 < 1.0).map(|g| (g.0, g.1 + dt));
         self.burn(sim, feel, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
@@ -1068,6 +1165,7 @@ impl View {
             }
             self.dangers(sim, k, &mut loose);
             self.exits(sim, &mut loose);
+            self.teeth(sim, k, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);
@@ -1236,10 +1334,7 @@ impl View {
         let (Some(r), Some(room)) = (&sim.run, &sim.map_def().room) else { return };
         let open = r.phase == Phase::Clear;
         for x in &room.exit {
-            let along_z = x.size.z > x.size.x || sim.map_def().spawn.at.z.abs() < x.at.x.abs();
-            let across = if along_z { Vec3::Z * x.size.z } else { Vec3::X * x.size.x } * 0.48;
-            // On the side you come from.
-            let front = x.at - if along_z { Vec3::X * x.at.x.signum() * x.size.x * 0.5 } else { Vec3::Z * x.at.z.signum() * x.size.z * 0.5 };
+            let (front, across) = front(sim, x);
             let p = |side: f32, y: f32| front + across * side + Vec3::Y * y;
             if open {
                 let c = hex(if (self.time * 2.0).fract() < 0.5 { "#ffd060" } else { "#ffe08a" });
@@ -1251,15 +1346,34 @@ impl View {
                     let side = ((i * 37 % 14) as f32 / 7.0 - 1.0) * 0.9;
                     loose.cube(p(side, t * 4.3), 0.05 * (1.0 - t) + 0.02, self.time + i as f32, hex("#ffe9a8"), Paint::Glow);
                 }
-                // An arrow above it, high enough to see from the other side of the room.
-                let tip = p(0.0, 5.4 + (self.time * 4.0).sin() * 0.25);
-                let w = across.normalize() * 0.7;
-                loose.tri([tip, tip + Vec3::Y * 1.0 + w, tip + Vec3::Y * 1.0 - w], c, Paint::Glow);
             } else {
                 for y in [0.7, 1.5, 2.3] {
                     loose.stick(p(-1.0, y), p(0.0, y - 0.18), 0.03, 0.03, hex("#8a5a3a"), Paint::Plain);
                     loose.stick(p(0.0, y - 0.18), p(1.0, y), 0.03, 0.03, hex("#8a5a3a"), Paint::Plain);
                 }
+            }
+        }
+    }
+
+    /// Where the signs hang, and which way out each one is.
+    pub fn ways_out(&self, sim: &Sim) -> Vec<(Vec3, usize)> {
+        let Some(room) = &sim.map_def().room else { return vec![] };
+        room.exit.iter().enumerate().map(|(i, x)| (front(sim, x).0, i)).collect()
+    }
+
+    /// Gold teeth: a crown and two roots.
+    fn teeth(&self, sim: &Sim, k: f32, loose: &mut Loose) {
+        for (i, t) in sim.teeth.iter().enumerate() {
+            let at = t.at + t.vel * (k - 1.0) * DT;
+            let still = t.vel == Vec3::ZERO;
+            let at = at + Vec3::Y * if still { 0.12 + (self.time * 3.0 + i as f32).sin() * 0.04 } else { 0.0 };
+            let turn = self.time * if still { 1.6 } else { 9.0 } + i as f32;
+            let side = Vec3::new(turn.cos(), 0.0, turn.sin());
+            let shine = (self.time * 2.3 + i as f32 * 1.7).sin().max(0.0).powi(12);
+            let c = if shine > 0.5 { hex("#fff3c4") } else { hex("#f2b632") };
+            loose.cube(at + Vec3::Y * 0.05, 0.075, turn, c, Paint::Glow);
+            for d in [-1.0, 1.0] {
+                loose.stick(at + side * 0.04 * d, at + side * 0.055 * d - Vec3::Y * 0.12, 0.034, 0.008, hex("#d8952a"), Paint::Glow);
             }
         }
     }

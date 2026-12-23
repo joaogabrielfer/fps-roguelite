@@ -1,0 +1,386 @@
+# The Church Roof. The fight goes up: over the stone ramp or the chapel onto the roof, and to the bell on top.
+# Slam on the bell and everybody stops for a moment.
+
+name = "The Church Roof"
+floor = -20.0
+
+[spawn]
+at = [-3.0, 0.0, 24.0]
+yaw = 0.0
+
+[room]
+door = [[-27.0, 0.0, -15.0], [27.0, 0.0, -15.0], [-27.0, 0.0, 14.0], [27.0, 0.0, 14.0], [0.0, 0.0, -23.0], [-27.0, 0.0, 0.0], [27.0, 0.0, 2.0]]
+exit = [
+    { at = [30.5, 0.0, -6.0], size = [4.0, 5.0, 4.4] },
+    { at = [-30.5, 0.0, 8.0], size = [4.0, 5.0, 4.4] },
+]
+[[room.wave]]
+when = 0
+who = { reveller = 8, latecomer = 2 }
+[[room.wave]]
+when = 3
+who = { reveller = 7, fire_eater = 2 }
+[[room.wave]]
+when = 4
+who = { reveller = 7, latecomer = 4, fire_eater = 2 }
+
+
+# --- The square ---
+[[box]]
+at = [0.0, -2.0, 0.0]
+size = [90.0, 2.0, 74.0]
+look = "cobble"
+
+# --- Nobody gets out ---
+[[box]]
+at = [-31.5, 0.0, 0.5]
+size = [1.0, 40.0, 57.0]
+look = "invisible"
+[[box]]
+at = [31.5, 0.0, 0.5]
+size = [1.0, 40.0, 57.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, -26.5]
+size = [66.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, 27.5]
+size = [66.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 38.0, 0.5]
+size = [66.0, 1.0, 57.0]
+look = "invisible"
+
+# --- The church: walls, a roof with two sides, and a flat front for the bell ---
+[[box]]
+at = [0.0, 0.0, -3.0]
+size = [16.0, 6.4, 24.0]
+look = "church"
+[[ramp]]
+at = [-4.0, 6.4, -3.0]
+size = [8.0, 3.2, 24.0]
+up = "+x"
+look = "roof"
+[[ramp]]
+at = [4.0, 6.4, -3.0]
+size = [8.0, 3.2, 24.0]
+up = "-x"
+look = "roof"
+[[box]]
+at = [0.0, 0.0, 11.5]
+size = [17.0, 9.6, 5.0]
+look = "church"
+[[box]]
+at = [0.0, 9.6, 11.5]
+size = [2.6, 1.0, 2.6]
+look = "post"
+bell = true
+[[prop]]
+model = "bell"
+at = [0.0, 10.6, 11.5]
+yaw = 0.0
+
+[[prop]]
+model = "church_front"
+at = [0.0, 0.0, 14.0]
+size = [17.0, 9.6, 1.0]
+
+# --- Ways up: the stone ramp in the west, the chapel in the east ---
+[[ramp]]
+at = [-10.6, 0.0, -1.0]
+size = [5.0, 6.4, 18.0]
+up = "-z"
+look = "ramp"
+[[box]]
+at = [-10.6, 0.0, -12.5]
+size = [5.0, 6.4, 5.0]
+look = "church"
+[[box]]
+at = [12.0, 0.0, -4.0]
+size = [8.0, 2.8, 12.0]
+look = "block"
+[[ramp]]
+at = [12.0, 0.0, 5.0]
+size = [4.0, 2.8, 6.0]
+up = "-z"
+look = "ramp"
+[[box]]
+at = [10.0, 4.1, -7.0]
+size = [3.4, 0.3, 3.0]
+look = "awning"
+bounce = 5.4
+[[box]]
+at = [12.0, 0.0, -13.0]
+size = [6.0, 1.4, 4.0]
+look = "block"
+
+# --- Low walls and graves ---
+[[box]]
+at = [-22.0, 0.0, -12.0]
+size = [9.0, 1.4, 4.5]
+look = "block"
+[[box]]
+at = [22.0, 0.0, 14.0]
+size = [9.0, 1.4, 4.5]
+look = "block"
+[[box]]
+at = [-20.0, 0.0, 16.0]
+size = [8.0, 1.4, 4.0]
+look = "block"
+[[box]]
+at = [23.0, 0.0, -14.0]
+size = [6.0, 2.8, 6.0]
+look = "block"
+[[box]]
+at = [-5.5, 0.0, 16.8]
+size = [4.0, 1.4, 2.4]
+look = "block"
+[[box]]
+at = [5.5, 0.0, 16.8]
+size = [4.0, 1.4, 2.4]
+look = "block"
+
+# --- Houses. The gaps are the ways out ---
+[[prop]]
+model = "house"
+look = "blue"
+at = [34.5, 0.0, -21.6]
+size = [7.0, 11.0, 8.8]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [34.5, 0.0, -12.8]
+size = [7.0, 11.0, 8.8]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [34.5, 0.0, 0.23]
+size = [7.0, 12.0, 7.65]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [34.5, 0.0, 7.88]
+size = [7.0, 10.0, 7.65]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [34.5, 0.0, 15.53]
+size = [7.0, 12.0, 7.65]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [34.5, 0.0, 23.18]
+size = [7.0, 11.0, 7.65]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [-34.5, 0.0, -22.05]
+size = [7.0, 11.0, 7.9]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [-34.5, 0.0, -14.15]
+size = [7.0, 9.5, 7.9]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [-34.5, 0.0, -6.25]
+size = [7.0, 12.0, 7.9]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [-34.5, 0.0, 1.65]
+size = [7.0, 10.5, 7.9]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-34.5, 0.0, 14.55]
+size = [7.0, 12.5, 8.3]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [-34.5, 0.0, 22.85]
+size = [7.0, 9.5, 8.3]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-26.57, 0.0, -29.5]
+size = [7.0, 10.5, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [-17.71, 0.0, -29.5]
+size = [7.0, 10.5, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-8.86, 0.0, -29.5]
+size = [7.0, 10.0, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [0.0, 0.0, -29.5]
+size = [7.0, 9.0, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [8.86, 0.0, -29.5]
+size = [7.0, 11.0, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [17.71, 0.0, -29.5]
+size = [7.0, 11.0, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [26.57, 0.0, -29.5]
+size = [7.0, 10.5, 8.86]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [-26.83, 0.0, 30.5]
+size = [7.0, 12.0, 8.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-18.5, 0.0, 30.5]
+size = [7.0, 10.0, 8.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [-10.17, 0.0, 30.5]
+size = [7.0, 11.5, 8.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [3.88, 0.0, 30.5]
+size = [7.0, 12.0, 7.75]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [11.62, 0.0, 30.5]
+size = [7.0, 11.0, 7.75]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [19.38, 0.0, 30.5]
+size = [7.0, 9.0, 7.75]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [27.12, 0.0, 30.5]
+size = [7.0, 10.5, 7.75]
+yaw = 90.0
+solid = true
+
+# --- Light ---
+[[prop]]
+model = "lamp"
+at = [-16.0, 0.0, 6.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [17.0, 0.0, 6.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-16.0, 0.0, -16.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [9.0, 0.0, -19.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [26.0, 0.0, -3.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-26.0, 0.0, 11.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [1.5, 0.0, 20.5]
+yaw = 0.0
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-1.0, 11.0, 12.0]
+to = [-30.0, 8.0, 16.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [1.0, 11.0, 12.0]
+to = [30.0, 8.0, 16.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-1.0, 11.0, 10.0]
+to = [-30.0, 8.0, -12.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [1.0, 11.0, 10.0]
+to = [30.0, 8.0, -12.0]
+[[prop]]
+model = "candle"
+at = [-7.0, 9.6, 13.0]
+[[prop]]
+model = "candle"
+at = [7.0, 9.6, 13.0]
+[[prop]]
+model = "candle"
+at = [15.0, 2.8, -8.5]

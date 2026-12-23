@@ -21,7 +21,7 @@ mod view;
 #[cfg(windows)]
 mod windows;
 
-use cards::Deck;
+use cards::{Choice, Deck};
 use controls::Controls;
 use feel::{Feel, Settings, Verdict};
 use files::Files;
@@ -33,6 +33,7 @@ use print::Print;
 use glam::{EulerRot, Quat};
 use raylib::ffi;
 use sim::replay::{Ghost, Replay};
+use sim::gifts::Thing;
 use sim::run::{Card, Phase};
 use sim::{Command, DT, Data, Event, Input, Sim};
 use sound::Sounds;
@@ -56,8 +57,13 @@ For tests, without showing a window:
   --size 1280x720   --feel EFFECT=OPTION
   --tip                   with the explanation of the candle on top
   --cards damage:2,luck:0 with these level-up cards, 0 to 2 for Worn to Royal
+  --give mask/eel,part/x  after getting these, and with --teeth 60
   --wax 0.25              with this much of the candle left
   --mouse X,Y             where the mouse is
+  --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
+  --over                  as if everyone in the room was dead
+  --talk                  after opening the stall, with --room 5 and --from
+  --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate";
 
@@ -72,13 +78,37 @@ struct Args {
     shots: Vec<(f32, String)>,
     tip: bool,
     cards: Vec<Card>,
+    give: Vec<Card>,
+    teeth: Option<u32>,
     mouse: (f32, f32),
     wax: Option<f32>,
+    from: Option<[f32; 5]>,
+    over: bool,
+    talk: bool,
+    end: Option<sim::run::End>,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
     menu: Option<Page>,
     model: Option<String>,
     speed_test: Option<u32>,
+}
+
+/// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
+fn cards_named(list: &str) -> Result<Vec<Card>, String> {
+    let one = |c: &str| {
+        let (stat, rank) = c.split_once(':').unwrap_or((c, "0"));
+        let of: Vec<&str> = stat.split('/').collect();
+        let what = match of[..] {
+            ["mask", id] => Thing::Mask(id.into()),
+            ["part", id] => Thing::Part(id.into()),
+            ["stitch", mask, name] => Thing::Stitch { mask: mask.into(), name: name.into() },
+            ["hook"] => Thing::Hook,
+            ["drink"] => Thing::Drink,
+            _ => Thing::Stat(serde_json::from_value(stat.into()).map_err(|_| format!("no card \"{stat}\""))?),
+        };
+        Ok(Card { what, rank: rank.parse().unwrap_or(0).min(2), price: 0 })
+    };
+    list.split(',').map(one).collect()
 }
 
 fn args() -> Result<Args, String> {
@@ -108,14 +138,19 @@ fn args() -> Result<Args, String> {
             }
             "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
             "--wax" => a.wax = v()?.parse().ok(),
+            "--over" => a.over = true,
+            "--talk" => a.talk = true,
+            "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
+            "--from" => {
+                let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                a.from = Some(v.try_into().map_err(|_| "--from wants X,Y,Z,YAW,PITCH")?);
+            }
             "--tip" => a.tip = true,
             "--cards" => {
-                for c in v()?.split(',') {
-                    let (stat, rank) = c.split_once(':').unwrap_or((c, "0"));
-                    let stat = serde_json::from_value(stat.into()).map_err(|_| format!("no card \"{stat}\""))?;
-                    a.cards.push(Card { stat, rank: rank.parse().unwrap_or(0).min(2) });
-                }
+                a.cards = cards_named(&v()?)?;
             }
+            "--give" => a.give = cards_named(&v()?)?,
+            "--teeth" => a.teeth = v()?.parse().ok(),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
             "--speed-test" => a.speed_test = v()?.parse().ok(),
@@ -184,6 +219,9 @@ struct Gone {
     seconds: u32,
     kills: u32,
     cards: u32,
+    /// What you took home.
+    #[serde(default)]
+    teeth: u32,
 }
 impl Gone {
     fn line(&self) -> String {
@@ -295,12 +333,14 @@ fn play() -> Result<(), String> {
         }
         todo.extend(args.run.clone().map(Command::Run));
         todo.extend(args.room.map(|r| Command::Room(r.saturating_sub(1))));
+        todo.extend(args.give.iter().map(|c| Command::Give(c.what.clone())));
         if let Some(n) = args.speed_test {
             return speed_test(n, todo, &mut sim, &mut view, &mut g, &feel, &set, &mut snd, &mut print, size);
         }
         return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, &mut deck, size);
     }
 
+    view.look_ahead(&sim);
     set.choices = choices(&sim);
     let ghost_file = root.join("save/ghost_grey_room.json");
     let mut laps = Laps { run: Ghost { map: map.clone(), ..Default::default() }, best: load_ghost(&ghost_file, &map) };
@@ -401,7 +441,7 @@ fn play() -> Result<(), String> {
             let hud = Hud::new(window.0, window.1, &print);
             match photo.screen {
                 1 => hud.numbers(&feel, &view),
-                2 => view_hud(&hud, world, &feel, &view, None, &meter, &set),
+                2 => view_hud(&hud, world, &feel, &view, None, &meter, &set, None),
                 _ => {}
             }
             if shown.save {
@@ -541,6 +581,9 @@ fn play() -> Result<(), String> {
                     }
                 }
             }
+            if !choosing && !over && keys.hit("talk") && sim::gifts::at_stall(&sim) {
+                todo.push(Command::Talk);
+            }
             if over && shown > 0.8 && (keys.hit("jump") || keys.hit("restart")) {
                 again = Some(sim.arms.weapon.clone());
             }
@@ -645,10 +688,14 @@ fn play() -> Result<(), String> {
                     pitch = 0.0;
                 }
                 view.after_tick(&sim, &feel, &mut snd);
+                if let Some(t) = news(&sim) {
+                    toast = (t.0, t.1, -0.6);
+                }
                 if let Some(Event::Over { end }) = sim.events.iter().find(|e| matches!(e, Event::Over { .. }))
                     && let Some(r) = sim.run.as_ref().filter(|_| watching.is_none())
                 {
-                    runs.push(Gone { weapon: r.weapon.clone(), room: r.room + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
+                    let kept = (r.teeth as f32 * if *end == sim::run::End::Won { 1.0 } else { sim.data.run.teeth.keep }).round() as u32;
+                    runs.push(Gone { teeth: kept, weapon: r.weapon.clone(), room: r.fights + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
                     let _ = std::fs::create_dir_all(root.join("save"));
                     let _ = std::fs::write(&runs_file, serde_json::to_string(&runs).unwrap_or_default());
                 }
@@ -784,7 +831,7 @@ fn play() -> Result<(), String> {
                         extra.push(format!("best lap {} s", hud::clock(b.ticks)));
                     }
                     extra.extend(crowd_line(&sim, &meter).or(crowd_note.clone()));
-                    extra.push(format!("candle test: {} runs today, {} in all", runs.len() - old_runs, runs.len()));
+                    extra.push(format!("{} runs today, {} in all", runs.len() - old_runs, runs.len()));
                     extra.extend(runs.iter().rev().take(12).map(Gone::line));
                     extra.extend(set.choices.iter().map(|(id, name, all)| format!("{name}, second attack: {}", set.seconds.get(id).unwrap_or(&all[0]))));
                     extra.push(if keys.on_pad { "with a controller" } else { "with mouse and keyboard" }.into());
@@ -812,10 +859,13 @@ fn play() -> Result<(), String> {
                 Ask::Nothing => {}
             }
         } else if sim.run.is_some() {
-            view_hud(&hud, &sim, &feel, &view, None, &meter, &set);
+            view_hud(&hud, &sim, &feel, &view, None, &meter, &set, Some(&keys));
             let (m, click) = unsafe { (ffi::GetMousePosition(), ffi::IsMouseButtonPressed(0)) };
-            if let Some(i) = deck.draw(&hud, &keys, (m.x, m.y), click && tip.is_none(), dt) {
-                todo.push(Command::Pick(i));
+            if let Some(c) = deck.draw(&hud, &keys, (m.x, m.y), &sim, click && tip.is_none(), dt) {
+                todo.push(match c {
+                    Choice::Card(i) => Command::Pick(i),
+                    Choice::Leave => Command::Leave,
+                });
                 // The same button also jumps.
                 keys.forget();
             }
@@ -825,7 +875,7 @@ fn play() -> Result<(), String> {
             }
             hud.effect(&feel, effect, effect_age);
         } else {
-            view_hud(&hud, &sim, &feel, &view, laps.best.as_ref(), &meter, &set);
+            view_hud(&hud, &sim, &feel, &view, laps.best.as_ref(), &meter, &set, Some(&keys));
             hud.hints(&keys, if played < 14.0 && watching.is_none() { 1.0 } else { 0.0 });
             hud.effect(&feel, effect, effect_age);
         }
@@ -848,6 +898,22 @@ fn play() -> Result<(), String> {
     feel.keep(&mut set);
     set.save(&root);
     Ok(())
+}
+
+/// Something that happened in a run and needs a few words. The second part is whether it's bad.
+fn news(sim: &Sim) -> Option<(String, bool)> {
+    let r = sim.run.as_ref()?;
+    sim.events.iter().rev().find_map(|e| match e {
+        Event::Grew { mask, level } => {
+            let d = sim.data.masks.get(mask)?;
+            let v = r.power(mask);
+            let v = if d.whole { format!("{v:.0}") } else { format!("{:.0}%", v * 100.0) };
+            Some((format!("{} is level {level} now: {v} {}", d.name, d.text), false))
+        }
+        Event::Poor => Some(("You don't have enough teeth for that".into(), true)),
+        Event::Neighbour { .. } => None,
+        _ => None,
+    })
 }
 
 /// Every weapon with more than one second attack, and their names.
@@ -885,11 +951,12 @@ fn shown_again(still: &mut i32, choosing: bool) {
     *still = 2;
 }
 
-fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings) {
+#[allow(clippy::too_many_arguments)]
+fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings, keys: Option<&Controls>) {
     hud.numbers(feel, view);
     hud.crosshair(sim, feel, view);
     hud.ammo(sim);
-    hud.run(sim, view, set.overlay);
+    hud.run(sim, view, keys, set.overlay);
     if set.overlay && sim.run.is_none() {
         hud.overlay(sim, view, ghost.filter(|_| set.ghost), meter);
     }
@@ -1052,6 +1119,25 @@ fn shots(
             if let Some(r) = sim.run.as_mut().filter(|_| !args.cards.is_empty()) {
                 r.cards = args.cards.clone();
             }
+            if let Some([x, y, z, yaw, pitch]) = args.from {
+                (sim.player.pos, sim.player.vel) = (sim::Vec3::new(x, y, z), sim::Vec3::ZERO);
+                (view.last_pos, sim.player.on_ground) = (sim.player.pos, true);
+                (hands.yaw, hands.pitch) = (yaw.to_radians(), pitch.to_radians());
+                sim.player.yaw = hands.yaw;
+            }
+            if args.talk && tick == 20 {
+                todo.push(Command::Talk);
+            }
+            if let (Some(r), Some(end)) = (sim.run.as_mut(), args.end) {
+                r.phase = Phase::Over(end);
+            }
+            if args.over && sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) {
+                sim.enemies.clear();
+                sim::run::empty(sim);
+            }
+            if let (Some(r), Some(n)) = (sim.run.as_mut(), args.teeth) {
+                r.teeth = n;
+            }
             if let (Some(r), Some(w)) = (sim.run.as_mut(), args.wax) {
                 r.wax = w;
             }
@@ -1082,8 +1168,8 @@ fn shots(
         if args.menu.is_some() {
             menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
         } else {
-            view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set);
-            deck.draw(&hud, keys, args.mouse, false, 1.0);
+            view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set, Some(keys));
+            deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
             hud.over(sim, keys, 5, 9.0);
             if args.tip {
                 hud.tip(keys, 9.0);
@@ -1149,7 +1235,7 @@ fn speed_test(
         unsafe { ffi::BeginDrawing() };
         g.show(size, &finish);
         print.letters(feel);
-        view_hud(&Hud::new(size.0, size.1, print), sim, feel, view, None, &meter, set);
+        view_hud(&Hud::new(size.0, size.1, print), sim, feel, view, None, &meter, set, None);
         unsafe { ffi::EndDrawing() };
     }
     let (fps, slow) = meter.fps();

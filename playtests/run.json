@@ -3,8 +3,8 @@
   {"op": "act", "steps": [{"do": "command", "command": {"run": "whip"}}, {"seconds": 2}]},
   {"op": "observe", "expect": {"/run/room": 1, "/run/health": [100, 100], "/run/candle": [0.8, 1.0], "/enemies_alive": 8}},
   {"op": "act", "steps": [{"do": "attack", "enemy": "nearest", "near": 6, "times": 4}], "expect": {"/sum/kills": [1, 8]}},
-  {"op": "act", "steps": [{"do": "command", "command": {"room": 2}}, {"seconds": 1}]},
-  {"op": "observe", "expect": {"/run/room": 3, "/run/map": "The Bandstand"}},
-  {"op": "act", "steps": [{"seconds": 40}]},
+  {"op": "act", "steps": [{"do": "command", "command": {"room": 4}}, {"seconds": 1}]},
+  {"op": "observe", "expect": {"/run/map": "The Cane Field", "/run/phase": "clear"}},
+  {"op": "act", "steps": [{"do": "command", "command": {"room": 5}}, {"seconds": 40}]},
   {"op": "observe", "expect": {"/run/phase/over": "killed"}}
 ]

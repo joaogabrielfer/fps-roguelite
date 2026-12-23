@@ -1,0 +1,168 @@
+# The Cane Field. Nobody here wants to hurt you. The stall is open, and the hills are for sliding.
+
+name = "The Cane Field"
+floor = -20.0
+
+[spawn]
+at = [0.0, 0.0, 33.0]
+yaw = 0.0
+
+[room]
+door = []
+exit = [
+    { at = [-14.0, 0.0, -35.5], size = [4.4, 5.0, 4.0] },
+    { at = [14.0, 0.0, -35.5], size = [4.4, 5.0, 4.0] },
+]
+stall = { at = [0.0, 0.0, -6.0], yaw = 0.0 }
+
+
+# --- Red earth, and hills to slide down ---
+[[box]]
+at = [0.0, -2.0, 0.0]
+size = [130.0, 2.0, 110.0]
+look = "earth"
+[[ramp]]
+at = [-20.0, 0.0, 10.0]
+size = [12.0, 4.2, 14.0]
+up = "+x"
+look = "earth"
+[[ramp]]
+at = [-8.0, 0.0, 10.0]
+size = [12.0, 4.2, 14.0]
+up = "-x"
+look = "earth"
+[[ramp]]
+at = [20.0, 0.0, -8.0]
+size = [14.0, 4.2, 14.0]
+up = "-z"
+look = "earth"
+[[ramp]]
+at = [20.0, 0.0, -22.0]
+size = [14.0, 4.2, 14.0]
+up = "+z"
+look = "earth"
+[[ramp]]
+at = [-22.0, 0.0, -16.0]
+size = [9.0, 2.8, 8.0]
+up = "-z"
+look = "earth"
+[[ramp]]
+at = [-22.0, 0.0, -24.0]
+size = [9.0, 2.8, 8.0]
+up = "+z"
+look = "earth"
+
+# --- Nobody gets out ---
+[[box]]
+at = [-36.5, 0.0, 1.0]
+size = [1.0, 40.0, 76.0]
+look = "invisible"
+[[box]]
+at = [36.5, 0.0, 1.0]
+size = [1.0, 40.0, 76.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, -35.5]
+size = [76.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, 37.5]
+size = [76.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 38.0, 1.0]
+size = [76.0, 1.0, 76.0]
+look = "invisible"
+
+# --- The cane ---
+[[prop]]
+model = "cane"
+at = [-31.0, 0.0, 1.0]
+size = [9.0, 3.0, 70.0]
+[[prop]]
+model = "cane"
+at = [31.0, 0.0, 1.0]
+size = [9.0, 3.0, 70.0]
+[[prop]]
+model = "cane"
+at = [0.0, 0.0, -32.5]
+size = [22.0, 3.0, 5.0]
+[[prop]]
+model = "cane"
+at = [-27.0, 0.0, -32.5]
+size = [18.0, 3.0, 5.0]
+[[prop]]
+model = "cane"
+at = [27.0, 0.0, -32.5]
+size = [18.0, 3.0, 5.0]
+[[prop]]
+model = "cane"
+at = [0.0, 0.0, 35.0]
+size = [70.0, 3.0, 4.0]
+[[prop]]
+model = "cane"
+at = [8.0, 0.0, 14.0]
+size = [6.0, 3.0, 9.0]
+[[prop]]
+model = "cane"
+at = [-8.0, 0.0, -13.0]
+size = [6.0, 3.0, 7.0]
+[[prop]]
+model = "cane"
+at = [5.0, 0.0, -22.0]
+size = [8.0, 3.0, 6.0]
+[[prop]]
+model = "cane"
+at = [22.0, 0.0, 16.0]
+size = [8.0, 3.0, 10.0]
+
+# --- The way through ---
+[[prop]]
+model = "stall"
+at = [0.0, 0.0, -6.0]
+size = [3.6, 3.0, 1.8]
+yaw = 0.0
+[[box]]
+at = [0.0, 0.0, -7.2]
+size = [3.8, 1.1, 1.0]
+look = "invisible"
+[[prop]]
+model = "lamp"
+at = [-4.0, 0.0, -3.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [4.5, 0.0, -3.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-11.0, 0.0, -30.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [11.0, 0.0, -30.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [3.0, 0.0, 22.0]
+yaw = 180.0
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-4.0, 3.6, -3.0]
+to = [0.0, 3.4, -6.5]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [4.5, 3.6, -3.0]
+to = [0.0, 3.4, -6.5]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-11.0, 3.7, -30.0]
+to = [-4.0, 3.6, -3.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [11.0, 3.7, -30.0]
+to = [4.5, 3.6, -3.0]

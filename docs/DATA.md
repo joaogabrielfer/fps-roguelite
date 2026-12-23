@@ -8,7 +8,9 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `weapons/*.toml` | One weapon each: an attack, a second attack, a magazine |
 | `enemies/*.toml` | One enemy each |
 | `maps/*.toml` | Boxes, ramps, props, enemies, named places, and either a course or a `[room]` |
-| `run.toml` | A run: which rooms, the candle, health, the Neighbour, level-ups and every card |
+| `run.toml` | A run: the acts and their rooms, doors, teeth, prices, the candle, health, the Neighbour, level-ups and every card |
+| `masks.toml` | Every mask, how it grows, and its three stitches |
+| `parts/*.toml` | The parts of one weapon each |
 | `feel.toml` | The feel lab. Doesn't touch the rules |
 | `picture.toml` | The picture lab: texture size, dirt, colours, screens, fonts. Doesn't touch the rules |
 | `sound.toml` | How loud each sound is, and how much it varies |
@@ -18,7 +20,7 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `sounds/*.ogg` | Every sound. `CREDITS.txt` says where they come from |
 | `art/*.png` | Woodcuts and paper for menus, cards and end screens |
 
-Misspelled names in the first five are errors that say which file and which word. If you save a mistake while playing, the game shows it and keeps the old numbers.
+Misspelled names in the first seven are errors that say which file and which word. If you save a mistake while playing, the game shows it and keeps the old numbers.
 
 ## A new weapon
 
@@ -33,6 +35,16 @@ Start with it using `--weapon ID`. The keys 1 and 2 only know the whip and the s
 A weapon can have several versions of its second attack: `[second]` is the normal one, called `second_name` in the menu, and every `[others.NAME]` is another. Players switch with V. A grab can `flail` (people are hit by the one you hold), `meet` (you fly at each other) or do neither (a plain throw). A cone can `flings` (they count as thrown), `loads` (shells for everyone the thrown one hits) and `returns` (sends balls of fire back). A line with a `fuse` sticks and goes off.
 
 One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash]` in `movement.toml`. It turns speed into damage for the one who flies and for whoever they hit. `[ram]` is what you do to people by sliding or landing into them. How much more those kills feed the candle is `crash` under `[candle]` in `run.toml`.
+
+## Masks, stitches and parts
+
+- **A part** has a `place` on the weapon, and only one fits in each. `times` multiplies numbers of the weapon's `[attack]` and `set` replaces them, so many parts need no code. A part that does something new needs a line in the rules: look for `r.part("...")` in `crates/sim/src`.
+- **A mask** says what makes it grow (`by`) and what it does at level 1 and level 10 (`amounts`). Every mask and stitch does something of its own, so a new one needs code too: `r.power("...")` and `r.stitched("...")`.
+- All of them need a picture called `art/ID.png`. `tools/models/things.py` has the shapes and `art.py` prints them.
+
+## Acts, doors and the stall
+
+Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
 
 ## A new enemy
 
@@ -87,10 +99,12 @@ A map with a `[room]`. Copy `maps/bandstand.toml`.
 
 - `door` is where enemies come out, `exit` is where you leave, and each `[[room.wave]]` comes when `when` or fewer are left.
 - Keep to the four heights: 1.4, 2.8, 6.4 and 10.4 m.
-- `bounce` on a box throws you up at that speed, like an awning.
+- `bounce` on a box throws you up that many metres, like an awning. `bell = true` makes it a bell: slam on it and everyone stops for a moment.
+- Every `exit` needs open air behind it: the invisible wall goes further out than the middle of the exit.
+- `stall = { at, yaw }` in `[room]` is where the stall stands. The `stall` prop is what you see.
 - A box or ramp's `look` is a name from `look.toml`: a colour, a `paint` for the surface and a `trim` for the top edge.
 - Props with light, such as `lamp`, are worked into the room when it loads. `row` is a row of house fronts and `sheets` is a clothes line.
-- Add the name to `rooms` in `run.toml`. Then run `headless fuzz --map bandstand` and `headless runs`: they fail if somebody gets stuck in a wall.
+- Add the name to the `rooms` of an act in `run.toml`. Then run `cargo test`, which walks from every door to every exit, and `headless fuzz` and `headless runs`: they fail if somebody gets stuck in a wall.
 
 ## A mod
 

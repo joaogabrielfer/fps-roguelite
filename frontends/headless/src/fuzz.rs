@@ -33,11 +33,17 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
                 let second = any_second(&g, &mut r);
                 fault = g.tick(&[second, Command::Run(["whip", "shotgun"][r.next_u32() as usize % 2].into())]).err();
                 // Not always from the first room, or the last ones are never seen.
-                let n = r.next_u32() % g.sim.data.run.length;
+                let n = r.next_u32() % g.sim.run.as_ref().map_or(1, |r| r.plan.len() as u32);
                 fault = fault.or(g.tick(&[Command::Room(n)]).err());
+                for _ in 0..r.next_u32() % 7 {
+                    let what = any_gift(&g, &mut r);
+                    fault = fault.or(g.tick(&[Command::Give(what), Command::Talk]).err());
+                }
             }
             while g.sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()) && fault.is_none() {
-                fault = g.tick(&[Command::Pick(r.next_u32() as usize % 5)]).err();
+                // Refuses now and then, and more often what costs something.
+                let c = if r.unit() < 0.25 { Command::Leave } else { Command::Pick(r.next_u32() as usize % 5) };
+                fault = g.tick(&[c]).err();
             }
             fault = fault.or(turn(&mut g, way, &mut r).err());
             kills += g.log.iter().filter(|e| matches!(e.1, Event::Kill { .. })).count();
@@ -71,6 +77,20 @@ fn any_second(g: &Game, r: &mut Rng) -> Command {
     let all: Vec<_> = g.sim.data.weapons.iter().flat_map(|(id, w)| w.others.keys().chain([&w.second_name]).map(move |n| (id, n))).collect();
     let (weapon, name) = all[r.next_u32() as usize % all.len()];
     Command::Second { weapon: weapon.clone(), name: name.clone() }
+}
+
+/// Any mask, stitch or part, whether it fits or not.
+fn any_gift(g: &Game, r: &mut Rng) -> sim::gifts::Thing {
+    use sim::gifts::Thing;
+    let d = &g.sim.data;
+    let run = g.sim.run.as_ref();
+    let mut all = vec![Thing::Hook, Thing::Drink];
+    all.extend(d.masks.keys().map(|m| Thing::Mask(m.clone())));
+    all.extend(run.iter().filter_map(|r| d.parts.get(&r.weapon)).flat_map(|p| p.keys()).map(|p| Thing::Part(p.clone())));
+    for m in run.iter().flat_map(|r| &r.masks) {
+        all.extend(d.masks[&m.id].stitch.keys().map(|s| Thing::Stitch { mask: m.id.clone(), name: s.clone() }));
+    }
+    all[r.next_u32() as usize % all.len()].clone()
 }
 
 /// A second or so of playing.

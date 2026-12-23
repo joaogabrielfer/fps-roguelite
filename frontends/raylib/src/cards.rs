@@ -7,7 +7,9 @@ use crate::hud::{BLOOD, Hud, INK, PAPER};
 use crate::print::{Face, Print};
 use raylib::ffi;
 use sim::Sim;
-use sim::run::{Card, RANKS};
+use sim::data::DoorKind;
+use sim::gifts::{self, Ask, Thing};
+use sim::run::Card;
 use std::collections::BTreeMap;
 use toml::{Table, Value};
 
@@ -20,6 +22,13 @@ const SCENE: [f32; 4] = [36.0, 48.0, 604.0, 597.0];
 const FIGURE: [f32; 4] = [104.0, 98.0, 536.0, 530.0];
 /// When the cards can be chosen, in seconds.
 pub const READY: f32 = 0.45;
+
+/// What you did with the cards.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Choice {
+    Card(usize),
+    Leave,
+}
 
 #[derive(Clone, Default)]
 struct Rank {
@@ -36,7 +45,8 @@ struct Behind {
 }
 #[derive(Clone, Default)]
 struct Style {
-    ranks: [Rank; 3],
+    /// Worn, Fine, Royal, a mask and a stitch.
+    ranks: [Rank; 5],
     back: Rank,
     cards: BTreeMap<String, Behind>,
 }
@@ -47,7 +57,7 @@ impl Style {
         let col = |v: Option<&Value>, k: &str| v.and_then(|v| v.get(k)?.as_str()).map_or([200, 180, 150], hex);
         let rank = |v: Option<&Value>| Rank { paper: col(v, "paper"), metal: col(v, "metal"), plate: col(v, "plate") };
         let mut s = Style { back: rank(deck.and_then(|d| d.get("back"))), ..Default::default() };
-        for i in 0..3 {
+        for i in 0..5 {
             s.ranks[i] = rank(deck.and_then(|d| d.get("ranks")?.get(i)));
         }
         for (k, v) in deck.and_then(|d| d.get("cards")?.as_table()).into_iter().flatten() {
@@ -69,7 +79,9 @@ struct Printed {
     scene: ffi::RenderTexture2D,
     figure: ffi::RenderTexture2D,
     behind: Behind,
-    rank: usize,
+    /// Which paper and metal, and how much it shines.
+    look: usize,
+    shine: usize,
 }
 
 /// Where a card is and how it leans.
@@ -115,6 +127,10 @@ pub struct Deck {
     back: Option<ffi::RenderTexture2D>,
     printed: Vec<Printed>,
     cards: Vec<Card>,
+    /// Why they are here.
+    ask: Ask,
+    /// How many cards you took before these.
+    taken: usize,
     /// Pixels in a printed card from top to bottom.
     fine: i32,
     time: f32,
@@ -163,10 +179,6 @@ fn printed(w: f32, h: f32, draw: impl FnOnce()) -> ffi::RenderTexture2D {
     }
 }
 
-fn stat_name(c: &Card) -> String {
-    serde_json::to_value(c.stat).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default()
-}
-
 /// Splits text into lines that fit.
 fn wrapped(print: &Print, text: &str, px: f32, wide: f32) -> Vec<String> {
     let mut out: Vec<String> = vec![];
@@ -187,6 +199,8 @@ impl Deck {
             back: None,
             printed: vec![],
             cards: vec![],
+            ask: Ask::LevelUp,
+            taken: 0,
             fine: 0,
             time: 0.0,
             age: 0.0,
@@ -228,20 +242,31 @@ impl Deck {
         if now.is_empty() && self.cards.is_empty() {
             return;
         }
-        if *now != self.cards {
-            let taken = sim.run.as_ref().and_then(|r| r.taken.last().copied());
-            let chosen = self.cards.iter().position(|c| Some(*c) == taken).filter(|_| sim.run.is_some());
+        // One of these was sold, and the others stay where they are.
+        let sold = (now.len() + 1 == self.cards.len()).then(|| (0..self.cards.len()).find(|i| self.cards.iter().enumerate().filter(|c| c.0 != *i).map(|c| c.1).eq(now))).flatten();
+        if let Some(i) = sold.filter(|i| *i < self.printed.len() && *i < self.poses.len() && !now.is_empty()) {
+            let card = self.printed.remove(i);
+            self.leaving.push(Leaving { card, from: self.poses.remove(i), age: 0.0, chosen: true, side: 1.0 });
+            (self.lean.remove(i), self.lift.remove(i), self.cards.remove(i));
+            (self.over, self.at) = (None, None);
+            self.sounds.push(("paid", 0.9, 1.0));
+        } else if *now != self.cards {
+            let taken = sim.run.as_ref().map_or(0, |r| r.taken.len());
+            let last = sim.run.as_ref().and_then(|r| r.taken.last()).filter(|_| taken > self.taken);
+            let chosen = self.cards.iter().position(|c| Some(c) == last);
             for (i, card) in self.printed.drain(..).enumerate() {
                 match self.poses.get(i) {
-                    Some(&from) if chosen.is_some() => {
-                        let side = if i < chosen.unwrap_or(0) { -1.0 } else { 1.0 };
+                    Some(&from) if sim.run.is_some() => {
+                        let side = if i < chosen.unwrap_or(self.cards.len() / 2) { -1.0 } else { 1.0 };
                         self.leaving.push(Leaving { card, from, age: 0.0, chosen: chosen == Some(i), side })
                     }
                     _ => card.drop(),
                 }
             }
             if chosen.is_some() {
-                self.sounds.push(("pick", 0.8, 1.0));
+                self.sounds.push((if self.ask == Ask::Stall { "paid" } else { "pick" }, 0.8, 1.0));
+            } else if !self.cards.is_empty() && sim.run.is_some() {
+                self.sounds.push(("deal", 0.6, 0.8));
             }
             self.cards = now.clone();
             self.age = 0.0;
@@ -260,6 +285,9 @@ impl Deck {
                 }
             }
             self.age += dt;
+        }
+        if let Some(r) = &sim.run {
+            (self.ask, self.taken) = (r.ask.clone(), r.taken.len());
         }
         if self.fine != fine {
             self.back.take().map(drop_target);
@@ -284,9 +312,21 @@ impl Deck {
 
     fn print_card(&self, sim: &Sim, print: &Print, card: &Card) -> Printed {
         let q = self.fine as f32 / H;
-        let stat = stat_name(card);
-        let (def, rank) = (&sim.data.run.cards[&card.stat], &self.style.ranks[card.rank]);
-        let behind = self.style.behind(&stat);
+        let Some(run) = &sim.run else { return self.blank() };
+        let say = gifts::words(&sim.data, run, card);
+        let look = match card.what {
+            Thing::Mask(_) => 3,
+            Thing::Stitch { .. } => 4,
+            _ => card.rank.min(2),
+        };
+        let rank = &self.style.ranks[look];
+        let behind = self.style.behind(match card.what {
+            Thing::Part(_) if !self.style.cards.contains_key(&say.art) => "part",
+            Thing::Stitch { .. } => "stitch",
+            _ => &say.art,
+        });
+        // Needle and thread go under what they are for.
+        let art = say.art.clone();
         let size = |r: [f32; 4]| ((r[2] - r[0]) * q, (r[3] - r[1]) * q);
         let (w, h) = size(SCENE);
         let scene = printed(w, h, || {
@@ -302,13 +342,17 @@ impl Deck {
             let (x, y, iw, ih) = (w * m, h * m, w * (1.0 - m * 2.0), h * (1.0 - m * 2.0));
             for i in 0..16 {
                 let (s, c) = (i as f32 / 16.0 * std::f32::consts::TAU).sin_cos();
-                print.layer(&stat, true, x + c * 9.0 * q, y + s * 9.0 * q, iw, ih, INK, 1.0);
+                print.layer(&art, true, x + c * 9.0 * q, y + s * 9.0 * q, iw, ih, INK, 1.0);
             }
-            let light = [[226, 210, 172], [238, 226, 194], [255, 236, 176]][card.rank];
-            print.layer(&stat, true, x, y, iw, ih, light, 1.0);
-            print.layer(&stat, false, x, y, iw, ih, INK, 1.0);
+            let light = [[226, 210, 172], [238, 226, 194], [255, 236, 176], [240, 222, 190], [214, 206, 214]][look];
+            print.layer(&art, true, x, y, iw, ih, light, 1.0);
+            print.layer(&art, false, x, y, iw, ih, INK, 1.0);
+            if look == 4 {
+                let (s, at) = (w * 0.5, w * 0.5);
+                print.layer("stitch", true, at, at, s, s, [240, 196, 90], 1.0);
+                print.layer("stitch", false, at, at, s, s, INK, 1.0);
+            }
         });
-        let have = sim.run.as_ref().map_or(0.0, |r| r.get(card.stat));
         let paper = printed(W * q, H * q, || {
             print.layer("booklet", false, 6.0 * q, 6.0 * q, (W - 12.0) * q, (H - 12.0) * q, rank.paper, 1.0);
             unsafe {
@@ -323,49 +367,56 @@ impl Deck {
             };
             // The name, as large as the ribbon allows.
             let mut px = 66.0;
-            let w = print.width(&def.name, px * q, Face::Title) / q;
+            let w = print.width(&say.name, px * q, Face::Title) / q;
             if w > 500.0 {
                 px *= 500.0 / w;
             }
-            mid(&def.name, W * 0.5, 567.0, px, Face::Title, PAPER);
-            // How much, and of what.
-            let show = |v: f32| if def.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
-            let much = show(def.amounts[card.rank]);
-            let big = 92.0;
+            mid(&say.name, W * 0.5, 567.0, px, Face::Title, PAPER);
+            // How much, and of what. Two or three lines, in smaller letters if it has to be.
+            let small = |s: &str, wide: f32, most: usize, from: f32| {
+                let mut px = from;
+                while px > 26.0 && wrapped(print, s, px * q, wide * q).len() > most {
+                    px -= 1.5;
+                }
+                (px, wrapped(print, s, px * q, wide * q))
+            };
             let body = 43.0;
-            let step = 41.0;
-            let nw = print.width(&much, big * q, Face::Digits) / q;
-            let lines = wrapped(print, &def.text, body * q, (480.0 - nw) * q);
-            let tw = lines.iter().map(|l| print.width(l, body * q, Face::Text) / q).fold(0.0, f32::max);
-            let x = W * 0.5 - (nw + 18.0 + tw) * 0.5;
-            let royal = card.rank == 2;
-            let y = if royal { 662.0 } else { 690.0 };
-            print.write(&much, x * q, (y - big * 0.5) * q, big * q, Face::Digits, BLOOD, 1.0);
-            for (i, l) in lines.iter().enumerate() {
-                let ly = y + (i as f32 - (lines.len() - 1) as f32 * 0.5) * step - body * 0.5;
-                print.write(l, (x + nw + 18.0) * q, ly * q, body * q, Face::Text, INK, 1.0);
+            let (y, big) = (if say.more.is_empty() { 712.0 } else { 670.0 }, 92.0);
+            if say.much.is_empty() {
+                let (px, lines) = small(&say.text, 492.0, if say.more.is_empty() { 4 } else { 3 }, body);
+                for (i, l) in lines.iter().enumerate() {
+                    mid(l, W * 0.5, y + 3.0 + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96, px, Face::Text, INK);
+                }
+            } else {
+                let nw = print.width(&say.much, big * q, Face::Digits) / q;
+                let (px, lines) = small(&say.text, 476.0 - nw, 2, body);
+                let tw = lines.iter().map(|l| print.width(l, px * q, Face::Text) / q).fold(0.0, f32::max);
+                let x = W * 0.5 - (nw + 18.0 + tw) * 0.5;
+                print.write(&say.much, x * q, (y - big * 0.5) * q, big * q, Face::Digits, BLOOD, 1.0);
+                for (i, l) in lines.iter().enumerate() {
+                    let ly = y + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96 - px * 0.5;
+                    print.write(l, (x + nw + 18.0) * q, ly * q, px * q, Face::Text, INK, 1.0);
+                }
             }
-            if royal {
-                // Two lines, in smaller letters if it has to be.
-                let mut px = body;
-                while px > 26.0 && wrapped(print, &def.royal, px * q, 484.0 * q).len() > 2 {
-                    px -= 2.0;
-                }
-                for (i, l) in wrapped(print, &def.royal, px * q, 484.0 * q).iter().enumerate() {
-                    mid(l, W * 0.5, 736.0 + i as f32 * step, px, Face::Text, INK);
-                }
-            } else if have > 0.0 {
-                mid(&format!("You have {}", show(have)), W * 0.5, 776.0, body, Face::Text, INK);
+            let plain = matches!(card.what, Thing::Part(_) | Thing::Stitch { .. });
+            let (px, lines) = small(&say.more, 484.0, 2, if plain { 37.0 } else { body });
+            for (i, l) in lines.iter().enumerate() {
+                let y = 768.0 + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96;
+                mid(l, W * 0.5, y, px, Face::Text, if plain { rank.plate } else { INK });
             }
             // The rank, on a plate over the lower edge.
-            let name = RANKS[card.rank];
+            let name = say.rank;
             let w = print.width(name, 50.0 * q, Face::Title) / q + 60.0;
             for (grow, c) in [(6.0, INK), (0.0, rank.metal), (-6.0, rank.plate)] {
                 print.surface("block", (W * 0.5 - w * 0.5 - grow) * q, (828.0 - grow) * q, (w + grow * 2.0) * q, (56.0 + grow * 2.0) * q, 12.0 * q, c, 1.0);
             }
             mid(name, W * 0.5, 856.0, 50.0, Face::Title, PAPER);
         });
-        Printed { paper, scene, figure, behind, rank: card.rank }
+        Printed { paper, scene, figure, behind, look, shine: [card.rank.min(2), 1][(look > 2) as usize] }
+    }
+    fn blank(&self) -> Printed {
+        let none = || printed(4.0, 4.0, || {});
+        Printed { paper: none(), scene: none(), figure: none(), behind: self.style.behind(""), look: 0, shine: 0 }
     }
 
     /// One layer, as a grid so that it can lean.
@@ -395,10 +446,10 @@ impl Deck {
     fn pass(&self, layer: f32, card: &Printed, p: &Pose, flash: f32, seed: f32, draw: impl FnOnce()) {
         let s = &self.program;
         s.set("layer", &[layer]);
-        s.set("rank", &[card.rank as f32]);
+        s.set("rank", &[card.shine as f32]);
         s.set("time", &[self.time + seed]);
         s.set("tilt", &[p.turn.sin(), p.lean.sin()]);
-        s.set("metal", &self.style.ranks[card.rank].metal.map(|c| c as f32 / 255.0));
+        s.set("metal", &self.style.ranks[card.look].metal.map(|c| c as f32 / 255.0));
         s.set("turn", &[card.behind.turn]);
         s.set("wave", &[card.behind.wave]);
         s.set("flash", &[flash]);
@@ -438,11 +489,11 @@ impl Deck {
     }
 
     /// Draws them all. Gives the one that was clicked.
-    pub fn draw(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), click: bool, dt: f32) -> Option<usize> {
+    pub fn draw(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), sim: &Sim, click: bool, dt: f32) -> Option<Choice> {
         let n = self.cards.len();
         let mut clicked = None;
         if n > 0 {
-            clicked = self.choose(hud, c, mouse, click, dt);
+            clicked = self.choose(hud, c, mouse, sim, click, dt);
         }
         // The one you took goes to your hands, the others fall off the string.
         for l in &self.leaving {
@@ -469,13 +520,30 @@ impl Deck {
         clicked
     }
 
-    fn choose(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), click: bool, dt: f32) -> Option<usize> {
+    fn choose(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), sim: &Sim, click: bool, dt: f32) -> Option<Choice> {
         let (n, age) = (self.cards.len(), self.age);
         rect(0.0, 0.0, hud.w, hud.h, INK, 0.66 * (age * 8.0).min(1.0));
         let k = (hud.w / (hud.px(222.0) * n as f32 + hud.px(24.0))).min(1.0);
         let (wide, high, gap) = (hud.px(200.0) * k, hud.px(200.0 * H / W) * k, hud.px(20.0) * k);
         let line = hud.h * 0.52 - high * 0.5;
-        hud.say_mid("Choose one", hud.w * 0.5, line - hud.px(86.0), 4, PAPER);
+        let run = sim.run.as_ref();
+        let title = match &self.ask {
+            Ask::LevelUp => "Choose one".to_string(),
+            Ask::Door(DoorKind::Part) => "Take a part".into(),
+            Ask::Door(DoorKind::Mask) => "Something for your belt".into(),
+            Ask::Door(DoorKind::Workbench) => "Put one of these on".into(),
+            Ask::Door(_) => "Take one".into(),
+            Ask::Swap(new) => {
+                let name = run.and_then(|r| sim.data.parts.get(&r.weapon)?.get(new)).map_or(new, |p| &p.name);
+                format!("What comes off for the {name}?")
+            }
+            Ask::Stall => "What do you need?".into(),
+        };
+        hud.say_mid(&title, hud.w * 0.5, line - hud.px(if self.ask == Ask::Stall { 114.0 } else { 86.0 }), if title.len() > 24 { 3 } else { 4 }, PAPER);
+        let teeth = run.map_or(0, |r| r.teeth);
+        if self.ask == Ask::Stall {
+            hud.teeth(hud.w * 0.5, line - hud.px(46.0), teeth, true);
+        }
         let sag = |x: f32| line - hud.px(16.0) + (1.0 - (x / hud.w * 2.0 - 1.0).powi(2)) * hud.px(16.0);
         hud.string(&sag);
         let x0 = hud.w * 0.5 - (wide * n as f32 + gap * (n - 1) as f32) * 0.5;
@@ -547,17 +615,39 @@ impl Deck {
             // The key for it.
             let key = if !c.on_pad { c.name(&format!("card{}", i + 1)) } else if self.over == Some(i) { "A".into() } else { continue };
             let (r, y) = (hud.px(19.0) * k, line + high + hud.px(27.0) * k);
+            let mid = middle(i) - if self.cards[i].price > 0 { hud.px(30.0) * k } else { 0.0 };
             let a = ((age - READY) * 6.0).clamp(0.0, 1.0);
             let paper = if self.over == Some(i) { [255, 214, 110] } else { [206, 190, 156] };
-            hud.print.layer("card_medal", true, middle(i) - r, y - r, r * 2.0, r * 2.0, paper, a);
-            hud.print.layer("card_medal", false, middle(i) - r, y - r, r * 2.0, r * 2.0, INK, a);
+            hud.print.layer("card_medal", true, mid - r, y - r, r * 2.0, r * 2.0, paper, a);
+            hud.print.layer("card_medal", false, mid - r, y - r, r * 2.0, r * 2.0, INK, a);
             let mut px = r * 1.05;
             let w = hud.print.width(&key, px, Face::Text);
             if w > r * 1.25 {
                 px *= r * 1.25 / w;
             }
             let w = hud.print.width(&key, px, Face::Text);
-            hud.print.write(&key, middle(i) - w * 0.5, y - px * 0.52, px, Face::Text, INK, a);
+            hud.print.write(&key, mid - w * 0.5, y - px * 0.52, px, Face::Text, INK, a);
+        }
+        for i in 0..self.printed.len() {
+            let price = self.cards[i].price;
+            if price > 0 && age > READY {
+                let x = middle(i) + if c.on_pad && self.over != Some(i) { 0.0 } else { hud.px(18.0) * k };
+                hud.teeth(x, line + high + hud.px(27.0) * k, price, price <= teeth);
+            }
+        }
+        // Everything but a level-up can stay where it is.
+        let mut leaves = false;
+        if self.ask != Ask::LevelUp && age > READY {
+            let what = match self.ask {
+                Ask::Swap(_) => "keep them, the new one goes into your sack",
+                Ask::Stall => "that's all",
+                _ => "leave it",
+            };
+            let t = format!("{}   {what}", c.name("leave"));
+            let (w, y) = (hud.width(&t, 1), hud.h - hud.px(34.0));
+            let on = !c.on_pad && (mouse.0 - hud.w * 0.5).abs() < w * 0.5 + hud.px(12.0) && (mouse.1 - y - hud.px(7.0)).abs() < hud.px(14.0);
+            hud.say_mid(&t, hud.w * 0.5, y, 1, if on { [255, 214, 110] } else { PAPER });
+            leaves = c.hit("leave") || on && click;
         }
         // You were shooting a moment ago. A click only counts when you meant this card.
         if age > 0.15 {
@@ -565,7 +655,10 @@ impl Deck {
             self.moved |= (mouse.0 - from.0).hypot(mouse.1 - from.1) > hud.px(6.0);
         }
         let take = points && age > READY && unsafe { ffi::IsKeyPressed(257) || ffi::IsGamepadButtonPressed(0, 7) };
-        over.filter(|_| take || click && !points && (self.moved || age > 1.0))
+        if leaves {
+            return Some(Choice::Leave);
+        }
+        over.filter(|_| take || click && !points && (self.moved || age > 1.0)).map(Choice::Card)
     }
 }
 

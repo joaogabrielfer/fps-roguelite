@@ -4,8 +4,9 @@ use crate::game::{Game, Skill, r1, r2};
 use crate::pilot::{aim, wobble};
 use crate::search::{each, threads};
 use serde_json::{Value, json};
-use sim::data::Stat;
+use sim::data::{DoorKind, Stat};
 use sim::enemy::Act;
+use sim::gifts::{Ask, Thing};
 use sim::nav::Field;
 use sim::player::flat;
 use sim::run::Phase;
@@ -26,6 +27,8 @@ struct Bot {
     /// Who it's after, and seconds until it has made up its mind about them.
     after: u32,
     think: f32,
+    /// The last place whose stall it has seen.
+    shopped: u32,
 }
 
 /// Plays one tick of a run.
@@ -40,14 +43,21 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         b.reading = 0;
         let good = |c: &sim::run::Card| {
             c.rank * 3
-                + match c.stat {
-                    Stat::Damage | Stat::Rate | Stat::Wax => 2,
-                    Stat::Health | Stat::Reach | Stat::Capacity | Stat::Handling | Stat::CritChance => 1,
+                + match &c.what {
+                    Thing::Stat(Stat::Damage | Stat::Rate | Stat::Wax) | Thing::Mask(_) | Thing::Hook => 2,
+                    Thing::Stat(Stat::Health | Stat::Reach | Stat::Capacity | Stat::Handling | Stat::CritChance) => 1,
+                    Thing::Drink if run.health < run.most_health * 0.6 => 9,
                     _ => 0,
                 }
         };
-        let best = (0..run.cards.len()).max_by_key(|i| good(&run.cards[*i])).unwrap_or(0);
-        return g.tick(&[Command::Pick(best)]);
+        let can: Vec<usize> = (0..run.cards.len()).filter(|i| run.cards[*i].price <= run.teeth).filter(|i| run.cards[*i].what != Thing::Drink || run.health < run.most_health * 0.8).collect();
+        let swap = matches!(run.ask, Ask::Swap(_));
+        let best = can.into_iter().max_by_key(|i| if swap { 9 - run.cards[*i].rank } else { good(&run.cards[*i]) });
+        return g.tick(&[best.map_or(Command::Leave, Command::Pick)]);
+    }
+    if sim::gifts::at_stall(s) && b.shopped != run.room {
+        b.shopped = run.room;
+        return g.tick(&[Command::Talk]);
     }
     let me = s.player.pos;
     let eye = s.player.eye(&s.data.movement);
@@ -73,7 +83,19 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         .min_by(|a, b| a.0.total_cmp(&b.0));
     let goal = match (&target, run.phase) {
         (_, Phase::Clear) => s.map_def().room.as_ref().and_then(|r| {
-            r.exit.iter().map(|x| x.at).min_by(|a, b| a.distance(me).total_cmp(&b.distance(me)))
+            let shop = r.stall.filter(|_| b.shopped != run.room && !run.stock.is_empty());
+            // Whatever it can use most, and the nearer one if it's the same.
+            let want = |k: Option<&DoorKind>| match k {
+                Some(DoorKind::Double | DoorKind::Mask) => 0.0,
+                Some(DoorKind::Part) => 6.0,
+                Some(DoorKind::Cursed) => 14.0,
+                _ => 20.0,
+            };
+            let door = r.exit.iter().enumerate().min_by(|a, b| {
+                let cost = |x: &(usize, &sim::data::Exit)| x.1.at.distance(me) + want(run.doors.get(x.0));
+                cost(a).total_cmp(&cost(b))
+            });
+            shop.map(|s| s.at).or(door.map(|d| d.1.at))
         }),
         (Some(t), _) => Some(t.5),
         _ => None,
@@ -208,7 +230,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { rams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0 };
+        let mut b = Bot { rams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
         let mut fault = g.tick(&[Command::Run(weapon.into())]).err();
         // Seconds in each room, and the lowest the candle and your health got there.
         let mut rooms: Vec<(f32, f32, f32)> = vec![];
@@ -264,7 +286,8 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             *hits.entry(k.clone()).or_default() += v / n;
         }
     }
-    let rooms: Vec<Value> = (0..data.run.length as usize)
+    let longest = all.iter().map(|a| a.1.len()).max().unwrap_or(0);
+    let rooms: Vec<Value> = (0..longest)
         .filter_map(|i| {
             let seen: Vec<_> = all.iter().filter_map(|a| a.1.get(i)).collect();
             let k = seen.len() as f32;
@@ -282,6 +305,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         "minutes": mean(&|r| r.time / 60.0), "kills": mean(&|r| r.kills as f32), "kills_by_knocking": r1(all.iter().map(|a| a.7 as f32).sum::<f32>() / n), "levels": mean(&|r| r.level as f32),
         "health_lost": r1(all.iter().map(|a| a.3).sum::<f32>() / n), "hits_by_damage": hits.iter().map(|(k, v)| (k.clone(), json!(r1(*v)))).collect::<serde_json::Map<_, _>>(),
         "neighbour_came": r1(all.iter().map(|a| a.2 as f32).sum::<f32>() / n),
+        "teeth": mean(&|r| r.teeth as f32), "masks": mean(&|r| r.masks.len() as f32), "mask_levels": mean(&|r| r.masks.iter().map(|m| m.level).sum::<u32>() as f32), "parts": mean(&|r| r.parts.len() as f32),
         "lost": all.iter().filter(|a| a.0.phase != Phase::Over(sim::run::End::Won)).take(8).map(|a| a.6.clone()).collect::<Vec<_>>(),
         "rooms": rooms, "faults": faults.len(), "first_faults": faults.into_iter().take(5).collect::<Vec<_>>(),
     }))

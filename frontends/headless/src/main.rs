@@ -177,7 +177,7 @@ fn replays(root: &Path, files: &[String], story: bool) -> Result<bool, String> {
         let end = rec.play(data.clone(), |s| {
             for e in s.events.iter().filter(|_| story) {
                 use sim::Event::*;
-                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Neighbour { .. } | Pulled | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell | Ram { .. } | Crash { .. }) {
+                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Door { .. } | Grew { .. } | Left | Teeth { .. } | Neighbour { .. } | Pulled | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell | Ram { .. } | Crash { .. }) {
                     println!("{:7.2}  {}", s.seconds(), serde_json::to_string(e).unwrap_or_default());
                 }
             }

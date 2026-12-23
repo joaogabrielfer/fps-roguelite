@@ -10,6 +10,7 @@ pub fn build(map: &MapDef) -> Result<Solid, String> {
         let mut brush = Brush::new(box_planes(b.at, b.size, b.yaw), &b.look, &b.id)
             .ok_or(format!("box {i} {} has no volume", b.id))?;
         brush.bounce = b.bounce;
+        brush.bell = b.bell;
         brushes.push(brush);
     }
     for (i, r) in map.ramp.iter().enumerate() {
