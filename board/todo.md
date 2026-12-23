@@ -4,7 +4,9 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 ## Now
 
-- [ ] Speed: run the benchmark on the laptop again. Goal: 250 people at 150 fps (34 before). Numbers in speed.md
+- [ ] Speed: 250 people at 150 fps on the laptop. Now 94 (34 before), and everything else is over 150. Numbers in speed.md
+- [ ] Laptop: the game itself ran at 10 fps while the benchmark was smooth. Fixed what does that (speed.md), João has to say if it is gone
+- [ ] Going into a street before it is ready stops the picture for a moment, longer on the laptop
 - [ ] One-handed tricks: reloading and pumping the shotgun with one hand while the other holds the candle, something like it for the whip. Notes in handoff-parts.md
 - [ ] Say it on screen when a part went on, went into the sack or was lost (`Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
 - [ ] Is a weaponsmith easy enough to find, now that only they swap parts? `[shop]` and `workbench` in data/run.toml

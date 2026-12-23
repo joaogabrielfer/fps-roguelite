@@ -22,6 +22,7 @@ mod menu;
 mod models;
 mod mounted;
 mod panel;
+mod parts;
 mod patterns;
 mod photo;
 mod print;
@@ -39,6 +40,7 @@ use files::Files;
 use fine::Fine;
 use gfx::Gfx;
 use hud::{Hud, Meter};
+use parts::Parts;
 use menu::{Ask, Did, Menu, Page};
 use photo::{Past, Photo};
 use print::Print;
@@ -51,7 +53,8 @@ use sim::{Command, DT, Data, Event, Input, Sim};
 use sound::Sounds;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Instant, SystemTime};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant, SystemTime};
 use view::View;
 
 const USAGE: &str = "\
@@ -86,7 +89,8 @@ For tests, without showing a window:
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate
-  --benchmark             all of the benchmark, like in the menu under Settings, and print the results";
+  --benchmark             all of the benchmark, like in the menu under Settings, and print the results
+  --really SECONDS        play normally for so long, with a window and sound, and print where the time went";
 
 #[derive(Default)]
 struct Args {
@@ -125,6 +129,7 @@ struct Args {
     speed_test: Option<u32>,
     crowd: Option<u32>,
     benchmark: bool,
+    really: Option<f32>,
 }
 
 /// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
@@ -202,6 +207,7 @@ fn args() -> Result<Args, String> {
                 a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
             }
             "--benchmark" => a.benchmark = true,
+            "--really" => a.really = v()?.parse().ok(),
             "--crowd" => a.crowd = v()?.parse().ok(),
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
@@ -225,13 +231,38 @@ fn newest(dir: &Path) -> Option<SystemTime> {
     let mut last = None;
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
-        let t = if p.is_dir() { newest(&p) } else { e.metadata().ok().and_then(|m| m.modified().ok()) };
+        // Not `p.is_dir()`: on Windows that opens every single file, and this already knows.
+        let dir = e.file_type().is_ok_and(|t| t.is_dir() || t.is_symlink() && p.is_dir());
+        let t = if dir { newest(&p) } else { e.metadata().ok().and_then(|m| m.modified().ok()) };
         last = last.max(t);
     }
     last
 }
 fn stamp(root: &Path) -> Option<SystemTime> {
     newest(&root.join("data")).max(newest(&root.join("mods")))
+}
+
+/// Says when a file in data/ or mods/ was changed. On the side, because going through hundreds of files takes
+/// long on some drives, and the picture stood still for that.
+fn watch_files(root: &Path) -> Receiver<()> {
+    let (send, changed) = channel();
+    let root = root.to_path_buf();
+    std::thread::spawn(move || {
+        let mut seen = stamp(&root);
+        loop {
+            let began = Instant::now();
+            let s = stamp(&root);
+            if s != seen {
+                seen = s;
+                if send.send(()).is_err() {
+                    return;
+                }
+            }
+            // A slow drive is looked at less often.
+            std::thread::sleep((began.elapsed() * 5).max(Duration::from_millis(250)));
+        }
+    });
+    changed
 }
 
 /// The numbers the game was built with, to tell which ones you changed.
@@ -446,8 +477,9 @@ fn play() -> Result<(), String> {
     let mut bag_new = false;
     let mut record = Replay::new(&map, seed);
     let mut data_changed = false;
-    let mut seen = stamp(&root);
-    let mut looked = Instant::now();
+    let changed = watch_files(&root);
+    let mut parts = Parts::default();
+    let started = Instant::now();
     let mut panels = panel::Panels::default();
     let mut toast: (String, bool, f32) = (String::new(), false, 9.0);
     let (mut effect, mut effect_age) = (0usize, 9.0f32);
@@ -473,9 +505,11 @@ fn play() -> Result<(), String> {
             break;
         }
         let now = Instant::now();
-        let dt = now.duration_since(last).as_secs_f32().min(0.1);
+        let dt = now.duration_since(last).as_secs_f32();
         last = now;
         meter.add(dt);
+        let dt = dt.min(0.1);
+        parts.begin();
         let window = unsafe { (ffi::GetScreenWidth().max(1), ffi::GetScreenHeight().max(1)) };
         keys.poll();
         if let Some(r) = &measured {
@@ -620,30 +654,26 @@ fn play() -> Result<(), String> {
         }
 
         // Edited files take effect at once.
-        if looked.elapsed().as_secs_f32() > 0.25 {
-            looked = Instant::now();
-            let s = stamp(&root);
-            if s != seen {
-                seen = s;
-                feel.keep(&mut set);
-                match reload(&root, &mut sim, &mut view, &mut g, &mut print, &set) {
-                    Ok((f, k)) => {
-                        (feel, keys) = (f, k);
-                        set.choices = choices(&sim);
-                        fine.reload(&Files::new(&root, &sim.data.mods), &sim.data.raw);
-                        deck.reload(&sim.data.raw);
-                        snd.reload(&sim.data.raw);
-                        // The old minute wouldn't go the same way with new numbers.
-                        past.forget();
-                        effect = effect.min(feel.list.len() - 1);
-                        data_changed = true;
-                        toast = ("Numbers changed".into(), false, 0.0);
-                    }
-                    // Halfway through a save, or a typo. The game goes on with the old numbers.
-                    Err(e) => toast = (e, true, -4.0),
+        if changed.try_iter().count() > 0 {
+            feel.keep(&mut set);
+            match reload(&root, &mut sim, &mut view, &mut g, &mut print, &set) {
+                Ok((f, k)) => {
+                    (feel, keys) = (f, k);
+                    set.choices = choices(&sim);
+                    fine.reload(&Files::new(&root, &sim.data.mods), &sim.data.raw);
+                    deck.reload(&sim.data.raw);
+                    snd.reload(&sim.data.raw);
+                    // The old minute wouldn't go the same way with new numbers.
+                    past.forget();
+                    effect = effect.min(feel.list.len() - 1);
+                    data_changed = true;
+                    toast = ("Numbers changed".into(), false, 0.0);
                 }
+                // Halfway through a save, or a typo. The game goes on with the old numbers.
+                Err(e) => toast = (e, true, -4.0),
             }
         }
+        parts.was("files");
 
         // Choosing a card needs the mouse, and so does nothing else outside the menu.
         let choosing = sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()) && watching.is_none();
@@ -895,6 +925,7 @@ fn play() -> Result<(), String> {
             snd.hum("scrape", 0.0, 1.0, dt);
             snd.hum("dread", 0.0, 1.0, dt);
         }
+        parts.was("rules");
         // The band comes closer when you fight, and goes behind a door while there's something to choose.
         let mut heard = scene(&sim, &feel);
         if menu.open && !menu.playing {
@@ -928,7 +959,9 @@ fn play() -> Result<(), String> {
             keys.forget();
             meter.clear();
         }
+        parts.was("sound");
         view.follow(&sim, &mut g);
+        parts.was("streets getting ready");
 
         view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window, None);
         let mut finish = view.finish(&sim, &feel);
@@ -941,6 +974,7 @@ fn play() -> Result<(), String> {
             finish.hush = deck.hush(&feel);
         }
         g.finish(&finish);
+        parts.was("the world");
         if print.letters(&feel) || deck.pick(Picks::of(&feel)) {
             deck.reload(&sim.data.raw);
         }
@@ -996,6 +1030,7 @@ fn play() -> Result<(), String> {
                     extra.push(format!("{} runs today, {} in all", runs.len() - old_runs, runs.len()));
                     extra.extend(runs.iter().rev().take(12).map(Gone::line));
                     extra.extend(set.choices.iter().map(|(id, name, all)| format!("{name}, second attack: {}", set.seconds.get(id).unwrap_or(&all[0]))));
+                    extra.extend(parts.lines());
                     extra.push(if keys.on_pad { "with a controller" } else { "with mouse and keyboard" }.into());
                     let text = feel.report(&changed, &extra);
                     let _ = std::fs::create_dir_all(root.join("save"));
@@ -1025,7 +1060,10 @@ fn play() -> Result<(), String> {
                     let mut stage = bench::Stage { data: sim.data.clone(), view: &mut view, g: &mut g, feel: &mut feel, set: &set, keys: &keys, snd: &mut snd, print: &mut print, deck: &mut deck, fine: &fine };
                     measured = bench::run(&mut stage, false);
                     if let Some(r) = &measured {
-                        let text = r.report();
+                        let mut text = r.report();
+                        for l in parts.lines() {
+                            text += &format!("\nThe game itself, {l}");
+                        }
                         let _ = std::fs::create_dir_all(root.join("save"));
                         let _ = std::fs::write(root.join("save/benchmark.txt"), &text);
                         unsafe { ffi::SetClipboardText(gfx::text(&text).as_ptr()) };
@@ -1074,11 +1112,20 @@ fn play() -> Result<(), String> {
         if keys.hit("picture") {
             toast = save_picture(&root);
         }
+        parts.was("everything on top");
         unsafe {
             ffi::EndDrawing();
             if set.vsync != ffi::IsWindowState(0x40) {
                 if set.vsync { ffi::SetWindowState(0x40) } else { ffi::ClearWindowState(0x40) }
             }
+        }
+        parts.was("waiting for the graphics card and the monitor");
+        if !menu.open {
+            parts.keep();
+        }
+        if args.really.is_some_and(|s| started.elapsed().as_secs_f32() > s) {
+            println!("{}", parts.lines().join("\n"));
+            return Ok(());
         }
         if quit {
             break;

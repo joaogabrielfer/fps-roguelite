@@ -2,6 +2,27 @@
 
 The goal: **150 fps in every scene, also with 250 people,** on the laptop below. New results go on top.
 
+## 2026-12-23, laptop, after the speed work
+
+As João told it, without the full table: **94 fps with 250 people** (34 before), over 150 everywhere else. So only the 250 people are still under the goal.
+
+## The game was slow on the laptop and the benchmark wasn't
+
+About 10 fps in the game, smooth in the benchmark. Four times a second the game looked at every file in `data/` and `mods/` (over 500) to see if one was edited, and the picture waited for that. The benchmark doesn't look. With files made slower here on purpose:
+
+| each file takes | before | after |
+|---|---|---|
+| nothing extra | 821 fps | 857 |
+| 0.2 ms | 381, and stops for 0.15 s all the time | 870 |
+| 0.5 ms | 3 | |
+| 1 ms | | 844 |
+
+Slow like that is normal in Windows for a folder inside WSL, or with an antivirus. Now it looks on the side, and nothing waits for it.
+Also, the fps in the corner could never say less than 10. Now it can.
+**Not confirmed on the laptop yet.** To check: "Copy report" in the menu, after playing. It now has a line "while playing" that says where the time goes. `game --really 20` prints the same.
+
+Still there: going into a street before it's ready stops the picture for a moment (0.26 s here, 1.4 s on two cores). Only when you're faster than the preparation.
+
 ## 2026-12-23, `2446c33`, laptop (before any work on speed)
 
 Intel UHD Graphics, Core i3-1315U, window 1536x864, drawn 540 high, Windows.
