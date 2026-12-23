@@ -190,24 +190,24 @@ fn material(name: &str, p: &Palette) -> (Rgb, Paint) {
         "bare" => of("#bd9070", Paint::Plain),
         "lips" => of("#a5665a", Paint::Plain),
         "smile" => of("#6a332e", Paint::Plain),
+        "veil" => of("#2c1836", Paint::Cloth),
         "hair" => of("#241b1b", Paint::Cloth),
         _ => of("#ff00ff", Paint::Plain),
     }
 }
 
-        "veil" => of("#2c1836", Paint::Cloth),
 /// A model from data/models, before it has colours.
 pub struct Model {
     materials: Vec<String>,
     /// Three for each triangle: place, direction, how open it is there, and which material.
     corners: Vec<(Vec3, Vec3, f32, usize)>,
+    /// Pieces with a name, and the corner each begins with.
+    pieces: Vec<(String, usize)>,
 }
 
 impl Model {
     pub fn read(files: &Files, name: &str) -> Result<Model, String> {
         let file = format!("models/{name}.obj");
-    /// Pieces with a name, and the corner each begins with.
-    pieces: Vec<(String, usize)>,
         let bytes = files.read(&file)?;
         let bad = |i: usize| format!("data/{file}, line {}: not understood", i + 1);
         let text = std::str::from_utf8(&bytes).map_err(|_| bad(0))?;
@@ -236,12 +236,12 @@ impl Model {
                         m.materials.len() - 1
                     });
                 }
+                Some("o") => m.pieces.push((w.next().unwrap_or_default().into(), m.corners.len())),
                 Some("f") => {
                     let mut face = vec![];
                     for t in w {
                         // place, place/x/direction or place//direction, counted from 1.
                         let nth = |t: Option<&str>| t.and_then(|t| t.parse::<usize>().ok()).and_then(|k| k.checked_sub(1));
-                Some("o") => m.pieces.push((w.next().unwrap_or_default().into(), m.corners.len())),
                         let p = nth(t.split('/').next()).and_then(|k| place.get(k)).ok_or_else(|| bad(i))?;
                         let n = nth(t.split('/').nth(2)).and_then(|k| way.get(k)).copied();
                         face.push((p.0, n.unwrap_or(Vec3::Y), p.1, now));
@@ -260,14 +260,14 @@ impl Model {
     }
 
     fn mesh(&self, p: &Palette) -> Mesh {
+        self.some(p, 0, self.corners.len())
+    }
+    fn some(&self, p: &Palette, from: usize, to: usize) -> Mesh {
         let looks: Vec<(Rgb, Paint)> = self.materials.iter().map(|n| material(n, p)).collect();
         let mut s = Shape::default();
         for (at, n, open, m) in &self.corners[from..to] {
             s.corner_of_model(*at, *n, looks[*m].0, *open, looks[*m].1);
         }
-        self.some(p, 0, self.corners.len())
-    }
-    fn some(&self, p: &Palette, from: usize, to: usize) -> Mesh {
         s.build()
     }
 }
@@ -303,11 +303,6 @@ pub fn thing(files: &Files, name: &str) -> Result<Mesh, String> {
     Ok(Model::read(files, name)?.mesh(&palette(0)))
 }
 
-#[derive(Clone)]
-pub struct Look {
-    pub color: Rgb,
-    pub paint: Paint,
-    /// Colour of the edge along the top, so you can see where things end.
 /// The same in its pieces, so that some can be left out.
 pub fn pieces(files: &Files, name: &str) -> Result<Vec<(String, Mesh)>, String> {
     let mut m = Model::read(files, name)?;
@@ -318,6 +313,11 @@ pub fn pieces(files: &Files, name: &str) -> Result<Vec<(String, Mesh)>, String> 
     Ok(m.pieces.iter().enumerate().map(|(i, (n, from))| (n.clone(), m.some(&palette(0), *from, end(i)))).collect())
 }
 
+#[derive(Clone)]
+pub struct Look {
+    pub color: Rgb,
+    pub paint: Paint,
+    /// Colour of the edge along the top, so you can see where things end.
     pub trim: Option<Rgb>,
 }
 

@@ -71,10 +71,10 @@ For tests, without showing a window:
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --over                  as if everyone in the room was dead
   --talk                  after opening the stall, with --room 5 and --from
-  --bag 0                 what you carry, pointing at the first thing. Or --bag none
-  --end won               with the run over: killed, unmasked or won
   --act attack:0.1        this long after pressing a button: attack, second, reload or jump
   --look-at Barrel        with --bag, a place of the weapon
+  --bag 0                 what you carry, pointing at the first thing. Or --bag none
+  --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate
   --benchmark             all of the benchmark, like in the menu under Settings, and print the results";
@@ -109,11 +109,11 @@ struct Args {
     menu: Option<Page>,
     model: Option<String>,
     laid: Option<String>,
+    act: Option<(u8, f32)>,
+    look_at: Option<String>,
     speed_test: Option<u32>,
     benchmark: bool,
 }
-    act: Option<(u8, f32)>,
-    look_at: Option<String>,
 
 /// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
 fn cards_named(list: &str) -> Result<Vec<Card>, String> {
@@ -180,10 +180,6 @@ fn args() -> Result<Args, String> {
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
             "--laid" => a.laid = Some(v()?),
-            "--benchmark" => a.benchmark = true,
-            "--speed-test" => a.speed_test = v()?.parse().ok(),
-            _ => return Err(USAGE.into()),
-        }
             "--look-at" => a.look_at = Some(v()?),
             "--act" => {
                 let s = v()?;
@@ -191,6 +187,10 @@ fn args() -> Result<Args, String> {
                 let b = match what { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, _ => return Err(format!("no button \"{what}\"")) };
                 a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
             }
+            "--benchmark" => a.benchmark = true,
+            "--speed-test" => a.speed_test = v()?.parse().ok(),
+            _ => return Err(USAGE.into()),
+        }
     }
     Ok(a)
 }

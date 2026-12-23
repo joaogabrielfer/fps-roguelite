@@ -22,9 +22,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use toml::{Table, Value};
 
-pub struct Picture {
 mod hand;
 
+pub struct Picture {
     fine: i32,
     palette: Vec<f32>,
     pub air: Air,
@@ -261,10 +261,10 @@ pub enum Focus {
     /// The mask on this hook.
     Mask(usize),
     Weapon,
-}
-
     /// One place of the weapon, like "Barrel".
     Place(String),
+}
+
 /// The camera in front of the stage: how you are turned, what it looks at, and from how far.
 #[derive(Clone, Copy)]
 struct Pose {
@@ -290,21 +290,21 @@ pub struct View {
     lit: HashMap<u32, (Vec3, Probe)>,
     people: Vec<Person>,
     held: Held,
+    kit: hand::Kit,
     splats: Vec<Mesh>,
     blob: Mesh,
-    kit: hand::Kit,
     neighbour: Mesh,
     /// The masks that can hang from your belt.
     masks: BTreeMap<String, Mesh>,
     stage: Mesh,
     pose: Pose,
+    stage_places: Vec<(String, (f32, f32))>,
+    /// How much one place of the weapon is looked at, 0 to 1.
+    looked_at: f32,
     before: HashMap<u32, (Vec3, f32)>,
     pub last_pos: Vec3,
     rng: Rng,
     pub time: f32,
-    stage_places: Vec<(String, (f32, f32))>,
-    /// How much one place of the weapon is looked at, 0 to 1.
-    looked_at: f32,
     // Camera
     eye: f32,
     step_up: f32,
@@ -405,19 +405,19 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
-            stage_places: vec![],
-            looked_at: 0.0,
             masks: sim.data.masks.keys().filter_map(|id| Some((id.clone(), models::mask(files, id)?))).collect(),
             stage: models::stage(),
             pose: Pose { turn: 0.0, at: Vec3::Y, far: 9.0 },
+            stage_places: vec![],
+            looked_at: 0.0,
             scenes: HashMap::from([(sim.map.clone(), scene)]),
             ahead: None,
             now: sim.map.clone(),
             lit: HashMap::new(),
-            kit: hand::Kit::new(sim, files)?,
             pic,
             people: models::people(files)?,
             held: Held::new(files)?,
+            kit: hand::Kit::new(sim, files)?,
             splats: (1..7).map(models::splat).collect(),
             blob: models::blob(),
             before: HashMap::new(),
@@ -494,8 +494,8 @@ impl View {
     /// The map or the look changed on disk.
     pub fn rebuild(&mut self, sim: &Sim, g: &mut Gfx, files: &Files) -> Result<(), String> {
         self.ahead = None;
-        self.kit = hand::Kit::new(sim, files)?;
         (self.people, self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
+        self.kit = hand::Kit::new(sim, files)?;
         self.pic = Picture::load(&sim.data.raw)?;
         self.scenes.clear();
         self.scenes.insert(sim.map.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));
