@@ -18,9 +18,15 @@ Made from the five boards and João's answers to them, so nothing gets lost when
 | Automatic level-ups (LV1), tome doors cut (D3) | You choose 1 of 3, and mask doors are back (round 3, João's notes) |
 | Whip: 8 metres, last metre triple | 9 metres, last three metres two and a half times (grey room) |
 | Pivot items (PV) as a kind of their own | One-of-a-kind items (looks report, 23 December) |
-| Relics, ex-votos (H9, RV) as a kind of their own | Rare items (looks report, 23 December) |
+| Relics, ex-votos (H9, RV) as a kind of their own | Rare items, and the name is relic (looks and fitting report, 23 December) |
+| Trunks | Set aside, maybe later (fitting report) |
+| Movement gear costs 2 | 1 to 3, by how strong it is (fitting report) |
+| Masks with 8 levels | 10 (fitting report) |
+| A workbench for mutations and for fusing masks | The smith, in different tents (fitting report) |
+| Ash can only be brought | It can also be found, very rarely (fitting report) |
+| Eight perks | Nine, with Needle and Thread (fitting report) |
 | Gear of round 2 marked maybe | Replaced by the three of round 3. The ten are listed in `DESIGN.md` |
-| Akimbo and the Shared Sheet as written | Not changed, but second attacks can now come from parts: to check |
+| Akimbo and the Shared Sheet as written | Parts with second attacks never come up. Akimbo wraps the candle to your arm: no burning, no more wax. The Shared Sheet shows a third hand (fitting report) |
 
 ## Round 2
 

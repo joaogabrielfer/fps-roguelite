@@ -23,3 +23,21 @@ All sketches, none of it is in the game.
 - `door_red`, `street_red`: the red question mark, with and without the rest of the screen
 - `bag_bare`, `bag_sheet`: the inventory without its numbers, and the numbers alone
 - `you`, `leather`, `icon/`: your papangu, the smith's leather, and prints the page uses
+
+What João picked on that page:
+
+| Question | João picked |
+|---|---|
+| Where the thing hangs | Under the card, at the bottom right. Not sure for the better kinds |
+| Among the level-ups | Good, but the models "feel too AI slop" |
+| Three kinds side by side | Not different enough. Metal cards, or no cards for the better ones |
+| Red question mark, sack patch | Good |
+| Red patch over the health | Good there, a bit smaller, in a row above the masks |
+| Numbers | Not right: a thin strip as high as the screen |
+
+## For the third page, `../relics.html`
+
+- `plate_tin`, `plate_iron`: metal cards for relics and one-of-a-kind items. Sketches
+- `burn`, `hud_plain`, `street_blur`, `level_health`, `level_damage`: the game itself, as a background for sketches
+- `icon/marching_drum`, `icon/eel`: prints the page uses
+- The new models are in `../sketches/`

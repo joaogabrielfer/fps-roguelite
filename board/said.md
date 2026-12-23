@@ -4,7 +4,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 
 - **New messages go at the end, on the day they come,** before anything is built from them.
 - What was decided is in [DESIGN.md](../DESIGN.md). What every agreed item does, word for word, is in [agreed.md](agreed.md). What's still to do is in [todo.md](todo.md).
-- The letters and numbers in the reports are the short names of the proposals. The texts behind them: rounds 2 to 6 are in `agreed.md`, the plan report in `plan.html`, the looks report in `looks.html`.
+- The letters and numbers in the reports are the short names of the proposals. The texts behind them: rounds 2 to 6 are in `agreed.md`, the plan report in `plan.html`, the looks report in `looks.html`, the fitting report in `fitting.html`.
 - Left out: messages that had nothing to do with the game, such as usage limits, and the messages of other agents.
 
 ## 22 December 2026
@@ -1326,3 +1326,75 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 107. 18:36
 
 > Don’t edit any code now
+
+### 108. 19:35, fitting report
+
+> FITTING REPORT
+>
+> The Fitting
+> - [f-right] Is this how you remember it?: All of it. Notes from the costumes: for the one with 2 people, we could have the normal viewmodel, with a weapon and the candle, and have a third hand that comes from the other person, which could even appear in some creepy moments, just showing a bit of its face/mask. Then, for the akimbo wildcard, its downside could be something related to the candle, since now you would have to hold the other weapon (and we do something else to the candle, also nerfing it on the mechanics side). Since we already have the other costume that reduces candle, this wildcard could be something like it wraps the candle to your arm and now you can’t blaze anymore, and can’t increase wax or something like this.
+> - [f-prices] The prices with a star: Gear should cost 1 to 3, by how strong it is
+> - [f-trunk] What is a trunk?: No trunks, bans are enough. Let’s keep this out for now, because I think it may be too much customization. But keep it somewhere if we need it later
+> - [f-needle] A perk to change parts anywhere: Yes
+>
+> Items
+> - [i-hang] Where does the thing hang?: Under the card. On the bottom right of the card. Just not sure if the same for rare and one-of-a-kind ones also. Let’s experiment with this
+> - [i-up] Among the level-ups: Good. Just those models feel too AI slop now. I guess is because you generated the image and don’t created the model right? If not, fix this
+> - [i-kinds] How you tell the three apart: Not different enough. Either we don’t have the better ones on cards, or they could be metal cards. I wanted the cards to fit more nicely with the level ups, but I don’t think there are those better ones there right?
+> - [i-rare] What is a rare item?: Let’s go with both. Those ex votos are relics? I think I prefer the relic name
+> - [i-one] One of a kind: Good
+>
+> A run
+> - [r-night] The night, and what opens after winning: Long night, Longest night, Fuller streets, Special ones early, Well dressed. I like this. Just also remember of the endless mechanic. It should be on every default run also
+> - [r-ten] The second step: Right: 20, 25, 30
+> - [r-pay] What harder nights give you: Another idea. I think this is ok. Let’s work a bit more. Maybe also have some cosmetics? Idk
+> - [r-ready] Ready-made nights: Good. This and also the daily challenges
+>
+> The candle is speed
+> - [c-speed] How fast: 41 full, 8 empty. The idea is the neightbour be a pretty difficult thing, but you can still keep killing and, let’s say, get over 10% candle, he can go away. I think bottom line being running speed is fine
+> - [c-button] The button: F, and Y on a controller
+> - [c-burn] What it does: Good to try
+> - [c-look] How burning looks: The flame runs up your arm and leaves a trail behind you, Wax flies off, and sparks where your feet touch the ground. I like the idea of the flanking just getting bigger and wrapping your arms almost like strings, and maybe the candle states dripping a lot (also there could be some effects to indicate this, besides what I said)
+> - [c-gear] Which gear makes it better: Three of the ten. Let’s work on adding capabilities to these 3 and also creating a now one. Wildcards and costumes that mess with the candle can block thiose. This goes for other interactions too, if it doesn’t feel right, it can block it
+>
+> Screens
+> - [s-sack] Into the sack: Good
+> - [s-patch] The red strip becomes a patch: Good there. Just a bit smaller. Same size as the mask indicators, on a row above
+> - [s-paper] Your numbers, tucked away: Not right. Make it a thin strip that covers basically the whole height, expanding it is like bringing the paper over
+> - [s-ask] The red question mark: Good
+>
+> The revolver
+> - [v-play] How it plays: Good to try. We can also have a second attack that is an auto aimed shot, that takes a bit longer to shoot maybe. Though I like the idea of at least one secondary being movement related (at least with some part), like the pull whip is. Think of more secondary. Or maybe also a secondary that lets you aim, reducing sensitivity, zooming in, maybe slowing down a bit (with cooldown, to avoid spam) and maybe a crit increase with some part? Just saw now there is a part about this lol
+> - [v-seven] Seventh Chamber: Yes
+> - [v-susan] Lazy Susan: Yes
+> - [v-round] Merry-Go-Round: Yes
+> - [v-nose] Long Nose: Yes
+> - [v-trick] Trick Shot: Yes
+> - [v-needle] Needle's Eye: Yes
+> - [v-thumb] Cold Thumb: Yes
+> - [v-eye] Dead Eye: Yes
+> - [v-echo] Echo: Yes
+> - [v-twirl] Twirl: Yes
+> - [v-jump] Hot Foot: Yes
+> - [v-hand] Dead Man's Hand: Yes
+> - [v-duel] High Noon: Change it
+>
+> Slow builds that still move
+> - [w-lead] Lead Sash: Yes
+> - [w-ball] Ball and Chain: Yes
+> - [w-pen] The Penitent: Yes
+> - [w-ballast] Ballast: Yes
+>
+> Things that don't fit together
+> - [x-smith] Where do weapons mutate?: The smith does it all. For the previous one, the penitent could have something to do with the secondary attack. Also, I’m missing some more notes in other parts. Also, let’s have a section for secondary attacks and their gears next round.
+>
+> And about this one, the smith, but different tents for those
+> - [x-ash] Can ash be found?: Both. Very rare in a run
+> - [x-levels] How far do masks grow?: 10, as in the game
+> - [x-two] Two weapons: Those parts never come up then
+> - [x-first] One answer that got mixed up: Right
+>
+> Next
+> - [o-order] The order: Good
+> - [o-more] Also written down: Right
+> - [o-else] Anything else: Be sure to be noting down everything we talked, you can even organize in a way that helps you. Let’s do another round before moving on

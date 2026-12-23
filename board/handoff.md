@@ -1,8 +1,8 @@
 # To go on in a new thread
 
-Read `CLAUDE.md` first, then this, `todo.md` and `fitting.html`. Nothing is half finished or uncommitted.
+Read `CLAUDE.md` first, then this, `todo.md` and `relics.html`. Nothing is half finished or uncommitted.
 
-**Where it stands (23 December 2026):** João has the page "The Fitting and what's next" and will paste a FITTING REPORT. Until João says so, no code, no data and no tools change. Only documents and pages.
+**Where it stands (23 December 2026):** João has the page "Relics, second attacks and long nights" and will paste a RELICS REPORT. Until João says so, no code, no data and no tools change. Only documents and pages.
 
 ## Where things are
 
@@ -11,8 +11,10 @@ Read `CLAUDE.md` first, then this, `todo.md` and `fitting.html`. Nothing is half
 - `DESIGN.md`: only what João decided. Proposals never go there. They go in `board/concepts/`, `board/data.js` or the chat.
 - `board/todo.md`: everything asked for and not done. Keep it up to date.
 - `board/handoff-parts.md`, `handoff-doors.md`, `handoff-rules.md`: what's open and good to know about hands and weapons, doors, and rules.
-- `board/fitting.html`: the page that's out now. When its report comes: picks into `board/looks/README.md`, decisions into `DESIGN.md`, wishes into `todo.md`.
-- `board/looks.html` and `board/looks/`: the page before that, already answered, and the pictures of both.
+- `board/topics.md`: which messages talk about what. Start there when you look something up.
+- `board/relics.html`: the page that's out now. When its report comes: picks into `board/looks/README.md`, decisions into `DESIGN.md`, wishes into `todo.md`.
+- `board/fitting.html` and `board/looks.html`: the pages before that, already answered. `board/looks/` has the pictures of all three.
+- `board/sketches/`: the new models of items on the relics page. `charms.py` makes them in Blender, `charms.js` is what comes out, `charm.js` draws them on the page. Not in the game.
 - `board/speed.md`: the benchmark numbers.
 - `docs/DATA.md`: how everything in `data/` works.
 - `crates/sim`: the rules, without any picture. `frontends/raylib`: the game. `frontends/headless`: JSON for agents that play.
@@ -35,7 +37,9 @@ Read `CLAUDE.md` first, then this, `todo.md` and `fitting.html`. Nothing is half
 
 The plan page: https://claude.ai/artifact/MfCBPgrMoA6zw7YVccijAp (made from `board/plan.html`; publish it again after changing the file, and keep the ids so João's marks survive).
 
-The Fitting: https://claude.ai/artifact/JXHkwNyxGPk76UNwHJepaS (made from `board/fitting.html` and `board/looks/`, same rule about the ids).
+Relics, second attacks and long nights: https://claude.ai/artifact/1oURq8uimZPRCKMpSfmYuQ (made from `board/relics.html`, `board/sketches/charms.js`, `board/sketches/charm.js` and `board/looks/`, same rule about the ids).
+
+The Fitting, answered: https://claude.ai/artifact/JXHkwNyxGPk76UNwHJepaS (made from `board/fitting.html` and `board/looks/`, same rule about the ids).
 
 The looks page, answered: https://claude.ai/artifact/WopZMY6d3ENSfKXMhigVuk (made from `board/looks.html` and `board/looks/*.webp`, same rule about the ids).
 

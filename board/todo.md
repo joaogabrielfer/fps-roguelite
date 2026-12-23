@@ -50,33 +50,65 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 Not checked by anybody yet: how the kill bell, the rain and the storm music sound, how hard the last rooms are now, and the speed on the laptop. The moon still shines in a storm.
 
-## 5. From the looks report (23 December), nothing of it built
+## 5. From the looks report and the fitting report (23 December), nothing of it built
 
-**João: "Don't edit any code now".** Wait for the FITTING REPORT and a clear go. The page is `fitting.html`, and the ids in brackets are its questions. In João's order:
+**João: "Don't edit any code now".** Wait for the RELICS REPORT and a clear go. The page is `relics.html`, and the ids in brackets are its questions. Without an id, there's nothing left to ask. What each thing does is in `DESIGN.md`.
 
-- [ ] **Into the sack**, "instead of having written into your sack": a sewn patch of a sack with an arrow while you point at the part, an animation when it goes in, and a sound `[s-sack]`
-- [ ] **Items as cards**: print on its side, the real thing hanging off it like a charm on a keychain, as a 3D model. Three kinds, all called items: item, rare item, one-of-a-kind item `[i-hang] [i-up] [i-kinds] [i-rare] [i-one]`
-- [ ] **What hurts you**: the red strip shrinks to a small patch with only the picture once you've chosen. The full text is in the inventory `[s-patch]`
-- [ ] **Question mark room**: plain and red, no sign that somebody is in there. Can be used for other things later, such as ash `[s-ask] [x-ash]`
-- [ ] **Perks shine**: the metal behind the picture reflects. Seen on the page, moves with the mouse
-- [ ] **The Fitting** with pins on cloth. Pins are the points, perks are what you buy. All tables are in DESIGN.md. Open: `[f-right] [f-prices] [f-trunk] [f-needle]`
+In the order João agreed to build them:
+
+**1. The small screens and the weather**
+
+- [ ] **Into the sack**: a sewn patch of a sack with an arrow while you point at the part, an animation and a sound when it goes in. João: Good
+- [ ] **What hurts you**: the red strip shrinks to a patch with only the picture. As big as the mask signs, in a row above them `[s-patch2]`
+- [ ] **Your numbers**: "a thin strip that covers basically the whole height, expanding it is like bringing the paper over" `[s-strip]`
+- [ ] **Question mark room**: red, no sign that somebody is in there. Can hold ash. João: Good
 - [ ] **What you don't have yet** stays a dark shape in menus
-- [ ] **The candle is speed**: how much is left decides your top speed, "40 to 6, we iterate on this" `[c-speed]`
-- [ ] **Burn it on purpose**: a button for everyone, gives running speed and acceleration, not faster hits. Gear makes it better. A nice effect `[c-button] [c-burn] [c-look] [c-gear]`
+- [ ] **Weather**: splashes, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground
+
+**2. Items, relics and second attacks**
+
+- [ ] **Item cards**: print on its side, the real thing hangs from the bottom right corner. Fits the level-ups
+- [ ] **Relics and one-of-a-kind items**: "either we don't have the better ones on cards, or they could be metal cards". Try where the thing hangs `[i-up2] [i-tin] [i-iron]`
+- [ ] **Models that don't look generated.** João: "those models feel too AI slop". Ten new drafts are on the page, cut by hand in flat planes `[m-look] [m-more]`
+- [ ] **Relics that help in the run**, next to the ones that open things `[r-*]`
+- [ ] **More second attacks**, for all six weapons, with parts and gear for them. For the revolver: one that aims by itself, one with movement, one that lets you aim `[a-*] [b-*]`
+
+**3. The candle**
+
+- [ ] **The candle is speed**: 41 full, 8 empty, never under running speed
+- [ ] **The Neighbour**: hard, but goes away once you kill your way over about 10%. In the game today it's 25%, and two kills give 11% `[c-ten] [c-hard]`
+- [ ] **Burn it on purpose** with F, or Y. The flame wraps your arms like strings, a trail, wax flying off, sparks at your feet, lots of dripping `[c-fire] [c-also]`
+- [ ] **Gear for it**: Greased Soles, False Step, Coffin Springs, and one new piece `[g-*]`. Costumes and wildcards can block it `[c-block]`
 - [ ] **Things you only see with enough light**, and **wax as a reward** behind a door
 - [ ] **Bellows, Second Wick, Snuffer** as items. Snuffer: the Neighbour doesn't come in its 3 seconds
 - [ ] **Two ways to play with the candle**: one that swings up and down, one that saves up
-- [ ] **20 minutes from the first run on.** After the first win +5, then +10, both obligatory and with everything getting tougher, then a tree of handicaps like heat in Hades with straight parts and a few ready-made runs `[r-night] [r-ten] [r-pay] [r-ready]`
-- [ ] **The third act**, "the next large thing". Needs the Avenue, two bosses and the King
-- [ ] **Maps**: by hand first, then variants, Cemetery Hill first. The same map twice in a run is fine if it looks different
-- [ ] **Small bosses**: at most one in each act. Its door says who is inside and what you win
-- [ ] **A boss who just walks by**
-- [ ] **Weather**: splashes as sprites when it rains more, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground. How often it changes stays as it is
-- [ ] **Slow builds that still move**, 5 of 100. Nothing for standing still `[w-*]`
-- [ ] **Your numbers in the inventory**: too big now. A paper tucked away at the edge of the screen, only icons and percentages. Pointing at it, going right past the masks or a button opens it, with a nice sound `[s-paper]`
-- [ ] **The revolver** and its parts `[v-*]`
 
-Order to build, proposed `[o-order]`: the small screens and weather, item cards, candle, revolver, full nights, the Fitting.
+**4. The revolver**
+
+- [ ] **The weapon and its twelve parts**, all yes. Fan the Hammer: good to try. High Noon: change it `[a-noon]`
+
+**5. Nights at their full length**, by far the largest
+
+- [ ] **20 minutes from the first run on**, then 25, then 30 `[n-*]`
+- [ ] **Endless on every normal run** `[n-endless]`
+- [ ] **The tree of handicaps**, ready-made nights and daily challenges `[n-arms] [n-daily] [n-tries]`
+- [ ] **What harder nights give you**: "work a bit more, maybe also have some cosmetics" `[n-pay] [n-trim] [n-cloth]`
+- [ ] **The third act**: Cemetery Hill, the Avenue, the Judges, a second boss, the King
+- [ ] **Maps**: by hand first, then variants, Cemetery Hill first
+- [ ] **Small bosses**, at most one in each act, and **a boss who just walks by**
+- [ ] **Slow builds that still move**, 5 of 100: Lead Sash, Ball and Chain, The Penitent, Ballast. All yes. João: The Penitent "could have something to do with the secondary attack"
+
+**6. The Fitting**
+
+- [ ] **The Fitting** with pins on cloth, perks that shine, and **Needle and Thread** as the ninth perk `[p-needle]`
+- [ ] **Gear costs 1 to 3**, by how strong it is `[p-gear]`
+- [ ] **Shared Sheet**: your own view as always, plus a third hand from the other person, and creepy moments with a bit of their face `[p-third]`
+- [ ] **Akimbo**: the candle is wrapped to your arm, no burning, no more wax `[p-akimbo]`
+- [ ] **The smith does it all**, "but different tents for those" `[t-tents] [t-who]`. Ash can be found, very rarely `[t-ash]`
+
+Also asked for: note fields in more places, and a part of the page only for second attacks and what goes with them. Both are on the page.
+
+Set aside: trunks. João: "keep it somewhere if we need it later".
 
 Maybe later: one single file to download, a tall candle that also hits harder.
 

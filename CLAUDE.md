@@ -9,12 +9,14 @@ João designs this game over many long conversations, and conversations get cut 
 | [board/agreed.md](board/agreed.md) | The full text of every item João agreed to, with a list of what changed later |
 | [board/todo.md](board/todo.md) | Everything asked for and not finished |
 | [board/handoff.md](board/handoff.md) | How things work, and links to the pages |
+| [board/topics.md](board/topics.md) | Which messages talk about what. The quickest way into `said.md` |
 
 ## When a message from João comes in
 
 1. Put it at the end of `board/said.md`, word for word, before doing anything else.
 2. Put every wish in it into `board/todo.md`, in detail and in João's order.
 3. Decisions go into `DESIGN.md`, also the small ones and the ones in notes. What was turned down goes into its rejected list. Add a line to its log.
+   Then add the message's number to its topics in `board/topics.md`.
 4. If something new doesn't fit with something old, don't pick one quietly. Write it under "Things that don't fit together" and ask.
 
 ## Before writing a plan, a page or a feature

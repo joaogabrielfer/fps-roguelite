@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Relics, second attacks and long nights</title>
+<meta name="claude:search" content="The third round of plans for a dark carnival first-person roguelite: ten new hand-cut 3D models for items you can turn, metal cards for relics, second attacks for all six weapons, a candle you burn for speed, rewards and cosmetics for harder nights, daily runs, gear prices and the smith's tents. You mark answers and copy a report. Also a design document or feedback page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Sancreek&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and clothesline. Pictures hang on a line, and the one you pick is lit like a window.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Sancreek", "Rockwell", serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.5rem, 7vw, 4.6rem); }
+h2 { font-size: clamp(1.9rem, 4.4vw, 2.9rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { position: relative; isolation: isolate; min-height: min(74vh, 640px); display: grid; align-items: end; overflow: hidden; }
+header > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; z-index: -2; }
+header::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 25%, rgb(27 16 36 / .82) 68%, var(--night)); }
+header .wrap { padding: 120px 0 26px; display: grid; gap: 12px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 84px; }
+.head { display: grid; gap: 10px; margin-bottom: 30px; }
+.q { padding: 34px 0; border-top: 1px solid var(--seam); display: grid; gap: 16px; }
+.q > div:first-child { display: grid; gap: 7px; }
+.head + .q { border-top: 0; padding-top: 0; }
+
+.side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 48px; }
+.side > div { display: grid; gap: 12px; align-content: start; }
+
+/* The line */
+.line { position: relative; display: grid; gap: 26px 22px; padding-top: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.line.few { max-width: 860px; }
+.hang { position: relative; min-width: 0; display: grid; gap: 10px; align-content: start; }
+.hang::before { content: ""; position: absolute; top: -10px; left: -22px; right: 0; height: 2px; background: #b99a62; }
+.hang::after { content: ""; position: absolute; top: -18px; left: 50%; width: 9px; height: 26px; margin-left: -5px; background: #b98a4e; border-radius: 2px; box-shadow: 0 0 0 1px #4a3118; }
+.sheet { position: relative; display: block; width: 100%; padding: 0; border: 0; background: #0d0712; box-shadow: 0 0 0 5px var(--cloth); }
+.sheet img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hang.lit .sheet { box-shadow: 0 0 0 5px var(--candle), 0 0 34px rgb(244 184 58 / .38); }
+.hang.lit::after { background: var(--candle); }
+.is { font-size: .9rem; color: var(--soft); }
+.is.game { color: var(--teal); }
+.cap { display: grid; gap: 3px; }
+.cap p { font-size: 1rem; line-height: 1.45; }
+
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.mine { font-size: 1rem; color: var(--soft); }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+
+header { min-height: 560px; } header > img { height: 84%; object-position: 50% 0; } header::after { background: linear-gradient(transparent 18%, rgb(27 16 36 / .86) 62%, var(--night) 82%); }
+table { border-collapse: collapse; width: 100%; min-width: 720px; }
+.table { overflow-x: auto; }
+th, td { text-align: left; vertical-align: top; padding: 11px 16px 11px 0; border-top: 1px solid var(--seam); line-height: 1.4; }
+thead th { border-top: 0; color: var(--soft); font-weight: 400; }
+tbody th { white-space: nowrap; }
+td.n { color: var(--candle); font-weight: 700; white-space: nowrap; }
+.plain { margin: 0; padding-left: 1.2em; max-width: 72ch; display: grid; gap: 6px; }
+.words { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 22px 34px; margin: 0; }
+.words dt { font: 400 1.45rem/1.15 var(--title); color: var(--candle); } .words dd { margin: 4px 0 0; }
+
+
+/* Charms */
+.toy { touch-action: pan-y; cursor: grab; } .toy:active { cursor: grabbing; }
+.shelf { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 6px; background: linear-gradient(rgb(70 48 84 / .62), rgb(44 27 56 / .72)), url(looks/street_blur.webp) center / cover; padding: 14px 10px 20px; }
+.shelf figure { margin: 0; text-align: center; position: relative; } .shelf figure::before { content: ""; position: absolute; left: -3px; right: -3px; top: 5px; height: 3px; background: #b99a62; } .shelf canvas { width: 100%; aspect-ratio: 5 / 6; display: block; position: relative; }
+.shelf figcaption { line-height: 1.25; }
+.ask { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.were { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; } .were img { width: 120px; height: 144px; object-fit: contain; }
+.scene { position: relative; background: #1a1024 url(looks/street_blur.webp) center / cover; container-type: inline-size; overflow: hidden; } .scene::before { content: ""; position: absolute; left: 0; right: 0; top: 9cqw; height: .45cqw; background: #b99a62; }
+.scene > * { position: absolute; }
+.peg { width: 1.1cqw; height: 4cqw; background: linear-gradient(90deg, #6d4b33, #a57a52); border-radius: .3cqw; z-index: 2; }
+.card { width: 100%; aspect-ratio: 104 / 62; position: relative; container-type: inline-size; }
+.paper-card { background: #dccfae; box-shadow: 0 1.6cqw 3cqw rgb(0 0 0 / .5); color: var(--print); }
+.paper-card::after { content: ""; position: absolute; inset: 1.6cqw; border: 1.9cqw solid; border-image: repeating-linear-gradient(45deg, #1c1016 0 2.4cqw, #dccfae 2.4cqw 4cqw) 9; pointer-events: none; }
+.paper-card .print { position: absolute; left: 5.4cqw; top: 5.4cqw; bottom: 5.4cqw; width: 40cqw; background: repeating-conic-gradient(from 0deg at 50% 50%, #a8332c 0 9deg, #8c2622 9deg 18deg); display: grid; place-items: center; } .paper-card .print img { width: 88%; mix-blend-mode: multiply; filter: contrast(1.1); }
+.metal { filter: drop-shadow(0 1.4cqw 2cqw rgb(0 0 0 / .6)); } .metal > img { position: absolute; inset: 0; width: 100%; height: 100%; } .metal > i { position: absolute; inset: 0; background: radial-gradient(circle at var(--x, 30%) var(--y, 20%), rgb(255 246 220 / .75), rgb(255 246 220 / .16) 26%, transparent 52%); mix-blend-mode: soft-light; -webkit-mask: var(--m) center / 100% 100%; mask: var(--m) center / 100% 100%; }
+.card .say { position: absolute; left: 50cqw; right: 8cqw; top: 12cqw; } .card .say b { font: 400 7.6cqw/1 var(--title); display: block; margin-bottom: 2.4cqw; } .card .say p { font-size: 4.3cqw; line-height: 1.24; }
+.tin .say { color: #1f1720; text-shadow: 0 .25cqw 0 rgb(255 255 255 / .42); } .iron .say b { color: #f0b94e; text-shadow: 0 -.3cqw 0 rgb(0 0 0 / .8); } .iron .say p { color: #eadfcd; }
+.metal .say { left: 46cqw; top: 11.5cqw; right: 8cqw; } .metal .say b { font-size: 6.6cqw; margin-bottom: 1.8cqw; } .metal .say p { font-size: 3.9cqw; line-height: 1.2; }
+.dangle { position: absolute; width: 0; height: 0; transform-origin: 0 0; z-index: 3; } .dangle canvas { position: absolute; } .dangle svg { position: absolute; overflow: visible; }
+.hole { position: absolute; width: 5cqw; height: 5cqw; border-radius: 50%; border: 1.2cqw solid #8f8a80; background: #150c18; }
+.bare { position: relative; container-type: inline-size; aspect-ratio: 104 / 100; background: linear-gradient(rgb(66 44 80 / .5), rgb(36 21 46 / .7)), url(looks/street_blur.webp) center / cover; } .bare::before { content: ""; position: absolute; left: 0; right: 0; top: 5cqw; height: .6cqw; background: #b99a62; }
+.bare > .card { position: absolute; left: 6cqw; top: 9cqw; width: 76cqw; } .bare .tag { position: absolute; } .bare .words2 { position: absolute; left: 6cqw; right: 48cqw; bottom: 8cqw; font-size: 4cqw; line-height: 1.25; }
+.tag { padding: 2cqw 3.4cqw; font: 400 4.9cqw/1 var(--title); box-shadow: 0 1cqw 2cqw rgb(0 0 0 / .5); }
+.tag.t { background: linear-gradient(160deg, #cfc8b6, #8c877c 60%, #b5ae9e); color: #1f1720; border-radius: 1.4cqw; } .tag.i { background: linear-gradient(160deg, #4b414e, #241d27 60%, #3a323d); color: #f0b94e; border: .5cqw solid #c48b2f; }
+
+/* Burning */
+.burn { position: relative; max-width: 1000px; aspect-ratio: 1400 / 665; overflow: hidden; background: #160c1d; container-type: inline-size; user-select: none; } .burn > img, .burn > canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .burn > img { transition: transform .35s; } .burn.on > img { transform: scale(1.09); } .burn canvas { image-rendering: pixelated; }
+.burn button { position: absolute; right: 3%; top: 5%; z-index: 3; background: var(--paper); color: var(--print); border: 0; border-radius: 3px; padding: 10px 18px; font-weight: 700; touch-action: none; }
+.burn .left { position: absolute; left: 2%; top: 5%; width: 26%; z-index: 3; font-size: .95rem; text-shadow: 1px 1px 0 #000; } .burn .left i { display: block; height: 8px; margin-top: 4px; background: #0008; position: relative; } .burn .left i::after { content: ""; position: absolute; inset: 0; width: var(--w, 85%); background: linear-gradient(90deg, #d8433c 0 25cqw, #d8433c); background: var(--candle); }
+
+/* Screens */
+.stage { position: relative; aspect-ratio: 1400 / 665; overflow: hidden; background: #160c1d; max-width: 1000px; container-type: inline-size; } .stage > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stage .go { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); z-index: 4; background: var(--paper); color: var(--print); border: 0; border-radius: 3px; padding: 8px 18px; font-weight: 700; }
+.row2 { position: absolute; left: 1.9%; display: flex; gap: .7cqw; } .row2 > span { position: relative; width: 3cqw; height: 3cqw; }
+.masks2 { bottom: 11%; } .masks2 span { background: rgb(18 10 20 / .82); border: .16cqw solid #6b5575; display: grid; place-items: center; } .masks2 img { width: 94%; } .masks2 b { position: absolute; right: -.2cqw; bottom: -.4cqw; font: 700 1.2cqw/1 var(--text); color: var(--candle); text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000; }
+.strip { position: absolute; right: 3%; top: 6%; width: 36%; height: 23%; background: #a81f24; outline: 2px dashed #efb3a5; outline-offset: -.5cqw; color: #fff; display: flex; gap: 5%; align-items: center; padding: 1.2cqw; overflow: hidden; transition: all .55s cubic-bezier(.5, 0, .2, 1); box-shadow: 0 6px 12px rgb(0 0 0 / .5); }
+.strip .ico { flex: none; height: 100%; aspect-ratio: 1; background: var(--paper); position: relative; display: grid; place-items: center; } .strip .ico img { width: 88%; } .strip .ico::after { content: ""; position: absolute; width: 110%; height: 8%; background: #a81f24; rotate: -45deg; }
+.strip p { font-size: 1.75cqw; line-height: 1.22; min-width: 24cqw; margin: 0; transition: opacity .2s; } .strip b { display: block; font: 400 2.8cqw/1.1 var(--title); }
+.go2 .strip { right: calc(98.1% - 3cqw); top: calc(100% - 5.2cqw - 3cqw - .8cqw - 3cqw); width: 3cqw; height: 3cqw; padding: .3cqw; outline-width: 1px; outline-offset: -.2cqw; } .go2 .strip p { opacity: 0; }
+.inv { aspect-ratio: 1400 / 788; } .pull { position: absolute; top: 1.4%; height: 97%; right: 0; display: flex; align-items: stretch; transform: translateX(24.6cqw); transition: transform .45s cubic-bezier(.2, .8, .25, 1); filter: drop-shadow(-.5cqw .6cqw .8cqw rgb(0 0 0 / .55)); border: 0; padding: 0; background: none; color: var(--print); text-align: center; }
+.pull .edge { width: 4.6cqw; background: linear-gradient(90deg, #cbbd98, #ddd0ac 30%, #d3c59f); display: flex; flex-direction: column; justify-content: space-around; align-items: center; padding: .6cqw 0; clip-path: polygon(6% 0, 100% 0, 100% 100%, 3% 100%, 8% 82%, 0 64%, 7% 41%, 1% 22%); } .edge span { display: grid; justify-items: center; font: 700 1.22cqw/1.1 var(--text); } .edge img { width: 2.5cqw; mix-blend-mode: multiply; } .edge .worse { color: #b3221f; }
+.pull .sheet2 { width: 24.6cqw; height: 100%; background: #d3c59f; } .pull .sheet2 img { width: 100%; height: 100%; object-fit: fill; } .inv:is(:hover, .out) .pull, .pull:focus-visible { transform: none; }
+
+/* Tents */
+.tents { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: linear-gradient(#170f2c, #3a2358 58%, #4c2a4c 66%, #2a1c22 66%, #1c1319); padding: 40px 10px 16px; }
+.tent { display: grid; gap: 8px; align-content: end; text-align: center; } .tent svg { width: 100%; height: auto; overflow: visible; } .tent p { font-size: .98rem; line-height: 1.35; padding: 0 8px; min-height: 5.4em; } .tent b { display: block; font: 400 1.35rem/1.1 var(--title); color: var(--candle); } .tent.shut { } .tent.shut b, .tent.shut p { color: #a18fa3; } .tent.shut .lamp { opacity: 0; } .tent.shut svg { filter: brightness(.42) saturate(.5); }
+.flap { transition: transform .4s; transform-box: fill-box; } .fl { transform-origin: 0 0; } .fr { transform-origin: 100% 0; } .tent:not(.shut) .fl { transform: scaleX(.22); } .tent:not(.shut) .fr { transform: scaleX(.22); }
+
+/* Rewards, days, prices */
+.ashes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 3px; } .ashes div { background: var(--cloth); padding: 12px 14px; display: grid; gap: 4px; align-content: start; } .ashes b { font: 400 1.7rem/1 var(--title); color: var(--candle); } .ashes span { font-size: 1rem; line-height: 1.4; }
+.day { display: grid; grid-template-columns: 210px minmax(0, 1fr); background: var(--paper); color: var(--print); max-width: 760px; } .day .date { background: var(--red); color: #fff; display: grid; place-content: center; text-align: center; padding: 18px; } .day .date strong { font: 400 4.4rem/1 var(--title); } .day ul { margin: 0; padding: 20px 26px 20px 42px; display: grid; gap: 5px; } .day .turn { grid-column: 1 / -1; display: flex; gap: 8px; padding: 10px 14px; border-top: 2px dashed #b59a68; } .day .turn button { background: none; border: 1px solid #7a5f5a; border-radius: 3px; padding: 5px 13px; }
+.price { display: grid; gap: 0 40px; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); } .price > div { display: flex; justify-content: space-between; align-items: center; gap: 14px; border-top: 1px solid var(--seam); padding: 8px 0; } .price p { line-height: 1.3; } .price em { font-style: normal; color: var(--soft); font-size: .98rem; } .price .pick { flex-wrap: nowrap; } .price .pick button { padding: 3px 12px; min-height: 34px; }
+.over { color: #ff9a86; }
+.weapon { padding-top: 26px; } .weapon h4 { margin: 0; font: 400 1.7rem/1.1 var(--title); } .weapon > .plain { margin: 8px 0 14px; } .moves { color: #7fd0c0; }
+.mini > .n { grid-column: 1 / -1; } .mini .add { background: none; border: 0; color: var(--soft); padding: 4px 6px; text-decoration: underline; text-underline-offset: 3px; min-height: 34px; }
+.rows { display: grid; } .mini { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 26px; align-items: center; padding: 13px 0; border-top: 1px solid var(--seam); } .mini p { font-size: 1rem; line-height: 1.45; } .mini em { font-style: normal; color: var(--soft); } .mini .pick button { padding: 4px 11px; min-height: 34px; }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; } footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; } .main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 34vh; } #out.open { display: block; }
+.big { background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; color: var(--soft); justify-self: start; } .big:hover { color: var(--paper); }
+dialog { border: 0; padding: 0; background: none; max-width: min(1400px, 96vw); color: var(--paper); } dialog::backdrop { background: rgb(10 5 14 / .9); } dialog img { width: 100%; }
+dialog div { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 10px 2px; } dialog button { background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 7px 16px; }
+@media (max-width: 860px) { .side, .mini, .day { grid-template-columns: minmax(0, 1fr); } .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tents { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 0; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .stage *, .flap, .pull { animation-duration: .01s !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="looks/burn.webp" alt="The square with the bandstand at night, your candle on the left and the whip on the right">
+  <div class="wrap">
+    <h1>Relics, second attacks and long nights</h1>
+    <p>Another round from your last report, before anything gets built. The items are new models you can turn, and every row has its own note now. Answer what you want, then copy the report.</p>
+  </div>
+</header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#items">Items</a><a href="#attacks">Second attacks</a><a href="#candle">Candle</a><a href="#nights">Long nights</a><a href="#fitting">The Fitting</a><a href="#tents">Tents</a><a href="#screens">Screens</a><a href="#clash">Doesn't fit</a><a href="#order">Next</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<dialog id="large"><img alt=""><div><span></span><button type="button">Close</button></div></dialog>
+<script src="sketches/charms.js"></script>
+<script src="sketches/charm.js"></script>
+<script>
+const YN = ["Yes", "Change it", "No"], GOOD = ["Good", "Not right"];
+const KEY = "carnival-relics-1"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : v === false || v == null ? 0 : e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const file = n => `looks/${n}.webp`, now = id => st[id] || {}, on = (id, v) => [].concat(now(id).v || []).includes(v);
+const has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+const LIST = []; // [section, id, name], in the order of the page
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} const n = LIST.filter(l => has(st[l[1]])).length; document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet"; }
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+function choose(id, v, multi) { if (!multi) return set(id, { v: on(id, v) ? "" : v }); const l = [].concat(now(id).v || []); set(id, { v: l.includes(v) ? l.filter(x => x !== v) : [...l, v] }); }
+function choices(id, opts, multi, after) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = () => { [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i]))); after && after(); };
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "Not right", "Something's wrong"].includes(v) ? "bad" : "", onclick: () => { choose(id, v, multi); paint(); } }, v));
+  paint(); box.paint = paint; return box;
+}
+function note(id, name) { const t = $("textarea", { rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || ""; t.oninput = () => set(id, { n: t.value }); return t; }
+const large = document.getElementById("large");
+const open = (src, text) => { large.querySelector("img").src = file(src); large.querySelector("img").alt = text; large.querySelector("span").textContent = text; large.showModal(); };
+large.querySelector("button").onclick = () => large.close(); large.onclick = e => { if (e.target === large) large.close(); };
+let SEC = "";
+function add(id, name) { LIST.push([SEC, id, name]); }
+// a question. more: what stands between the text and the answers
+function q(id, name, html, opts, o = {}) {
+  add(id, name);
+  const text = $("div", {}, $("h3", {}, name), html && $("p", { html })), row = $("div", { class: "q" + (o.more || o.pics ? "" : " side") }, text), to = o.more || o.pics ? row : $("div"); if (to !== row) row.append(to);
+  let pick;
+  if (o.more) row.append(...[].concat(o.more));
+  if (o.pics) {
+    const hangs = o.pics.map(([v, src, t]) => $("div", { class: "hang" }, $("button", { type: "button", class: "sheet", "aria-label": "Choose: " + v, onclick: () => { choose(id, v); pick.paint(); } }, $("img", { src: file(src), alt: t, width: 1400, height: 630, style: "aspect-ratio:" + (o.ratio || "20/9") })), $("div", { class: "cap" }, $("b", {}, v), $("p", {}, t), $("button", { type: "button", class: "big", onclick: () => open(src, v) }, "Larger"))));
+    row.append($("div", { class: "line", style: o.one ? "grid-template-columns:minmax(0,1fr);max-width:920px" : "" }, ...hangs));
+    pick = choices(id, [...o.pics.map(p => p[0]), ...(opts || [])], 0, () => o.pics.forEach((p, i) => hangs[i].classList.toggle("lit", on(id, p[0]))));
+  } else if (opts) pick = choices(id, opts, o.multi);
+  if (pick) to.append(pick);
+  if (o.mine) to.append($("p", { class: "mine" }, "My pick: " + o.mine));
+  to.append(note(id, name)); return row;
+}
+const block = (title, html, ...k) => $("div", { class: "q" }, $("div", {}, $("h3", {}, title), html && $("p", { html })), ...k);
+const table = (heads, rows, n = 1) => $("div", { class: "table", tabindex: "0", role: "region", "aria-label": heads[0] || "Table" }, $("table", {}, $("thead", {}, $("tr", {}, heads.map(h => $("th", { scope: "col" }, h)))), $("tbody", {}, rows.map(r => $("tr", {}, r.map((c, i) => i ? $("td", { class: i === n ? "n" : "" }, c) : $("th", { scope: "row" }, c)))))));
+const minis = (opts, rows) => $("div", { class: "rows" }, rows.map(([id, name, em, text]) => {
+  add(id, name); const t = note(id, name), wrap = $("div", { class: "n" }, t); wrap.hidden = !now(id).n;
+  const b = $("button", { type: "button", class: "add", "aria-expanded": String(!wrap.hidden), onclick: () => { wrap.hidden = !wrap.hidden; b.setAttribute("aria-expanded", String(!wrap.hidden)); if (!wrap.hidden) t.focus(); } }, "Note");
+  const pick = choices(id, opts); pick.append(b);
+  return $("div", { class: "mini" }, $("p", { html: `<b>${name}</b>${em ? ` <em class="${/moves you/.test(em) ? "moves" : ""}">${em}</em>` : ""}<br>${text}` }), pick, wrap);
+}));
+const main = document.getElementById("main");
+function section(id, title, lead, make) { SEC = title; main.append($("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...make())); }
+const list = (...l) => $("ul", { class: "plain" }, l.map(t => $("li", { html: t })));
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ------------------------------------------------------------ charms that hang and swing */
+const LOOKS = ["Painted by hand", "Cut like a print", "Pixels as in the game"];
+const TOYS = [], seen = new IntersectionObserver(l => l.forEach(e => { const t = TOYS.find(t => t.cv === e.target); if (t) { t.on = e.isIntersecting; t.dirty = 1; } }), { rootMargin: "80px" });
+let look = Math.max(0, LOOKS.indexOf(now("m-look").v));
+function toy(name, o = {}) {
+  const cv = $("canvas", { class: "toy", role: "img", "aria-label": o.label || name }); cv.width = o.w || 400; cv.height = o.h || 480;
+  const t = { cv, name, o, y: o.y ?? .4, vy: 0, z: 0, vz: 0, on: false, dirty: 1, k: Math.random() * 6, sway: o.sway };
+  let last = null;
+  cv.onpointerdown = e => { last = e.clientX; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (last != null) { t.vy = (e.clientX - last) * .014; t.y += t.vy; last = e.clientX; } else { t.vz += Math.max(-.012, Math.min(.012, e.movementX * .0009)); } t.dirty = 1; };
+  cv.onpointerup = cv.onpointercancel = () => last = null;
+  TOYS.push(t); seen.observe(cv); return t;
+}
+let before = 0;
+function swing(ms) {
+  requestAnimationFrame(swing); if (ms - before < 30) return; before = ms;
+  for (const t of TOYS) {
+    if (!t.on || (calm && !t.dirty)) continue;
+    const pull = calm ? 0 : Math.sin(ms / 1300 + t.k) * .00055; t.vz += -t.z * .045 + pull; t.vz *= .965; t.z += t.vz; t.vy *= .93; t.y += t.vy;
+    const y = t.y + (calm ? 0 : Math.sin(ms / 2100 + t.k * 2) * .16);
+    if (t.sway) t.sway.style.transform = `rotate(${t.z}rad)`;
+    Charm.draw(t.cv, t.name, { ...t.o, y, z: t.sway ? 0 : t.z, x: t.o.x ?? -.1, look: look === 1 ? 1 : 0, dots: look === 2 ? 3 : 1 }); t.dirty = 0;
+  }
+}
+requestAnimationFrame(swing);
+const NAME = { drum: "Marching Drum", rooster: "Rooster", key: "Church Key", crackers: "Firecracker String", umbrella: "Paper Umbrella", hand: "The Good Hand", bell: "The Dumb Bell", saint: "Borrowed Saint", crown: "Crown of Teeth", strings: "Cut Strings" };
+function shelf() {
+  const lab = $("p", { class: "soft" }), box = $("div", { class: "shelf" }, Object.entries(NAME).map(([k, n]) => $("figure", {}, toy(k, { label: n + ", a model you can turn", size: .56, py: .06 }).cv, $("figcaption", {}, n))));
+  const pick = $("div", { class: "pick", role: "group", "aria-label": "Show them as" }, LOOKS.map((l, i) => $("button", { type: "button", onclick: () => { look = i; paint(); } }, l)));
+  const paint = () => { [...pick.children].forEach((b, i) => b.setAttribute("aria-pressed", i === look)); TOYS.forEach(t => t.dirty = 1); }; paint();
+  return [$("div", { class: "ask" }, $("span", {}, "Show them as"), pick), box, lab];
+}
+// what a charm hangs from: from (0,0) down to (0, l), in hundredths of the card
+function chain(kind, l) {
+  let o = "";
+  if (kind === "ribbon") o = `<path d="M-1.6 -1C-4 ${l * .4} -3 ${l * .7} -.8 ${l}L1.6 ${l}C-.4 ${l * .6} -1 ${l * .4} 1.4 -1Z" fill="#7d1620"/><path d="M1.8 -1C4.4 ${l * .4} 3 ${l * .7} .9 ${l}L-1.4 ${l}C.6 ${l * .6} 1.2 ${l * .4} -1.2 -1Z" fill="#c02d33"/><path d="M-4 -1.6Q0 -5 4 -1.6Q0 1.6 -4 -1.6" fill="#c02d33" stroke="#7d1620" stroke-width=".4"/>`;
+  else { const g = kind === "gold", c = g ? ["#5d3a0d", "#eab54c"] : ["#3f3a42", "#cfc9c2"], step = g ? 3 : 1.7; o = `<circle cy="0" r="3" fill="none" stroke="${c[0]}" stroke-width="1.5"/><circle cy="0" r="3" fill="none" stroke="${c[1]}" stroke-width=".7"/>`; let i = 0; for (let y = 3.4; y < l; y += step, i++) o += g ? `<ellipse cy="${y}" rx="${i % 2 ? .6 : 1.4}" ry="2.1" fill="none" stroke="${c[0]}" stroke-width="1.2"/><ellipse cy="${y}" rx="${i % 2 ? .6 : 1.4}" ry="2.1" fill="none" stroke="${c[1]}" stroke-width=".6"/>` : `<circle cy="${y}" r=".95" fill="${c[0]}"/><circle cx="-.2" cy="${y - .2}" r=".55" fill="${c[1]}"/>`; }
+  return `<svg viewBox="0 0 1 1" style="left:0;top:0;width:1cqw;height:1cqw" aria-hidden="true">${o}</svg>`;
+}
+// x, y: where it hangs, l: how long the chain is, w: how wide the picture of the charm is. All in hundredths of the width
+function dangle(name, kind, x, y, l, w, turnY, unit = "cqw") {
+  const d = $("div", { class: "dangle", style: `left:${x}${unit};top:${y}${unit}`, html: chain(kind, l) }), t = toy(name, { label: NAME[name], w: 420, h: 520, size: .54, py: .055, y: turnY, sway: d }), h = w * 520 / 420;
+  t.cv.style.cssText = `width:${w}${unit};height:${h}${unit};left:${-w / 2}${unit};top:${l - h * .055}${unit}`; d.append(t.cv); return d;
+}
+const paperCard = () => $("div", { class: "card paper-card" }, $("div", { class: "print" }, $("img", { src: file("icon/marching_drum"), alt: "" })), $("div", { class: "say" }, $("b", {}, "Marching Drum"), $("p", {}, "Every fourth hit in time with the music pushes everyone back")), $("i", { class: "hole", style: "right:11.4cqw;bottom:3.4cqw" }), dangle("drum", "steel", 86, 54, 9, 40, .5));
+const metalCard = (k, src, name, text, who, kind, y) => { const c = $("div", { class: "card metal " + k, style: `--m:url(${file(src)})` }, $("img", { src: file(src), alt: "" }), $("i"), $("div", { class: "say" }, $("b", {}, name), $("p", {}, text)), dangle(who, kind, 85.6, 54, 8, 46, y)); c.addEventListener("pointermove", e => { const r = c.getBoundingClientRect(); c.style.setProperty("--x", (e.clientX - r.left) / r.width * 100 + "%"); c.style.setProperty("--y", (e.clientY - r.top) / r.height * 100 + "%"); }); return c; };
+const SAY = { hand: "When your second attack kills somebody, you can use it again at once.", crown: "The teeth you carry make every hit stronger. No exit opens for you any more." };
+function pair(id, name, html, k) {
+  add(id, name); const [src, nm, who, kind, ty] = k === "tin" ? ["plate_tin", "The Good Hand", "hand", "ribbon", .3] : ["plate_iron", "Crown of Teeth", "crown", "gold", .2], opts = ["Metal card", "No card, only a name on metal"];
+  const one = $("div", { class: "bare" }, $("div", { class: "card" }, metalCard(k, src, nm, SAY[who], who, kind, ty))), two = $("div", { class: "bare" }, dangle(who, kind, 72, 5.4, 9, 60, ty), $("div", { class: "tag " + (k === "tin" ? "t" : "i"), style: "left:5cqw;top:30cqw" }, nm), $("p", { class: "words2" }, SAY[who]));
+  let pick; const hangs = [one, two].map((b, i) => $("div", { class: "hang" }, b, $("div", { class: "cap" }, $("b", {}, opts[i]), $("p", {}, i ? "The thing itself, twice as large. The card would only say it again." : k === "tin" ? "Hammered tin, like the plates people leave in churches. The light follows your mouse." : "Black iron with gold hammered into it. Heavier, with cut corners."))));
+  pick = choices(id, [...opts, "Neither"], 0, () => hangs.forEach((h, i) => h.classList.toggle("lit", on(id, opts[i]))));
+  return $("div", { class: "q" }, $("div", {}, $("h3", {}, name), $("p", { html })), $("div", { class: "line", style: "grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))" }, hangs), pick, $("p", { class: "mine" }, k === "tin" ? "My pick: the metal card. A relic is rare enough to deserve one, and you read it once and remember it." : "My pick: no card. It happens once in a run, so it can take the whole screen."), note(id, name));
+}
+function upScene() {
+  const c = paperCard(); c.style.cssText = "position:absolute;left:30cqw;top:15cqw;width:40cqw;aspect-ratio:104/62;rotate:-.6deg";
+  return $("div", { class: "scene", style: "aspect-ratio:16/9.7;max-width:1000px" }, $("img", { src: file("level_health"), alt: "Level-up: more health", style: "left:7cqw;top:11cqw;width:19cqw" }), c, $("img", { src: file("level_damage"), alt: "Level-up: more damage", style: "right:7cqw;top:11cqw;width:19cqw" }), [15.5, 35, 63, 83].map((x, i) => $("i", { class: "peg", style: `left:${x}cqw;top:${i % 3 ? 11.6 : 8}cqw` })));
+}
+section("items", "Items", "These are models, not pictures. Drag one to turn it, and brush past it to make it swing.", () => [
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "Ten new models"), $("p", {}, "To your question: the old ones were real 3D models too, built with code, not pictures from an AI. But they looked like it. Everything had the same wet shine, soft melted shapes and the same cracks. So these are made differently: cut out of wood and iron in flat planes, painted by hand, and chipped where hands touch them. They're drafts and not in the game yet.")), ...shelf().slice(0, 2),
+    $("div", { class: "were" }, ["marching_drum", "votive_hand", "crown_of_teeth"].map(n => $("img", { src: file("thing_" + n), alt: "Before: " + n.replaceAll("_", " ") })), $("p", { class: "soft" }, "Before, to compare"))),
+  q("m-look", "Which look", "The third one has the same large dots and few colours as the streets.", [...LOOKS, "None of them"], { mine: "Painted by hand. It shows the most, and it still looks made by a person." }),
+  q("m-more", "What else gets redone like this", "Masks, parts and gear have the same shine as the old items. If only the items change, they won't match any more.", ["Only the items", "Items and parts", "Everything, masks too"], { mine: "Everything, but one kind after the other: items first, then parts, masks last, because you like those." }),
+  q("i-up2", "Among the level-ups, with the charm at the bottom right", "Same size and same line as the level-up cards, only on its side.", GOOD, { more: upScene() }),
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "Yes, the better ones never come up there"), $("p", {}, "Level-ups only ever offer normal items. Relics are found in the street, and one-of-a-kind items wait behind a double door, a red one or a small boss. So those two don't have to match the paper cards, and they can be metal, or no card at all."))),
+  pair("i-tin", "A relic", "Raw carved wood and old iron, never painted, on a red ribbon.", "tin"),
+  pair("i-iron", "One of a kind", "Black iron, gold, and things that were alive once.", "iron"),
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "Relics"), $("p", {}, "They're called relics again. The story ones only count if you get out alive: The Unwashed Bowl, The Dumb Bell, and the Seventh Seal for a seventh hook. Lead Sash is the first one that helps you in the run. These would be the others.")), minis(YN, [
+    ["r-hand", "The Good Hand", "", SAY.hand],
+    ["r-saint", "Borrowed Saint", "", "The last one alive in a room comes along and fights for you in the next one."],
+    ["r-rings", "Wedding Rings", "", "The two people closest to each other share every wound."],
+    ["r-letter", "Letter to Yourself", "", "Where you died last time lies one of the things you had on you."],
+    ["r-wick", "Black Wick", "", "In the red quarter of the candle you're as fast as with a full one."],
+    ["r-beads", "Drowned Rosary", "", "Every tenth kill, the whole room kneels for a second."],
+    ["r-chair", "The Thirteenth Chair", "", "There's a small boss in every act, and what they leave is always Royal."]])),
+  q("r-often", "How often you find one", "", ["One in about three runs", "One in most runs", "Two in a run"], { mine: "One in most runs for those that help you. The story ones only when you solve their verse." }),
+  q("r-home", "Two sorts, one name", "Some help at once, some only count when you bring them home. The second sort has a small house stamped into its corner, and that's the whole explanation.", GOOD),
+]);
+
+/* ------------------------------------------------------------ second attacks */
+const weapon = (name, set, rows, start) => $("div", { class: "q weapon" }, $("h4", {}, name), set && list(...set), rows && minis(YN, rows), start);
+const starts = (id, name, opts, mine) => q(id, name, "", opts, { mine });
+section("attacks", "Second attacks", "What we have so far: you have one at a time, and its name is on screen. Your weapon starts with one. Items can bring the plain version of another, parts a better one. In every weapon at least one of them moves you.", () => [
+  weapon("Whip", ["<b>Throw</b>, what it starts with.", "<b>Swing</b> with the part Flail Grip, <b>Wrecking Ball</b> as a Royal part.", "<b>Yank</b> with the part Fisherman's Reel. <span class='moves'>It moves you:</span> you fly at each other.", "All decided, nothing to add."]),
+  weapon("Shotgun", ["<b>Kick</b>, what it starts with.", "<b>Shield</b> with the part Coat Hook, <b>Stomp</b> as a Royal part.", "<b>Both Feet</b> as a part. <span class='moves'>It moves you:</span> they fly one way, you fly the other.", "All decided, nothing to add."]),
+  weapon("Revolver", ["<b>Fan the Hammer</b>, what it starts with: the rest of the cylinder in under a second.", "The twelve parts you said yes to stay as they are, Dead Eye and Hot Foot among them."], [
+    ["a-aim", "Held Breath", "item", "Hold to look closer: the mouse gets slower, and time a third slower, for a second and a half. Then it needs five seconds. <b>Dead Eye</b> is the better version: it works in a slide, time runs at half speed, and kills give some back."],
+    ["a-glass", "Glass Eye", "grip, Fine", "The critical hits you asked for: every shot you aim while in the air is critical."],
+    ["a-sure", "Sure Shot", "item", "Hold for half a second, and the shot finds whoever is closest to where you look. It can't miss, but you only get one."],
+    ["a-noon", "High Noon", "hammer, Royal, changed", "The better version of Sure Shot. While you're in the air it picks one more person every third of a second, up to six. Land or let go, and all of them are hit at once."],
+    ["a-juggle", "Juggler", "grip, Royal, moves you", "Throw the revolver up. It spins and fires by itself at whoever is below. Jump after it and catch it: it's loaded, and you jump again from there."]]),
+  weapon("Facão", null, [
+    ["a-lunge", "Lunge", "moves you", "Dash up to 7 metres to the one you look at and cut through. A kill gives it back at once."],
+    ["a-turn", "Turn Aside", "item", "Half a second in which hits bounce off, and the next cut is critical. <b>Return to Sender</b> is the better version and also sends shots back."],
+    ["a-back", "Come Back", "tip, Fine", "Throw it, and it flies back to where you are now. Everyone on the way gets cut twice."],
+    ["a-one", "One Line", "sheath, Royal, moves you", "Hold, and a line grows in front of you, up to 15 metres. Let go: you're at its end, and everyone on it falls apart."]], starts("a-s-facao", "The facão starts with", ["Lunge", "Turn Aside", "Come Back"], "Lunge. Lunges are what we wanted from this weapon on the first board.")),
+  weapon("Gauntlets", null, [
+    ["a-lift", "Lift", "", "Hits somebody up into the air, where every punch keeps them. <b>Uppercut</b> is the better version and takes you up with them."],
+    ["a-grab", "Grab", "item, a maybe from round 4", "Hold somebody weak as a shield, then throw them."],
+    ["a-winch", "Winch", "wrists, Fine, moves you", "Already agreed as a part: your fist flies 15 metres on a chain and pulls you there, or them to you. It would become a second attack."],
+    ["a-piston", "Piston", "elbows, Worn, moves you", "Already agreed too: hold to load a punch that launches you. Also a second attack then."]], starts("a-s-gaunt", "The gauntlets start with", ["Lift", "Grab"], "Lift. It gets you off the ground from the first minute.")),
+  weapon("War hammer", null, [
+    ["a-bat", "Upswing", "", "Knocks somebody straight up. Hit them again on the way down, and they fly off like a cannonball."],
+    ["a-round", "Merry Widow", "item", "Hold and you turn, faster with every round. Let go for one last blow, as hard as you were fast."],
+    ["a-vault", "Pole Vault", "handle, Worn, moves you", "Already agreed as a part: hit the floor and you fly. It would become a second attack."],
+    ["a-home", "Homecoming", "pommel, Fine, moves you", "Already agreed too: throw the hammer, and it drags you along."]], starts("a-s-hammer", "The hammer starts with", ["Upswing", "Merry Widow", "Pole Vault"], "Upswing. The hammer lives from height, and this gives them some too.")),
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "Things that make any second attack better"), $("p", {}, "So a build can live from its second attack, whatever the weapon. Rope Belt, which you already said yes to, is one of them: jump right after a throw or a kick and you fly along.")), minis(YN, [
+    ["b-glove", "Left Glove", "item", "Kills with your second attack feed the candle twice."],
+    ["b-button", "Loose Button", "item", "The first normal hit after a second attack is critical."],
+    ["b-twin", "Spare Spring", "item", "You can use it twice before you have to wait."],
+    ["b-shoe", "Dancing Shoe", "item", "Use it in the air and you don't fall for a moment."]])),
+  q("b-pen", "The Penitent, with the second attack", "The mask you said yes to: it grows with kills at walking speed, and people close to you are slower. How the second attack comes in:", ["While you walk it loads up, to three times as strong", "Whoever it touches has to walk at your pace for 5 seconds", "Another idea"], { mine: "The first. You see it load in the eyes of the mask on your belt, and you choose the moment." }),
+]);
+
+/* ------------------------------------------------------------ candle */
+function burning() {
+  const W = 466, H = 221, cv = $("canvas", { width: W, height: H, "aria-hidden": "true" }), k = cv.getContext("2d"), left = $("div", { class: "left" }, $("span", {}, "Candle"), $("i")), btn = $("button", { type: "button" }, "Hold to burn, or F"), root = $("div", { class: "burn", tabindex: "0", role: "group", "aria-label": "Try burning the candle" }, $("img", { src: file("burn"), alt: "Your candle in the left hand and the whip in the right" }), cv, left, btn);
+  let on_ = false, heat = 0, wax = .85, bits = [], seenIt = false, last = 0, tick = 0;
+  const go = v => { on_ = v && wax > .25; root.classList.toggle("on", on_ && !calm); };
+  btn.onpointerdown = e => { btn.setPointerCapture(e.pointerId); go(true); }; btn.onpointerup = btn.onpointercancel = () => go(false); btn.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); go(true); } }; btn.onkeyup = () => go(false); btn.oncontextmenu = e => e.preventDefault();
+  addEventListener("keydown", e => { if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey && seenIt && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) go(true); }); addEventListener("keyup", e => { if (e.key.toLowerCase() === "f") go(false); });
+  new IntersectionObserver(l => seenIt = l[0].isIntersecting, { threshold: .4 }).observe(root);
+  // Two arms: up from the hand around the candle, and from the sleeve along the hand to the whip.
+  const L = [[52, 224], [58, 206], [62, 190], [62, 172], [61, 150], [60, 128], [59, 104]], R = [[466, 196], [430, 178], [392, 172], [362, 158], [342, 134], [330, 116], [312, 116]];
+  const at = (P, t) => { const x = Math.max(0, Math.min(.9999, t)) * (P.length - 1), i = Math.floor(x), f = x - i; return [P[i][0] + (P[i + 1][0] - P[i][0]) * f, P[i][1] + (P[i + 1][1] - P[i][1]) * f]; };
+  const poly = (c, p) => { k.fillStyle = c; k.beginPath(); p.forEach((q, i) => i ? k.lineTo(...q) : k.moveTo(...q)); k.closePath(); k.fill(); };
+  function strand(P, reach, phase, wide, fat, time, turns) {
+    const n = 46, line = [];
+    for (let i = 0; i <= n; i++) { const t = i / n; if (t > reach) break; const [x, y] = at(P, t), [a, b] = at(P, t + .02), [c, d] = at(P, t - .02), l = Math.hypot(a - c, b - d) || 1, nx = -(b - d) / l, ny = (a - c) / l, th = t * turns * 6.283 - time * 5 + phase, r = wide * (1.05 - t * .25); line.push([x + nx * Math.sin(th) * r, y + ny * Math.sin(th) * r, Math.cos(th), nx, ny, (1 - t / reach) ** .4 * Math.min(1, t * 8 + .4), t]); }
+    for (const [col, w] of [["#b5281f", 1], ["#ef7d22", .68], ["#ffd25c", .36]]) for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; if (a[2] < -.12) continue; const u = fat * w * a[5] * (.55 + .45 * a[2]), v = fat * w * b[5] * (.55 + .45 * b[2]), lick = w === 1 && i % 3 === 0 ? 4.5 : 0; poly(col, [[a[0] + a[3] * u, a[1] + a[4] * u], [(a[0] + b[0]) / 2 + a[3] * u, (a[1] + b[1]) / 2 - lick], [b[0] + b[3] * v, b[1] + b[4] * v], [b[0] - b[3] * v, b[1] - b[4] * v], [a[0] - a[3] * u, a[1] - a[4] * u]]); }
+  }
+  function flame(x, y, h, w, time) { for (const [c, s] of [["#b5281f", 1.25], ["#ef7d22", 1], ["#ffd25c", .72], ["#fff3c2", .38]]) { const sw = Math.sin(time * 11 + s * 3) * w * .35; poly(c, [[x - w * s * .55, y], [x - w * s * .7, y - h * s * .28], [x - w * s * .2 + sw * .5, y - h * s * .55], [x + sw, y - h * s], [x + w * s * .28 + sw * .4, y - h * s * .5], [x + w * s * .7, y - h * s * .25], [x + w * s * .5, y]]); } }
+  function frame(ms) {
+    requestAnimationFrame(frame); if (!seenIt || ms - last < 83) return; const dt = Math.min(.2, (ms - last) / 1000); last = ms; tick++;
+    if (on_) { wax -= dt * .13; if (wax <= .25) { wax = .25; go(false); } } else wax = Math.min(.85, wax + dt * .05);
+    heat += ((on_ ? 1 : 0) - heat) * (on_ ? .34 : .2); left.lastChild.style.setProperty("--w", wax * 100 + "%"); left.firstChild.textContent = wax < .27 ? "Stops at the red quarter" : "Candle";
+    k.clearRect(0, 0, W, H); if (heat < .03 && !bits.length) { return; }
+    const time = calm ? 0 : tick / 12, h = heat;
+    k.globalCompositeOperation = "lighter"; for (const [x, y, r] of [[58, 92, 150 * h], [350, 150, 90 * h]]) { const g = k.createRadialGradient(x, y, 0, x, y, r + 1); g.addColorStop(0, `rgba(255,150,40,${.42 * h})`); g.addColorStop(1, "rgba(255,90,20,0)"); k.fillStyle = g; k.fillRect(0, 0, W, H); } k.globalCompositeOperation = "source-over";
+    // speed, along the edges
+    k.globalAlpha = .55 * h; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + (tick * 1.7 % 1), r0 = 150 + (i * 37 + tick * 29) % 60, r1 = r0 + 60; poly("#ffd9a0", [[233 + Math.cos(a) * r0, 105 + Math.sin(a) * r0 * .62], [233 + Math.cos(a + .006) * r1, 105 + Math.sin(a + .006) * r1 * .62], [233 + Math.cos(a - .006) * r1, 105 + Math.sin(a - .006) * r1 * .62]]); } k.globalAlpha = 1;
+    // wax that runs down
+    for (let i = 0; i < 6; i++) { const x = 48 + i * 4.6, y = 90, l = ((tick * (2 + i % 3) + i * 17) % 60) * h; k.fillStyle = "#f6ead0"; k.fillRect(x, y, 2, l); k.fillRect(x - .5, y + l - 2, 3, 4 * h); }
+    for (let i = 0; i < 3; i++) { strand(L, h, i * 2.09, 20, 6.4, time, 2.1); strand(R, h * .96, i * 2.09 + 1, 18, 6, time, 1.7); }
+    if (h > .1) flame(58, 84, 20 + 34 * h, 7 + 7 * h, time);
+    if (on_ && !calm) { for (let i = 0; i < 3; i++) bits.push({ x: 58 + Math.random() * 14 - 7, y: 74, u: 30 + Math.random() * 120, v: -70 - Math.random() * 60, c: "#f6ead0", s: 3, l: .9, g: 200 }); for (let i = 0; i < 6; i++) bits.push({ x: 150 + Math.random() * 170, y: 219, u: (Math.random() - .5) * 170, v: -40 - Math.random() * 110, c: Math.random() < .5 ? "#ffd25c" : "#ef7d22", s: 2, l: .5, g: 160 }); }
+    bits = bits.filter(b => (b.l -= dt) > 0 && b.y < 230); for (const b of bits) { b.x += b.u * dt; b.y += b.v * dt; b.v += b.g * dt; k.fillStyle = b.c; k.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s); }
+  }
+  requestAnimationFrame(frame); root.test = h => { heat = h; on_ = true; seenIt = true; return root; }; return root;
+}
+section("candle", "The candle", "41 down to running speed, a button on F and Y, and a Neighbour you can send away.", () => [
+  q("c-fire", "Burning it", "Hold the button. The flame grows and winds around your arms like strings, wax flies off and runs down, and sparks jump where your feet touch the ground. The trail behind you only shows when you turn around.", GOOD, { more: burning() }),
+  q("c-also", "What else tells you that it burns", "", ["The street behind you lights up for a moment", "Wax drops stay on the ground as small flames", "The band plays faster", "The fire roars, and hisses when you let go", "The edges of the screen drip with wax"], { multi: 1, mine: "All but the last one. That hides people at the edges." }),
+  q("c-ten", "When the Neighbour leaves", "You said over 10% of the candle. The catch: near the end every kill counts double today, so two kills would be enough. That's not difficult.", ["While they're here, kills don't count double: four kills", "Two kills are fine", "10%, but a little more each time they come back"], { mine: "The third. The first visit teaches you, the fourth one is a real problem." }),
+  q("c-hard", "What makes them difficult", "", ["They come out of the closest door, not from far away", "Nobody drops health while they're here", "They're faster each time they come back", "You can't burn the candle until they're gone"], { multi: 1, mine: "The first and the third. The last one can't happen anyway, burning stops at the red quarter." }),
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "Three pieces of gear that get better while you burn"), $("p", {}, "I changed False Step from last time. Going through people is what Thin Blood does.")), minis(YN, [
+    ["g-soles", "Greased Soles", "", "You leave a trail of fire. Whoever steps in it burns."],
+    ["g-step", "False Step", "", "The dash leaves a burning copy of you behind, and everyone runs at that one for two seconds."],
+    ["g-springs", "Coffin Springs", "", "You bounce twice as high, and each landing throws a ring of fire."]])),
+  q("g-new", "And one new piece", "It would be the eleventh piece of gear.", ["Comet Tail", "Moth Wings", "Slow Match", "None of these"], { more: list("<b>Comet Tail.</b> The longer you've been burning, the further it throws you when you let go.", "<b>Moth Wings.</b> While you burn, hold jump and you rise. It takes even more candle.", "<b>Slow Match.</b> While you burn you leave a line of wax on the ground. Let go, and it goes off from one end to the other."), mine: "Comet Tail. It makes letting go as good as holding, and it's one sentence. Moth Wings is too close to Flayed Kite." }),
+  block("What can't go together", "Your rule: if it doesn't feel right, it can be blocked. In the Fitting the blocked thing turns grey and says why, in one line.", list("<b>Akimbo</b> blocks burning, Comet Tail, and anything that makes the candle taller.", "<b>The Widow's Dress</b> and <b>Short Candle</b> can still burn, it just ends sooner.", "<b>Second Wick</b> and burning: both burn it faster, so with the Wick the button does nothing.", "<b>Bone Stilts</b> and Greased Soles never fit, because you can't slide on stilts.")),
+  q("c-block", "Are these blocks right?", "", ["Right", "Change some"]),
+]);
+
+/* ------------------------------------------------------------ long nights */
+function daily() {
+  const C = ["The Bedsheet", "The Frevo Costume", "The Shared Sheet", "The King's Livery", "The Paper Costume", "The Penitent's Hood", "The Widow's Dress"], WE = ["Whip", "Shotgun", "Revolver", "Facão", "Gauntlets", "War hammer"], GE = ["Meat Hook", "False Step", "Dead Man's Leap", "Greased Soles", "Cat Nails", "Flayed Kite"], M = ["The Buzzard", "The Eel", "The Fallen", "The Toothless", "The Cheat", "The Butcher", "The Runaway"], S = ["Fuller streets", "Special ones early", "They learned", "Short wick", "Nosy Neighbour", "Light bag", "Closed stall"], T = ["a dry night", "rain", "a storm from the second act on"];
+  let off = 0; const box = $("div", { class: "day" });
+  function draw() {
+    const d = new Date(); d.setDate(d.getDate() + off); let s = d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); const r = n => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; }; r(9);
+    const a = r(S.length), b = (a + 1 + r(S.length - 1)) % S.length, two = i => i[r(i.length)], cos = two(C), w = two(WE), w2 = WE[(WE.indexOf(w) + 1 + r(5)) % 6];
+    box.replaceChildren($("div", { class: "date" }, $("strong", {}, String(d.getDate())), $("span", {}, d.toLocaleDateString("en", { month: "long" })), $("span", {}, "still Tuesday")), $("ul", {}, [`${cos}, ${cos === "The Shared Sheet" ? w + " and " + w2 : w}`, `${two(GE)}, and starts with ${two(M)}`, `${S[a]}, and ${S[b].toLowerCase()}`, `The same rooms, doors and cards for everybody`, `Weather: ${two(T)}`].map(t => $("li", {}, t))), $("div", { class: "turn" }, $("button", { type: "button", onclick: () => { off--; draw(); } }, "Day before"), $("button", { type: "button", onclick: () => { off++; draw(); } }, "Next day")));
+  }
+  draw(); return box;
+}
+section("nights", "Long nights", "20, 25, 30, then the arms. This part is about what you get for it, the daily run, and going on after the King.", () => [
+  q("n-arms", "The other three arms", "Last time you switched on the two long nights and the whole crowd arm. I don't know if that means only that arm is good.", ["All four are good", "Only the crowd"], { more: list("<b>The crowd:</b> fuller streets, special ones early, well dressed.", "<b>The bosses:</b> they know their extra trick, they get up once more, two at the end of act 2.", "<b>The candle:</b> a third shorter, the Neighbour stays longer, no extra wax when it's nearly out.", "<b>You:</b> two parts, no shop, only red doors.") }),
+  q("n-endless", "Going on after the King", "On every run, also the normal one of 20 minutes. When the King falls there are two ways: ring the bell and go home with everything, or walk on into the ash. There it goes on as we agreed, with an exit every three rooms and everything getting tougher faster. On a harder night it simply starts from what you had switched on.", ["Right", "Not right"]),
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "What a harder night pays"), $("p", {}, "You count how many steps you switched on, 14 at most. The first win with a weapon at a new number pays, so there are six weapons to do it with. Clothes and paint are most of it, and what changes the game comes rarely.")), $("div", { class: "ashes" }, [["1", "A trim, and teeth"], ["2", "A trim for the weapon you won with"], ["3", "Pin 11, once"], ["4", "A new song for the band"], ["5", "A trim for the candle"], ["6", "Pin 12, once"], ["8", "A page of the story"], ["10", "The weapon in gold and black"], ["14", "Your own statue on the float"]].map(([n, t]) => $("div", {}, $("b", {}, n + (n === "1" ? " step" : " steps")), $("span", {}, t)))),
+    (add("n-pay", "What a harder night pays"), choices("n-pay", ["Good", "More that changes the game", "Only cosmetics, no pins", "Another idea"])), note("n-pay", "What a harder night pays")),
+  q("n-trim", "Trims: what can look different", "I'd call cosmetics trims, so nobody mixes them up with costumes. A trim never changes a number.", ["The cloth and colours of your costume", "Your sleeves and gloves, which you see all the time", "Paint and ribbons on the weapon", "The candle and its cage", "Confetti instead of blood", "Songs for the band", "Things that stand in the workshop"], { multi: 1, mine: "Sleeves, weapon and candle first. In first person those are what you really see." }),
+  q("n-cloth", "Trims and costumes", "Each costume keeps its own shape, and a trim only changes cloth and colour. So you can always tell by the shape which rules somebody plays with.", GOOD),
+  q("n-daily", "The daily run", "Everyone gets the same night. It works without internet, because the date makes the night. Flip through a few days.", GOOD, { more: daily() }),
+  q("n-tries", "How many tries", "", ["As many as you like, the first one counts", "As many as you like, the best one counts", "One"], { mine: "The first one counts. It stays a surprise, and you can still practise afterwards." }),
+  q("n-count", "What counts in it", "Points and scores are on your list of things we don't do.", ["How far you got, then your time", "Only if you won", "Nothing, it's just for fun"], { mine: "How far, then time. A stamp in a small calendar for each day, and a full week gives a trim." }),
+]);
+
+/* ------------------------------------------------------------ the Fitting */
+const PRICES = [["Meat Hook", 3], ["False Step", 2], ["Dead Man's Leap", 2], ["Flayed Kite", 2], ["Cat Nails", 2], ["Greased Soles", 2], ["Thin Blood", 1], ["Coffin Springs", 1], ["Bone Stilts", 1], ["Pallbearers", 1], ["Ballast", 1], ["Comet Tail", 2, "the new one, if you want it"]];
+function prices() {
+  const P = Object.fromEntries(PRICES.map(([n, c]) => [n, c])), old = String(now("p-gear").v || ""); for (const m of old.matchAll(/([^,]+?) (\d)(?:,|$)/g)) if (m[1].trim() in P) P[m[1].trim()] = +m[2];
+  const out = $("ul", { class: "plain" }), box = $("div", { class: "price" }, PRICES.map(([n, c, t]) => { const p = $("div", { class: "pick", role: "group", "aria-label": "Pins for " + n }, [1, 2, 3].map(k => $("button", { type: "button", onclick: () => { P[n] = k; set("p-gear", { v: Object.entries(P).map(([a, b]) => `${a} ${b}`).join(", ") }); draw(); } }, String(k)))); p.dataset.n = n; return $("div", {}, $("p", { html: n + (t ? `<br><em>${t}</em>` : "") }), p); }));
+  function draw() {
+    box.querySelectorAll(".pick").forEach(p => [...p.children].forEach((b, i) => b.setAttribute("aria-pressed", P[p.dataset.n] === i + 1)));
+    out.replaceChildren(...[["Nine masks", 8, ["False Step"], "facão, 6 hooks, Walking Shelf, a mask from the start, First in Line"], ["All movement", 6, ["Dead Man's Leap", "False Step"], "gauntlets, Two Gears, 4 hooks, Soft Knees, Empty Pockets"], ["One mutation", 8, ["Meat Hook"], "shotgun, ash, a starting part, Gunsmith, 2 hooks"], ["Four rerolls", 4, ["Greased Soles"], "war hammer, 4 hooks, All In"]].map(([n, rest, g, t]) => { const sum = rest + g.reduce((s, x) => s + P[x], 0); return $("li", { class: sum > 10 ? "over" : "" }, $("b", {}, `${n}: ${sum} of 10`), sum > 10 ? `, ${sum - 10} too many. ` : sum < 10 ? `, ${10 - sum} left as rerolls. ` : ". ", `${g.join(" and ")}, ${t}`); }));
+  }
+  draw(); return [box, $("div", {}, $("p", {}, $("b", {}, "The four example builds with these prices")), out)];
+}
+section("fitting", "The Fitting", "Trunks are out for now and written down for later. This is what's left from your notes.", () => [
+  q("p-gear", "What each piece of gear costs", "Click the numbers. My idea: 3 for what works anywhere, 1 for what needs a certain place or takes something away. Below you see if the example builds still fit.", null, { more: prices() }),
+  q("p-frevo", "The Frevo Costume", "Its second piece is free. With different prices, which one?", ["The cheaper one is free", "The dearer one is free"], { mine: "The cheaper one. Otherwise nine pins would be worth more than ten." }),
+  q("p-akimbo", "Akimbo and the candle", "The second weapon needs your left hand, so the candle is tied to your arm. It can't be burned and never gets taller. Kills still feed it, and wax behind doors turns into teeth.", GOOD),
+  q("p-third", "The third hand of the Shared Sheet", "Your two hands stay as they are, with a weapon and the candle. The second weapon is held by a hand that isn't yours. When else you notice who's under there with you:", ["The hand points at the Neighbour before you see them", "In mirrors and puddles there are two faces", "At the stall the hand takes something and puts it back", "Low on health, the hand holds on to your arm", "After a long quiet moment, a bit of the face looks in from the side", "It waves at the King"], { multi: 1, mine: "The first four. The face only two or three times in a whole run, or it stops being creepy." }),
+  q("p-needle", "Needle and Thread, the ninth perk", "2 pins: swap parts with your sack between fights, without a smith. Level 2, for 2 more: also during a fight, once in each room. Level 2 opens when you've changed ten parts at the smith in one run.", GOOD),
+]);
+
+/* ------------------------------------------------------------ tents */
+const TENT = [["The stall", "#a92f2a", "#e8d9b2", "Items, masks and wax for gold teeth.", () => 1, "", "M40 74h40M44 74v-8h8v8M60 74v-12h7v12"], ["The bench", "#1f6f68", "#e8d9b2", "Swap your parts, or sell them.", s => s.part, "Shut: nothing in your sack.", "M38 78h44M50 78l14-18M58 60l12 6"], ["The needle", "#dd9f35", "#6f1a20", "Two finished masks become one, for a single hook.", s => s.masks, "Shut: you need two finished masks.", "M52 60a8 10 0 1 0 1 0M68 60a8 10 0 1 0 1 0"], ["The black tent", "#29232c", "#8f3b3c", "Your weapon and its parts go into the fire with the ash. What comes out has a new name.", s => s.ash, "Shut: no ash on you.", "M60 50q14 14 6 28h-12q-8-12 6-28"]];
+function tents() {
+  const s = { part: 1, masks: 0, ash: 0 }, row = $("div", { class: "tents" }), ask = $("div", { class: "pick", role: "group", "aria-label": "What you have on you" }, [["part", "A part in the sack"], ["masks", "Two finished masks"], ["ash", "Ash"]].map(([k, t]) => $("button", { type: "button", "data-k": k, onclick: () => { s[k] = !s[k]; draw(); } }, t)));
+  const all = TENT.map(([n, a, b, t, open_, shut, art]) => { const p = $("p", {}), d = $("div", { class: "tent" }, $("div", { html: `<svg viewBox="0 0 120 112" aria-hidden="true"><path d="M8 108L16 44L104 44L112 108Z" fill="${a}"/><path d="M28 108L34 44H48L46 108ZM74 108L72 44H86L92 108Z" fill="${b}" opacity=".85"/><path d="M34 108L40 52H80L86 108Z" fill="#170d18"/><g class="lamp"><path d="M36 108L41 52H79L84 108Z" fill="#f4b83a" opacity=".88"/><path d="${art}" fill="#1c1016" stroke="#1c1016" stroke-width="4" stroke-linejoin="round" fill-opacity="${n === "The black tent" ? 1 : 0}"/></g><path class="flap fl" d="M34 108L40 52H60V108Z" fill="${a}" stroke="#1c1016" stroke-width="1.5"/><path class="flap fr" d="M60 108V52H80L86 108Z" fill="${a}" stroke="#1c1016" stroke-width="1.5"/><path d="M4 48L60 8L116 48Z" fill="${a}"/><path d="M26 48L60 8L46 48ZM74 48L60 8L94 48Z" fill="${b}" opacity=".9"/><path d="M4 48q9 12 18.600 0q9 12 18.600 0q9 12 18.600 0q9 12 18.600 0q9 12 18.600 0q9 12 18.600 0Z" fill="${a}" stroke="#1c1016" stroke-width="1.500"/><path d="M60 8V-6M60 -6l13 4l-13 4" stroke="#1c1016" stroke-width="2" fill="${b}"/></svg>` }), $("b", {}, n), p); return { d, p, t, open_, shut }; });
+  row.append(...all.map(x => x.d)); const draw = () => { [...ask.children].forEach(b => b.setAttribute("aria-pressed", !!s[b.dataset.k])); all.forEach(x => { const o = !!x.open_(s); x.d.classList.toggle("shut", !o); x.p.textContent = o ? x.t : x.shut; }); }; draw(); return [$("div", { class: "ask" }, $("span", {}, "You have"), ask), row];
+}
+section("tents", "The smith and the tents", "One smith who does it all, with a tent for each kind of work.", () => [
+  q("t-tents", "Four tents on one square", "Only the tents you can use have a light on, so a new player sees two and a full one sees four. The smith walks over with you and starts working when you go in.", GOOD, { more: tents() }),
+  q("t-who", "Who sells at the stall", "", ["The smith does that too", "Somebody else, as now"], { mine: "Somebody else, as now. Then two people talk to each other while you choose." }),
+  q("t-ash", "Ash you find in a run", "Very rare, behind a red question mark. If you carry it and never reach the black tent:", ["You keep it for the next run", "It's gone", "It turns into teeth"], { mine: "You keep it, but only if you leave through an exit. Then it saves you 3 pins once." }),
+]);
+
+/* ------------------------------------------------------------ screens */
+section("screens", "Screens", "The two you wanted changed. The sack and the red question mark are settled.", () => {
+  const s2 = $("div", { class: "stage" }, $("img", { class: "bg", src: file("hud_plain"), alt: "A street in front of the church" }), $("div", { class: "row2 masks2" }, ["eel", "buzzard", "tooth"].map((m, i) => $("span", {}, $("img", { src: file("icon/" + m), alt: "" }), $("b", {}, String([4, 7, 1][i]))))), $("div", { class: "strip" }, $("span", { class: "ico" }, $("img", { src: file("icon/health"), alt: "A heart, crossed out" })), $("p", {}, $("b", {}, "Thin Skin"), "every hit takes 50% more health until you leave The Slopes")), $("button", { type: "button", class: "go", onclick: e => { const y = s2.classList.toggle("go2"); e.target.textContent = y ? "Again" : "Choose a card"; } }, "Choose a card"));
+  const row = (i, t, c) => $("span", { class: c || "" }, $("img", { src: file("icon/" + i), alt: "" }), t);
+  const s3 = $("div", { class: "stage inv" }, $("img", { class: "bg", src: file("bag_bare"), alt: "The inventory" }), $("button", { type: "button", class: "pull", "aria-label": "Bring all your numbers over", onclick: () => s3.classList.toggle("out") }, $("span", { class: "edge" }, row("damage", "+20%"), row("crit_chance", "+4%"), row("reach", "+6%"), row("speed", "+4%"), row("health", "+12"), row("luck", "+5"), row("tooth", "+10%"), row("wax", "−32%", "worse")), $("span", { class: "sheet2" }, $("img", { src: file("bag_sheet"), alt: "All your numbers on a sheet of paper" }))));
+  return [
+    q("s-patch2", "The red patch", "As large as the masks, in its own row above them. A second one would go next to it.", GOOD, { more: s2 }),
+    q("s-strip", "Your numbers", "A thin strip of paper as tall as the screen, with only what changed. Point at it and you pull the whole sheet over.", GOOD, { more: s3 }),
+  ]; });
+
+/* ------------------------------------------------------------ clashes */
+section("clash", "Things that don't fit together", "What I ran into while writing this down.", () => [
+  q("x-ask", "F had another idea on it", "There was a maybe: a button that explains whatever you look at, on F and Y. Burning has those now.", ["Drop it, pointing at things explains enough", "Hold E instead"], { mine: "Drop it." }),
+  q("x-mut", "The mutation build is one pin too dear", "With the Meat Hook at 3, the example build with ash comes to 11.", ["Fine, then it leaves something out", "Ash costs 2", "The hook costs 2"], { mine: "Fine as it is. Ten pins should hurt a little." }),
+  q("x-fast", "41 is faster than any street was built for", "Today speed runs out at 32. With 41 you cross the Bandstand in about a second. I'd try it as it is, but the first maps may need longer straight parts.", ["Try it", "Start with 36"], { mine: "Try it. It's one number in a file." }),
+  q("x-sash", "Lead Sash and Black Wick", "One relic wants you slow, the other makes you fast when the candle is nearly out. You can find both.", ["Leave it, that's part of it", "They block each other"], { mine: "Leave it. Bad luck in finds is fine, nobody has to pick it up." }),
+]);
+
+/* ------------------------------------------------------------ next */
+section("order", "Next", "Still the order you said yes to. Nothing starts before you say so.", () => [
+  block("The order", "", $("ol", { class: "plain" }, ["The small screens, and the rest of the weather.", "Items with their charms, and the parts and items that bring second attacks.", "The candle: speed, burning, the Neighbour, things you only see with light.", "The revolver.", "Full nights, with the third act, new maps and the King.", "The Fitting, the workshop as the menu, then costumes."].map(t => $("li", {}, t)))),
+  q("o-go", "After this round", "", ["Start building", "One more round first"]),
+  q("o-down", "Written down from your report", "Gear costs 1 to 3. No trunks for now. A ninth perk. Masks grow to 10. The smith does it all, in tents. Ash can be brought and, very rarely, found. Weapons in pairs never get parts with second attacks. Twelve revolver parts. Lead Sash, Ball and Chain, The Penitent and Ballast. The ready-made nights. Relics are called relics.", ["Right", "Something's wrong"]),
+  q("o-else2", "Anything else", "", null),
+]);
+keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function report() {
+  const out = ["RELICS REPORT"]; let last = "";
+  for (const [s, id, name] of LIST) if (has(st[id])) { if (s !== last) out.push("", s), last = s; out.push(`- [${id}] ${name}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); }
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>
