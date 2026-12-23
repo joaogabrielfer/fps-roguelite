@@ -6,7 +6,7 @@ use crate::gfx::{Rgb, arc, rect, ring, stroke};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
 use raylib::ffi;
-use sim::gifts::{Thing, at_smith, at_stall};
+use sim::gifts::{Curse, Thing, at_smith, at_stall};
 use sim::replay::Ghost;
 use sim::run::{End, Phase, Stop};
 use sim::world::Timed;
@@ -18,6 +18,8 @@ pub const GOLD: Rgb = [242, 182, 50];
 pub const RED: Rgb = [216, 70, 52];
 pub const GREEN: Rgb = [150, 205, 120];
 pub const DIM: Rgb = [176, 160, 160];
+/// Everything that is a price you pay.
+pub const CURSED: Rgb = [138, 20, 24];
 /// The second colour in prints.
 pub const BLOOD: Rgb = [168, 40, 34];
 /// In range, but not where it hits hardest.
@@ -308,7 +310,9 @@ impl<'a> Hud<'a> {
     /// Speed, height, timing and frame rate.
     pub fn overlay(&self, sim: &Sim, view: &View, ghost: Option<&Ghost>, meter: &Meter) {
         let u = self.u as f32;
-        let (x, y) = (self.px(16.0), self.h - self.px(74.0));
+        // Above your health, if things you tried on gave you some.
+        let up = sim.run.as_ref().map_or(0.0, |r| if r.masks.is_empty() { 52.0 } else { 92.0 });
+        let (x, y) = (self.px(16.0), self.h - self.px(74.0 + up));
         let v = sim.player.speed();
         let run = sim.data.movement.run.speed;
         let c = if v > run * 2.0 { GOLD } else if v > run + 0.3 { [250, 214, 150] } else { PAPER };
@@ -317,7 +321,7 @@ impl<'a> Hud<'a> {
         self.say("m/s", x + tw + self.px(5.0), y + self.px(25.0), 1, DIM);
         // The bar goes up to the soft cap, with a mark at running speed.
         let wide = self.px(150.0);
-        let by = self.h - self.px(28.0);
+        let by = self.h - self.px(28.0 + up);
         let cap = sim.data.movement.run.soft_cap;
         self.bar(x, by, wide, self.px(5.0), v / cap, c);
         rect(x + wide * run / cap, by - 2.0 * u, 2.0 * u, 9.0 * u, PAPER, 0.8);
@@ -405,8 +409,15 @@ impl<'a> Hud<'a> {
         }
         self.belt(sim, view, x, y - self.px(12.0));
         if let Some(curse) = r.curse {
-            let up = if r.masks.is_empty() { 26.0 } else { 66.0 };
-            self.say(&format!("{}: {}", curse.words().0, curse.words().1), x, y - self.px(up), 1, RED);
+            let up = if r.masks.is_empty() { 40.0 } else { 80.0 };
+            // First large, in the middle. Then it goes to its corner and stays until the act is over.
+            let k = ((view.arrived - 3.2) / 0.5).clamp(0.0, 1.0);
+            let k = if r.fresh_curse() { k * k * (3.0 - 2.0 * k) } else { 1.0 };
+            self.curse_tag(curse, x, y - self.px(up), k * k);
+            if k < 1.0 {
+                let under = format!("until you leave {}", sim.data.run.act[r.place().act].name);
+                self.curse_ribbon(curse, &under, self.w * 0.5, self.h * 0.40, (view.arrived * 5.0).min(1.0) * (1.0 - k));
+            }
         }
         // Kills to the next level-up.
         self.bar(x, y + self.px(18.0), long, self.px(4.0), r.got as f32 / r.need.max(1) as f32, GOLD);
@@ -602,7 +613,90 @@ impl<'a> Hud<'a> {
     }
 
     /// Shells, standing in a row.
-    pub fn ammo(&self, sim: &Sim) {
+    /// The bad thing you carry, small: its picture and its name on red.
+    pub fn curse_tag(&self, c: Curse, x: f32, y: f32, a: f32) {
+        let (px, side) = (self.px(15.0), self.px(26.0));
+        let name = c.words().0;
+        let w = side + self.print.width(name, px, Face::Title) + self.px(17.0);
+        self.print.surface("block", x + self.px(1.5), y + self.px(2.0), w, side, self.px(5.0), INK, 0.6 * a);
+        self.print.surface("block", x, y, w, side, self.px(5.0), CURSED, a);
+        self.curse_picture(c, x + self.px(3.0), y + self.px(2.0), side - self.px(4.0), a);
+        self.print.write(name, x + side + self.px(7.0), y + (side - px) * 0.5 - self.px(1.0), px, Face::Title, PAPER, a);
+    }
+    /// And large, with what it does. `k` is how much of it is there.
+    pub fn curse_ribbon(&self, c: Curse, under: &str, x: f32, y: f32, k: f32) {
+        let (name, what) = c.words();
+        let (big, small) = (self.px(30.0), self.px(15.5));
+        let side = self.px(64.0);
+        let text = self.print.width(name, big, Face::Title).max(self.print.width(what, small, Face::Text)).max(self.print.width(under, small, Face::Text));
+        let (w, h) = (side + text + self.px(44.0), self.px(82.0));
+        // It is slapped on: too large first, then it sits.
+        let size = 1.0 + (1.0 - k) * 0.5;
+        turned(x, y + h * 0.5, -1.6, size, || {
+            let x = x - w * 0.5;
+            self.print.surface("block", x + self.px(3.0), y + self.px(5.0), w, h, self.px(9.0), INK, 0.6 * k);
+            self.print.surface("block", x, y, w, h, self.px(9.0), CURSED, k);
+            // A seam along both edges.
+            for sy in [y + self.px(5.0), y + h - self.px(5.0)] {
+                for i in 0..34 {
+                    let at = |i: f32| x + self.px(9.0) + (w - self.px(18.0)) * i / 34.0;
+                    crate::gfx::stroke(at(i as f32), sy, at(i as f32 + 0.5), sy, self.px(1.2), [236, 150, 110], 0.7 * k);
+                }
+            }
+            self.curse_picture(c, x + self.px(12.0), y + (h - side) * 0.5, side, k);
+            let tx = x + side + self.px(26.0);
+            self.print.write(name, tx, y + self.px(8.0), big, Face::Title, PAPER, k);
+            self.print.write(what, tx, y + self.px(40.0), small, Face::Text, [255, 214, 170], k);
+            self.print.write(under, tx, y + self.px(56.0), small, Face::Text, [226, 160, 134], k);
+        });
+    }
+    /// What it takes from you, crossed out.
+    fn curse_picture(&self, c: Curse, x: f32, y: f32, side: f32, a: f32) {
+        let name = match c {
+            Curse::ThinSkin => "health",
+            Curse::DryMouth => "drink",
+            Curse::Draught => "wax",
+        };
+        self.print.surface("block", x, y, side, side, side * 0.16, [236, 214, 176], a);
+        self.print.picture(name, x + side * 0.02, y + side * 0.02, side * 0.96, side * 0.96, INK, None, a);
+        let t = side * 0.09;
+        for (x0, y0, x1, y1) in [(0.16, 0.84, 0.50, 0.52), (0.50, 0.52, 0.86, 0.14)] {
+            crate::gfx::stroke(x + side * x0, y + side * y0, x + side * x1, y + side * y1, t, CURSED, 0.92 * a);
+        }
+    }
+
+    /// Which second attack your weapon has now, in the corner, above the shells.
+    fn second(&self, sim: &Sim, c: Option<&Controls>, y: f32) {
+        let Some(name) = sim::weapon::second_name(&sim.data, &sim.seconds, &sim.arms.weapon) else { return };
+        let name = crate::tryout::title(name);
+        let px = self.px(15.0);
+        let w = self.print.width(&name, px, Face::Title);
+        let right = self.w - self.px(18.0);
+        for (dx, dy, a) in [(1.0, 1.4, 0.85), (-1.0, 0.0, 0.5), (0.0, -1.0, 0.5)] {
+            self.print.write(&name, right - w + self.px(dx), y + self.px(dy), px, Face::Title, INK, a);
+        }
+        self.print.write(&name, right - w, y, px, Face::Title, PAPER, 0.92);
+        let x = right - w - self.px(8.0);
+        if let Some(c) = c.filter(|c| c.on_pad) {
+            let t = c.name("second");
+            self.say(&t, x - self.width(&t, 1), y + self.px(1.0), 1, GOLD);
+            return;
+        }
+        // A small mouse, with the button for it lit.
+        let (mw, mh) = (self.px(11.0), self.px(15.0));
+        let (mx, my) = (x - mw, y + self.px(1.0));
+        let e = self.px(1.5);
+        self.print.surface("block", mx - e, my - e, mw + e * 2.0, mh + e * 2.0, self.px(5.0), INK, 0.9);
+        self.print.surface("block", mx, my, mw, mh, self.px(4.0), DIM, 1.0);
+        self.print.surface("block", mx + mw * 0.54, my, mw * 0.46, mh * 0.45, self.px(2.0), GOLD, 1.0);
+        rect(mx, my + mh * 0.45, mw, self.px(1.0), INK, 0.8);
+    }
+
+    pub fn ammo(&self, sim: &Sim, c: Option<&Controls>) {
+        if !sim.run.as_ref().is_some_and(|r| r.waits() || matches!(r.phase, Phase::Over(_))) {
+            let shells = sim.weapon().is_some_and(|w| w.magazine > 0);
+            self.second(sim, c, self.h - self.px(if shells { 66.0 } else { 36.0 }));
+        }
         let Some(w) = sim.weapon().filter(|w| w.magazine > 0 && !sim.run.as_ref().is_some_and(|r| r.waits())) else { return };
         let (wide, high) = (self.px(9.0), self.px(24.0));
         for i in 0..w.magazine {

@@ -10,6 +10,7 @@ use crate::print::{Face, Print};
 use raylib::ffi;
 use sim::Sim;
 use sim::data::DoorKind;
+use crate::sack::Sack;
 use crate::smith::Smith;
 use sim::gifts::{self, Ask, Thing};
 use sim::run::Card;
@@ -295,6 +296,8 @@ pub struct Deck {
     shown: Option<usize>,
     /// The smith has a table of their own instead of cards.
     pub smith: Smith,
+    /// Shown while you point at a part that has to wait for one.
+    sack: Sack,
     /// Name, volume and pitch of what should be heard now.
     pub sounds: Vec<(&'static str, f32, f32)>,
 }
@@ -402,6 +405,7 @@ impl Deck {
     pub fn new(raw: &Table) -> Deck {
         Deck {
             smith: Smith::default(),
+            sack: Sack::default(),
             program: Program::new(None, include_str!("shaders/card.fs")),
             style: Style::load(raw, ""),
             picks: Picks::default(),
@@ -442,6 +446,7 @@ impl Deck {
         self.leaving.drain(..).for_each(|l| l.card.drop());
         self.back.take().map(drop_target);
         self.bench.take().map(Bench::drop);
+        self.sack.close();
         self.fine = 0;
     }
 
@@ -516,6 +521,9 @@ impl Deck {
         let none = vec![];
         let now = sim.run.as_ref().filter(|_| !self.smith.open).map_or(&none, |r| &r.cards);
         let tall = ((high as f32 * 0.52 * 2.0) as i32).clamp(600, 1800);
+        let at = self.at.or(self.over).filter(|_| !matches!(self.ask, Ask::Smith | Ask::Swap(_))).and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(id.clone()) } else { None });
+        let goes = at.as_ref().zip(sim.run.as_ref()).and_then(|(id, r)| gifts::goes(&sim.data, r, id));
+        self.sack.update(sim, fine, high, at.as_deref().zip(goes.as_ref()), dt);
         if now.is_empty() && self.cards.is_empty() {
             self.leaving.iter_mut().for_each(|l| l.card.hold(fine, &l.from, self.time, 1.0));
             if self.leaving.is_empty() {
@@ -1288,9 +1296,11 @@ impl Deck {
         let told = part.zip(run).and_then(|(id, r)| {
             let name = |id: &str| sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)).map_or(id.to_string(), |p| p.name.clone());
             let g = gifts::goes(&sim.data, r, id)?;
+            // The sack shows that itself.
+            if g.waits || g.taken.is_some() {
+                return None;
+            }
             let mut t = match (&g.taken, &g.off) {
-                (Some(old), _) => format!("Goes into your sack. A weaponsmith can swap it with {}", name(old)),
-                _ if g.waits => format!("Goes into your sack, because your weapon has {} parts. A weaponsmith can swap one", r.parts.len()),
                 (_, Some(old)) => format!("Goes on your weapon. {} goes into your sack", name(old)),
                 _ if g.asks => "Goes on your weapon. You choose what comes off".into(),
                 _ => format!("Goes straight on your weapon: {}", g.place),
@@ -1430,6 +1440,12 @@ impl Deck {
             let w = hud.print.width(&key, px, Face::Text);
             hud.print.write(&key, mid - w * 0.5, y - px * 0.52, px, Face::Text, INK, a);
         }
+        if lies {
+            let side = hud.px(118.0);
+            // Next to your weapon. On the stall, in the corner.
+            let (x, y) = if bench { (hud.w * 0.85, floor + deep * 0.80) } else { (hud.w - hud.px(74.0), hud.h - hud.px(98.0)) };
+            self.sack.draw(hud, sim, x, y, side);
+        }
         if bench {
             // What is still rolled up, on its way to the side.
             let (rw, x) = (deep * 190.0 / 747.0, open * (hud.w - deep * 0.10));
@@ -1437,6 +1453,11 @@ impl Deck {
             for (d, c, a) in [(0.10, INK, 0.5), (0.0, [255; 3], 1.0)] {
                 hud.print.layer("real/rolled", false, x - rw * 0.5 + d * rw, floor + d * rw * 0.6, rw * turn, deep, c, a);
             }
+        }
+        // What this one costs you.
+        if let (Ask::Door(DoorKind::Cursed), Some(r)) = (&self.ask, run) && let Some(c) = r.curse {
+            let act = format!("until you leave {}", sim.data.run.act[r.place().act].name);
+            hud.curse_ribbon(c, &act, hud.w * 0.5, hud.h - hud.px(110.0), ((age - 0.35) * 5.0).clamp(0.0, 1.0));
         }
         // Everything but a level-up can stay where it is.
         let mut leaves = false;

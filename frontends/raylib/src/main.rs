@@ -28,6 +28,7 @@ mod patterns;
 mod photo;
 mod preview;
 mod print;
+mod sack;
 mod smith;
 mod sound;
 mod tryout;
@@ -86,6 +87,7 @@ For tests, without showing a window:
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --over                  as if everyone in the room was dead
   --doors mask,part       and these are the ways out
+  --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload or jump
@@ -126,6 +128,7 @@ struct Args {
     over: bool,
     doors: Vec<sim::data::DoorKind>,
     talk: bool,
+    curse: Option<usize>,
     shop: bool,
     bag: Option<String>,
     table: Option<String>,
@@ -193,6 +196,7 @@ fn args() -> Result<Args, String> {
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
             "--doors" => a.doors = v()?.split(',').map(|k| serde_json::from_value(k.into()).map_err(|_| format!("no door \"{k}\""))).collect::<Result<_, _>>()?,
+            "--curse" => a.curse = v()?.parse().ok(),
             "--talk" => a.talk = true,
             "--shop" => a.shop = true,
             "--bag" => a.bag = Some(v()?),
@@ -427,6 +431,9 @@ fn play() -> Result<(), String> {
     let mut view = View::new(&sim, &mut g, &files)?;
 
     if test {
+        if args.curse.is_some() && args.run.is_none() {
+            return Err("--curse only works with --run".into());
+        }
         let mut todo = vec![];
         if let Some(p) = &args.place {
             todo.push(Command::Place(p.clone()));
@@ -1359,7 +1366,7 @@ fn shown_again(still: &mut i32, choosing: bool) {
 fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings, keys: Option<&Controls>) {
     hud.numbers(feel, view);
     hud.crosshair(sim, feel, view);
-    hud.ammo(sim);
+    hud.ammo(sim, keys);
     hud.run(sim, view, keys, set.overlay);
     view.doors.notes(hud, sim, view);
     if set.overlay && !sim.in_run() {
@@ -1599,6 +1606,9 @@ fn shots(
             }
             if let (Some(r), Some(n)) = (sim.run.as_mut(), args.teeth) {
                 r.teeth = n;
+            }
+            if let (Some(r), Some(c)) = (sim.run.as_mut(), args.curse) {
+                (r.curse, r.cursed_in) = (Some(sim::gifts::Curse::ALL[c.min(2)]), r.room.wrapping_sub(1));
             }
             if let (Some(r), Some(w)) = (sim.run.as_mut(), args.wax) {
                 r.wax = w;

@@ -445,7 +445,7 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         }
         DoorKind::Cursed => {
             r.gifts.push_back(Gift::Royal);
-            r.curse = Some(r.offered_curse);
+            (r.curse, r.cursed_in) = (Some(r.offered_curse), r.room);
         }
         // One more place on the way, right after this one.
         DoorKind::Shop => {

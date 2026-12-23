@@ -108,6 +108,8 @@ pub struct Run {
     pub doors: Vec<crate::data::DoorKind>,
     pub offered_curse: Curse,
     pub curse: Option<Curse>,
+    /// The room whose door gave you that.
+    pub cursed_in: u32,
     /// For sale here, and how many of them you can still buy.
     pub stock: Vec<Card>,
     pub buys: u32,
@@ -153,6 +155,10 @@ impl Run {
     }
     pub fn has(&self, s: Stat) -> bool {
         self.royal.contains(&s)
+    }
+    /// This is the first room with it.
+    pub fn fresh_curse(&self) -> bool {
+        self.curse.is_some() && self.room == self.cursed_in + 1
     }
     /// Time stands still while you choose, and when it's over.
     pub fn waits(&self) -> bool {
@@ -238,6 +244,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str) -> Option<Run> {
         doors: vec![],
         offered_curse: Curse::ThinSkin,
         curse: None,
+        cursed_in: 0,
         stock: vec![],
         buys: 0,
         shop_rest: 0,
