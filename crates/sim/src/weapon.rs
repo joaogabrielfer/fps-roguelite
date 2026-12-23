@@ -190,7 +190,7 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {
                     push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);
                 }
-                sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false });
+                sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false });
                 bowl(sim, id, bowls && force > 0.4);
                 if sweet && def.snap > 0.0 {
                     snapped.extend(sim.enemy(id).map(|e| e.middle(&data.enemies[&e.kind])));
@@ -218,7 +218,7 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             for id in hits {
                 let push = look * def.push + Vec3::Y * def.lift;
                 let (damage, crit) = crate::run::worth(sim, id, def.damage);
-                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true });
+                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false });
                 bowl(sim, id, bowls);
             }
         }
@@ -262,17 +262,16 @@ fn snap(sim: &mut Sim, data: &Data, def: &Attack, already: &[u32], places: &[Vec
             done.push(id);
             let (damage, crit) = crate::run::worth(sim, id, def.damage * def.snap_damage);
             let push = to.normalize_or_zero() * def.push + Vec3::Y * def.lift;
-            sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false });
+            sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false, crash: false });
         }
     }
 }
 
 /// Somebody pushed hard enough to hurt whoever they fly into.
 fn bowl(sim: &mut Sim, id: u32, yes: bool) {
-    if let Some(e) = sim.enemy_mut(id).filter(|e| yes && e.thrown <= 0.0) {
-        e.thrown = 20.0;
-        e.thrown_fades = 1.0;
-        e.thrown_hits.clear();
+    if let Some(e) = sim.enemy_mut(id).filter(|e| yes && !e.thrown) {
+        e.fling();
+        e.thrown_least = 20.0;
     }
 }
 
@@ -280,7 +279,6 @@ fn bowl(sim: &mut Sim, id: u32, yes: bool) {
 fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let Some(id) = sim.arms.holding else { return };
     let def = sim.weapon().and_then(|w| w.second.clone()).unwrap_or_default();
-    let shove = sim.run.as_ref().map_or(1.0, |r| 1.0 + r.get(Stat::Shove));
     sim.arms.held_for += DT;
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
@@ -303,14 +301,12 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         e.vel = (dir * hard + Vec3::Y * def.lift) / kind.weight;
         e.down = 1.4;
         e.on_ground = false;
-        e.thrown = def.throw_damage * (hard * shove / def.push.max(0.1)).clamp(1.0, 1.8);
-        e.thrown_fades = def.throw_fades;
-        e.thrown_hits.clear();
+        e.fling();
         sim.arms.holding = None;
         sim.arms.cooldown = def.cooldown;
         sim.events.push(Event::Threw { enemy: id });
         let (damage, crit) = crate::run::worth(sim, id, def.damage);
-        sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true });
+        sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: false });
     } else {
         // Pulled along instead of put there, so walls stop them and a quick turn swings them around.
         let goal = eye + look_dir(sim.player.yaw, sim.player.pitch.clamp(-0.25, 0.6)) * def.reel - Vec3::Y * 0.25;

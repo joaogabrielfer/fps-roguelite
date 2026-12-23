@@ -30,6 +30,11 @@ vary = 0.08
 [kill]
 vary = 0.08
 [hurt]
+[ram]              # you, going into somebody
+vary = 0.06
+rest = 0.05
+[crash]            # somebody flying into somebody, or into a wall
+vary = 0.08
 
 # ---------- Moving ----------
 [step]

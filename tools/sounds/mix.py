@@ -302,6 +302,18 @@ def bodies():
 
 # ---------- moving ----------
 
+def crashes():
+    """You go into somebody, and somebody goes into somebody else."""
+    for i in range(3):
+        a = mix((fall(rec(["slam_07.ogg", "bfh1_hit_02.ogg", "slam_03.ogg"][i]), 11), 0, 0), (tone(0.28, 160, 44, 18, 12), 1, 0), (rec("swosh-1%d.flac" % (i + 1)), -7, 0.0),
+                (fall(rec(["bfh1_hit_06.ogg", "hit_03.ogg", "bfh1_hit_08.ogg"][i]), 20), -3, 0.012))
+        save("ram_%d" % (i + 1), room(grit(a, 1.9), "ram%d" % i, 0.35, 2200, -19), -11.5)
+    for i in range(3):
+        a = mix((fall(rec(["slam_04.ogg", "slam_06.ogg", "bfh1_hit_07.ogg"][i]), 14), 0, 0), (fall(rec(["bfh1_wood_hit_01.ogg", "bfh1_wood_hit_02.ogg", "bfh1_wood_hit_03.ogg"][i]), 20), -5, 0.006),
+                (tone(0.2, 130, 60, 20, 16), -1, 0))
+        save("crash_%d" % (i + 1), room(grit(a, 1.6), "crash%d" % i, 0.45, 2600, -16), -13)
+
+
 def moving():
     feet = ["Fantozzi-StoneL1.flac", "Fantozzi-StoneR1.flac", "Fantozzi-StoneL2.flac", "Fantozzi-StoneR2.flac", "Fantozzi-StoneL3.flac", "Fantozzi-StoneR3.flac"]
     for i, f in enumerate(feet):
@@ -503,6 +515,6 @@ def save_loop(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, moving, others, run, paper, loops):
+    for part in (weapons, bodies, crashes, moving, others, run, paper, loops):
         part()
     print("from:", *sorted(USED))

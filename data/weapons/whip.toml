@@ -35,6 +35,5 @@ drag = 9.0              # how quickly they follow. Heavy ones are slower
 damage = 6.0            # to the one you throw
 push = 16.0
 lift = 3.5
-own_speed = 0.6         # part of your own speed that goes into the throw
-throw_damage = 14.0     # to the first one they hit, at that speed. A harder throw does up to 1.8 times as much
-throw_fades = 0.7       # and to everyone after that, this part of the one before
+own_speed = 0.8         # part of your own speed that goes into the throw
+# What it does to them and to whoever they hit depends on how fast they fly. See [crash] in movement.toml.

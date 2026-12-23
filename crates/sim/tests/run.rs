@@ -57,16 +57,15 @@ fn crowd(s: &mut Sim) {
     }
 }
 
-/// Kills somebody the simple way.
+/// Kills somebody the simple way: by flying into them, so it feeds the candle like a crash.
 fn kill(s: &mut Sim) {
     let i = put(s, "reveller", Vec3::new(20.0, 1.5, 11.0));
     s.enemies[i].health = 0.5;
     let id = s.enemies[i].id;
     // The step clears old events, so this one has to come from inside it.
-    s.enemies[i].thrown = 0.0;
     let j = put(s, "reveller", Vec3::new(20.0, 1.5, 11.0));
-    s.enemies[j].thrown = 5.0;
-    s.enemies[j].thrown_hits.clear();
+    s.enemies[j].fling();
+    s.enemies[j].thrown_least = 5.0;
     wait(s, 0.02);
     assert!(s.enemy(id).is_none_or(|e| !e.alive()));
     s.enemies.retain(|e| e.kind == "hanging");
@@ -83,11 +82,11 @@ fn the_candle_burns_and_every_kill_gives_some_back() {
     assert!((before - after - 5.0 / c.seconds / c.crowd).abs() < 0.01, "{before} {after}");
     s.run.as_mut().unwrap().wax = 0.5;
     kill(&mut s);
-    assert!((the(&s).wax - 0.5 - s.data.run.candle.kill).abs() < 0.01, "{}", the(&s).wax);
+    assert!((the(&s).wax - 0.5 - c.kill * c.crash).abs() < 0.01, "{}", the(&s).wax);
     // Nearly out, a kill is worth twice as much.
     s.run.as_mut().unwrap().wax = 0.1;
     kill(&mut s);
-    assert!((the(&s).wax - 0.1 - s.data.run.candle.kill * 2.0).abs() < 0.01, "{}", the(&s).wax);
+    assert!((the(&s).wax - 0.1 - c.kill * c.crash * c.low_refill).abs() < 0.01, "{}", the(&s).wax);
 }
 
 #[test]
@@ -221,6 +220,95 @@ fn enemies_warn_before_they_hit_and_you_can_step_away() {
     assert!(back && the(&s).health == 100.0);
 }
 
+/// Runs in a straight line past somebody who rushes, claws or spits. Turning back when they warn has to help.
+#[test]
+fn they_aim_at_where_you_are_going_and_turning_saves_you() {
+    let hurt = |kind: &str, at: Vec3, turn: bool| {
+        let mut s = quiet();
+        let me = s.player.pos;
+        // Already running.
+        for _ in 0..HZ / 5 {
+            s.step(&Input { x: 1.0, ..Default::default() }, &[]);
+        }
+        let i = put(&mut s, kind, me + at);
+        s.enemies[i].on_ground = true;
+        s.enemies[i].act = Act::Wind(s.data.enemies[kind].attack.as_ref().unwrap().windup - 0.2);
+        let mut x = 1.0;
+        for t in 0..2 * HZ {
+            // They have made up their mind.
+            if turn && t > HZ / 4 {
+                x = -1.0;
+            }
+            s.step(&Input { x, ..Default::default() }, &[]);
+            if s.events.iter().any(|e| matches!(e, Event::Harmed { .. })) {
+                return true;
+            }
+        }
+        false
+    };
+    for (kind, at) in [("latecomer", Vec3::new(9.0, 0.0, -3.5)), ("fire_eater", Vec3::new(-6.0, 0.0, -3.0))] {
+        assert!(hurt(kind, at, false), "{kind} missed somebody running straight");
+        assert!(!hurt(kind, at, true), "{kind} hit somebody who turned around");
+    }
+}
+
+/// The old way to never get hurt: run in a big circle around everybody.
+#[test]
+fn running_in_a_circle_gets_you_hit() {
+    let hits = |lead: f32, radius: f32, jumps: bool| {
+        let mut n = 0;
+        for seed in 0..6 {
+            let mut d = (*data()).clone();
+            for e in d.enemies.values_mut() {
+                e.lead *= lead;
+                if let Some(a) = &mut e.attack {
+                    a.lead *= lead;
+                }
+            }
+            let mut s = Sim::new(Arc::new(d), "grey_room", seed).unwrap();
+            s.step(&Input::default(), &[Command::Run("whip".into())]);
+            s.player.pos = Vec3::new(radius, 0.05, 0.0);
+            s.run.as_mut().unwrap().phase = Phase::Fight;
+            for i in 0..13 {
+                let kind = ["reveller", "reveller", "latecomer", "reveller", "fire_eater", "latecomer"][i % 6];
+                put(&mut s, kind, Vec3::new(-24.0 + 3.0 * i as f32, 0.05, 15.0));
+            }
+            for t in 0..40 * HZ {
+                let r = s.run.as_mut().unwrap();
+                (r.health, r.wax) = (100.0, 1.0);
+                let me = s.player.pos;
+                let out = Vec3::new(me.x, 0.0, me.z);
+                // Around, and back onto the circle.
+                let go = Vec3::new(-out.z, 0.0, out.x).normalize() + out.normalize() * (radius - out.length()) * 0.4;
+                let yaw = sim::angles_to(go).0;
+                let buttons = if jumps && t % HZ < 6 { Input::JUMP } else { 0 };
+                s.step(&Input { z: 1.0, yaw, buttons, ..Default::default() }, &[]);
+                n += s.events.iter().filter(|e| matches!(e, Event::Harmed { .. })).count();
+            }
+        }
+        n as f32 / 4.0
+    };
+    for (radius, jumps) in [(12.0, true), (15.0, false), (15.0, true)] {
+        let (before, now) = (hits(0.0, radius, jumps), hits(1.0, radius, jumps));
+        assert!(now > 8.0 && now > before * 1.8, "{radius} m, jumping {jumps}: {before} a minute, {now} when they aim ahead");
+    }
+}
+
+#[test]
+fn being_knocked_about_feeds_the_candle_more() {
+    let gain = |crash: f32| {
+        let mut s = quiet();
+        let mut d = (*s.data).clone();
+        d.run.candle.crash = crash;
+        s.set_data(Arc::new(d)).unwrap();
+        s.run.as_mut().unwrap().wax = 0.5;
+        kill(&mut s);
+        the(&s).wax - 0.5
+    };
+    let (one, two) = (gain(1.0), gain(2.0));
+    assert!((two - one * 2.0).abs() < 0.003 && one > 0.03, "{one} {two}");
+}
+
 #[test]
 fn at_most_three_attack_at_once() {
     let mut s = quiet();
@@ -338,7 +426,7 @@ fn when_everyone_is_dead_the_way_out_opens_and_you_keep_your_speed() {
         let pick = !the(&s).cards.is_empty();
         s.step(&Input::default(), if pick { &[Command::Pick(0)] } else { &[] });
         if let Some(id) = first {
-            s.hurt(id, sim::world::Hurt { damage: 5.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false });
+            s.hurt(id, sim::world::Hurt { damage: 5.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false, crash: false });
         }
         cleared |= s.events.contains(&Event::Cleared);
         if cleared {

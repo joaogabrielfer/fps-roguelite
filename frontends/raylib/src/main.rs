@@ -379,8 +379,8 @@ fn play() -> Result<(), String> {
             for name in ["wind", "scrape", "dread"] {
                 snd.hum(name, 0.0, 1.0, dt);
             }
-            snd.music("band", feel.get("band", "volume") * 0.6, 1.0, dt);
-            snd.music("night", feel.get("band", "night"), 1.0, dt);
+            snd.music("band", feel.get("band", "volume") * 0.6, 1.0);
+            snd.music("night", feel.get("band", "night"), 1.0);
             snd.update();
             let world = photo.sim.as_ref().unwrap_or(&sim);
             view.follow(world, &mut g);
@@ -682,8 +682,8 @@ fn play() -> Result<(), String> {
         let wax = sim.run.as_ref().map_or(1.0, |r| r.wax);
         let life = (wax / sim.data.run.candle.low).clamp(0.0, 1.0);
         let hush = if menu.open || choosing || over { 0.6 } else { 1.0 };
-        snd.music("band", feel.get("band", "volume") * (near + (1.0 - near) * crowd) * (0.35 + 0.65 * life) * hush, 0.78 + 0.22 * life, dt);
-        snd.music("night", feel.get("band", "night"), 1.0, dt);
+        snd.music("band", feel.get("band", "volume") * (near + (1.0 - near) * crowd) * (0.35 + 0.65 * life) * hush, 0.78 + 0.22 * life);
+        snd.music("night", feel.get("band", "night"), 1.0);
         snd.update();
         if let Some(e) = snd.fault.take() {
             toast = (e, true, -4.0);

@@ -10,6 +10,7 @@ faster = 0.12           # burns this much faster every room
 kill = 0.04             # part of a full candle that every kill gives back
 low = 0.25              # below this it's nearly out:
 low_refill = 2.0        # kills give this many times more, the fog closes in and the light pulses
+crash = 1.5             # and those by ramming, throwing or slamming this many times more
 start = 0.7             # every room starts with at least this much
 
 [body]

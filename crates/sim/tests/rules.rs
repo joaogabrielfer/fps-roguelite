@@ -388,17 +388,66 @@ fn the_whip_pulls_somebody_in_and_throws_them_where_you_look() {
     assert!(at.x < -6.5 && at.z.abs() < 2.0, "{at}");
 }
 
+fn hits(e: &[Event]) -> Vec<(u32, f32)> {
+    e.iter().filter_map(|e| if let Event::Hit { damage, enemy, .. } = e { Some((*enemy, *damage)) } else { None }).collect()
+}
+
 #[test]
-fn a_throw_hurts_whoever_is_behind_and_more_if_you_are_fast() {
-    let two = "[[enemy]]\nkind = \"dummy\"\nat = [0.2, 0.0, -8.0]\n[[enemy]]\nkind = \"dummy\"\nat = [-0.2, 0.0, -9.4]\n";
-    let hits = |speed: f32| -> Vec<f32> {
-        let (_, e) = swing(0.0, speed, two);
-        e.iter().filter_map(|e| if let Event::Hit { damage, .. } = e { Some(*damage) } else { None }).collect()
+fn a_throw_hurts_by_how_fast_they_fly_and_so_does_whoever_they_hit() {
+    let two = "[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -8.0]\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -9.4]\n";
+    let to = |speed: f32, id: u32| hits(&swing(0.0, speed, two).1).iter().filter(|h| h.0 == id).map(|h| h.1).sum::<f32>();
+    // Standing still doesn't kill a Reveller, and hurts the one behind.
+    assert!((10.0..24.0).contains(&to(0.0, 1)) && (8.0..20.0).contains(&to(0.0, 2)), "{} {}", to(0.0, 1), to(0.0, 2));
+    // At speed it kills all three.
+    for id in 1..=3 {
+        assert!(to(20.0, id) > 26.0 && to(20.0, id) > to(0.0, id) * 1.6, "{id}: {} {}", to(20.0, id), to(0.0, id));
+    }
+}
+
+#[test]
+fn a_wall_hurts_the_one_you_throw_against_it() {
+    let wall = "[[box]]\nat = [0.0, 2.0, -9.0]\nsize = [10.0, 4.0, 1.0]\n";
+    let to = |speed: f32, extra: &str| hits(&swing(0.0, speed, extra).1).iter().map(|h| h.1).sum::<f32>();
+    assert_eq!(to(0.0, ""), 6.0);
+    assert!(to(0.0, wall) > 14.0 && to(18.0, wall) > to(0.0, wall) * 1.8, "{} {}", to(0.0, wall), to(18.0, wall));
+}
+
+/// Slides forward at this speed into somebody, with somebody else behind them and a bit to the side.
+fn slide_into(speed: f32) -> (Sim, Vec<Event>) {
+    let mut s = game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.2, 0.0, -4.0]\n[[enemy]]\nkind = \"dummy\"\nat = [1.2, 0.0, -8.0]\n"));
+    run(&mut s, 0.1, 0.0, 0);
+    s.player.vel = Vec3::new(0.0, 0.0, -speed);
+    let e = run(&mut s, 0.8, 0.0, Input::SLIDE);
+    (s, e)
+}
+
+#[test]
+fn sliding_into_people_knocks_them_into_each_other() {
+    let rams = |e: &[Event]| e.iter().filter(|e| matches!(e, Event::Ram { .. })).count();
+    let into = |e: &[Event]| e.iter().any(|e| matches!(e, Event::Crash { into: Some(2), .. }));
+    let (s, e) = slide_into(20.0);
+    assert!(rams(&e) >= 1 && into(&e), "{e:?}");
+    assert!(s.player.speed() > 10.0);
+    // Faster hurts more.
+    let sum = |v: f32| damage(&slide_into(v).1);
+    assert!(sum(26.0) > sum(16.0) + 10.0, "{} {}", sum(26.0), sum(16.0));
+    // Only running isn't enough.
+    let mut s = with_dummy(-3.0);
+    assert_eq!(rams(&run(&mut s, 1.0, 1.0, 0)), 0);
+}
+
+#[test]
+fn slamming_next_to_people_throws_them_outwards() {
+    let from = |height: f32| {
+        let mut s = game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [2.4, 0.0, 0.0]\n"));
+        s.player.pos.y = height;
+        s.player.on_ground = false;
+        let e = run(&mut s, 1.2, 0.0, Input::SLIDE);
+        (s.enemies[0].pos.x, e.iter().any(|e| matches!(e, Event::Ram { .. })))
     };
-    let (slow, fast) = (hits(0.0), hits(20.0));
-    // The thrown one, then the others, each a little less.
-    assert!(slow.len() == 3 && slow[0] == 6.0 && slow[1] == 14.0 && slow[2] < 10.0, "{slow:?}");
-    assert!(fast[1] > slow[1] * 1.5 && fast[1] < 26.0, "{fast:?}");
+    let (x, hit) = from(7.0);
+    assert!(hit && x > 5.0, "{x}");
+    assert!(!from(1.0).1);
 }
 
 /// Slam, jump, slam, jump used to climb to 8 metres and stay there.

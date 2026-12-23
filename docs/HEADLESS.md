@@ -64,6 +64,7 @@ Ready-made steps press the same buttons for you:
 
 `{"do":"command","command":{"run":"whip"}}` starts a run from any game. `observe` then has a `run` part: health, candle, the room and how it's going, the Neighbour, balls in the air and the exits. Each enemy's `attack` says when it's warning (`wind`) or rushing.
 
+- `ram` is you going into somebody on a slide or a hard landing, `crash` is somebody flying into someone else (`into` is who, or null for a wall). A kill with `crash` true feeds the candle more.
 - Time stands still while `run.choose` holds cards. Take one with `{"pick":0}`.
 - `phase` is `arriving`, `fight`, `clear` (walk into an exit) or `over`. `"restart"` begins again.
 - `{"room":2}` jumps to a room, for testing. The first is 0.
@@ -73,11 +74,11 @@ A bot plays whole runs, to see what a change does to the balance:
 ```sh
 $H runs --weapon shotgun --skill new --games 120       # who won, what hurt them, how low the candle got per room
 $H runs --games 1 --seed 5 --record run.json
-$H replay run.json --story                             # when everything happened
+$H replay run.json --story                             # when everything happened, crashes too
 cargo run --release -p game -- --replay run.json       # watch it
 ```
 
-The bot gets scared by nothing. Compare its results with each other, not with a person's. `--skill human` is the closest: it was fitted to real runs, and kills about as fast with the shotgun as a person. It gets hit more, though, so for its survival look at a copy of `data/` where enemies do 0.6 of their damage.
+With `--ram` it slides into everyone and throws people at each other, to see if that is too good. The bot gets scared by nothing. Compare its results with each other, not with a person's. `--skill human` is the closest: it was fitted to real runs, and kills about as fast with the shotgun as a person. It gets hit more, though, so for its survival look at a copy of `data/` where enemies do 0.6 of their damage.
 
 Each room in the result has the lowest candle and the lowest health of the runs that reached it. If one of them is always near full, that clock isn't doing anything.
 

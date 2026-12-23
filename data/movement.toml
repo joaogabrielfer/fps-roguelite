@@ -76,6 +76,31 @@ keep = 0.95             # part of your speed that stays, even when you flew stra
 gain = 2.0              # and this much more
 memory = 0.2            # seconds after hitting a wall in which your speed from before still counts
 
+# Sliding or landing into people at speed knocks them away, into each other if there is anyone to hit.
+[ram]
+from = 11.0             # you have to slide at least this fast. A run alone isn't enough, a run and a slide is
+least = 4.0             # damage
+damage = 1.4            # and this much more for every m/s above that
+push = 1.15             # they fly this many times as fast as you
+lift = 4.0
+reach = 0.7             # how close you have to pass
+keeps = 0.95            # part of your speed left after each one
+again = 0.6             # seconds before the same one can be hit again
+down = 1.1              # seconds on the floor
+help = 25.0             # they fly at somebody else if there is one within this many degrees
+land_from = 10.0        # a landing on a slam or a slide has to be this hard
+land_push = 0.95        # part of the fall that becomes their speed, all around you
+land_reach = 2.4
+
+# Anyone who flies hurts whoever they hit, and themselves. Thrown by the whip, rammed or knocked over: all the same.
+[crash]
+from = 8.0              # slower than this hurts nobody
+damage = 1.6            # for every m/s above that
+back = 0.7              # part of it that the one who flies takes when it hits somebody. A wall does all of it
+keeps = 0.85            # part of the speed left after each one it hits
+passes = 0.65           # and this part goes to them, so fast throws knock over whole rows
+bounce = 0.3            # how much comes back from a wall
+
 [slope]
 slide_pull = 0.62       # how much of gravity a slide feels on a slope
 run_pull = 0.25

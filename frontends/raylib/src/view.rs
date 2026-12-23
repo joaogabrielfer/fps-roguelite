@@ -546,15 +546,42 @@ impl View {
                     self.pulled = 0.0;
                     self.rumble = (1.0, 0.4);
                 }
-                Event::Kill { at, push, enemy } => {
+                Event::Ram { at, speed, .. } => {
+                    let k = (speed / 24.0).min(1.3);
+                    snd.play("ram", 0.55 + 0.45 * k, 1.12 - 0.2 * k);
+                    self.shake = self.shake.max(0.5 + 0.7 * k);
+                    self.fov_extra += feel.get("perfect_sign", "kick") * 0.4 * k;
+                    self.freeze = self.freeze.max(feel.get("hit_stop", "hit") / 1000.0);
+                    self.rumble = (0.9, 0.12);
+                    for _ in 0..(6.0 + 8.0 * k) as usize {
+                        self.puff(*at - Vec3::Y * 0.4, 5.0);
+                    }
+                }
+                Event::Crash { at, speed, into, .. } => {
+                    let (loud, side) = heard(*at);
+                    let k = (speed / 26.0).min(1.3);
+                    snd.play_from("crash", (0.25 + 0.75 * loud) * (0.4 + 0.6 * k), if into.is_some() { 1.12 } else { 0.95 } - 0.15 * k, side * 0.6);
+                    self.shake = self.shake.max(k * loud * 0.7);
+                    for _ in 0..(5.0 + 9.0 * k) as usize {
+                        self.puff(*at, 4.0 + 3.0 * k);
+                    }
+                }
+                Event::Kill { at, push, enemy, crash } => {
                     if let Some(n) = self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy) {
                         n.kill = true;
                     }
                     if let Some(r) = &sim.run {
                         // Louder the more it was needed.
                         let need = (1.0 - r.wax).clamp(0.0, 1.0);
-                        self.flare = self.flare.max(0.35 + 0.65 * need);
-                        snd.play("flare", 0.2 + 0.7 * need * need, 1.0 + r.wax * 0.4);
+                        let more = if *crash { 0.3 } else { 0.0 };
+                        self.flare = self.flare.max(0.35 + 0.65 * need + more);
+                        snd.play("flare", 0.2 + 0.7 * need * need + more, 1.0 + r.wax * 0.4 + more * 0.5);
+                        // Light flies out of them: this one gave more.
+                        for i in 0..if *crash { 12 } else { 0 } {
+                            self.puff(*at, 4.5);
+                            let b = self.bits.last_mut().unwrap();
+                            (b.color, b.glow, b.size, b.left) = (hex(["#fff2c8", "#ffd070", "#ffb040"][i % 3]), true, b.size * 1.2, b.left * 0.7);
+                        }
                     }
                     let (loud, side) = heard(*at);
                     snd.play_from("kill", 0.6 + 0.4 * loud, 1.0, side * 0.5);
@@ -693,6 +720,12 @@ impl View {
         let target = if p.low { m.body.slide_eye } else { m.body.eye };
         let drop = if p.sliding { feel.get("slide_camera", "drop_speed").max(8.0) } else { 14.0 };
         self.eye = ease(self.eye, target, drop, dt);
+        // Dust behind everyone who flies fast enough to hurt somebody.
+        for e in sim.enemies.iter().filter(|e| e.thrown && e.vel.length() > m.crash.from) {
+            if dt > 0.0 && self.rng.unit() < dt * 45.0 {
+                self.puff(e.pos + Vec3::Y * 0.5, 1.2);
+            }
+        }
         self.step_up = ease(self.step_up, 0.0, 14.0, dt);
 
         // Quake leans by sideways speed, so it also works when drifting without pressing anything.

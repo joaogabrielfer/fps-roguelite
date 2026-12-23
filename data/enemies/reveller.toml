@@ -10,6 +10,7 @@ speed = 6.2
 accel = 40.0
 stop_at = 1.3
 climb = 3.7
+lead = 0.8              # runs to where you're going, not to where you are
 
 [attack]
 kind = "claw"
@@ -18,3 +19,4 @@ reach = 2.5
 windup = 0.5
 rest = 1.1
 damage = 9.0
+lead = 1.0              # also claws if you're about to run past

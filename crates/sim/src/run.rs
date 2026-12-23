@@ -306,7 +306,7 @@ pub fn blast(sim: &mut Sim, at: Vec3, wide: f32, damage: f32) {
         .collect();
     for (id, d) in near {
         let push = flat(d).normalize_or_zero() * 7.0 + Vec3::Y * 5.0;
-        sim.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true });
+        sim.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: false });
     }
 }
 
@@ -343,18 +343,18 @@ pub fn step(sim: &mut Sim) {
     }
 
     // What this step's kills are worth.
-    let mut kills = 0;
+    let mut kills = vec![];
     for e in &sim.events {
         match e {
-            Event::Kill { .. } => kills += 1,
+            Event::Kill { crash, .. } => kills.push(*crash),
             Event::Timing { good: true, what: Timed::Slide | Timed::Jump, .. } => r.since_perfect = 0.0,
             _ => {}
         }
     }
-    for _ in 0..kills {
+    for crash in kills {
         r.kills += 1;
         r.since_kill = 0.0;
-        let k = if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 };
+        let k = if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 };
         r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
         let over = (r.health + d.body.kill - r.most_health).max(0.0);
         r.health = (r.health + d.body.kill).min(r.most_health);

@@ -69,6 +69,8 @@ pub struct Player {
     /// How hard the last landing was, and how much of it hasn't been used yet.
     pub fall: f32,
     pub fall_left: f32,
+    /// How fast your way bends, in radians per second, over the last moments. Others read it to cut you off.
+    pub bend: f32,
     /// The highest point since leaving the ground.
     pub peak: f32,
     /// What your own jumps still pay when you land, from 1 down to nearly nothing. See `again` in movement.toml.
@@ -77,6 +79,8 @@ pub struct Player {
     pub pays: f32,
     /// How high the ground was that you jumped from. None if something else put you in the air.
     from: Option<f32>,
+    /// Where you were going a step ago.
+    way: Vec3,
     /// The last wall you kicked off, until you land.
     kicked: Option<Vec3>,
     /// How fast you were before you flew into a wall, and how long ago that was.
@@ -111,10 +115,12 @@ impl Player {
             since_ground: LONG_AGO,
             fall: 0.0,
             fall_left: 0.0,
+            bend: 0.0,
             peak: pos.y,
             fresh: 1.0,
             pays: 1.0,
             from: None,
+            way: Vec3::ZERO,
             kicked: None,
             hit_wall: (0.0, LONG_AGO),
             slid: 0.0,
@@ -138,6 +144,20 @@ impl Player {
     }
     pub fn look(&self) -> Vec3 {
         look_dir(self.yaw, self.pitch)
+    }
+    /// How far from here you'll be after this long, if you keep doing what you're doing.
+    pub fn ahead(&self, time: f32) -> Vec3 {
+        let (v, w) = (flat(self.vel), self.bend);
+        if w.abs() < 0.05 {
+            return v * time;
+        }
+        let (s, c) = libm::sincosf(w * time);
+        let side = Vec3::new(v.z, 0.0, -v.x);
+        (v * s + side * (1.0 - c)) / w
+    }
+    /// The fastest you could fall from your highest point to this height.
+    pub fn earned(&self, height: f32, m: &Movement) -> f32 {
+        (2.0 * m.air.gravity * m.slam.gravity * (self.peak - height).max(0.0)).sqrt()
     }
     /// Speed over the ground, ignoring height.
     pub fn speed(&self) -> f32 {
@@ -233,7 +253,11 @@ impl Player {
         }
 
         self.set_height(m, solid);
+        let before = flat(self.vel);
+        let was = std::mem::replace(&mut self.way, before);
         self.travel(slide_held, m, solid, events);
+        let turned = if before.length() > 4.0 && was.length() > 4.0 { crate::angle_diff(crate::angles_to(before).0, crate::angles_to(was).0) / DT } else { 0.0 };
+        self.bend += (turned.clamp(-2.0, 2.0) - self.bend) * 5.0 * DT;
     }
 
     /// The landing already happened. Says how late a press was, and still pays if it was close.
@@ -535,7 +559,7 @@ impl Player {
         // Only height you really lost counts. Without this, a slam tapped at the end of
         // a tiny hop would pay like a long fall.
         let dropped = (self.peak - height).max(0.0);
-        let earned = (2.0 * m.air.gravity * m.slam.gravity * dropped).sqrt();
+        let earned = self.earned(height, m);
         // And hardly any height is worth hardly anything, or hammering jump and slide beats every
         // well timed landing.
         let worth = ((dropped - m.landing.low) / (m.landing.full - m.landing.low).max(0.01)).clamp(0.0, 1.0);

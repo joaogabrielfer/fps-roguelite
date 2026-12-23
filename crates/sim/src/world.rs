@@ -61,7 +61,12 @@ pub enum Event {
     Caught { enemy: u32 },
     Threw { enemy: u32 },
     Hit { enemy: u32, damage: f32, sweet: bool, crit: bool, at: Vec3 },
-    Kill { enemy: u32, at: Vec3, push: Vec3 },
+    /// `crash`: it died from being knocked about, which feeds the candle more.
+    Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool },
+    /// You went into somebody at this speed.
+    Ram { enemy: u32, at: Vec3, speed: f32 },
+    /// Somebody who was flying hit another one, or a wall or the floor.
+    Crash { enemy: u32, at: Vec3, speed: f32, into: Option<u32> },
     Reloading,
     Reloaded,
     Gate { index: usize, seconds: f32 },
@@ -98,6 +103,8 @@ pub struct Hurt {
     pub sweet: bool,
     pub crit: bool,
     pub knock: bool,
+    /// It comes from flying into something, not from a weapon.
+    pub crash: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -230,6 +237,7 @@ impl Sim {
         let pressed = input.buttons & !self.player.held;
         self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
         self.stomp();
+        self.ram();
         weapon::step(self, &input, pressed);
         let floor = self.map_def().floor;
         if self.run.is_some() {
@@ -239,7 +247,7 @@ impl Sim {
             let (nav, field) = r.nav();
             let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
             let alive = self.enemies.iter().filter(|e| e.alive()).count();
-            Hunt { nav, field, full: busy >= data.run.room.attackers, last: alive <= data.run.room.last && r.coming() == 0 }
+            Hunt { nav, field, full: busy >= data.run.room.attackers, last: alive <= data.run.room.last && r.coming() == 0, you: &self.player }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor, hunt);
         self.thrown();
@@ -352,11 +360,22 @@ impl Sim {
         }
         let Some((id, _)) = best else { return };
         let slam = self.player.slamming;
+        let fall = (-self.player.vel.y).min(self.player.earned(feet.y, &data.movement));
         self.player.bounce(&data.movement);
         self.enemy_mut(id).unwrap().since_bounce = 0.0;
         self.events.push(Event::Bounce { enemy: id });
         let damage = if slam { s.damage } else { 0.0 };
-        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam });
+        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam });
+        let d = &data.movement.ram;
+        if slam && fall > d.land_from {
+            let mut hits = vec![];
+            let near = |e: &Enemy, reach: f32| {
+                let to = flat(e.pos - feet);
+                (e.alive() && !e.grabbed && e.since_ram > d.again && to.length() < reach + 0.8 && (e.pos.y - feet.y).abs() < 2.4).then_some(to)
+            };
+            self.ring(fall, Some(id), &mut hits, &near);
+            self.knock(hits, 0.0);
+        }
     }
 
     pub fn hurt(&mut self, id: u32, h: Hurt) {
@@ -388,7 +407,7 @@ impl Sim {
             e.dead_for = 0.0;
             e.grabbed = false;
             e.act = enemy::Act::None;
-            self.events.push(Event::Kill { enemy: id, at, push: h.push });
+            self.events.push(Event::Kill { enemy: id, at, push: h.push, crash: h.crash });
             if h.crit {
                 run::crit_kill(self, at, h.damage);
             }
@@ -398,24 +417,135 @@ impl Sim {
         }
     }
 
-    /// Thrown enemies knock over the ones they fly into.
+    /// Sliding or landing into people knocks them away, into each other if there is anyone to hit.
+    fn ram(&mut self) {
+        let data = self.data.clone();
+        let m = &data.movement;
+        let d = &m.ram;
+        let (feet, vel, speed) = (self.player.pos, flat(self.player.vel), self.player.speed());
+        // Who, how fast they fly and in which direction, and how hard it was.
+        let mut hits: Vec<(u32, Vec3, f32)> = vec![];
+        let close = |e: &Enemy, reach: f32| {
+            let def = &data.enemies[&e.kind];
+            let to = flat(e.pos - feet);
+            let side = to.length() - (def.width + m.body.width) * 0.5;
+            let up = feet.y - e.pos.y;
+            (e.alive() && !e.grabbed && e.since_ram > d.again && side < reach && up < def.height && up > -m.body.slide_height).then_some(to)
+        };
+        if self.player.sliding && self.player.on_ground && speed > d.from {
+            let ahead = vel / speed;
+            for e in &self.enemies {
+                let Some(to) = close(e, d.reach).filter(|to| to.dot(ahead) > 0.0) else { continue };
+                let dir = (ahead * 2.0 + to.normalize_or_zero()).normalize_or(ahead);
+                hits.push((e.id, dir * speed * d.push, speed));
+            }
+        }
+        let landed = self.events.iter().find_map(|e| match e {
+            Event::Land { fall, slam, .. } if *slam || self.player.sliding => Some(fall * self.player.pays),
+            _ => None,
+        });
+        if let Some(fall) = landed.filter(|f| *f > d.land_from) {
+            self.ring(fall, None, &mut hits, &close);
+        }
+        self.knock(hits, speed);
+    }
+
+    /// Everyone around a hard landing flies outwards.
+    fn ring(&self, fall: f32, but: Option<u32>, hits: &mut Vec<(u32, Vec3, f32)>, close: &dyn Fn(&Enemy, f32) -> Option<Vec3>) {
+        let d = &self.data.movement.ram;
+        for e in &self.enemies {
+            let Some(to) = close(e, d.land_reach).filter(|_| but != Some(e.id) && hits.iter().all(|h| h.0 != e.id)) else { continue };
+            let less = 1.0 - 0.4 * (to.length() / (d.land_reach + 1.0)).min(1.0);
+            hits.push((e.id, to.normalize_or(self.player.look().with_y(0.0).normalize_or(Vec3::X)) * fall * d.land_push * less, fall * less));
+        }
+    }
+
+    fn knock(&mut self, hits: Vec<(u32, Vec3, f32)>, speed: f32) {
+        let data = self.data.clone();
+        let d = &data.movement.ram;
+        let shove = self.run.as_ref().map_or(1.0, |r| 1.0 + r.get(crate::data::Stat::Shove));
+        let all: Vec<u32> = hits.iter().map(|h| h.0).collect();
+        let cos = libm::cosf(d.help.to_radians());
+        for (id, push, hard) in hits {
+            let Some(e) = self.enemy(id) else { continue };
+            let at = e.middle(&data.enemies[&e.kind]);
+            // A bit of help: towards somebody else, if there is one nearly in the way.
+            let straight = push.normalize_or_zero();
+            let other = self
+                .enemies
+                .iter()
+                .filter(|o| o.alive() && !o.grabbed && !all.contains(&o.id))
+                .map(|o| flat(o.pos - e.pos))
+                .filter(|to| to.length() < 9.0 && to.normalize_or_zero().dot(straight) > cos)
+                .min_by(|a, b| a.length().total_cmp(&b.length()));
+            let dir = other.map_or(straight, |to| to.normalize_or(straight));
+            let weight = data.enemies[&e.kind].weight;
+            let e = self.enemy_mut(id).unwrap();
+            e.vel = (dir * push.length() * shove + Vec3::Y * d.lift) / weight;
+            e.on_ground = false;
+            e.down = e.down.max(d.down);
+            e.since_ram = 0.0;
+            e.fling();
+            self.events.push(Event::Ram { enemy: id, at, speed: hard });
+            let damage = d.least + (hard - d.from).max(0.0) * d.damage;
+            self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+        }
+        if !all.is_empty() && self.player.on_ground {
+            let now = self.player.speed();
+            let left = (speed * d.keeps.powi(all.len() as i32)).max(d.from.min(speed));
+            if now > left {
+                let k = left / now;
+                self.player.vel.x *= k;
+                self.player.vel.z *= k;
+            }
+        }
+    }
+
+    /// Whoever flies hurts those they hit and themselves, more the faster it was. Those they hit fly on.
     fn thrown(&mut self) {
+        let data = self.data.clone();
+        let c = &data.movement.crash;
         let mut hits = vec![];
-        for (i, t) in self.enemies.iter().enumerate().filter(|(_, e)| e.thrown > 0.0) {
-            let td = &self.data.enemies[&t.kind];
-            for e in self.enemies.iter().filter(|e| e.alive() && e.id != t.id && !t.thrown_hits.contains(&e.id)) {
-                let d = &self.data.enemies[&e.kind];
+        let mut walls = vec![];
+        for (i, t) in self.enemies.iter().enumerate().filter(|(_, e)| e.thrown || e.crash > 0.0) {
+            let td = &data.enemies[&t.kind];
+            if t.crash > 0.0 {
+                walls.push((t.id, t.crash, t.middle(td)));
+            }
+            if !t.thrown {
+                continue;
+            }
+            for e in self.enemies.iter().filter(|e| e.alive() && !e.grabbed && e.id != t.id && !t.thrown_hits.contains(&e.id)) {
+                let d = &data.enemies[&e.kind];
                 let reach = (td.width + d.width) * 0.5 + 0.35;
                 if flat(e.pos - t.pos).length() < reach && (e.middle(d).y - t.middle(td).y).abs() < d.height {
-                    hits.push((i, e.id, t.thrown, t.vel));
+                    let speed = (t.vel - e.vel).length();
+                    let damage = c.hurts(speed).max(t.thrown_least);
+                    if damage > 0.0 {
+                        hits.push((i, t.id, e.id, speed, damage, t.vel, e.middle(d)));
+                    }
                 }
             }
         }
-        for (i, id, damage, vel) in hits {
-            self.enemies[i].thrown_hits.push(id);
-            self.enemies[i].vel *= 0.85;
-            self.enemies[i].thrown *= self.enemies[i].thrown_fades;
-            self.hurt(id, Hurt { damage, push: flat(vel) * 0.6 + Vec3::Y * 4.0, sweet: false, crit: false, knock: true });
+        for (id, speed, at) in walls {
+            self.events.push(Event::Crash { enemy: id, at, speed, into: None });
+            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+        }
+        for (i, from, id, speed, damage, vel, at) in hits {
+            let t = &mut self.enemies[i];
+            t.thrown_hits.push(id);
+            t.vel *= c.keeps;
+            // Nobody gets hit by the same one twice, not even by way of somebody else.
+            let mut seen = t.thrown_hits.clone();
+            seen.push(from);
+            self.events.push(Event::Crash { enemy: from, at, speed, into: Some(id) });
+            let push = flat(vel) * c.passes + Vec3::Y * 4.0;
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: true });
+            if let Some(e) = self.enemy_mut(id).filter(|e| !e.thrown) {
+                e.fling();
+                e.thrown_hits = seen;
+            }
+            self.hurt(from, Hurt { damage: damage * c.back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
         }
     }
 

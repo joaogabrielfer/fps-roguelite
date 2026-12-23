@@ -4,13 +4,14 @@ use crate::files::Files;
 use raylib::ffi;
 use sim::Rng;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 38] = [
-    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "kill", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
+const ONCE: [&str; 40] = [
+    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "kill", "ram", "crash", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "open", "known", "gone", "pulled", "won", "lost",
     "deal", "flip", "pick", "hover",
 ];
@@ -32,13 +33,54 @@ struct Sound {
     half: f32,
 }
 
-struct Music {
-    music: ffi::Music,
-    /// raylib reads from this while it plays.
-    _file: Vec<u8>,
-    volume: f32,
-    pitch: f32,
+/// Music plays beside the game and not from it. When the window is hidden the game may only draw once a second, and
+/// anything it has to feed would stop and start.
+struct Tune {
+    /// All of it, left and right.
+    plain: OnceLock<Vec<[f32; 2]>>,
+    /// What the game asks for, as bits.
+    volume: AtomicU32,
+    pitch: AtomicU32,
+    /// What it plays now. Only `limit` touches these.
+    now: AtomicU32,
+    turn: AtomicU32,
+    at: AtomicU64,
 }
+impl Tune {
+    const fn new() -> Tune {
+        let one = AtomicU32::new(0x3f80_0000);
+        Tune { plain: OnceLock::new(), volume: AtomicU32::new(0), pitch: one, now: AtomicU32::new(0), turn: AtomicU32::new(0x3f80_0000), at: AtomicU64::new(0) }
+    }
+    /// Adds the next piece of it. `rate` is how many samples a second the speakers take.
+    fn add(&self, all: &mut [f32], rate: f32) {
+        let Some(plain) = self.plain.get() else { return };
+        let get = |a: &AtomicU32| f32::from_bits(a.load(Ordering::Relaxed));
+        let (volume, pitch) = (get(&self.volume), get(&self.pitch));
+        let (mut now, mut turn) = (get(&self.now), get(&self.turn));
+        let mut at = f64::from_bits(self.at.load(Ordering::Relaxed));
+        // Changes take about a second.
+        let k = 0.9 / rate;
+        let step = RATE as f32 / rate;
+        for s in all.chunks_exact_mut(2) {
+            now += (volume - now) * k;
+            turn += (pitch - turn) * k;
+            let i = at as usize;
+            let u = (at - i as f64) as f32;
+            let (a, b) = (plain[i % plain.len()], plain[(i + 1) % plain.len()]);
+            // raylib plays everything in the middle at 0.7, and the mix was made for that.
+            for k in 0..2 {
+                s[k] += (a[k] * (1.0 - u) + b[k] * u) * now * std::f32::consts::FRAC_1_SQRT_2;
+            }
+            at = (at + (turn * step) as f64) % plain.len() as f64;
+        }
+        self.now.store(now.to_bits(), Ordering::Relaxed);
+        self.turn.store(turn.to_bits(), Ordering::Relaxed);
+        self.at.store(at.to_bits(), Ordering::Relaxed);
+    }
+}
+static TUNES: [Tune; MUSIC.len()] = [Tune::new(), Tune::new()];
+/// Samples per second of the speakers.
+static SPEAKERS: AtomicU32 = AtomicU32::new(48000);
 
 #[derive(Clone, Copy)]
 struct Mixed {
@@ -49,7 +91,6 @@ struct Mixed {
 
 pub struct Sounds {
     list: BTreeMap<&'static str, Sound>,
-    music: BTreeMap<&'static str, Music>,
     table: Table,
     rng: Rng,
     pub volume: f32,
@@ -82,6 +123,10 @@ fn calm(s: &mut [f32], down: &mut f32) {
 /// When a lot happens at once it gets turned down for a moment instead of crackling.
 unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
     let all = unsafe { std::slice::from_raw_parts_mut(data as *mut f32, frames as usize * 2) };
+    let rate = SPEAKERS.load(Ordering::Relaxed) as f32;
+    for t in &TUNES {
+        t.add(all, rate);
+    }
     let mut down = f32::from_bits(DOWN.load(Ordering::Relaxed));
     for s in all.chunks_exact_mut(2) {
         calm(s, &mut down);
@@ -91,7 +136,7 @@ unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
 
 impl Sounds {
     pub fn new(on: bool, files: &Files, raw: &Table) -> Sounds {
-        let mut s = Sounds { list: BTreeMap::new(), music: BTreeMap::new(), table: Table::new(), rng: Rng::new(5), volume: 0.6, set: -1.0, slow: 1.0, film: None, at: 0.0, fault: None };
+        let mut s = Sounds { list: BTreeMap::new(), table: Table::new(), rng: Rng::new(5), volume: 0.6, set: -1.0, slow: 1.0, film: None, at: 0.0, fault: None };
         s.reload(raw);
         if !on {
             return s;
@@ -102,8 +147,6 @@ impl Sounds {
                 s.fault = Some("No sound: there is nothing to play it on".into());
                 return s;
             }
-            // Enough for the music to go on while something loads.
-            ffi::SetAudioStreamBufferSizeDefault(8192);
             ffi::AttachAudioMixedProcessor(Some(limit));
         }
         for name in ONCE.into_iter().chain(MORE) {
@@ -114,19 +157,14 @@ impl Sounds {
                 Err(e) => s.fault = Some(e),
             }
         }
-        for name in MUSIC {
-            let read = files.read(&format!("sounds/{name}.ogg"));
-            let music = read.and_then(|file| {
-                let music = unsafe { ffi::LoadMusicStreamFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32) };
-                if music.frameCount == 0 { Err(format!("data/sounds/{name}.ogg can't be read")) } else { Ok(Music { music, _file: file, volume: 0.0, pitch: 1.0 }) }
-            });
-            match music {
-                Ok(m) => {
-                    unsafe {
-                        ffi::SetMusicVolume(m.music, 0.0);
-                        ffi::PlayMusicStream(m.music);
-                    }
-                    s.music.insert(name, m);
+        // raylib turns every sound into what the speakers take, so any of them says what that is.
+        if let Some(x) = s.list.values().next() {
+            SPEAKERS.store(x.takes[0][0].stream.sampleRate.max(8000), Ordering::Relaxed);
+        }
+        for (name, tune) in MUSIC.into_iter().zip(&TUNES) {
+            match files.read(&format!("sounds/{name}.ogg")).and_then(|f| wave(&f).ok_or(format!("data/sounds/{name}.ogg can't be read"))) {
+                Ok(w) => {
+                    let _ = tune.plain.set(plain(w));
                 }
                 Err(e) => s.fault = Some(e),
             }
@@ -213,18 +251,11 @@ impl Sounds {
         }
     }
 
-    /// Call every frame. Changes of the music take a while.
-    pub fn music(&mut self, name: &'static str, volume: f32, pitch: f32, dt: f32) {
-        let loud = self.mixed(name).loud;
-        let Some(m) = self.music.get_mut(name) else { return };
-        let k = 1.0 - (-dt * 0.9).exp();
-        m.volume += (volume * loud - m.volume) * k;
-        m.pitch += (pitch - m.pitch) * k;
-        unsafe {
-            ffi::SetMusicVolume(m.music, m.volume.max(0.0));
-            ffi::SetMusicPitch(m.music, m.pitch.clamp(0.3, 2.0));
-            ffi::UpdateMusicStream(m.music);
-        }
+    /// How the music should sound from now on. It gets there by itself.
+    pub fn music(&self, name: &str, volume: f32, pitch: f32) {
+        let Some(i) = MUSIC.iter().position(|m| *m == name) else { return };
+        TUNES[i].volume.store((volume * self.mixed(name).loud).max(0.0).to_bits(), Ordering::Relaxed);
+        TUNES[i].pitch.store(pitch.clamp(0.3, 2.0).to_bits(), Ordering::Relaxed);
     }
 
     /// Everything that was heard in the film, calmed down like the game's own sound.
@@ -248,20 +279,29 @@ impl Sounds {
     }
 }
 
+fn wave(file: &[u8]) -> Option<ffi::Wave> {
+    let w = unsafe { ffi::LoadWaveFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32) };
+    (w.frameCount > 0).then_some(w)
+}
+/// As numbers, left and right.
+fn plain(mut w: ffi::Wave) -> Vec<[f32; 2]> {
+    unsafe {
+        ffi::WaveFormat(&mut w, RATE as i32, 32, 2);
+        let v = std::slice::from_raw_parts(w.data as *const [f32; 2], w.frameCount as usize).to_vec();
+        ffi::UnloadWave(w);
+        v
+    }
+}
+
 /// NAME.ogg, or NAME_1.ogg, NAME_2.ogg and so on.
 fn load(files: &Files, name: &str) -> Result<Sound, String> {
-    let (mut takes, mut plain) = (vec![], vec![]);
+    let (mut takes, mut plains) = (vec![], vec![]);
     let mut long = 1.0;
     let mut add = |file: Vec<u8>| unsafe {
-        let mut w = ffi::LoadWaveFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32);
-        if w.frameCount == 0 {
-            return Err(format!("data/sounds/{name}: one of its files can't be read"));
-        }
+        let Some(w) = wave(&file) else { return Err(format!("data/sounds/{name}: one of its files can't be read")) };
         long = w.frameCount as f32 / w.sampleRate as f32;
         let s = ffi::LoadSoundFromWave(w);
-        ffi::WaveFormat(&mut w, RATE as i32, 32, 2);
-        plain.push(std::slice::from_raw_parts(w.data as *const [f32; 2], w.frameCount as usize).to_vec());
-        ffi::UnloadWave(w);
+        plains.push(plain(w));
         let mut voices = vec![s];
         voices.extend((1..VOICES).map(|_| ffi::LoadSoundAlias(s)));
         takes.push(voices);
@@ -281,5 +321,5 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
         }
     }
     let n = takes.len();
-    Ok(Sound { takes, plain, last: 0, next: vec![0; n], at: -1.0, along: 0.0, half: long / 2.0 })
+    Ok(Sound { takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, along: 0.0, half: long / 2.0 })
 }

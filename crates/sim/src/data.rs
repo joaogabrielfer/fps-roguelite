@@ -34,6 +34,8 @@ pub struct Movement {
     pub landing: Landing,
     pub wall: Wall,
     pub slope: Slope,
+    pub ram: Ram,
+    pub crash: Crash,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -102,6 +104,44 @@ pub struct Slam {
     pub bounce_keep: f32,
     pub bounce_gain: f32,
     pub reach: f32,
+}
+
+/// Going into people fast, on a slide or a landing.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ram {
+    pub from: f32,
+    pub least: f32,
+    pub damage: f32,
+    pub push: f32,
+    pub lift: f32,
+    pub reach: f32,
+    pub keeps: f32,
+    pub again: f32,
+    pub down: f32,
+    pub help: f32,
+    pub land_from: f32,
+    pub land_push: f32,
+    pub land_reach: f32,
+}
+
+/// Anyone who flies fast hurts whoever they hit, and themselves.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Crash {
+    pub from: f32,
+    pub damage: f32,
+    pub back: f32,
+    pub keeps: f32,
+    pub passes: f32,
+    pub bounce: f32,
+}
+
+impl Crash {
+    /// The damage of hitting something this fast.
+    pub fn hurts(&self, speed: f32) -> f32 {
+        (speed - self.from).max(0.0) * self.damage
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -213,10 +253,6 @@ pub struct Attack {
     pub floor_hop: f32,
     /// Longest time an enemy can be held.
     pub hold: f32,
-    /// Damage a thrown enemy does to those it hits.
-    pub throw_damage: f32,
-    /// Everyone after the first one takes this part of what the one before took.
-    pub throw_fades: f32,
     /// How far in front of you a caught enemy hangs, and how quickly it follows where you look.
     pub reel: f32,
     pub drag: f32,
@@ -259,6 +295,9 @@ pub struct Enemy {
     /// Jumps onto things up to this high to get to you.
     #[serde(default)]
     pub climb: f32,
+    /// How much of your own movement they count on when they run to you. 1 is all of it, 0 runs at where you are.
+    #[serde(default)]
+    pub lead: f32,
     /// This many come out side by side.
     #[serde(default)]
     pub row: u32,
@@ -292,6 +331,8 @@ pub struct Blow {
     pub windup: f32,
     pub rest: f32,
     pub damage: f32,
+    /// The attack goes to where you'll be if you keep going like this. 0 goes to where you are.
+    pub lead: f32,
     /// Of the run, or of the ball.
     pub speed: f32,
     pub time: f32,
@@ -321,6 +362,7 @@ pub struct CandleDef {
     pub kill: f32,
     pub low: f32,
     pub low_refill: f32,
+    pub crash: f32,
     pub start: f32,
 }
 #[derive(Clone, Debug, Deserialize)]

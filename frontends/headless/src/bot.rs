@@ -15,6 +15,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 struct Bot {
+    /// Slides into people, and throws whoever it catches at the others.
+    rams: bool,
     side: f32,
     turn_in: u32,
     way: Field,
@@ -96,6 +98,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let mut hop = false;
     let mut look = None;
     let clear = run.phase == Phase::Clear;
+    let (mut slide, mut grab) = (false, false);
     match target.filter(|_| !clear) {
         Some((_, mid, far, hidden, wide, _, id)) => {
             if id != b.after {
@@ -105,9 +108,14 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             look = Some(mid);
             let to = flat(mid - me).normalize_or_zero();
             let side = Vec3::new(-to.z, 0.0, to.x) * b.side;
+            let ram = b.rams && !hidden && (mid.y - eye.y).abs() < 1.6;
             if hidden || far > want + 1.5 {
                 go = next.map_or(to, |n| flat(n - me).normalize_or_zero());
                 hop = next.is_some_and(|n| n.y > me.y + 0.55);
+            } else if ram {
+                go = to;
+                slide = far < 6.0 && s.tick % 110 < 70;
+                grab = s.arms.holding.is_some_and(|_| s.arms.held_for < 0.25) || (far > 2.5 && s.tick % 240 < 20);
             } else if far < want - 1.2 {
                 go = -to + side * 0.8;
             } else {
@@ -128,7 +136,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             }
         }
     }
-    if careful {
+    if careful && !(b.rams && g.sim.player.speed() > 7.0) {
         // Out of the way of whoever is running, and of balls about to land here.
         for e in &s.enemies {
             if let Act::Rush { dir, .. } = e.act {
@@ -181,7 +189,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             Act::Rush { .. } => e.pos.distance(me) < 7.0,
             _ => false,
         });
-    g.hands.buttons = if dodge { Input::SLIDE } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
+    g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
     let before = g.sim.arms.since_attack;
     g.tick(&[])?;
     if g.sim.arms.since_attack < before {
@@ -190,7 +198,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>) -> Result<Value, String> {
+pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool) -> Result<Value, String> {
     if !data.weapons.contains_key(weapon) {
         return Err(format!("no weapon \"{weapon}\""));
     }
@@ -200,11 +208,11 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0 };
+        let mut b = Bot { rams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0 };
         let mut fault = g.tick(&[Command::Run(weapon.into())]).err();
         // Seconds in each room, and the lowest the candle and your health got there.
         let mut rooms: Vec<(f32, f32, f32)> = vec![];
-        let (mut called, mut harmed) = (0, 0.0);
+        let (mut called, mut harmed, mut knocked) = (0, 0.0, 0);
         let mut by: BTreeMap<String, f32> = BTreeMap::new();
         while fault.is_none() && g.sim.seconds() < minutes * 60.0 {
             if matches!(g.sim.run.as_ref().unwrap().phase, Phase::Over(_)) {
@@ -225,6 +233,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             for e in &g.sim.events {
                 match e {
                     Event::Neighbour { here: true } => called += 1,
+                    Event::Kill { crash: true, .. } => knocked += 1,
                     Event::Harmed { damage, .. } => {
                         harmed += damage;
                         *by.entry(format!("{damage:.0}")).or_default() += 1.0;
@@ -240,7 +249,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         // Where it was when it didn't work out, to find places that are hard to get to.
         let left = json!({ "seed": seed + i as u64, "end": r.phase, "room": g.sim.map, "me": crate::game::round3(g.sim.player.pos),
             "left": g.sim.enemies.iter().filter(|e| e.alive()).take(4).map(|e| json!([e.kind, crate::game::round3(e.pos)])).collect::<Vec<_>>() });
-        (r, rooms, called, harmed, by, fault, left)
+        (r, rooms, called, harmed, by, fault, left, knocked)
     });
     let n = all.len() as f32;
     let mut ends: BTreeMap<String, u32> = BTreeMap::new();
@@ -270,7 +279,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
     let faults: Vec<_> = all.iter().enumerate().filter_map(|(i, a)| a.5.as_ref().map(|f| json!({ "seed": seed + i as u64, "problem": f }))).collect();
     Ok(json!({
         "weapon": weapon, "skill": skill, "games": games, "threads": threads(), "ends": ends,
-        "minutes": mean(&|r| r.time / 60.0), "kills": mean(&|r| r.kills as f32), "levels": mean(&|r| r.level as f32),
+        "minutes": mean(&|r| r.time / 60.0), "kills": mean(&|r| r.kills as f32), "kills_by_knocking": r1(all.iter().map(|a| a.7 as f32).sum::<f32>() / n), "levels": mean(&|r| r.level as f32),
         "health_lost": r1(all.iter().map(|a| a.3).sum::<f32>() / n), "hits_by_damage": hits.iter().map(|(k, v)| (k.clone(), json!(r1(*v)))).collect::<serde_json::Map<_, _>>(),
         "neighbour_came": r1(all.iter().map(|a| a.2 as f32).sum::<f32>() / n),
         "lost": all.iter().filter(|a| a.0.phase != Phase::Over(sim::run::End::Won)).take(8).map(|a| a.6.clone()).collect::<Vec<_>>(),

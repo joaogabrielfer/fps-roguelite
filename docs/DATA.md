@@ -28,6 +28,10 @@ Two numbers make a tip worth aiming: from `sweet_from` metres on it does `sweet_
 
 Start with it using `--weapon ID`. The keys 1 and 2 only know the whip and the shotgun for now.
 
+## People who fly into each other
+
+One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash]` in `movement.toml`. It turns speed into damage for the one who flies and for whoever they hit. `[ram]` is what you do to people by sliding or landing into them. How much more those kills feed the candle is `crash` under `[candle]` in `run.toml`.
+
 ## A new enemy
 
 Add a file with a body (health, size, weight, speed) and an `[attack]`. There are three kinds so far:
@@ -38,7 +42,7 @@ Add a file with a body (health, size, weight, speed) and an `[attack]`. There ar
 | `rush` | Runs in a straight line and hits anyone in it, other enemies too | `speed`, `time`, and `row` on the enemy: how many come side by side |
 | `spit` | Throws a slow ball in a curve | `speed`, `burst`, `swallow`, `swallow_damage` |
 
-All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. How many attack at once is in `run.toml`. `model` picks a look that exists in `frontends/raylib/src/models.rs`.
+All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. `lead` in an attack is how much of your movement they count on: 1 aims at where you'll be if you keep going like that, 0 at where you are. `lead` on the enemy itself does the same for how it runs to you. How many attack at once is in `run.toml`. `model` picks a look that exists in `frontends/raylib/src/models.rs`.
 
 ## The picture
 

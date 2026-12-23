@@ -21,7 +21,7 @@ headless                         talk JSON on stdin and stdout, one object per l
 headless serve [--socket FILE]   keep games running for many agents at once
 headless call JSON...            send lines to a running `serve` and print the answers
 headless fuzz [--games N] [--seconds S] [--seed N] [--map ID]
-headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N]
+headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N] [--ram]
                                  a bot plays whole runs, to check the balance.
                                  --record FILE keeps the first one, to watch in the game
 headless replay FILE... [--story]  play recordings and check them. --story lists what happened
@@ -45,6 +45,8 @@ fn main() -> ExitCode {
     let weapon = flag("--weapon").unwrap_or("whip".into());
     let record = flag("--record").map(PathBuf::from);
     let skill = flag("--skill").unwrap_or("good".into());
+    let rams = args.iter().any(|a| a == "--ram");
+    args.retain(|a| a != "--ram");
     let story = args.iter().any(|a| a == "--story");
     args.retain(|a| a != "--story");
     let word = args.first().cloned();
@@ -59,7 +61,7 @@ fn main() -> ExitCode {
         Some("call") => call(&socket, &rest),
         Some("fuzz") => run_fuzz(&root, &map, games, seconds, seed),
         Some("runs") => sim::Data::load(&root)
-            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 20.0, seed, &skill, &root.join("reports"), record.as_deref()))
+            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 20.0, seed, &skill, &root.join("reports"), record.as_deref(), rams))
             .map(|v| {
                 println!("{}", serde_json::to_string_pretty(&v).unwrap());
                 v["faults"] == 0
@@ -175,7 +177,7 @@ fn replays(root: &Path, files: &[String], story: bool) -> Result<bool, String> {
         let end = rec.play(data.clone(), |s| {
             for e in s.events.iter().filter(|_| story) {
                 use sim::Event::*;
-                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Neighbour { .. } | Pulled | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell) {
+                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Neighbour { .. } | Pulled | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell | Ram { .. } | Crash { .. }) {
                     println!("{:7.2}  {}", s.seconds(), serde_json::to_string(e).unwrap_or_default());
                 }
             }
