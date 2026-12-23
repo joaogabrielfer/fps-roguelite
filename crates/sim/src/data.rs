@@ -112,6 +112,10 @@ pub struct Landing {
     pub low: f32,
     pub full: f32,
     pub max_fall: f32,
+    pub again: f32,
+    pub drop: f32,
+    pub fresh_slide: f32,
+    pub fresh_run: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -193,6 +197,13 @@ pub struct Attack {
     pub hold: f32,
     /// Damage a thrown enemy does to those it hits.
     pub throw_damage: f32,
+    /// Everyone after the first one takes this part of what the one before took.
+    pub throw_fades: f32,
+    /// How far in front of you a caught enemy hangs, and how quickly it follows where you look.
+    pub reel: f32,
+    pub drag: f32,
+    /// Part of your own speed that goes into a throw.
+    pub own_speed: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -287,10 +298,12 @@ pub struct RunDef {
 #[serde(deny_unknown_fields)]
 pub struct CandleDef {
     pub seconds: f32,
+    pub crowd: f32,
+    pub faster: f32,
     pub kill: f32,
     pub low: f32,
     pub low_refill: f32,
-    pub faster: f32,
+    pub start: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -306,6 +319,7 @@ pub struct NeighbourDef {
     pub speed: f32,
     pub faster: f32,
     pub reach: f32,
+    pub damage: f32,
     pub leave: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
@@ -313,6 +327,7 @@ pub struct NeighbourDef {
 pub struct RoomRules {
     pub more: f32,
     pub tougher: f32,
+    pub harder: f32,
     pub attackers: usize,
     pub last: usize,
     pub arrive: f32,

@@ -241,31 +241,40 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
 fn bowl(sim: &mut Sim, id: u32, yes: bool) {
     if let Some(e) = sim.enemy_mut(id).filter(|e| yes && e.thrown <= 0.0) {
         e.thrown = 20.0;
+        e.thrown_fades = 1.0;
         e.thrown_hits.clear();
     }
 }
 
-/// An enemy is on the end of the weapon. Letting go trips it into whoever is behind.
+/// An enemy is on the end of the weapon. It hangs in front of you, and letting go throws it where you look.
 fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let Some(id) = sim.arms.holding else { return };
     let def = sim.weapon().and_then(|w| w.second.clone()).unwrap_or_default();
+    let shove = sim.run.as_ref().map_or(1.0, |r| 1.0 + r.get(Stat::Shove));
     sim.arms.held_for += DT;
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
+    let mine = sim.player.vel;
     let done = !button || sim.arms.held_for > def.hold;
-    let weight = |e: &Enemy| data.enemies[&e.kind].weight;
     let Some(e) = sim.enemy_mut(id).filter(|e| e.alive()) else {
         sim.arms.holding = None;
         return;
     };
-    let away = crate::player::flat(e.pos - eye);
+    let kind = &data.enemies[&e.kind];
+    let middle = e.middle(kind);
+    let away = middle - eye;
     if done || away.length() > def.range * 1.6 {
-        let dir = crate::player::flat(look).normalize_or(away.normalize_or_zero());
+        // Never into the floor, and never straight up.
+        let (yaw, pitch) = crate::angles_to(look);
+        let dir = look_dir(yaw, pitch.clamp(-0.15, 0.7));
+        // `push` already has the cards in it. Running at somebody throws harder than backing off.
+        let hard = def.push + def.own_speed * mine.dot(dir).max(0.0);
         e.grabbed = false;
-        e.vel = (dir * def.push + Vec3::Y * def.lift) / weight(e);
+        e.vel = (dir * hard + Vec3::Y * def.lift) / kind.weight;
         e.down = 1.4;
         e.on_ground = false;
-        e.thrown = def.throw_damage;
+        e.thrown = def.throw_damage * (hard * shove / def.push.max(0.1)).clamp(1.0, 1.8);
+        e.thrown_fades = def.throw_fades;
         e.thrown_hits.clear();
         sim.arms.holding = None;
         sim.arms.cooldown = def.cooldown;
@@ -273,7 +282,12 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         let (damage, crit) = crate::run::worth(sim, id, def.damage);
         sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true });
     } else {
-        e.vel *= 1.0 - 8.0 * DT;
+        // Pulled along instead of put there, so walls stop them and a quick turn swings them around.
+        let goal = eye + look_dir(sim.player.yaw, sim.player.pitch.clamp(-0.25, 0.6)) * def.reel - Vec3::Y * 0.25;
+        let e = sim.enemy_mut(id).unwrap();
+        let want = (goal - middle) * def.drag / kind.weight + mine;
+        e.vel = want.clamp_length_max(26.0);
+        e.on_ground = false;
     }
 }
 

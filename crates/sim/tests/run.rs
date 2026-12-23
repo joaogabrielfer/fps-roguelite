@@ -50,6 +50,13 @@ fn put(s: &mut Sim, kind: &str, at: Vec3) -> usize {
     s.enemies.len() - 1
 }
 
+/// Fills the street, far away, with people who only stand there.
+fn crowd(s: &mut Sim) {
+    for i in 0..s.data.run.candle.crowd as usize {
+        put(s, "dummy", Vec3::new(20.0 - i as f32, 0.05, 11.0));
+    }
+}
+
 /// Kills somebody the simple way.
 fn kill(s: &mut Sim) {
     let i = put(s, "reveller", Vec3::new(20.0, 1.5, 11.0));
@@ -68,12 +75,15 @@ fn kill(s: &mut Sim) {
 #[test]
 fn the_candle_burns_and_every_kill_gives_some_back() {
     let mut s = quiet();
+    let c = s.data.run.candle.clone();
     let before = the(&s).wax;
     wait(&mut s, 5.0);
     let after = the(&s).wax;
-    assert!((before - after - 5.0 / s.data.run.candle.seconds).abs() < 0.01, "{before} {after}");
+    // Only one enemy is there, so it burns slowly.
+    assert!((before - after - 5.0 / c.seconds / c.crowd).abs() < 0.01, "{before} {after}");
+    s.run.as_mut().unwrap().wax = 0.5;
     kill(&mut s);
-    assert!((the(&s).wax - after - s.data.run.candle.kill).abs() < 0.01, "{}", the(&s).wax);
+    assert!((the(&s).wax - 0.5 - s.data.run.candle.kill).abs() < 0.01, "{}", the(&s).wax);
     // Nearly out, a kill is worth twice as much.
     s.run.as_mut().unwrap().wax = 0.1;
     kill(&mut s);
@@ -81,9 +91,24 @@ fn the_candle_burns_and_every_kill_gives_some_back() {
 }
 
 #[test]
+fn a_full_street_burns_the_candle_faster_and_an_empty_one_hardly() {
+    let mut s = quiet();
+    crowd(&mut s);
+    let before = the(&s).wax;
+    wait(&mut s, 5.0);
+    let c = &s.data.run.candle;
+    assert!((before - the(&s).wax - 5.0 / c.seconds).abs() < 0.01);
+    // A new room gives you something to start with.
+    let start = c.start;
+    s.run.as_mut().unwrap().wax = 0.1;
+    s.step(&Input::default(), &[Command::Room(1)]);
+    assert_eq!(the(&s).wax, start);
+}
+
+#[test]
 fn at_zero_the_neighbour_comes_and_leaves_once_you_bought_time() {
     let mut s = quiet();
-    s.run.as_mut().unwrap().wax = 0.01;
+    s.run.as_mut().unwrap().wax = 0.001;
     let e = wait(&mut s, 1.0);
     assert!(e.contains(&Event::Neighbour { here: true }));
     let far = the(&s).neighbour.unwrap().at.distance(s.player.pos);
@@ -95,13 +120,19 @@ fn at_zero_the_neighbour_comes_and_leaves_once_you_bought_time() {
 }
 
 #[test]
-fn the_neighbour_walks_through_walls_and_ends_the_run() {
+fn the_neighbour_walks_through_walls_and_takes_the_mask_when_you_have_nothing_left() {
     let mut s = quiet();
     s.run.as_mut().unwrap().wax = 0.0;
     // Behind the stage, seen from there.
     s.player.pos = Vec3::new(9.0, 0.0, 0.0);
     wait(&mut s, 0.1);
     s.run.as_mut().unwrap().neighbour.as_mut().unwrap().at = Vec3::new(-9.5, 0.0, 0.0);
+    let cost = s.data.run.neighbour.damage;
+    let e = wait(&mut s, 5.0);
+    assert!(e.contains(&Event::Pulled) && the(&s).health == 100.0 - cost, "{}", the(&s).health);
+    // They start again from far away.
+    assert!(the(&s).neighbour.unwrap().at.distance(s.player.pos) > 10.0);
+    s.run.as_mut().unwrap().health = cost;
     let e = wait(&mut s, 7.0);
     assert!(e.contains(&Event::Over { end: End::Unmasked }));
     // Nothing moves after that.

@@ -56,6 +56,8 @@ pub struct Enemy {
     pub grabbed: bool,
     /// Damage it does to those it flies into, while thrown.
     pub thrown: f32,
+    /// Part of that damage left after every one it hits.
+    pub thrown_fades: f32,
     pub thrown_hits: Vec<u32>,
     /// Goes away for good when it dies.
     pub crowd: bool,
@@ -84,6 +86,7 @@ impl Enemy {
             dead_for: 0.0,
             grabbed: false,
             thrown: 0.0,
+            thrown_fades: 1.0,
             thrown_hits: vec![],
             crowd: false,
             act: Act::None,

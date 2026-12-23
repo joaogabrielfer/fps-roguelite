@@ -340,16 +340,75 @@ fn the_tip_of_the_whip_hurts_most_and_up_close_it_is_weak() {
     assert_eq!(hit(-9.5), 0.0);
 }
 
-#[test]
-fn letting_go_of_the_whip_trips_the_enemy_into_whoever_is_behind() {
-    let mut s = game(&format!(
-        "{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -6.0]\n[[enemy]]\nkind = \"dummy\"\nat = [0.2, 0.0, -10.0]\n"
-    ));
-    let e = run(&mut s, 0.4, 0.0, Input::SECOND);
+/// Turns by this many degrees over half a second while holding somebody, then lets go.
+fn swing(degrees: f32, speed: f32, extra: &str) -> (Sim, Vec<Event>) {
+    let mut s = game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -6.0]\n{extra}"));
+    let e = run(&mut s, 0.3, 0.0, Input::SECOND);
     assert!(e.iter().any(|e| matches!(e, Event::Caught { .. })), "{e:?}");
-    let e = run(&mut s, 0.8, 0.0, 0);
-    let hurt: Vec<u32> = e.iter().filter_map(|e| if let Event::Hit { enemy, .. } = e { Some(*enemy) } else { None }).collect();
-    assert_eq!(hurt.len(), 2, "{e:?}");
+    for t in 1..=60 {
+        let yaw = degrees.to_radians() * (t as f32 / 40.0).min(1.0);
+        s.step(&Input { yaw, buttons: Input::SECOND, ..Default::default() }, &[]);
+    }
+    let yaw = degrees.to_radians();
+    s.player.vel = sim::look_dir(yaw, 0.0) * speed;
+    let mut all = vec![];
+    for _ in 0..HZ {
+        s.step(&Input { yaw, ..Default::default() }, &[]);
+        all.extend(s.events.clone());
+    }
+    (s, all)
+}
+
+#[test]
+fn the_whip_pulls_somebody_in_and_throws_them_where_you_look() {
+    let mut s = with_dummy(-7.5);
+    run(&mut s, 0.7, 0.0, Input::SECOND);
+    assert!((s.enemies[0].pos.z + 3.6).abs() < 0.5, "{}", s.enemies[0].pos);
+    // They come along when you turn, and fly that way: here to the left.
+    let (s, _) = swing(90.0, 0.0, "");
+    let at = s.enemies[0].pos;
+    assert!(at.x < -6.5 && at.z.abs() < 2.0, "{at}");
+}
+
+#[test]
+fn a_throw_hurts_whoever_is_behind_and_more_if_you_are_fast() {
+    let two = "[[enemy]]\nkind = \"dummy\"\nat = [0.2, 0.0, -8.0]\n[[enemy]]\nkind = \"dummy\"\nat = [-0.2, 0.0, -9.4]\n";
+    let hits = |speed: f32| -> Vec<f32> {
+        let (_, e) = swing(0.0, speed, two);
+        e.iter().filter_map(|e| if let Event::Hit { damage, .. } = e { Some(*damage) } else { None }).collect()
+    };
+    let (slow, fast) = (hits(0.0), hits(20.0));
+    // The thrown one, then the others, each a little less.
+    assert!(slow.len() == 3 && slow[0] == 6.0 && slow[1] == 14.0 && slow[2] < 10.0, "{slow:?}");
+    assert!(fast[1] > slow[1] * 1.5 && fast[1] < 26.0, "{fast:?}");
+}
+
+/// Slam, jump, slam, jump used to climb to 8 metres and stay there.
+#[test]
+fn hopping_on_the_spot_wears_off_and_a_real_drop_does_not() {
+    let mut s = game(FLAT);
+    run(&mut s, 0.4, 1.0, 0);
+    let mut tops = vec![];
+    for _ in 0..6 {
+        run(&mut s, 0.03, 1.0, Input::JUMP);
+        while s.player.vel.y > 0.0 {
+            run(&mut s, 1.0 / HZ as f32, 1.0, 0);
+        }
+        tops.push(s.player.pos.y);
+        while !s.player.on_ground {
+            run(&mut s, 1.0 / HZ as f32, 1.0, Input::SLIDE);
+        }
+    }
+    assert!(tops[1..].iter().all(|t| *t < 5.0) && *tops.last().unwrap() < 2.2, "{tops:?}");
+    assert!(s.player.speed() < s.data.movement.run.speed + 6.0, "{}", s.player.speed());
+    // A slide in between makes it worth it again.
+    run(&mut s, 0.6, 1.0, Input::SLIDE);
+    assert_eq!(s.player.fresh, 1.0);
+    // Falling off something always pays, however often.
+    for _ in 0..3 {
+        let (s, _) = land(6.0, Input::SLIDE, 4, true);
+        assert_eq!(s.player.pays, 1.0);
+    }
 }
 
 #[test]

@@ -58,6 +58,11 @@ jump_min_fall = 14.0    # softer landings than this give no extra height
 low = 1.5               # falling less far than this, in metres, is worth nothing
 full = 2.5              # and from here on it counts completely
 max_fall = 48.0
+# The same trick over and over wears off. Falling back down from your own jump pays less each time.
+again = 0.45            # part of the last one that the next one pays
+drop = 1.0              # ending this much lower than you jumped from is a real fall, which always pays in full
+fresh_slide = 0.45      # sliding this long makes it pay in full again,
+fresh_run = 1.0         # and so does being on the ground this long. Bouncing on enemies and awnings does it at once
 
 [slope]
 slide_pull = 0.62       # how much of gravity a slide feels on a slope

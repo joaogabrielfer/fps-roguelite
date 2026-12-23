@@ -81,6 +81,8 @@ pub enum Event {
     Cards,
     Took { card: Card },
     Neighbour { here: bool },
+    /// They reached you and pulled at the mask. Now they come again from far away.
+    Pulled,
     /// Everyone is dead and the exits are open.
     Cleared,
     Over { end: End },
@@ -408,6 +410,7 @@ impl Sim {
         for (i, id, damage, vel) in hits {
             self.enemies[i].thrown_hits.push(id);
             self.enemies[i].vel *= 0.85;
+            self.enemies[i].thrown *= self.enemies[i].thrown_fades;
             self.hurt(id, Hurt { damage, push: flat(vel) * 0.6 + Vec3::Y * 4.0, sweet: false, crit: false, knock: true });
         }
     }

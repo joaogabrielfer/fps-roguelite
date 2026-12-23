@@ -28,15 +28,19 @@ pub struct Skill {
     pub aim_degrees: f32,
     pub timing_ms: f32,
     pub turn_speed: f32,
+    /// Seconds before it attacks somebody new.
+    pub think: f32,
 }
 
 impl Skill {
     pub fn named(name: &str) -> Result<Skill, String> {
         Ok(match name {
-            "perfect" => Skill { aim_degrees: 0.0, timing_ms: 0.0, turn_speed: 2000.0 },
-            "good" => Skill { aim_degrees: 1.5, timing_ms: 45.0, turn_speed: 700.0 },
-            "new" => Skill { aim_degrees: 5.0, timing_ms: 130.0, turn_speed: 260.0 },
-            _ => return Err(format!("no skill \"{name}\", use perfect, good or new")),
+            "perfect" => Skill { aim_degrees: 0.0, timing_ms: 0.0, turn_speed: 2000.0, think: 0.0 },
+            "good" => Skill { aim_degrees: 1.5, timing_ms: 45.0, turn_speed: 700.0, think: 0.0 },
+            "new" => Skill { aim_degrees: 5.0, timing_ms: 130.0, turn_speed: 260.0, think: 0.0 },
+            // Fitted to João's first five runs: about 0.55 kills a second.
+            "human" => Skill { aim_degrees: 6.0, timing_ms: 110.0, turn_speed: 300.0, think: 1.1 },
+            _ => return Err(format!("no skill \"{name}\", use perfect, good, new or human")),
         })
     }
 }

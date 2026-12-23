@@ -21,6 +21,9 @@ struct Bot {
     way_age: u32,
     off: (f32, f32),
     reading: u32,
+    /// Who it's after, and seconds until it has made up its mind about them.
+    after: u32,
+    think: f32,
 }
 
 /// Plays one tick of a run.
@@ -63,7 +66,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             let hidden = !sees(mid);
             // Close, in front, and first of all whoever is taking a breath.
             let cost = far + turn * 2.0 + if hidden { 25.0 } else { 0.0 } - if matches!(e.act, Act::Wind(_)) { 3.0 } else { 0.0 };
-            (cost, mid, far, hidden, s.data.enemies[&e.kind].width, e.pos)
+            (cost, mid, far, hidden, s.data.enemies[&e.kind].width, e.pos, e.id)
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
     let goal = match (&target, run.phase) {
@@ -94,7 +97,11 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let mut look = None;
     let clear = run.phase == Phase::Clear;
     match target.filter(|_| !clear) {
-        Some((_, mid, far, hidden, wide, _)) => {
+        Some((_, mid, far, hidden, wide, _, id)) => {
+            if id != b.after {
+                b.after = id;
+                b.think = g.skill.think;
+            }
             look = Some(mid);
             let to = flat(mid - me).normalize_or_zero();
             let side = Vec3::new(-to.z, 0.0, to.x) * b.side;
@@ -108,7 +115,10 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             }
             let (yaw, pitch) = angles_to(mid - eye);
             let miss = angle_diff(yaw + b.off.0, g.hands.yaw).abs().max((pitch + b.off.1 - g.hands.pitch).abs());
-            fire = !hidden && far < if gun { 11.0 } else { reach + wide * 0.5 } && miss < 0.05;
+            if !hidden {
+                b.think -= DT;
+            }
+            fire = b.think <= 0.0 && !hidden && far < if gun { 11.0 } else { reach + wide * 0.5 } && miss < 0.05;
         }
         None => {
             if let Some(n) = next.or(goal) {
@@ -127,6 +137,22 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                     let side = Vec3::new(-dir.z, 0.0, dir.x);
                     go = side * if to.dot(side) >= 0.0 { 1.0 } else { -1.0 };
                 }
+            }
+        }
+        // Back from a claw, a moment after it was raised.
+        for e in s.enemies.iter().filter(|e| matches!(e.act, Act::Wind(t) if t > 0.2)) {
+            let to = flat(me - e.pos);
+            if g.skill.think > 0.0 && to.length() < 3.2 {
+                go = to.normalize_or(go);
+            }
+        }
+        // Nobody stands still in a crowd: away from everyone close, and a bit around them.
+        if g.skill.think > 0.0 {
+            let near = s.enemies.iter().filter(|e| e.alive() && e.pos.distance(me) < 4.5);
+            let away = near.fold(Vec3::ZERO, |a, e| a + flat(me - e.pos).normalize_or_zero() / flat(me - e.pos).length().max(0.5));
+            if away.length() > 0.45 {
+                let away = away.normalize();
+                go = (away + Vec3::new(-away.z, 0.0, away.x) * b.side * 0.9).normalize_or(go);
             }
         }
         for ball in &s.balls {
@@ -148,7 +174,14 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     g.hands.x = go.dot(Vec3::new(cos, 0.0, -sin));
     g.hands.z = go.dot(Vec3::new(-sin, 0.0, -cos));
     let stuck = g.sim.player.speed() < 1.5 && go != Vec3::ZERO && g.sim.tick % 60 < 8;
-    g.hands.buttons = if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
+    // A person slides out of trouble.
+    let dodge = g.skill.think > 0.0
+        && g.sim.enemies.iter().any(|e| match e.act {
+            Act::Wind(t) => t > 0.2 && e.pos.distance(me) < 3.2,
+            Act::Rush { .. } => e.pos.distance(me) < 7.0,
+            _ => false,
+        });
+    g.hands.buttons = if dodge { Input::SLIDE } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
     let before = g.sim.arms.since_attack;
     g.tick(&[])?;
     if g.sim.arms.since_attack < before {
@@ -167,10 +200,10 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0 };
+        let mut b = Bot { side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0 };
         let mut fault = g.tick(&[Command::Run(weapon.into())]).err();
-        // Seconds in each room, and the lowest the candle got there.
-        let mut rooms: Vec<(f32, f32)> = vec![];
+        // Seconds in each room, and the lowest the candle and your health got there.
+        let mut rooms: Vec<(f32, f32, f32)> = vec![];
         let (mut called, mut harmed) = (0, 0.0);
         let mut by: BTreeMap<String, f32> = BTreeMap::new();
         while fault.is_none() && g.sim.seconds() < minutes * 60.0 {
@@ -181,12 +214,13 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             fault = play(&mut g, &mut b, skill != "new").err();
             let r = g.sim.run.as_ref().unwrap();
             while rooms.len() <= r.room as usize {
-                rooms.push((0.0, 1.0));
+                rooms.push((0.0, 1.0, 1.0));
             }
             let last = rooms.last_mut().unwrap();
             if r.phase == Phase::Fight && !r.waits() {
                 last.0 += DT;
                 last.1 = last.1.min(r.wax);
+                last.2 = last.2.min(r.health / r.most_health);
             }
             for e in &g.sim.events {
                 match e {
@@ -227,7 +261,8 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             let k = seen.len() as f32;
             (k > 0.0).then(|| {
                 json!({ "room": i + 1, "reached": seen.len(), "seconds": r1(seen.iter().map(|s| s.0).sum::<f32>() / k),
-                        "lowest_candle": r2(seen.iter().map(|s| s.1).sum::<f32>() / k) })
+                        "lowest_candle": r2(seen.iter().map(|s| s.1).sum::<f32>() / k),
+                        "lowest_health": r2(seen.iter().map(|s| s.2).sum::<f32>() / k) })
             })
         })
         .collect();

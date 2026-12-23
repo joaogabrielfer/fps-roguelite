@@ -71,6 +71,12 @@ pub struct Player {
     pub fall_left: f32,
     /// The highest point since leaving the ground.
     pub peak: f32,
+    /// What your own jumps still pay when you land, from 1 down to nearly nothing. See `again` in movement.toml.
+    pub fresh: f32,
+    /// What the last landing pays.
+    pub pays: f32,
+    /// How high the ground was that you jumped from. None if something else put you in the air.
+    from: Option<f32>,
     jump_ready: bool,
     jumped: bool,
     judged_slide: bool,
@@ -100,6 +106,9 @@ impl Player {
             fall: 0.0,
             fall_left: 0.0,
             peak: pos.y,
+            fresh: 1.0,
+            pays: 1.0,
+            from: None,
             jump_ready: false,
             jumped: true,
             judged_slide: true,
@@ -155,6 +164,8 @@ impl Player {
         self.jumped = true;
         self.since_ground = LONG_AGO;
         self.peak = self.pos.y;
+        self.from = None;
+        self.fresh = 1.0;
     }
 
     pub fn step(&mut self, input: &Input, m: &Movement, solid: &Solid, events: &mut Vec<Event>) {
@@ -221,7 +232,7 @@ impl Player {
             self.judged_slide = true;
             let good = self.since_land <= m.landing.window;
             if good {
-                self.gain(self.fall * m.landing.perfect_speed * self.fall_left, m);
+                self.gain(self.fall * m.landing.perfect_speed * self.fall_left * self.pays, m);
                 self.fall_left = 0.0;
                 self.sliding = true;
             }
@@ -258,6 +269,9 @@ impl Player {
         }
         if !slide_held {
             self.sliding = false;
+        }
+        if self.since_land >= if self.sliding { m.landing.fresh_slide } else { m.landing.fresh_run } {
+            self.fresh = 1.0;
         }
 
         // Slopes pull you down, a lot more when sliding.
@@ -296,11 +310,14 @@ impl Player {
     }
 
     fn jump(&mut self, m: &Movement, events: &mut Vec<Event>) {
-        let from_slide = self.sliding || (self.landed_low && self.since_land <= m.landing.window);
-        let mut up = if from_slide { m.jump.from_slide } else { m.jump.speed };
+        let just_landed = self.since_land <= m.landing.window;
+        let from_slide = self.sliding || (self.landed_low && just_landed);
+        // Straight out of a landing, the extra height of a slide wears off too.
+        let k = if just_landed { self.pays } else { 1.0 };
+        let mut up = m.jump.speed + if from_slide { (m.jump.from_slide - m.jump.speed) * k } else { 0.0 };
         let mut perfect = false;
         if self.since_land <= m.landing.window && self.fall > m.landing.jump_min_fall && self.fall_left > 0.0 {
-            up += self.fall * m.landing.jump_height * self.fall_left;
+            up += self.fall * m.landing.jump_height * self.fall_left * self.pays;
             self.fall_left = 0.0;
             self.judged_jump = true;
             perfect = true;
@@ -314,6 +331,7 @@ impl Player {
         up += self.vel.y.max(0.0) * m.slope.jump_lift;
         events.push(Event::Jump { from_slide, perfect });
         self.vel.y = up;
+        self.from = Some(self.pos.y);
         self.on_ground = false;
         self.sliding = false;
         self.slamming = false;
@@ -411,6 +429,8 @@ impl Player {
                     self.since_ground = LONG_AGO;
                     self.pos = mid - up;
                     self.peak = self.pos.y;
+                    self.from = None;
+                    self.fresh = 1.0;
                     events.push(Event::Spring);
                     return;
                 }
@@ -440,6 +460,7 @@ impl Player {
                 self.on_ground = false;
                 self.sliding = false;
                 self.jumped = false;
+                self.from = None;
                 events.push(Event::LeftGround);
             }
         }
@@ -458,6 +479,15 @@ impl Player {
         // Landing against a slope hits harder, landing along it softer.
         self.fall = ((-before.y).min(earned) * worth + along(run, n).y * 0.5).clamp(0.0, m.landing.max_fall);
         self.fall_left = 1.0;
+        // Height you made yourself with a jump, or height the place gave you?
+        let own = self.from.is_some_and(|f| height > f - m.landing.drop);
+        if !own {
+            self.fresh = 1.0;
+        }
+        self.pays = self.fresh;
+        if own && (worth > 0.0 || self.slamming) {
+            self.fresh *= m.landing.again;
+        }
         self.since_land = 0.0;
         self.on_ground = true;
         self.jumped = false;
@@ -468,14 +498,14 @@ impl Player {
         if slide_held || self.since_slide <= m.landing.window {
             self.sliding = true;
             if self.since_slide <= m.landing.window {
-                gained = self.gain(self.fall * m.landing.perfect_speed, m);
+                gained = self.gain(self.fall * m.landing.perfect_speed * self.pays, m);
                 self.fall_left = 0.0;
                 self.judged_slide = true;
                 if self.fall >= 3.0 {
                     events.push(Event::Timing { what: Timed::Slide, ms: -self.since_slide * 1000.0, good: true });
                 }
             } else {
-                gained = self.gain(self.fall * m.landing.held_speed, m);
+                gained = self.gain(self.fall * m.landing.held_speed * self.pays, m);
                 self.fall_left = 0.5;
             }
         }

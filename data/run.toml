@@ -4,27 +4,31 @@ rooms = ["bandstand", "clothesline_yard"]   # taken in turn
 length = 8                                  # rooms until you made it
 
 [candle]
-seconds = 25.0          # from full to empty
-kill = 0.035            # part of a full candle that every kill gives back
-low = 0.25              # below this it's nearly out:
-low_refill = 2.0        # kills give this many times more, and the fog closes in
-faster = 0.05           # burns this much faster every room
+seconds = 34.0          # from full to empty, with a full street
+crowd = 6               # this many enemies alive are a full street. With half of them it burns half as fast
+faster = 0.12           # burns this much faster every room
+kill = 0.04             # part of a full candle that every kill gives back
+low = 0.3               # below this it's nearly out:
+low_refill = 2.0        # kills give this many times more, the fog closes in and the light pulses
+start = 0.7             # every room starts with at least this much
 
 [body]
 health = 100.0
-kill = 1.5              # health back for every kill
+kill = 2.0              # health back for every kill
 mercy = 0.35            # seconds nothing can hurt you after a hit
 
 [neighbour]
 far = 26.0              # how far away they appear
 speed = 3.4             # a walk
 faster = 0.16           # and this much faster every second
-reach = 1.1             # this close and they take the mask off
-leave = 0.5             # they go when the candle is this full, or the room is over
+reach = 1.1             # this close and they pull at the mask:
+damage = 35.0           # it costs this much health, and with none left the mask comes off
+leave = 0.25            # they go when the candle is this full, or the room is over
 
 [room]
-more = 0.16             # this many more enemies every room
-tougher = 0.06          # and each has this much more health
+more = 0.3              # this many more enemies every room, and as many more at once
+tougher = 0.04          # and each has this much more health
+harder = 0.09           # hits hurt this much more
 attackers = 3           # at most this many attack at once. The rest keep their distance
 last = 3                # the last ones come to you
 arrive = 0.8            # seconds before the first ones come out

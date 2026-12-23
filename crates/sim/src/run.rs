@@ -178,6 +178,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     let Some(r) = &mut sim.run else { return };
     r.room = number;
     r.phase = Phase::Arriving(data.run.room.arrive);
+    r.wax = r.wax.max(data.run.candle.start);
     r.neighbour = None;
     r.wave = 0;
     r.queue.clear();
@@ -313,7 +314,9 @@ impl Sim {
     /// Something hurt you.
     pub fn harm(&mut self, damage: f32, from: Vec3) {
         let mercy = self.data.run.body.mercy;
+        let harder = self.data.run.room.harder;
         let Some(r) = self.run.as_mut().filter(|r| r.since_hurt >= mercy && !r.waits()) else { return };
+        let damage = damage * (1.0 + harder * r.room as f32);
         let blocked = r.shield.min(damage);
         r.shield -= blocked;
         r.health = (r.health - (damage - blocked)).max(0.0);
@@ -373,11 +376,12 @@ pub fn step(sim: &mut Sim) {
         Phase::Arriving(t) if t > DT => r.phase = Phase::Arriving(t - DT),
         Phase::Arriving(_) => r.phase = Phase::Fight,
         Phase::Fight => {
-            let faster = 1.0 + d.candle.faster * r.room as f32;
+            // Nobody around, nothing burns. So looking for the last ones costs nearly nothing.
+            let faster = (1.0 + d.candle.faster * r.room as f32) * (alive as f32 / d.candle.crowd).min(1.0);
             r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
             if let Some(room) = room {
-                if r.queue.is_empty() && room.wave.get(r.wave).is_some_and(|w| alive <= w.when) {
-                    let more = 1.0 + d.room.more * r.room as f32;
+                let more = 1.0 + d.room.more * r.room as f32;
+                if r.queue.is_empty() && room.wave.get(r.wave).is_some_and(|w| alive <= (w.when as f32 * more) as usize) {
                     r.queue = room.wave[r.wave].who.iter().map(|(k, n)| (k.clone(), (*n as f32 * more).round() as u32)).collect();
                     r.wave += 1;
                     sim.events.push(Event::Wave);
@@ -485,8 +489,19 @@ fn neighbour(sim: &mut Sim) {
     let speed = d.speed + d.faster * n.age;
     n.at += to.normalize_or_zero() * speed * DT;
     if flat(to).length() < d.reach && to.y.abs() < 1.8 {
-        r.phase = Phase::Over(End::Unmasked);
-        sim.events.push(Event::Over { end: End::Unmasked });
+        let from = n.at;
+        r.health = (r.health - d.damage).max(0.0);
+        r.since_hurt = 0.0;
+        sim.events.push(Event::Harmed { damage: d.damage, from });
+        sim.events.push(Event::Pulled);
+        if r.health <= 0.0 {
+            r.phase = Phase::Over(End::Unmasked);
+            sim.events.push(Event::Over { end: End::Unmasked });
+        } else {
+            // Comes again from far away, so there's time to do something about it.
+            let back = -flat(to).normalize_or(crate::look_dir(sim.player.yaw, 0.0));
+            r.neighbour = Some(Neighbour { at: feet + back * d.far, age: 0.0 });
+        }
     }
 }
 

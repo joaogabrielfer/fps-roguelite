@@ -21,7 +21,7 @@ headless                         talk JSON on stdin and stdout, one object per l
 headless serve [--socket FILE]   keep games running for many agents at once
 headless call JSON...            send lines to a running `serve` and print the answers
 headless fuzz [--games N] [--seconds S] [--seed N] [--map ID]
-headless runs [--weapon ID] [--skill perfect|good|new] [--games N] [--seed N]
+headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N]
                                  a bot plays whole runs, to check the balance.
                                  --record FILE keeps the first one, to watch in the game
 headless replay FILE... [--story]  play recordings and check them. --story lists what happened
@@ -175,7 +175,7 @@ fn replays(root: &Path, files: &[String], story: bool) -> Result<bool, String> {
         let end = rec.play(data.clone(), |s| {
             for e in s.events.iter().filter(|_| story) {
                 use sim::Event::*;
-                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Neighbour { .. } | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell) {
+                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Neighbour { .. } | Pulled | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell) {
                     println!("{:7.2}  {}", s.seconds(), serde_json::to_string(e).unwrap_or_default());
                 }
             }
