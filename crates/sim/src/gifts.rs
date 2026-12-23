@@ -940,6 +940,8 @@ pub struct Line {
     pub now: String,
     /// How much it differs from the start of the run, like "+4" or "-0.1". Empty when it doesn't.
     pub change: String,
+    /// The same as a share of what it was, like "+20%", where that says more.
+    pub share: String,
     /// Whether the change is for the better. None without a change.
     pub good: Option<bool>,
 }
@@ -1034,7 +1036,10 @@ pub fn numbers(sim: &Sim) -> Vec<Line> {
             let written = format!("{:.places$}", by.abs());
             let changed = written.chars().any(|c| c.is_ascii_digit() && c != '0');
             let sign = if by > 0.0 { "+" } else { "-" };
+            let share = by / was * 100.0;
+            let share = if changed && m.unit != "%" && !matches!(m.name, "Health" | "Luck" | "Shells" | "Pellets" | "Cords" | "Mask hooks") && was > 0.0 && share.abs() >= 0.5 { format!("{share:+.0}%") } else { String::new() };
             Line {
+                share,
                 now: format!("{:.places$}{}{}", m.value, m.unit, m.after),
                 change: if changed { format!("{sign}{written}{}", if m.unit == "%" { "%" } else { "" }) } else { String::new() },
                 good: changed.then_some((by > 0.0) == m.more),

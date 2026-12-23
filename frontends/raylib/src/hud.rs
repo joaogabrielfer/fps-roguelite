@@ -311,7 +311,7 @@ impl<'a> Hud<'a> {
     pub fn overlay(&self, sim: &Sim, view: &View, ghost: Option<&Ghost>, meter: &Meter) {
         let u = self.u as f32;
         // Above your health, if things you tried on gave you some.
-        let up = sim.run.as_ref().map_or(0.0, |r| if r.masks.is_empty() { 52.0 } else { 92.0 });
+        let up = sim.run.as_ref().map_or(0.0, |r| if r.masks.is_empty() { 52.0 } else { 92.0 } + if r.curse.is_some() { 42.0 } else { 0.0 });
         let (x, y) = (self.px(16.0), self.h - self.px(74.0 + up));
         let v = sim.player.speed();
         let run = sim.data.movement.run.speed;
@@ -409,7 +409,8 @@ impl<'a> Hud<'a> {
         }
         self.belt(sim, view, x, y - self.px(12.0));
         if let Some(curse) = r.curse {
-            let up = if r.masks.is_empty() { 40.0 } else { 80.0 };
+            // A row of its own over the masks, just as large as they are.
+            let up = if r.masks.is_empty() { 48.0 } else { 89.0 };
             // First large, in the middle. Then it goes to its corner and stays until the act is over.
             let k = ((view.arrived - 3.2) / 0.5).clamp(0.0, 1.0);
             let k = if r.fresh_curse() { k * k * (3.0 - 2.0 * k) } else { 1.0 };
@@ -612,16 +613,21 @@ impl<'a> Hud<'a> {
         });
     }
 
-    /// Shells, standing in a row.
-    /// The bad thing you carry, small: its picture and its name on red.
+    /// The bad thing you carry, small: a patch of red cloth with only its picture, sewn on. What it does is in the inventory.
     pub fn curse_tag(&self, c: Curse, x: f32, y: f32, a: f32) {
-        let (px, side) = (self.px(15.0), self.px(26.0));
-        let name = c.words().0;
-        let w = side + self.print.width(name, px, Face::Title) + self.px(17.0);
-        self.print.surface("block", x + self.px(1.5), y + self.px(2.0), w, side, self.px(5.0), INK, 0.6 * a);
-        self.print.surface("block", x, y, w, side, self.px(5.0), CURSED, a);
-        self.curse_picture(c, x + self.px(3.0), y + self.px(2.0), side - self.px(4.0), a);
-        self.print.write(name, x + side + self.px(7.0), y + (side - px) * 0.5 - self.px(1.0), px, Face::Title, PAPER, a);
+        let side = self.px(34.0);
+        turned(x + side * 0.5, y + side * 0.5, -2.5, 1.0, || {
+            self.print.surface("block", x + self.px(1.5), y + self.px(2.5), side, side, self.px(5.0), INK, 0.6 * a);
+            self.print.surface("block", x, y, side, side, self.px(5.0), CURSED, a);
+            let (n, e, long) = (5, self.px(2.4), side - self.px(6.0));
+            for i in 0..n {
+                let (p, q) = (self.px(3.0) + long * (i as f32 + 0.2) / n as f32, self.px(3.0) + long * (i as f32 + 0.75) / n as f32);
+                for (x0, y0, x1, y1) in [(p, e, q, e), (p, side - e, q, side - e), (e, p, e, q), (side - e, p, side - e, q)] {
+                    stroke(x + x0, y + y0, x + x1, y + y1, self.px(1.1), [236, 150, 110], 0.8 * a);
+                }
+            }
+            self.curse_picture(c, x + self.px(5.0), y + self.px(5.0), side - self.px(10.0), a);
+        });
     }
     /// And large, with what it does. `k` is how much of it is there.
     pub fn curse_ribbon(&self, c: Curse, under: &str, x: f32, y: f32, k: f32) {

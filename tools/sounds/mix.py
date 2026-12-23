@@ -415,6 +415,9 @@ def paper():
     lock = rec("Rack.mp3")
     a = mix((fall(band(lock, 200, 7000), 5), 0, 0), (fall(rec("bfh1_metal_hit_03.ogg"), 16), -5, 0.16), (fall(band(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v1_rr1_Mid.wav", 0, 0.8), 400, 2400), 6), -10, 0.16), (tone(0.25, 146.8, 73.4, 20, 14), -1, 0.16), (fall(note("chime", 62, 1.2), 4), -7, 0.16), (fall(note("chime", 69, 1.2), 4), -9, 0.16))
     save("take_part", room(a, "bench", 0.4, 4200, -18), -17)
+    # Into the sack: it slides down the cloth, lands on what's already in there, and the cord is pulled.
+    a = mix((swell(rec("rustle15.flac", 0, 0.32), 0.05, 0.18), -4, 0), (fall(pitch(rec("bfh1_metal_hit_03.ogg"), 0.72), 20), -10, 0.20), (fall(pitch(rec("wooden_01.ogg"), 0.6), 16), -5, 0.20), (tone(0.28, 105, 48, 18, 13), 0, 0.20), (fall(rec("rustle09.flac"), 9), -7, 0.24), (swell(pitch(rec("rustle07.flac", 0.9, 0.3), 1.3), 0.06, 0.12), -9, 0.42), (fall(note("tines", 50, 0.8), 6), -9, 0.20))
+    save("sack", room(a, "sack", 0.35, 3000, -20), -18)
     # A hook: hammered into the wall, three strokes, each a little higher.
     a = mix(*((mix((fall(rec("bfh1_metal_hit_03.ogg"), 26), -4, 0), (fall(rec("wood_03.ogg"), 24), -2, 0), (fall(note("chime", k, 0.9), 6), -4, 0)), i * 1.2, i * 0.107) for i, k in enumerate((62, 69, 74))))
     save("take_hook", room(a, "wall", 0.5, 4200, -17), -17)

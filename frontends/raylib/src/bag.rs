@@ -1,6 +1,6 @@
 //! What you carry, while the game waits: you on a small stage on the left, holding out your weapon with a name for
-//! every place on it, then everything that hangs: your masks, what you learned, and your sack below. On the right a
-//! sheet of paper says what you are in numbers, or what the thing you picked does.
+//! every place on it, then everything that hangs: your masks, what you learned, and your sack below. A sheet of paper
+//! sticks out on the right with only what changed. Pull it over and it says what you are in numbers, or what the thing you picked does.
 //! Whatever you point at, the camera looks at it on you. Whatever you take in your hand comes close, can be turned around, and tells everything.
 
 use crate::cards::{Deck, Printed, drop_target, printed, wrapped};
@@ -28,6 +28,8 @@ pub struct Did {
     /// The right stick.
     pub turn: (f32, f32),
     pub step: (i32, i32),
+    /// The button that brings your numbers over, and away again.
+    pub pull: bool,
     /// Where every place of the weapon is on the stage, from -1 to 1 across and up.
     pub stage: Vec<(String, (f32, f32))>,
 }
@@ -90,6 +92,14 @@ pub struct Bag {
     pub turn: f32,
     age: f32,
     pub sound: bool,
+    /// Your numbers are over here, and seconds since the mouse left them.
+    pulled: bool,
+    left: f32,
+    /// How far the paper is over here, from 0 to 1, and what is on it. Nothing means your numbers.
+    paper: f32,
+    page: Option<usize>,
+    /// The paper moved.
+    pub rustle: bool,
 }
 
 const STATS: [Stat; 12] = [
@@ -106,6 +116,8 @@ const RANKS: [&str; 3] = ["Worn", "Fine", "Royal"];
 const TONES: [Rgb; 3] = [[104, 88, 78], [22, 100, 94], [150, 34, 30]];
 /// How wide the sheet on the right is.
 const SHEET: f32 = 238.0;
+/// How much of it sticks out when it's away.
+const STRIP: f32 = 58.0;
 
 impl Bag {
     pub fn show(&mut self, sim: &Sim, from_menu: bool) {
@@ -139,6 +151,7 @@ impl Bag {
         self.lift = vec![0.0; self.items.len()];
         (self.open, self.from_menu, self.age, self.turn, self.at) = (true, from_menu, 0.0, 0.0, usize::MAX);
         (self.went, self.zoom, self.away) = (None, 0.0, 0.0);
+        (self.pulled, self.left, self.paper, self.page) = (false, 0.0, 0.0, None);
         (self.look, self.by_mouse, self.rest, self.off) = (usize::MAX, false, 0.0, 0.0);
         self.names.clear();
     }
@@ -150,7 +163,7 @@ impl Bag {
     }
     /// One step back: puts down what is in your hand, or else lets go of what is picked. False if there was neither.
     pub fn back(&mut self) -> bool {
-        if self.put_back() {
+        if self.put_back() || std::mem::take(&mut self.pulled) {
             return true;
         }
         let picked = self.at < self.items.len();
@@ -173,6 +186,7 @@ impl Bag {
         self.away = self.at_weapon() as u8 as f32;
         if let Some(l) = self.lift.get_mut(at) {
             *l = 1.0;
+            self.paper = !self.at_weapon() as u8 as f32;
         }
         if hold {
             self.take(at);
@@ -269,7 +283,7 @@ impl Bag {
 
     pub fn run(&mut self, hud: &Hud, d: &Did, c: &Controls, sim: &Sim, deck: &Deck, dt: f32) {
         self.age += dt;
-        self.sound = false;
+        (self.sound, self.rustle) = (false, false);
         let Some(r) = &sim.run else { return };
         let enter = unsafe { ffi::IsKeyPressed(257) || ffi::IsGamepadButtonPressed(0, 7) };
         if self.close.is_some() {
@@ -368,8 +382,28 @@ impl Bag {
 
         // --- What you point at ---
         let was = self.at;
+        let over_paper = d.mouse.0 > hud.w - q(if self.pulled { SHEET + 20.0 } else { STRIP + 4.0 }) && !self.at_weapon();
+        if d.pull {
+            self.pulled = !self.pulled;
+        }
+        if d.mouse_moved && d.drag.is_none() && over_paper {
+            self.pulled = true;
+        }
+        self.left = if over_paper || !self.by_mouse { 0.0 } else { self.left + dt };
+        if self.pulled && self.left > 0.25 && d.mouse_moved {
+            self.pulled = false;
+        }
         if d.step != (0, 0) {
-            self.at = self.step(d.step, &at).unwrap_or(self.at);
+            let next = self.step(d.step, &at);
+            // Past the last one on the right is the paper.
+            let hangs = self.items.get(self.at).is_some_and(|i| !matches!(i.what, What::Weapon | What::Place(..)));
+            if self.pulled {
+                self.pulled = d.step.0 >= 0;
+            } else if d.step.0 > 0 && next.is_none() && hangs {
+                self.pulled = true;
+            } else {
+                self.at = next.unwrap_or(self.at);
+            }
             (self.look, self.by_mouse, self.went) = (self.at, false, None);
         }
         let near = |p: (f32, f32), far: f32| (d.mouse.0 - p.0).hypot(d.mouse.1 - p.1) < far;
@@ -386,7 +420,7 @@ impl Bag {
         let on = if self.went.is_some() { Some(self.at) } else { dot.or((0..at.len()).rev().filter(|i| !whole(i)).find(inside)).or((0..at.len()).find(|i| whole(i) && self.zoom < 0.05 && inside(i))) };
         if d.mouse_moved && d.drag.is_none() {
             self.by_mouse = true;
-            self.at = on.unwrap_or(self.at);
+            self.at = if over_paper { self.at } else { on.unwrap_or(self.at) };
         }
         if self.at != was {
             self.rest = 0.0;
@@ -571,27 +605,38 @@ impl Bag {
 
         // --- The sheet: what the picked one does, or else what you are in numbers ---
         let near = self.items.get(self.at).is_some_and(|i| !matches!(i.what, What::Hook | What::Place(_, None)));
-        let paper = [sheet + out, q(14.0), q(SHEET), q(512.0)];
-        let told = self.items.get(self.at).filter(|i| !matches!(i.what, What::Weapon | What::Place(..)));
+        let told = self.items.get(self.at).filter(|i| !self.pulled && !matches!(i.what, What::Weapon | What::Place(..)));
+        // The same paper for both. It keeps what's on it until it's away again.
+        let open = told.is_some() || self.pulled && !self.at_weapon();
+        if open {
+            self.page = told.map(|_| self.at);
+        }
+        self.rustle = dt > 0.0 && (open && self.paper < 0.02 || !open && self.paper > 0.98);
+        self.paper = (self.paper + if open { dt } else { -dt } / 0.24).clamp(0.0, 1.0);
+        let over = 1.0 - (1.0 - self.paper).powi(3);
+        let paper = [(hud.w - q(STRIP)) + (sheet - hud.w + q(STRIP)) * over + out, q(10.0), q(SHEET), q(520.0)];
         nailed(hud, paper);
-        match told {
+        let page = self.page.and_then(|i| self.items.get(i));
+        stats(hud, sim, r, paper, over, page.is_none());
+        match page {
             Some(it) => {
-                explain(hud, sim, r, deck, &it.what, paper, self.lift[self.at]);
+                explain(hud, sim, r, deck, &it.what, paper, (over * 2.0 - 1.0).max(0.0));
                 let [x, y, w, h] = paper;
                 let (take, back) = match (c.on_pad, self.by_mouse) {
-                    (true, _) => ("A: take a closer look", "B: back to your numbers"),
-                    (false, true) => ("Click: take a closer look", "Right click: back to your numbers"),
-                    (false, false) => ("Enter: take a closer look", "Esc: back to your numbers"),
+                    (true, _) => ("A: take a closer look", "B: put it away"),
+                    (false, true) => ("Click: take a closer look", "Right click: put it away"),
+                    (false, false) => ("Enter: take a closer look", "Esc: put it away"),
                 };
-                for (i, t) in [take, back].into_iter().enumerate().skip(!near as usize) {
+                for (i, t) in [take, back].into_iter().enumerate().skip(!near as usize).filter(|_| self.paper > 0.9) {
                     let px = fit(hud.print, t, q(13.0), Face::Text, w - q(28.0));
                     hud.print.write(t, x + (w - hud.print.width(t, px, Face::Text)) * 0.5, y + h - q(40.0) + i as f32 * q(15.0), px, Face::Text, FADED, 1.0);
                 }
             }
-            None => stats(hud, sim, r, paper),
+            None => {}
         }
         if told.is_none() {
             let how = if near { format!("{}   take a closer look", if c.on_pad { "A" } else { "Click" }) } else { format!("{} at anything", if c.on_pad { "Move" } else { "Point" }) };
+            let how = if self.pulled || self.at_weapon() { how } else { format!("{how}      {}   all your numbers", c.name("talk")) };
             hud.say_mid(&how, if self.at_weapon() { hud.w * 0.5 } else { middle }, q(520.0), 1, quiet);
         }
         if near && (enter || d.click && on == Some(self.at)) {
@@ -915,34 +960,69 @@ fn nailed(hud: &Hud, [x, y, w, h]: [f32; 4]) {
     }
 }
 
-/// Your level, and every number that describes you right now.
-fn stats(hud: &Hud, sim: &Sim, r: &Run, [x, y, w, h]: [f32; 4]) {
+/// The print that stands for one of your numbers.
+fn sign(name: &str) -> &'static str {
+    match name {
+        "Damage" | "Damage at the tip" => "damage",
+        "Pellets" | "Shells" => "capacity",
+        "Cords" => "three_tails",
+        "Attacks a second" => "rate",
+        "Reach" => "reach",
+        "Shove" => "shove",
+        "Critical chance" => "crit_chance",
+        "Critical damage" => "crit_damage",
+        "Reload time" => "handling",
+        "Running speed" => "speed",
+        "Wax left" | "Full candle lasts" | "Wax per kill" => "wax",
+        "Luck" | "Royal card chance" => "luck",
+        "Mask hooks" => "hook",
+        _ => "health",
+    }
+}
+
+/// Your level, and every number that describes you right now. While the paper is away, only its edge is there, with a
+/// picture and a number for whatever changed. Those walk to their own lines when it comes over (`over` from 0 to 1).
+/// With something else on the paper, only the edge is drawn, and it fades.
+fn stats(hud: &Hud, sim: &Sim, r: &Run, [x, y, w, h]: [f32; 4], over: f32, mine: bool) {
     let (q, print) = (|v: f32| hud.px(v), hud.print);
-    let write = |s: &str, x: f32, y: f32, px: f32, f: Face, c: Rgb| print.write(s, x, y, px, f, c, 1.0);
-    let (tx, end) = (x + q(16.0), x + w - q(12.0));
+    let edge = if mine { 1.0 } else { (1.0 - over * 3.0).max(0.0) };
+    // What's only on the whole sheet.
+    let k = if mine { (over * 2.0 - 1.0).max(0.0) } else { 0.0 };
+    if edge <= 0.0 {
+        return;
+    }
+    let mix = |a: f32, b: f32| if mine { a + (b - a) * over } else { a };
+    let write = |s: &str, x: f32, y: f32, px: f32, f: Face, c: Rgb| if k > 0.0 { print.write(s, x, y, px, f, c, k) };
+    let strip = q(STRIP);
+    let (tx, end) = (x + q(29.0), x + w - q(12.0));
     let wide = end - tx;
 
-    // The number in the face for numbers: in the other one a 1 looks like an I.
+    // Your level is on both. The number in the face for numbers: in the other one a 1 looks like an I.
     let number = r.level.to_string();
     let word = "Level ";
     let px = fit(print, word, q(32.0), Face::Title, wide - q(60.0));
     let long = print.width(word, px, Face::Title);
     let from = x + (w - long - print.width(&number, q(34.0), Face::Digits)) * 0.5;
     write(word, from, y + q(14.0), px, Face::Title, INK);
-    write(&number, from + long, y + q(12.0), q(34.0), Face::Digits, BLOOD);
+    let small = q(27.0);
+    let away = x + (strip - print.width(&number, small, Face::Digits)) * 0.5;
+    print.write(&number, mix(away, from + long), y + mix(q(17.0), q(12.0)), mix(small, q(34.0)), Face::Digits, BLOOD, edge);
     let by = y + q(52.0);
     let part = r.got as f32 / r.need.max(1) as f32;
-    print.surface("block", tx - q(2.0), by - q(2.0), wide + q(4.0), q(12.0), q(3.0), INK, 0.95);
-    rect(tx, by, wide, q(8.0), [84, 62, 58], 1.0);
-    rect(tx, by, wide * part.min(1.0), q(8.0), GOLD, 1.0);
-    // A nick for every kill.
-    for i in 1..r.need.min(40) {
-        rect(tx + wide * i as f32 / r.need.min(40) as f32, by, q(1.0), q(8.0), INK, 0.45);
+    let (bx, bw) = (mix(x + q(9.0), tx), mix(strip - q(18.0), wide));
+    print.surface("block", bx - q(2.0), by - q(2.0), bw + q(4.0), q(12.0), q(3.0), INK, 0.95 * edge);
+    rect(bx, by, bw, q(8.0), [84, 62, 58], edge);
+    rect(bx, by, bw * part.min(1.0), q(8.0), GOLD, edge);
+    if k > 0.0 {
+        // A nick for every kill.
+        for i in 1..r.need.min(40) {
+            rect(tx + wide * i as f32 / r.need.min(40) as f32, by, q(1.0), q(8.0), INK, 0.45 * k);
+        }
+        let next = format!("{} of {} kills to level {}", r.got, r.need, r.level + 1);
+        let px = fit(print, &next, q(13.0), Face::Text, wide);
+        write(&next, x + (w - print.width(&next, px, Face::Text)) * 0.5, by + q(12.0), px, Face::Text, FADED);
+        scratch(hud, tx, y + q(82.0), wide, k);
     }
-    let next = format!("{} of {} kills to level {}", r.got, r.need, r.level + 1);
-    let px = fit(print, &next, q(13.0), Face::Text, wide);
-    write(&next, x + (w - print.width(&next, px, Face::Text)) * 0.5, by + q(12.0), px, Face::Text, FADED);
-    scratch(hud, tx, y + q(82.0), wide, 1.0);
 
     let lines = gifts::numbers(sim);
     let groups = 1 + lines.windows(2).filter(|l| l[0].group != l[1].group).count();
@@ -951,6 +1031,11 @@ fn stats(hud: &Hud, sim: &Sim, r: &Run, [x, y, w, h]: [f32; 4]) {
     // Everything fits, whatever you have.
     let row = ((y + h - q(13.0) - top - groups as f32 * head) / lines.len().max(1) as f32).min(q(16.0));
     let px = row * 0.95;
+    // On the edge, every picture is there once.
+    let first = |i: usize| lines[i].good.is_some() && !lines[..i].iter().any(|l| l.good.is_some() && sign(l.name) == sign(lines[i].name));
+    let marks = (0..lines.len()).filter(|i| first(*i)).count();
+    let step = ((h - q(84.0)) / marks.max(1) as f32).min(q(56.0));
+    let mut mark = 0;
     let mut at = top;
     let mut group = "";
     for (i, l) in lines.iter().enumerate() {
@@ -960,24 +1045,47 @@ fn stats(hud: &Hud, sim: &Sim, r: &Run, [x, y, w, h]: [f32; 4]) {
             write(group, tx, at + q(2.0), px, Face::Title, BLOOD);
             let from = tx + print.width(group, px, Face::Title) + q(6.0);
             if end > from {
-                rect(from, at + q(11.0), end - from, q(1.0), INK, 0.3);
+                rect(from, at + q(11.0), end - from, q(1.0), INK, 0.3 * k);
             }
             at += head;
         } else if i % 2 == 1 {
-            rect(tx - q(4.0), at - q(0.5), wide + q(8.0), row, [150, 116, 80], 0.13);
+            rect(tx - q(4.0), at - q(0.5), wide + q(8.0), row, [150, 116, 80], 0.13 * k);
         }
         // How much it changed has a column of its own.
         let chips = q(44.0);
         if let Some(good) = l.good {
             let small = fit(print, &l.change, px * 0.95, Face::Text, chips - q(8.0));
             let cw = print.width(&l.change, small, Face::Text) + q(7.0);
-            print.surface("block", end - cw, at, cw, row - q(1.0), q(3.0), [46, 27, 34], 1.0);
-            write(&l.change, end - cw + q(3.5), at + (row - small) * 0.5 - q(0.5), small, Face::Text, if good { BETTER } else { WORSE });
+            let (cx, cy) = (end - cw, at);
+            let (ix, iy, side) = (tx - q(20.0), at + row * 0.5 - q(8.0), q(16.0));
+            if first(i) {
+                // From the edge to its line: the picture to the front of it, the number to the end.
+                let (big, tall) = ((step * 0.52).min(q(29.0)), (step * 0.40).min(q(17.0)));
+                let sy = y + q(78.0) + mark as f32 * step;
+                mark += 1;
+                let side = mix(big, side);
+                print.picture(sign(l.name), mix(x + (strip - big) * 0.5, ix), mix(sy, iy), side, side, INK, None, edge);
+                let short = if l.share.is_empty() { &l.change } else { &l.share };
+                let sw = print.width(short, tall, Face::Digits);
+                let (sx, sy) = (x + (strip - sw) * 0.5, sy + big - q(1.0));
+                let gone = if mine { (1.0 - over * 2.0).max(0.0) } else { edge };
+                if gone > 0.0 {
+                    print.write(short, mix(sx, cx), mix(sy, cy), mix(tall, small), Face::Digits, if good { LEAF } else { BLOOD }, gone);
+                }
+            } else if k > 0.0 {
+                print.picture(sign(l.name), ix, iy, side, side, INK, None, k);
+            }
+            if k > 0.0 {
+                print.surface("block", cx, cy, cw, row - q(1.0), q(3.0), [46, 27, 34], k);
+                write(&l.change, cx + q(3.5), cy + (row - small) * 0.5 - q(0.5), small, Face::Text, if good { BETTER } else { WORSE });
+            }
         }
-        let vx = end - chips - q(4.0) - print.width(&l.now, px, Face::Text);
-        write(&l.now, vx, at, px, Face::Text, INK);
-        let name = fit(print, l.name, px, Face::Text, vx - tx - q(6.0));
-        write(l.name, tx, at + (px - name) * 0.5, name, Face::Text, [84, 60, 50]);
+        if k > 0.0 {
+            let vx = end - chips - q(4.0) - print.width(&l.now, px, Face::Text);
+            write(&l.now, vx, at, px, Face::Text, INK);
+            let name = fit(print, l.name, px, Face::Text, vx - tx - q(6.0));
+            write(l.name, tx, at + (px - name) * 0.5, name, Face::Text, [84, 60, 50]);
+        }
         at += row;
     }
 }

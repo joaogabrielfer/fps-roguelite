@@ -4,7 +4,7 @@
 use crate::controls::Controls;
 use crate::feel::Feel;
 use crate::fine::{Fine, Held, Laid};
-use crate::gfx::{Program, Rgb, disc, glow, hex, rect, rgba, shade, stroke, triangle};
+use crate::gfx::{Program, Rgb, arc, disc, glow, hex, rect, rgba, shade, stroke, triangle};
 use crate::hud::{BLOOD, Hud, INK, PAPER, RED, spread};
 use crate::print::{Face, Print};
 use raylib::ffi;
@@ -298,6 +298,8 @@ pub struct Deck {
     pub smith: Smith,
     /// Shown while you point at a part that has to wait for one.
     sack: Sack,
+    /// Where it stands, and how large.
+    sack_at: (f32, f32, f32),
     /// Name, volume and pitch of what should be heard now.
     pub sounds: Vec<(&'static str, f32, f32)>,
 }
@@ -317,6 +319,27 @@ impl Printed {
         drop_target(self.paper);
         drop_target(self.scene);
         drop_target(self.figure);
+    }
+}
+
+/// A round leather patch, sewn on: your sack, and an arrow into it.
+fn sack_patch(sack: &ffi::RenderTexture2D, x: f32, y: f32, r: f32) {
+    disc(x + r * 0.04, y + r * 0.07, r * 1.02, [16, 8, 8], 0.45);
+    disc(x, y, r, [22, 48, 50], 1.0);
+    disc(x, y, r * 0.94, [40, 92, 92], 1.0);
+    for i in 0..16 {
+        let a = i as f32 * 22.5;
+        arc(x, y, r * 0.83, r * 0.05, a, a + 13.0, [226, 206, 150], 1.0);
+    }
+    let (w, h) = (sack.texture.width as f32, sack.texture.height as f32);
+    let s = r * 1.16;
+    let to = ffi::Rectangle { x: x - s * 0.5, y: y - s * 0.5 + r * 0.20, width: s, height: s };
+    unsafe { ffi::DrawTexturePro(sack.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: w, height: -h }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
+    // The arrow, with a dark edge.
+    for (e, c) in [(r * 0.07, INK), (0.0, [255, 200, 72])] {
+        let (top, neck, tip) = (y - r * 0.72 - e, y - r * 0.34, y + r * 0.04 + e * 1.5);
+        rect(x - r * 0.12 - e, top, r * 0.24 + e * 2.0, neck - top + e, c, 1.0);
+        triangle([(x - r * 0.32 - e * 1.8, neck - e), (x, tip), (x + r * 0.32 + e * 1.8, neck - e)], c, 1.0);
     }
 }
 
@@ -406,6 +429,7 @@ impl Deck {
         Deck {
             smith: Smith::default(),
             sack: Sack::default(),
+            sack_at: (0.0, 0.0, 0.0),
             program: Program::new(None, include_str!("shaders/card.fs")),
             style: Style::load(raw, ""),
             picks: Picks::default(),
@@ -524,6 +548,9 @@ impl Deck {
         let at = self.at.or(self.over).filter(|_| !matches!(self.ask, Ask::Smith | Ask::Swap(_))).and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(id.clone()) } else { None });
         let goes = at.as_ref().zip(sim.run.as_ref()).and_then(|(id, r)| gifts::goes(&sim.data, r, id));
         self.sack.update(sim, fine, high, at.as_deref().zip(goes.as_ref()), dt);
+        if self.sack.landed {
+            self.sounds.push(("sack", 1.0, 1.0));
+        }
         if now.is_empty() && self.cards.is_empty() {
             self.leaving.iter_mut().for_each(|l| l.card.hold(fine, &l.from, self.time, 1.0));
             if self.leaving.is_empty() {
@@ -558,6 +585,9 @@ impl Deck {
                     self.sounds.push(("paid", 0.8, 1.0));
                 }
                 self.sounds.extend(taking(&self.cards[i]));
+                if let Thing::Part(id) = &self.cards[i].what {
+                    self.sack.take(id);
+                }
             } else if !self.cards.is_empty() && sim.run.is_some() {
                 self.sounds.push(("leave", 1.0, 1.0));
             }
@@ -882,6 +912,13 @@ impl Deck {
             [[250, 244, 226], [236, 234, 222], [255, 214, 120]],
         ][kind];
         let map = part.and_then(|p| self.weapon_map(sim, fine, &p.place, [[92, 62, 38], [70, 124, 116], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
+        // It would wait in your sack: a patch with an arrow says so.
+        let patch = part.zip(run).filter(|(_, r)| gifts::goes(&sim.data, r, &say.art).is_some_and(|g| g.waits)).map(|_| {
+            let mut t = printed(110.0 * q, 110.0 * q, || {});
+            fine.draw(&mut t, "sack", Held { turn: 0.2, lean: 0.35, near: 0.95, ..Default::default() });
+            t
+        });
+        let waits = patch.is_some();
         let paper = printed(W * q, H * q, || {
             print.layer(&format!("real/tag_{kind}"), false, 0.0, 0.0, W * q, H * q, [255; 3], 1.0);
             let bold = |s: &str, y: f32, px: f32, f: Face, c: Rgb| {
@@ -909,15 +946,17 @@ impl Deck {
                 let to = ffi::Rectangle { x: 56.0 * q, y: (792.0 - h * 0.5) * q, width: w * q, height: h * q };
                 unsafe { ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: tw, height: -th }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
                 let old = run.and_then(|r| r.parts.iter().filter(|o| *o != &say.art).filter_map(|o| sim.data.parts.get(&r.weapon)?.get(o)).find(|o| o.place == p.place));
-                let waits = run.is_some_and(|r| gifts::goes(&sim.data, r, &say.art).is_some_and(|g| g.waits));
-                let under = if waits { Some("into your sack".to_string()) } else { old.map(|o| format!("replaces {}", o.name)) };
+                let under = old.filter(|_| !waits).map(|o| format!("replaces {}", o.name));
+                if let Some(t) = &patch {
+                    sack_patch(t, 556.0 * q, 806.0 * q, 74.0 * q);
+                }
                 let up = if under.is_some() { 13.0 } else { 0.0 };
                 if let Some(t) = &under {
                     let px = 31.0 * (184.0 / (print.width(t, 31.0 * q, Face::Text) / q)).min(1.0);
                     print.write(t, 374.0 * q, (811.0 - px * 0.5) * q, px * q, Face::Text, ink, 1.0);
                 }
                 let mut px = if under.is_some() { 40.0 } else { 46.0 };
-                px *= (204.0 / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
+                px *= (if patch.is_some() { 104.0 } else { 204.0 } / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
                 if kind > 0 {
                     print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
                 }
@@ -930,6 +969,7 @@ impl Deck {
             }
         });
         map.map(drop_target);
+        patch.map(drop_target);
         let side = (THING[2] - THING[0]) * q;
         let mut card = self.blank();
         drop_target(std::mem::replace(&mut card.paper, paper));
@@ -1163,7 +1203,11 @@ impl Deck {
         if n > 0 {
             clicked = self.choose(hud, c, mouse, sim, click, dt);
         }
-        // The one you took goes to your hands, the others fall off the string.
+        let (sx, sy, side) = self.sack_at;
+        if n == 0 && self.sack.swallows() {
+            self.sack.draw(hud, sim, sx, sy, side);
+        }
+        // The one you took goes to your hands or into your sack, the others fall off the string.
         for l in &self.leaving {
             let t = l.age;
             let mut p = l.from;
@@ -1172,8 +1216,9 @@ impl Deck {
                 let go = ((t - 0.16) / 0.34).clamp(0.0, 1.0);
                 let g = go * go * (3.0 - 2.0 * go);
                 p.size *= (1.0 + 0.12 * (up * std::f32::consts::PI * 0.5).sin()) * (1.0 - g * 0.85);
-                p.x += (hud.w * 0.66 - p.x) * g;
-                p.y += (hud.h * 1.05 - p.y) * g - hud.px(10.0) * up * (1.0 - go);
+                let (tx, ty) = if self.sack.swallows() { (sx, sy - side * 0.40) } else { (hud.w * 0.66, hud.h * 1.05) };
+                p.x += (tx - p.x) * g;
+                p.y += (ty - p.y) * g - hud.px(10.0) * up * (1.0 - go);
                 p.turn = g * 1.2;
                 p.roll = g * 0.5;
                 self.draw_card(&l.card, &p, 1.0, (1.0 - (t / 0.22).min(1.0)).powi(2) * 0.85, 1.0 - (go - 0.8).max(0.0) * 5.0, 0.0);
@@ -1444,6 +1489,7 @@ impl Deck {
             let side = hud.px(118.0);
             // Next to your weapon. On the stall, in the corner.
             let (x, y) = if bench { (hud.w * 0.85, floor + deep * 0.80) } else { (hud.w - hud.px(74.0), hud.h - hud.px(98.0)) };
+            self.sack_at = (x, y, side);
             self.sack.draw(hud, sim, x, y, side);
         }
         if bench {

@@ -272,6 +272,8 @@ tuned = 1
 [take_part]        # for a weapon
 vary = 0.0
 tuned = 1
+[sack]             # a part drops into your sack
+vary = 0.05
 [take_hook]
 vary = 0.0
 tuned = 1
