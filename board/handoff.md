@@ -1,12 +1,13 @@
 # To go on in a new thread
 
-Read this first, then `todo.md` and `plan.html`. Nothing is half finished or uncommitted.
+Read this first, then `todo.md` and `looks.html`. Nothing is half finished or uncommitted.
 
 ## Where things are
 
 - `DESIGN.md`: only what João decided. Proposals never go there. They go in `board/concepts/`, `board/data.js` or the chat.
 - `board/todo.md`: everything asked for and not done. Keep it up to date.
 - `board/handoff-parts.md`, `handoff-doors.md`, `handoff-rules.md`: what's open and good to know about hands and weapons, doors, and rules.
+- `board/looks.html` and `board/looks/`: the page with the looks and the open questions, and its pictures. When João's LOOKS REPORT comes, write the picks into `board/looks/README.md`, the decisions into `DESIGN.md`, and then build.
 - `board/speed.md`: the benchmark numbers.
 - `docs/DATA.md`: how everything in `data/` works.
 - `crates/sim`: the rules, without any picture. `frontends/raylib`: the game. `frontends/headless`: JSON for agents that play.
@@ -28,3 +29,8 @@ Read this first, then `todo.md` and `plan.html`. Nothing is half finished or unc
 - Few things on screen, but never less than you need to decide.
 
 The plan page: https://claude.ai/artifact/MfCBPgrMoA6zw7YVccijAp (made from `board/plan.html`; publish it again after changing the file, and keep the ids so João's marks survive).
+
+The looks page: https://claude.ai/artifact/WopZMY6d3ENSfKXMhigVuk (made from `board/looks.html` and `board/looks/*.webp`, same rule about the ids).
+
+- `--take part` opens the choice behind a door, `--weather storm` sets the weather, `--console 'line;'` runs a console line first, `--laid NAME` saves one thing alone without a background. All of them work with `scripts/pic.sh`.
+- New models of items: `tools/models/things.py`, their prints in `tools/models/art.py`. Signs over doors: `tools/models/houses.py`.

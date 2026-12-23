@@ -71,6 +71,12 @@ All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. `le
 - **Damage numbers:** `number_type` in `feel.toml` picks a font that only needs the ten digits.
 - **Surfaces:** `paint` in `look.toml` is plain, slabs, cobble, plaster, tiles, stripes, cloth, wood, metal, mask or glow.
 
+### Weather in a run
+
+`data/weather.toml` has the kinds of weather. Each `[kinds.name]` has a `chance` for one street, the first street it can come in (`from`), and numbers that are added to those of the picture page while it lasts. `storm` goes to the sound: `[band.storm]` and `[band.dry]` in `data/sound.toml` say what the band does. To see one, type `weather storm` in the console.
+
+The candle's own numbers are in `[candle]` in `data/run.toml`: `kill` is what one kill gives, and `streak`, `streak_most` and `streak_time` say how much more it gives while kills follow each other.
+
 ## Models and woodcuts
 
 Both are made by scripts in Blender (5.2 was used), so there are no `.blend` files:

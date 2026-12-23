@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Carnival looks and plans</title>
+<meta name="claude:search" content="Pictures of a dark carnival first-person shooter: every kind of thing in the game, what it is made of and how it looks in menus and in the street. You pick between looks for item cards, rare things, the loadout and unknown doors, and answer questions about the candle, longer runs, weather and maps. Then you copy a report. Also a moodboard, visual style guide or art direction board.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Sancreek&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and clothesline. Pictures hang on a line, and the one you pick is lit like a window.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Sancreek", "Rockwell", serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.5rem, 7vw, 4.6rem); }
+h2 { font-size: clamp(1.9rem, 4.4vw, 2.9rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { position: relative; isolation: isolate; min-height: min(74vh, 640px); display: grid; align-items: end; overflow: hidden; }
+header > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; z-index: -2; }
+header::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 25%, rgb(27 16 36 / .82) 68%, var(--night)); }
+header .wrap { padding: 120px 0 26px; display: grid; gap: 12px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 84px; }
+.head { display: grid; gap: 10px; margin-bottom: 30px; }
+.q { padding: 34px 0; border-top: 1px solid var(--seam); display: grid; gap: 16px; }
+.q > div:first-child { display: grid; gap: 7px; }
+.head + .q { border-top: 0; padding-top: 0; }
+
+.side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 48px; }
+.side > div { display: grid; gap: 12px; align-content: start; }
+
+/* The line */
+.line { position: relative; display: grid; gap: 26px 22px; padding-top: 18px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.line.few { max-width: 860px; }
+.hang { position: relative; min-width: 0; display: grid; gap: 10px; align-content: start; }
+.hang::before { content: ""; position: absolute; top: -10px; left: -22px; right: 0; height: 2px; background: #b99a62; }
+.hang::after { content: ""; position: absolute; top: -18px; left: 50%; width: 9px; height: 26px; margin-left: -5px; background: #b98a4e; border-radius: 2px; box-shadow: 0 0 0 1px #4a3118; }
+.sheet { position: relative; display: block; width: 100%; padding: 0; border: 0; background: #0d0712; box-shadow: 0 0 0 5px var(--cloth); }
+.sheet img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.hang.lit .sheet { box-shadow: 0 0 0 5px var(--candle), 0 0 34px rgb(244 184 58 / .38); }
+.hang.lit::after { background: var(--candle); }
+.is { font-size: .9rem; color: var(--soft); }
+.is.game { color: var(--teal); }
+.cap { display: grid; gap: 3px; }
+.cap p { font-size: 1rem; line-height: 1.45; }
+
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.mine { font-size: 1rem; color: var(--soft); }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+/* Kinds of things */
+.kind { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px 34px; padding: 34px 0; border-top: 1px solid var(--seam); }
+.kind .sheet img { aspect-ratio: 16 / 10; }
+.kind .none { min-height: 110px; align-self: start; display: grid; place-items: center; border: 1px dashed var(--seam); color: var(--soft); padding: 16px; text-align: center; }
+.kind .said { display: grid; gap: 12px; align-content: start; }
+.kind h3 { font: 400 1.7rem/1.1 var(--title); }
+.kind dl { margin: 0; display: grid; grid-template-columns: 10.5em minmax(0, 1fr); gap: 5px 14px; }
+.kind dt { color: var(--soft); } .kind dd { margin: 0; }
+.kind .made { color: var(--candle); }
+
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 18px; }
+.shelf figure { margin: 0; display: grid; gap: 8px; text-align: center; align-content: end; }
+.shelf img { height: 128px; width: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .5)); }
+.shelf figcaption { font-size: .98rem; line-height: 1.35; }
+.shelf b { display: block; }
+
+/* Difficulty tree */
+.tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.branch { display: grid; align-content: start; }
+.branch h4 { margin: 0 0 12px; font: 700 1.1rem/1.3 var(--text); }
+.node { position: relative; text-align: left; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 10px 13px; margin-bottom: 20px; display: grid; gap: 2px; }
+.node span { color: var(--soft); font-size: .97rem; line-height: 1.4; }
+.node:hover { border-color: var(--paper); }
+.chain .node:not(:last-child)::after { content: ""; position: absolute; left: 24px; top: 100%; height: 20px; width: 2px; background: var(--seam); }
+.node[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); }
+.node[aria-pressed="true"] span { color: #4b3310; }
+.chain .node[aria-pressed="true"]::after { background: var(--candle); }
+.sum { background: var(--paper); color: var(--print); padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 4px 34px; align-items: baseline; }
+.sum strong { font: 400 1.7rem/1.2 var(--title); }
+
+.dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px; max-width: 520px; }
+.dots i { aspect-ratio: 1; border-radius: 50%; background: var(--seam); }
+.dots i.on { background: var(--candle); }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; }
+footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; }
+.main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 34vh; } #out.open { display: block; }
+dialog { border: 0; padding: 0; background: none; max-width: min(1200px, 96vw); color: var(--paper); }
+dialog::backdrop { background: rgb(10 5 14 / .9); }
+dialog img { width: 100%; }
+dialog div { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 10px 2px; }
+dialog button { background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 7px 16px; }
+.big { background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; color: var(--soft); justify-self: start; }
+.big:hover { color: var(--paper); }
+@media (max-width: 820px) {
+  .kind, .tree, .side { grid-template-columns: minmax(0, 1fr); }
+  .kind dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .kind dd { margin-bottom: 8px; }
+  .dots { grid-template-columns: repeat(10, 1fr); max-width: 300px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="looks/shop_square.webp" alt="The small square in the Cane Field at night: a stall with a striped roof, flags on strings, cane and a full moon">
+  <div class="wrap">
+    <h1>Looks and plans</h1>
+    <p>What everything in the game is made of, and what's still open. Click the picture you like, answer what you have an opinion on, skip the rest. Then copy the report and paste it to me.</p>
+  </div>
+</header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#kinds">Kinds of things</a><a href="#looks">Pick a look</a><a href="#candle">Candle</a><a href="#runs">Longer runs</a><a href="#maps">Maps</a><a href="#weather">Weather</a><a href="#still">Moving less</a><a href="#later">Later</a><a href="#built">Built, to play</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<dialog id="large"><img alt=""><div><span></span><button type="button">Close</button></div></dialog>
+<script>
+const G = "In the game", M = "Sketch, not in the game";
+const KEEP = ["Keep", "Change"], IDEA = ["Yes", "Maybe later", "No"], PLAY = ["Good", "Not right", "Not played"];
+
+/* id, name, picture, made of, rows, extra picture note */
+const KINDS = [
+  ["masks", "Masks", "pick_masks", G, "Carved wood, painted", [["In the street", "The real mask over a door"], ["When you choose", "In a carved frame with flowers"], ["On you", "On a hook on your belt"], ["Before a run", "On a wall of hooks, empty ones for those you don't have"]]],
+  ["stitches", "Stitches, a mask's upgrades", "pick_mask", G, "Thread on cloth", [["In the street", "Nothing of their own. The door shows the mask"], ["When you choose", "Embroidered in a hoop, with the mask's face small at the bottom"], ["On you", "Sewn next to their mask"], ["Before a run", "Not there"]]],
+  ["parts", "Weapon parts", "pick_part", G, "Metal and leather", [["In the street", "A gun over the door"], ["When you choose", "The part itself on a roll of leather, with your weapon and your sack below"], ["On you", "On the weapon in your hands"], ["Before a run", "The same roll of leather, for the parts you start with"]]],
+  ["level", "Level-ups", "pick_level", G, "Printed paper", [["In the street", "Never. They come from kills"], ["When you choose", "Prints on a clothesline. More colour and gold the rarer they are"], ["On you", "A row of small prints in the inventory"], ["Before a run", "Not there"]]],
+  ["items", "Items", "sketch_thing", M, "Things from the market, used and a bit broken", [["In the street", "At the stall. Sugar cane juice and another hook count as items too"], ["When you choose", "Between the level-ups, one time in six. Which look is a question further down"], ["On you", "Hanging from a cord across your chest"], ["Before a run", "Not there"]]],
+  ["rare", "Rare things", "sketch_ribbon", M, "Gold, wax and bone. Looks holy", [["In the street", "Hidden, or won from a small boss"], ["When you choose", "Alone, never next to normal cards"], ["On you", "Around your neck, where you always see it"], ["Before a run", "On a shelf in the workshop, once you got one out alive"]]],
+  ["gear", "Movement gear", null, "", "Iron and rope", [["In the street", "On racks, like tools"], ["When you choose", "Before a run. Maybe a door later"], ["On you", "On your boots and on your back"], ["Before a run", "On nails on the workshop wall"]]],
+  ["mags", "Magazines", null, "", "Tins with a painted lid", [["In the street", "A tin over the door"], ["When you choose", "On the same roll of leather as the parts, because it's one more place on your weapon"], ["On you", "On the weapon, and its colour on every shot"], ["Before a run", "With the starting parts"]]],
+  ["mut", "Mutations", null, "", "Ash", [["In the street", "Only at the smith"], ["When you choose", "A clay jar of ash next to the anvil. The parts go in, one comes out"], ["On you", "The weapon is burnt, with cracks that glow"], ["Before a run", "The jar takes three points"]]],
+  ["money", "Gold teeth and the candle", "door_vault", G, "Teeth and wax. Never a card, always the real thing", [["In the street", "Teeth fall and roll. Wax is on a door as a taller candle"], ["When you choose", "You don't. You just get them"], ["On you", "The candle in your left hand. Teeth in a small pouch"], ["Before a run", "A jar of teeth, which you spend"]]],
+  ["cost", "What hurts you", "pick_royal", G, "A strip of red cloth", [["In the street", "On the door, under what you win"], ["When you choose", "At the top right, as long as the choice is open"], ["On you", "A small red tag on screen until it's over"], ["Before a run", "Under everything with a price"]]],
+  ["costume", "Costumes", "door_sack", G, "Cloth you can see the stitches of", [["In the street", "Somebody's door. A question mark if you never met them"], ["When you choose", "You do them a favour, and they hand it over"], ["On you", "Your sleeves, your shadow, your picture in the inventory"], ["Before a run", "On dolls around a covered mirror"]]],
+  ["perks", "Perks", "sketch_pins", M, "Tin pins", [["In the street", "Not there"], ["When you choose", "Before a run"], ["On you", "Pinned on your costume, small"], ["Before a run", "On your costume, one place for each point"]]],
+];
+
+const pic = (v, src, is, text) => ({ v, src, is, text });
+const Q = {
+looks: ["Pick a look", "Four things that don't exist yet, or that could look another way. Click a picture to choose it.", [
+  { id: "item", name: "An item between the level-ups", html: "It has to look different at once, because it does something new and doesn't just make a number larger.", few: 0, pics: [
+    pic("Print on its side", "sketch_print", M, "Still paper, but wide and with an airmail edge. Closest to the cards."),
+    pic("The thing itself", "sketch_thing", M, "The real drum hangs there, with a small chalkboard. Same as at the stall."),
+    pic("Matchbox", "sketch_box", M, "An open matchbox with a printed label, the thing inside.")], mine: "The thing itself. You know what it is before you read, and the stall already does it." },
+  { id: "rare", name: "Rare things", few: 1, html: "For the items that change a whole run, and the ones you carry out alive.", pics: [
+    pic("On ribbons", "sketch_ribbon", M, "They hang like gifts people leave in a church."),
+    pic("Under glass", "sketch_glass", M, "Like saints on a grandmother's shelf.")], mine: "Ribbons. They belong to the same line as everything else. Glass could be how they look at home, in the workshop." },
+  { id: "loadout", name: "Before a run", few: 1, html: "How you spend your ten points.", pics: [
+    pic("Pins on cloth", "sketch_pins", M, "Every perk is a tin pin. Empty places show what's left."),
+    pic("Printed sheet", "sketch_list", M, "A list with prices. Faster to read, less to look at.")], mine: "Pins. You see your points as places, without reading a number." },
+  { id: "unknown", name: "A door with somebody you don't know", few: 1, html: "You said it could have a question mark. The first one is only the sign, the second one says it's a person.", pics: [
+    pic("Question mark", "door_unknown", G, "For anything you've never seen."),
+    pic("Head in a sack", "door_sack", G, "A person with a sack over their head and a red question mark on it.")], extra: ["Both: sack for people, question mark for things"], mine: "Both. Then the sign still tells you a little." },
+  { id: "book", name: "What you don't have yet, in menus", few: 1, html: "Seen once: a black shape. Never seen: only a question mark. The same for masks, parts, items and costumes.", big: "sketch_unknown", is: M, opts: ["Yes", "Always show the shape", "Hide it completely"] },
+]],
+candle: ["Candle", "Light from everyone you kill already flies into it, brighter while kills follow each other. These are ways to make it matter more without making it annoying.", [
+  { id: "blaze", name: "Blaze: burn it on purpose", html: "Hold a button. You hit twice as fast, and the candle burns four times as fast. It stops by itself at a quarter, so it never kills you.", opts: ["A button everyone has", "Only with a piece of gear", "Button for everyone, gear makes it better", "No"], mine: "The button for everyone. It turns the candle from something that threatens you into something you spend." },
+  { id: "fullfast", name: "A tall candle makes you faster", html: "Up to 10% more speed when it's full. Speed gets you kills, kills keep it full. It never makes you slower than now.", opts: IDEA },
+  { id: "dark", name: "Things you only see with enough light", html: "Some doors and corners stay dark. Come with a low candle and it says: <q>Your candle is too low to see anything.</q> Only for extra things, never the way forward.", opts: IDEA },
+  { id: "waxdoor", name: "Wax as a reward", html: "A door with a tall candle on it. Yours gets longer for the rest of the run.", opts: IDEA },
+  { id: "lamps", name: "Lamps you light", html: "My idea. Run past a dead street lamp and it costs a little wax. From then on the candle burns slower near it, so you make your own safe corner in a fight.", opts: IDEA },
+  { id: "over", name: "Too much light", html: "Kills with a full candle aren't wasted. The extra becomes a ring of fire around you when you land.", opts: IDEA },
+  { id: "find", name: "Things to find for it", multi: 1, html: "Mark all you like.<br><b>Bellows</b>: ramming someone makes the flame flare and burns everyone close.<br><b>Second Wick</b>: burns twice as fast, everything you do is a third stronger.<br><b>Wax Seal</b>: stops burning for 10 seconds after a door.<br><b>Snuffer</b>: put it out for 3 seconds. Nobody sees you, and lighting it again hits everyone who's near.", opts: ["Bellows", "Second Wick", "Wax Seal", "Snuffer"] },
+  { id: "ways", name: "Two ways to play with it", html: "<b>Wildfire</b> swings between almost out and too full, and gets stronger from the swing. <b>Saver</b> keeps it tall and spends it all on the boss. Masks, parts and items would lean to one of the two.", opts: ["Both", "Only wildfire", "Only saver", "Neither"] },
+  { id: "never", name: "What it should never do", html: "Hide enemies, block the way forward, or burn in shops, at doors and while you choose something.", opts: ["Right", "Something is missing"] },
+]],
+runs: ["Longer runs", "A run now has 8 fights and takes 8 to 9 minutes. You wanted 25 to 30 for those who want it, with a tree of difficulties. Click the steps to build a run.", [
+  { id: "tree", name: "Your run", tree: 1, html: "Minutes and extra teeth are my guesses, to give you a feeling for it. In the left and middle column each step needs the one above." },
+  { id: "first", name: "How long the very first runs are", html: "Before you have unlocked anything.", opts: ["As now, about 9 minutes", "About 15", "Full length at once"], mine: "As now. The third act then feels like a gift." },
+  { id: "shape", name: "Tree or ladder", html: "In a tree you put your own run together. On a ladder, everyone plays step 5 the same way, which is easier to balance and to compare.", opts: ["Tree", "Ladder", "Tree, with a few ready-made runs"], mine: "Tree, with a few ready-made runs for people who don't want to choose." },
+  { id: "scale", name: "How the end gets harder", multi: 1, html: "So a strong build still has something to fear.", opts: ["Enemies do new things", "More of them", "They hit harder", "They have more health", "Bosses get a second half"], mine: "New things first, then more of them. More health last, because it only makes fights slower." },
+  { id: "arcs", name: "Third act", html: "Low Town, The Slopes, and then the top of the hill with the parade and the King.", opts: ["Yes, the next large thing", "Yes, after more maps", "Not needed"] },
+]],
+maps: ["Maps", "Rooms already come in a random order. But there are only three in the first act and two in the second, so you see them again in the same run.", [
+  { id: "more", name: "How to get a lot more", html: "<b>By hand</b> in the map editor: best quality, slowest. <b>Variants</b>: the same room with a blocked stair, a flood or no lamps. <b>Pieces</b>: handmade streets and squares put together in a new way each time.", opts: ["By hand first, then variants", "Variants of what we have first", "Pieces", "All three"], mine: "By hand first, then variants. You learn a good room, and that makes you fast in it. Pieces often feel like nowhere." },
+  { id: "once", name: "No map twice in a run", html: "Needs about six for each act.", opts: ["Yes", "Fine if it looks different the second time"] },
+  { id: "which", name: "Which to build first", multi: 1, html: "Places we already agreed on.", opts: ["The Three Terraces", "The Float Shed", "The Stands", "The Club", "Cemetery Hill"] },
+  { id: "mini", name: "Rooms with a small boss", html: "You choose to go in. The door shows who's inside and what you win, and it's better than usual: a rare thing or two rewards.", opts: ["At most one in each act", "More often", "Not like this"] },
+  { id: "pass", name: "A boss who just walks by", html: "Somebody huge crosses a normal fight, like the Homem da Meia-Noite. Hit them and it's a fight. Leave them alone and they walk on.", opts: IDEA },
+]],
+weather: ["Weather", "This is in the game now. Three out of four times it stays the way you set it. It changes slowly, starts during a fight, and the music goes along.", [
+  { id: "sky", name: "The four kinds", html: "The same street, the same minute. Yours has a light rain already, so dry differs mostly in sound and in the air.", show: [
+    ["weather_mine", "Yours", "About 75 in 100"], ["weather_dry", "Dry", "The rain stops. Crickets, quieter music"], ["weather_rain", "More rain", "Puddles spread and join"], ["weather_storm", "Storm", "From the fifth street on. In about one of four runs"]], opts: PLAY },
+  { id: "often", name: "How often", opts: ["As it is", "Changes more", "Changes less"] },
+  { id: "storm", name: "More for the storm", multi: 1, html: "Right now the moon still shines in a storm, which looks wrong.", opts: ["Clouds in front of the moon", "Soft lightning far away", "Flags and lamps swing", "Dirty water on the walls"], mine: "Clouds and far lightning. Nothing that flashes in your face." },
+  { id: "rules", name: "Does it change how you play", multi: 1, opts: ["Only looks and sound", "Longer slides on wet ground", "Wind pulls at the candle in a storm"], mine: "Longer slides. It's fun and it never punishes." },
+]],
+still: ["Builds that move less", "You asked how much 5% would be. Every dot is a possible build. The lit ones win by standing their ground, all others need speed.", [
+  { id: "five", name: "How many of 100", dots: 1, html: "Five of 100 is about three things among the sixty or so you could find. Most runs, you never see one.", opts: ["1", "3", "5", "10"], mine: "Five. It's rare enough to be a surprise and still happens to everybody sometimes." },
+  { id: "stillthings", name: "Things that could do it", multi: 1, html: "<b>Kneeler</b>, a shotgun stock: stand still for half a second, and the next shot hits three times as hard.<br><b>Fence Post</b>, a whip handle: the longer you stand, the wider you swing. One step and it's gone.<br><b>Folding Chair</b>, an item: sit down, and the candle stops burning while enemies keep coming.", opts: ["Kneeler", "Fence Post", "Folding Chair", "None of them"] },
+]],
+later: ["Later", "Things that are written down and don't need to be built now.", [
+  { id: "onefile", name: "One small file to download", html: "Everything inside the program. It asks if you want to write out <b>data/</b>, and where, for people who want to change things.", opts: IDEA },
+  { id: "balatro", name: "A second way to play, closer to Balatro", html: "Less shooting, more planning, with the same masks, parts and people. For now I only make sure our cards could be used without shooting.", opts: ["Right, only a note", "Think about it sooner"] },
+  { id: "first", name: "What to build next", multi: 1, html: "Mark two or three.", opts: ["Item cards", "Second attacks from parts", "More candle", "New maps and the editor", "Difficulty tree and third act", "Small bosses", "Revolver", "The Judges", "Workshop and loadout", "Level-ups that aren't always the same", "Portuguese"], mine: "Item cards with the second attacks, then more maps. Both make every run different, and a longer run needs that first." },
+]],
+built: ["Built, to play", "All of this is on main.", [
+  { id: "sack", name: "Your sack while you choose", big: "pick_part", is: G, html: "Point at a part. It goes on the weapon, or your sack moves and takes it. If something would fall out, you see what.", opts: PLAY },
+  { id: "three", name: "A fourth part", html: "You may have three parts on the weapon. If you have three and find one for an empty place, it goes into the sack. Is that right?", opts: ["Right", "It should swap one out", "Allow more than three"] },
+  { id: "sell", name: "Selling at the smith", big: "smith_buy", is: G, html: "Drop a part in his pan, or hold the right button on it. The price counts up while you hold.", opts: PLAY },
+  { id: "bad", name: "Red strip for the bad half", big: "pick_royal", is: G, html: "It hangs next to what you choose, and a small one stays on screen until it's over.", opts: PLAY },
+  { id: "bag", name: "All your numbers in the inventory", big: "bag", is: G, html: "With your level, and next to each number what changed it from the start. Right click goes back to them from anything you picked.", opts: PLAY },
+  { id: "cane", name: "Cane Field", big: "shop_square", is: G, html: "The cane goes on to the hills now, with a mill, a chapel and a few lit houses.", opts: PLAY },
+  { id: "shop", name: "Shop and smith in one", big: "door_cursed", is: G, html: "The lone smith's room is gone. This door has scales with teeth and an anvil on it, and comes a bit more often.", opts: PLAY },
+  { id: "souls", name: "Light flying into the candle", html: "Can be larger or off in Feel, under <q>Light for your candle</q>.", opts: PLAY },
+  { id: "bell", name: "Bell for kills", html: "Please listen to this one. I can't hear it, I only know that it plays. It climbs while kills follow each other.", opts: ["Good", "Too loud", "Too quiet", "Wrong sound", "Not played"] },
+  { id: "rainsound", name: "Rain, and the band in a storm", html: "Same here, only your ears can tell. In the console, <q>weather storm</q> starts one.", opts: ["Good", "Too loud", "Too quiet", "Wrong sound", "Not played"] },
+  { id: "throw", name: "Better throw", html: "Reaches further, is ready again sooner, and takes all of your speed.", opts: PLAY },
+  { id: "hard", name: "Harder last rooms, shorter candle", html: "Also slower masks when you wear many.", opts: ["Good", "Too hard", "Still too easy", "Not played"] },
+  { id: "table", name: "Table in the grey room, and the console", big: "table_masks", is: G, html: "Tab opens the table. The key left of 1 opens the console, and Tab in there completes words.", opts: PLAY },
+]],
+};
+const TREE = [
+  ["Longer", 1, [["l1", "Longer streets", "Three more fights", 3, 0], ["l2", "A boss in every act", "Not only at the end", 5, 0], ["l3", "Third act", "Up to the King", 6, 0], ["l4", "After the King", "The second parade, in falling ash. Leave when you want", 10, 0]]],
+  ["Meaner", 1, [["m1", "Fuller streets", "More people from the middle of the run on", 0, 15], ["m2", "Special ones early", "They come from the first act on", 0, 15], ["m3", "Second half", "Every boss gets up once more", 2, 30]]],
+  ["Handicaps, any of them", 0, [["h1", "Short candle", "Half as long, kills give twice as much", 0, 20], ["h2", "One hook", "One mask, no more", 0, 25], ["h3", "No shop", "What you find is what you have", 0, 15], ["h4", "Only red doors", "Everything has a price", 0, 30]]],
+];
+
+const KEY = "carnival-looks-1"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : e.setAttribute(n, v); e.append(...k.filter(x => x != null && x !== false)); return e; };
+const file = n => `looks/${n}.webp`;
+const has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+function keep() {
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+  const n = Object.values(st).filter(has).length;
+  document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet";
+}
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+const now = id => st[id] || {};
+const on = (id, v) => [].concat(now(id).v || []).includes(v);
+function choose(id, v, multi) {
+  if (!multi) return set(id, { v: on(id, v) ? "" : v });
+  const l = [].concat(now(id).v || []); set(id, { v: l.includes(v) ? l.filter(x => x !== v) : [...l, v] });
+}
+function choices(id, opts, multi, after) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = () => { [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i]))); after && after(); };
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "Not right", "Change"].includes(v) ? "bad" : "", onclick: () => { choose(id, v, multi); paint(); } }, v));
+  paint(); box.paint = paint; return box;
+}
+function note(id, name) {
+  const t = $("textarea", { rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || "";
+  t.oninput = () => set(id, { n: t.value }); return t;
+}
+const large = document.getElementById("large");
+function open(src, text) { large.querySelector("img").src = file(src); large.querySelector("img").alt = text; large.querySelector("span").textContent = text; large.showModal(); }
+large.querySelector("button").onclick = () => large.close();
+large.onclick = e => { if (e.target === large) large.close(); };
+const label = is => $("span", { class: "is" + (is === G ? " game" : "") }, is);
+const still = (src, alt, is) => $("div", { class: "hang" }, $("button", { type: "button", class: "sheet", "aria-label": "Larger picture: " + alt, onclick: () => open(src, alt) }, $("img", { src: file(src), alt, loading: "lazy", width: 1200, height: 675 })), is ? label(is) : null);
+
+function question(q) {
+  const body = $("div", {}, $("h3", {}, q.name), q.html ? $("p", { html: q.html }) : null);
+  const row = $("div", { class: "q", id: "q-" + q.id }, body);
+  let pick;
+  if (q.show) row.append($("div", { class: "line few" }, ...q.show.map(([s, n, t]) => { const h = still(s, n); h.append($("div", { class: "cap" }, $("b", {}, n), $("p", {}, t))); return h; })));
+  if (q.big) { const l = $("div", { class: "line few" }, still(q.big, q.name, q.is)); l.style.maxWidth = "620px"; row.append(l); }
+  if (q.pics) {
+    const opts = [...q.pics.map(p => p.v), ...(q.extra || []), "None of these"];
+    const hangs = q.pics.map(p => $("div", { class: "hang" },
+      $("button", { type: "button", class: "sheet", "aria-label": "Choose: " + p.v, onclick: () => { choose(q.id, p.v); pick.paint(); } }, $("img", { src: file(p.src), alt: p.text, loading: "lazy", width: 1200, height: 675 })),
+      $("div", { class: "cap" }, $("b", {}, p.v), $("p", {}, p.text), label(p.is), $("button", { type: "button", class: "big", onclick: () => open(p.src, p.v) }, "Larger"))));
+    row.append($("div", { class: "line" + (q.few ? " few" : "") }, ...hangs));
+    pick = choices(q.id, opts, 0, () => q.pics.forEach((p, i) => hangs[i].classList.toggle("lit", on(q.id, p.v))));
+  } else if (q.tree) row.append(...tree(q.id));
+  else if (q.dots) {
+    const d = $("div", { class: "dots", role: "img", "aria-label": "100 dots, the lit ones are builds that move less" }, ...Array.from({ length: 100 }, () => $("i")));
+    row.append(d);
+    pick = choices(q.id, q.opts, 0, () => { const n = +now(q.id).v || 5; [...d.children].forEach((e, i) => e.classList.toggle("on", (i * 37 + 11) % 100 < n)); });
+  } else pick = choices(q.id, q.opts, q.multi);
+  const side = !(q.pics || q.show || q.big || q.tree || q.dots), to = side ? $("div") : row;
+  if (side) { row.classList.add("side"); row.append(to); }
+  if (pick) to.append(pick);
+  if (q.mine) to.append($("p", { class: "mine" }, "My pick: " + q.mine));
+  to.append(note(q.id, q.name)); return row;
+}
+function tree(id) {
+  const sum = $("div", { class: "sum", role: "status" }), all = [];
+  const paint = () => {
+    let min = 9, more = 0; const got = [].concat(now(id).v || []);
+    for (const [b, n] of all) { const y = got.includes(n[1]); b.setAttribute("aria-pressed", y); if (y) { min += n[3]; more += n[4]; } }
+    sum.replaceChildren($("strong", {}, `About ${min} minutes`), $("span", {}, more ? `${more}% more teeth to take home` : "Normal amount of teeth"));
+  };
+  const cols = TREE.map(([name, chain, nodes]) => $("div", { class: "branch" + (chain ? " chain" : "") }, $("h4", {}, name), ...nodes.map((n, i) => {
+    const b = $("button", { type: "button", class: "node", onclick: () => {
+      let l = [].concat(now(id).v || []); const y = l.includes(n[1]), names = nodes.map(x => x[1]);
+      if (chain) { l = l.filter(x => !names.includes(x)); l.push(...names.slice(0, y ? i : i + 1)); } else l = y ? l.filter(x => x !== n[1]) : [...l, n[1]];
+      set(id, { v: l }); paint();
+    } }, $("b", {}, n[1]), $("span", {}, n[2]), $("span", {}, [n[3] ? `+${n[3]} minutes` : "", n[4] ? `+${n[4]}% teeth` : ""].filter(Boolean).join(", ")));
+    all.push([b, n]); return b;
+  })));
+  paint(); return [$("div", { class: "tree" }, ...cols), sum];
+}
+const ITEMS = [["firecracker_string", "Firecracker String"], ["church_key", "Church Key"], ["paper_umbrella", "Paper Umbrella"], ["tooth", "Loose Tooth"], ["marching_drum", "Marching Drum"], ["rooster", "Rooster"], ["drink", "Sugar cane juice"], ["hook", "Another hook"], ["crown_of_teeth", "Crown of Teeth, rare"], ["votive_hand", "Carved Hand, rare"]];
+
+const main = document.getElementById("main");
+const sec = (id, title, lead, ...k) => $("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...k);
+main.append(sec("kinds", "Kinds of things", "Every kind is made of one material, everywhere in the game. Then you know what you're looking at before you read a word. Keep or change each one.",
+  ...KINDS.map(([id, name, src, is, made, rows]) => $("div", { class: "kind" },
+    src ? still(src, name, is) : $("div", { class: "none" }, "No picture yet, only the idea"),
+    $("div", { class: "said" }, $("h3", {}, name), $("p", { class: "made" }, made),
+      $("dl", {}, ...rows.flatMap(([a, b]) => [$("dt", {}, a), $("dd", {}, b)])), choices("k-" + id, KEEP), note("k-" + id, name)))),
+  $("div", { class: "q" }, $("div", {}, $("h3", {}, "Items, side by side"), $("p", {}, "These are models already, but the game doesn't use the new ones yet. Candle Stub, Rum Cake and Rope Belt still need one.")),
+    $("div", { class: "shelf" }, ...ITEMS.map(([f, n]) => $("figure", {}, $("img", { src: file("thing_" + f), alt: "", loading: "lazy" }), $("figcaption", {}, n)))), note("shelf", "the items")),
+  question({ id: "bloat", name: "Not too many kinds", html: "You were worried about too many different powerups. My rule: in one run you only ever find six kinds: masks, parts, level-ups, items, rare things and gear. Stitches belong to a mask and magazines to the weapon. Things that turn a run around, like the Crown of Teeth, share one shelf with the relics, at most one per run.", opts: ["Good rule", "Still too many", "The special ones need their own kind"] })));
+for (const [id, [t, l, qs]] of Object.entries(Q)) main.append(sec(id, t, l, ...qs.map(question)));
+const other = $("div", { class: "q" }, $("div", {}, $("h3", {}, "Anything else")), note("else", "anything else")); main.append(other); keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+
+function report() {
+  const out = ["LOOKS REPORT"];
+  const add = (title, list) => { const l = list.filter(([id]) => has(st[id])).map(([id, n]) => `- [${id}] ${n}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); if (l.length) out.push("", title, ...l); };
+  add("Kinds of things", [...KINDS.map(k => ["k-" + k[0], k[1]]), ["shelf", "Items, side by side"], ["bloat", "Not too many kinds"]]);
+  for (const [t, , qs] of Object.values(Q)) add(t, qs.map(q => [q.id, q.name]));
+  if (st.else && st.else.n) out.push("", "Anything else", st.else.n);
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>

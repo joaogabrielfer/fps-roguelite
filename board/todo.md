@@ -9,7 +9,7 @@ Everything asked for and not finished. What's done moves down until it has been 
 ## 1. What wasn't working (plan report, 2026-12-22)
 
 - [x] **Inventory with the mouse.** João: "it is not working for me". The mouse was put back in the middle of the window in every picture. Checked with a real, simulated mouse in the running game
-- [~] **Cane Field.** João: "it is just empty after the cane plantation stops. fix this somehow, be inteligent".
+- [x] **Cane Field.** João: "it is just empty after the cane plantation stops. fix this somehow, be inteligent".
   - Cane that goes on to the horizon over low hills, a dirt road, a sugar mill with a chimney, a chapel, palms, a few lit houses, all dark so the stall and the forge stay the brightest
   - Check: pictures from the ground, from the hills and from a jump, no edge visible, benchmark not slower
 - [x] **Parts and the sack.** A part goes straight on the weapon if its place is empty, and into the sack if it's taken. One exception: with 3 parts on, a new one also goes into the sack, because João's rule is 3 parts at most. João hasn't said if that exception is right
@@ -19,9 +19,9 @@ Everything asked for and not finished. What's done moves down until it has been 
 - [x] **Grey room table** (Tab): weapons with their second attacks, parts by place, masks with level and stitches, level-ups, enemies, health, candle, slow motion. Shows what is on you
 - [x] **Console** (the key left of 1) with completion, and its manual in docs/CONSOLE.md
 - [x] **Picture page**: every version of the option you're on hangs next to the page, click one to pick it
-- [~] **Which second attack is on**, always on screen. João: "maybe it should have a small indicator in the whole game". Its name at the bottom right next to the shells, and one sentence when it changes. Check: whip and shotgun, grey room and run
-- [~] **The page with looks** ("moodboard"): what kinds of things there are, what each looks like in the menus and in the street, and options to mark. Has to have: a question mark for a costume you don't know yet, special things as exceptions, the sugar cane juice as an item, the candle, longer runs, weather, one single file to download
-- [ ] **Keep these comparisons** in board/looks/, with the pictures, so we can look back
+- [x] **Which second attack is on**, always on screen. João: "maybe it should have a small indicator in the whole game". Its name at the bottom right next to the shells, and one sentence when it changes. Check: whip and shotgun, grey room and run
+- [x] **The page with looks** ("moodboard"): what kinds of things there are, what each looks like in the menus and in the street, and options to mark. Has to have: a question mark for a costume you don't know yet, special things as exceptions, the sugar cane juice as an item, the candle, longer runs, weather, one single file to download
+- [x] **Keep these comparisons** in board/looks/, with the pictures, so we can look back
 
 ## 3. From the second list (2026-12-23), things to fix
 
@@ -33,22 +33,27 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 ## 4. From the second list, things to build
 
-- [~] **Part that goes into the sack**, João: "have some visual indicator for it, not some boring text". Pointing at one shows your sack next to the weapon, and the part drops into it. What's in the sack is seen too, and with a full sack the one that would be lost is marked red
-- [ ] **Selling.** João: "better interface for selling things". At the smith: a pan for teeth. Drag a part there or hold a button, the price is shown large before you let go. No more pressing twice
-- [ ] **The bad half of some doors**, João: "have better UI for the negative parts".
+- [x] **Part that goes into the sack**, João: "have some visual indicator for it, not some boring text". Pointing at one shows your sack next to the weapon, and the part drops into it. What's in the sack is seen too, and with a full sack the one that would be lost is marked red
+- [x] **Selling.** João: "better interface for selling things". At the smith: a pan for teeth. Drag a part there or hold a button, the price is shown large before you let go. No more pressing twice
+- [x] **The bad half of some doors**, João: "have better UI for the negative parts".
   - A red ribbon with a picture and the name when it starts
   - A small red tag with the picture stays on screen until it's over, instead of a line of red text
   - The same tag on the screen where you choose the Royal card
-- [~] **Inventory**: all your numbers "like megabonk does", your level, and a way back to nothing picked
+- [x] **Inventory**: all your numbers "like megabonk does", your level, and a way back to nothing picked
 - [x] **Small sounds for kills**: a tiny bell that climbs when kills follow each other. Settings in [ting] in data/sound.toml, and "Sound of kills" on the Feel page. Nobody has listened to it yet
-- [ ] **Weather that changes in a run.** João: 75% of the time as in their settings, "maybe it stopps rainign, maybe the puddles accumulate a bit more, maybe the rain increases, and rarely it could happen a storm, all gets dirty". Wants reasons for why and when, and "work together with the music".
+- [x] **Weather that changes in a run.** João: 75% of the time as in their settings, "maybe it stopps rainign, maybe the puddles accumulate a bit more, maybe the rain increases, and rarely it could happen a storm, all gets dirty". Wants reasons for why and when, and "work together with the music".
   - Changes slowly, never in the middle of a jump
   - Reasons: how deep into the run, what happens in the room, luck
   - The music goes along: quieter when it's dry, more drums in a storm
   - An option to keep it always the same
-- [ ] **Souls into the candle.** João: "some kind of visual indicator of the candle receiving things", "almost like souls going into the candle", brighter the more kills follow each other, "just be careful to not make it annoying". The kill streak also feeds the candle a little more
+- [x] **Souls into the candle.** João: "some kind of visual indicator of the candle receiving things", "almost like souls going into the candle", brighter the more kills follow each other, "just be careful to not make it annoying". The kill streak also feeds the candle a little more
 
-## 5. To think through with João, on the page first
+Not checked by anybody yet: how the kill bell, the rain and the storm music sound, how hard the last rooms are now, and the speed on the laptop. The moon still shines in a storm.
+
+## 5. To think through with João
+
+All of this is on the looks page (`looks.html`), waiting for the report. Its lines start with the short names in brackets, such as `[blaze]`.
+
 
 - **Candle.** Wax for a reward. Things you only see with enough light. Burning it faster for a boost, on a button or from an item. Speed that depends on it. One way to play where it swings up and down, one that hoards it
 - **Longer runs.** Now 8 to 9 minutes. 25 to 30 as difficulties you unlock, in a tree, with tougher enemies and boss, maybe more acts
