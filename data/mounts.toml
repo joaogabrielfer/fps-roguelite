@@ -6,6 +6,17 @@
 # degrees, and `tall` metres are in the picture.
 # A new place only needs a line here and parts that say `place = "ITS NAME"` in data/parts.
 #
+# [WEAPON.weapon] is the weapon itself:
+#   models = files in data/models (without this it's the one with its name), held = where it is in front of your eye,
+#   cord = true if a cord hangs from its place "Cord", slides = pieces that slide back after a shot,
+#   opens = { at, pieces, places } what swings open to reload, around where, spins = what it turns around on your finger
+# [WEAPON.grips] says where your hands go: `right`, and `left` if it needs two. A hand closes around whatever is there
+# by itself, with every part that's on. Without any grips the game looks for a good place.
+#   at = the middle of what is held, along = which way it goes there (towards the first finger),
+#   kind = "around" (like a hammer), "grip" (with a first finger on a trigger, at `finger`), "under" or "over".
+#   Only if that isn't right: palm = the side the palm comes from, tilt = how far the wrist is turned back, in degrees.
+#   A part can say the same in its own `grips`, and only has to write what changes.
+#
 # [WEAPON.PART]
 #   hand = [...]    models for your hand, data/models/FILE.obj. Several are fine
 #   laid = [...]    models for the menus, data/models/fine_FILE.mask
@@ -20,6 +31,17 @@
 #     strung = { file, at = [0.2, 0.5], size }: something that hangs from it, 0 at the handle and 1 at the tip
 
 # ---------- shotgun ----------
+
+[shotgun.weapon]
+models = ["shotgun", "pump"]
+held = [0.25, -0.250, -0.78]
+slides = ["wood"]
+opens = { at = [0.0, -0.030, -0.062], pieces = ["barrels", "wood"], places = ["Muzzle", "Barrel", "Underside"] }
+spins = [0.0, -0.066, 0.0]
+
+[shotgun.grips]
+right = { at = [0.0, -0.002, 0.140], along = [0.0, 0.36, -1.0], kind = "grip", finger = [0.0, -0.066, 0.004] }
+left = { at = [0.0, 0.004, -0.455], kind = "under" }
 
 [shotgun.places]
 Muzzle = { hand = [0.0, 0.045, -0.748], laid = [-0.750, 0.046, 0.0], point = [0.0, 0.0, -0.08], show = -6.0, tall = 0.78 }
@@ -45,7 +67,7 @@ laid = [{ file = "on_brass_horn", turn = [0.0, 12.0, 0.0] }]
 hand = [{ file = "on_long_tom" }]
 laid = [{ file = "on_long_tom" }]
 moves = { Muzzle = { hand = [0.0, 0.0, -0.50], laid = [-0.50, 0.0, 0.0], size = 0.92 } }
-holds = [0.03, -0.02, 0.10]
+holds = [0.03, -0.01, 0.04]
 
 [shotgun.both_barrels]
 hand = [{ file = "on_both_barrels" }]
@@ -82,7 +104,15 @@ laid = [{ file = "on_skid_plate" }]
 
 # ---------- whip ----------
 
+[whip.weapon]
+held = [0.26, -0.205, -0.76]
+cord = true
+
+[whip.grips]
+right = { at = [0.0, 0.014, 0.020], along = [0.0, 0.07, -1.0], kind = "around" }
+
 [whip.places]
+Candle = { hand = [0.0, 0.028, -0.180] }
 Handle = { hand = [0.0, 0.0, 0.0], laid = [0.0, 0.0, 0.0], mark = [0.02, 0.012, 0.0], point = [0.0, 0.01, -0.13], show = 12.0, tall = 0.8 }
 Cord = { hand = [0.0, 0.034, -0.270], laid = [0.0, 0.0, 0.0], mark = [-0.58, -0.140, 0.0], show = 6.0, tall = 1.05 }
 Tip = { hand = [0.0, 0.0, 0.0], laid = [-1.215, -0.073, 0.0], show = 3.0, tall = 0.8 }
@@ -138,3 +168,11 @@ hides = ["tip"]
 hand = [{ file = "on_faster_than_sound" }]
 laid = [{ file = "on_faster_than_sound", turn = [0.0, 32.0, 30.0], size = 1.45 }]
 hides = ["tip"]
+
+# ---------- the candle in your other hand ----------
+
+[candle.weapon]
+models = ["candlestick"]
+
+[candle.grips]
+left = { at = [0.0, -0.118, 0.0], along = [0.0, 1.0, 0.0], kind = "around" }

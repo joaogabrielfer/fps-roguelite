@@ -1161,6 +1161,7 @@ impl View {
         let p = &sim.player;
         let feet = self.last_pos.lerp(p.pos, k);
 
+        self.kit.ready(sim, false);
         let phase = |r: f32| self.stride * r;
         let bob = |key: &str| feel.get("walk_bob", key) * self.moving;
         let step = phase(feel.get("walk_bob", "rate"));

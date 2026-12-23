@@ -12,6 +12,7 @@ mod files;
 mod film;
 mod fine;
 mod gfx;
+mod grasp;
 mod hud;
 mod light;
 mod menu;

@@ -167,7 +167,7 @@ pick = "soft"
 
 [candle]
 name = "Your candle"
-about = "In your other hand, so you see all of your weapon. You put it on the barrels to reload. Or always on the weapon, as before."
+about = "In your other hand, so you see all of your weapon. Or always on the weapon, as before."
 order = 113
 pick = "in the other hand"
 [candle.options]

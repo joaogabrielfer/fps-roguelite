@@ -333,7 +333,10 @@ def skid_plate():
         wide = 0.108 * (1 - 0.30 * max(0.0, toe - 0.5) ** 1.5) * (0.80 + 0.20 * min(1, u * 5))
         return (x * wide, -0.088 + 0.120 * toe ** 1.9 + 0.020 * abs(x) ** 2.2 - low, z + 0.030 * toe ** 3)
     paint = lambda u, w: "red" if (w < 0.13 or w > 0.87) else "steel"
-    m = sheet(f, n_, k, paint, smooth=40) + sheet(lambda u, w: f(u, w, 0.012), n_, k, "steel2", smooth=40)
+    # The lower side faces the other way.
+    low = sheet(lambda u, w: f(u, w, 0.012), n_, k, "steel2", smooth=40)
+    low.tri = low.tri[:, ::-1]
+    m = sheet(f, n_, k, paint, smooth=40) + low
     for w in (0.0, 1.0):
         m = m + tube([v(*f(u, w, 0.006)) for u in np.linspace(0, 1, n_ + 1)], 0.0100, many(4, 12), "steel", smooth=60)
     m = m + tube([v(*f(1.0, w, 0.006)) for w in np.linspace(0, 1, k + 1)], 0.0110, many(4, 12), "brass", smooth=60)

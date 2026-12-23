@@ -1,0 +1,13 @@
+# Your hands. The rules never read this. Everything here changes while you play.
+
+# The bones of the glove, in metres: x goes to the first finger, y along the fingers, z out of the palm. Each finger has
+# three parts. `bend` is how far its joints can close, in degrees. Where the hands go on a weapon is in mounts.toml, and
+# they close around whatever is there by themselves. After a change here also build the model "glove".
+[glove]
+palm = [0.060, 0.046]
+wrist = [0.0, -0.098, -0.016]
+first = { at = [0.046, 0.046, -0.0165], way = [0.05, 1.0, 0.0], long = [0.050, 0.034, 0.028], thick = 0.0168, bend = [88.0, 98.0, 62.0] }
+middle = { at = [0.0155, 0.050, -0.0175], long = [0.054, 0.038, 0.029], thick = 0.0176, bend = [88.0, 98.0, 62.0] }
+ring = { at = [-0.0150, 0.048, -0.0170], way = [-0.03, 1.0, 0.0], long = [0.050, 0.036, 0.028], thick = 0.0170, bend = [88.0, 98.0, 62.0] }
+little = { at = [-0.0440, 0.040, -0.0155], way = [-0.08, 1.0, 0.0], long = [0.041, 0.029, 0.025], thick = 0.0152, bend = [88.0, 98.0, 62.0] }
+thumb = { at = [0.040, -0.030, -0.0150], way = [0.55, -0.45, 0.75], close = [0.0, 1.0, 0.45], long = [0.046, 0.040, 0.031], thick = 0.0188, bend = [70.0, 62.0, 62.0] }

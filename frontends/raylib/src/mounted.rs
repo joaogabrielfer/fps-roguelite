@@ -93,6 +93,63 @@ impl Default for Cord {
     }
 }
 
+/// Where a hand holds a weapon. The hand itself closes around whatever is there.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Grip {
+    pub at: Option<[f32; 3]>,
+    /// Which way the thing goes there, towards the first finger.
+    pub along: Option<[f32; 3]>,
+    /// around, grip, under, over or cord.
+    pub kind: Option<String>,
+    /// Where the first finger goes, like a trigger.
+    pub finger: Option<[f32; 3]>,
+    /// From where the palm comes, and how far the wrist is turned back, if the kind doesn't have it right.
+    pub palm: Option<[f32; 3]>,
+    pub tilt: Option<f32>,
+}
+impl Grip {
+    /// For the hand on the other side.
+    pub fn mirrored(self) -> Grip {
+        Grip { palm: self.palm.map(|p| [-p[0], p[1], p[2]]), ..self }
+    }
+    /// This one, with what a part says instead.
+    pub fn with(&self, o: &Grip) -> Grip {
+        Grip { at: o.at.or(self.at), along: o.along.or(self.along), kind: o.kind.clone().or(self.kind.clone()), finger: o.finger.or(self.finger), palm: o.palm.or(self.palm), tilt: o.tilt.or(self.tilt) }
+    }
+}
+
+/// Part of the weapon swings open around a point.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Opens {
+    pub at: [f32; 3],
+    pub pieces: Vec<String>,
+    pub places: Vec<String>,
+}
+
+/// The weapon itself.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Bare {
+    /// The files in data/models it is made of. Without any it's the one with its name.
+    pub models: Vec<String>,
+    /// Where it is in front of your eye.
+    pub held: [f32; 3],
+    /// A cord hangs from its place "Cord" instead of anything flying out of "Muzzle".
+    pub cord: bool,
+    /// Pieces that slide back after a shot.
+    pub slides: Vec<String>,
+    pub opens: Opens,
+    /// What it turns around when you spin it on a finger.
+    pub spins: [f32; 3],
+}
+impl Default for Bare {
+    fn default() -> Bare {
+        Bare { models: vec![], held: [0.25, -0.26, -0.68], cord: false, slides: vec![], opens: Opens::default(), spins: [0.0; 3] }
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Part {
@@ -101,6 +158,8 @@ pub struct Part {
     pub hides: Vec<String>,
     pub moves: BTreeMap<String, Move>,
     pub holds: [f32; 3],
+    /// Hands that go somewhere else because of it: "right" and "left".
+    pub grips: BTreeMap<String, Grip>,
     pub cord: Option<Cord>,
     /// More ends of the cord on the table, from the first one. What sits on the tip sits on these too.
     pub ends: Vec<[f32; 3]>,
@@ -111,6 +170,8 @@ pub struct Part {
 
 #[derive(Clone, Debug, Default)]
 pub struct Weapon {
+    pub bare: Bare,
+    pub grips: BTreeMap<String, Grip>,
     pub places: BTreeMap<String, Place>,
     pub parts: BTreeMap<String, Part>,
 }
@@ -134,8 +195,13 @@ impl Mounts {
             let mut w = Weapon::default();
             for (id, v) in all.as_table().into_iter().flatten() {
                 let bad = |e| format!("mounts: {weapon}.{id}: {e}");
-                if id == "places" {
-                    w.places = v.clone().try_into().map_err(bad)?;
+                match id.as_str() {
+                    "places" => w.places = v.clone().try_into().map_err(bad)?,
+                    "weapon" => w.bare = v.clone().try_into().map_err(bad)?,
+                    "grips" => w.grips = v.clone().try_into().map_err(bad)?,
+                    _ => {}
+                }
+                if ["places", "weapon", "grips"].contains(&id.as_str()) {
                     continue;
                 }
                 let mut p: Part = v.clone().try_into().map_err(bad)?;
@@ -144,7 +210,20 @@ impl Mounts {
             }
             out.0.insert(weapon.clone(), w);
         }
+        // A weapon nobody wrote anything about is held anyway.
+        for w in raw.get("weapons").and_then(Value::as_table).into_iter().flatten() {
+            if let Some(model) = w.1.get("model").and_then(Value::as_str) {
+                out.0.entry(model.into()).or_default();
+            }
+        }
+        for (name, w) in out.0.iter_mut().filter(|w| w.1.bare.models.is_empty()) {
+            w.bare.models.push(name.clone());
+        }
         Ok(out)
+    }
+    pub fn weapon(&self, name: &str) -> &Weapon {
+        static NONE: std::sync::LazyLock<Weapon> = std::sync::LazyLock::new(Weapon::default);
+        self.0.get(name).unwrap_or(&NONE)
     }
 }
 
@@ -179,6 +258,11 @@ impl Weapon {
     /// Moved in your hand, so that something large stays out of the way.
     pub fn holds(&self, ids: &[String]) -> Vec3 {
         self.worn(ids).map(|(_, p)| Vec3::from(p.holds)).sum()
+    }
+    /// Where "right" or "left" goes with these parts on.
+    pub fn grip(&self, ids: &[String], hand: &str) -> Option<Grip> {
+        let start = self.grips.get(hand).cloned();
+        self.worn(ids).filter_map(|(_, p)| p.grips.get(hand)).fold(start, |g, o| Some(g.unwrap_or_default().with(o)))
     }
     pub fn cord(&self, ids: &[String]) -> Cord {
         self.worn(ids).find_map(|(_, p)| p.cord.clone()).unwrap_or_default()

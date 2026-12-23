@@ -132,3 +132,11 @@ sweet_from = 11.0
 - Mods are laid on top in alphabetical order. A folder that starts with `_` is off.
 - In maps, pieces with an `id` are changed by that id, and new ids are added.
 - `mods/_example` is a small one to copy.
+
+## How weapons, parts and hands look
+
+- `data/mounts.toml` has every weapon's places and what each part looks like there. The rules never read it. A new part needs `data/parts`, a model `data/models/NAME.obj` for your hand, and `[WEAPON.PART] hand = [{ file = "NAME" }]`. For the menus there is also `laid`, with a `fine_NAME.mask`. A new place is one line in `[WEAPON.places]`.
+- `[WEAPON.grips]` only says where your hands go: `at`, `along` and a `kind` (around, grip, under, over). The glove closes around the weapon by itself, with all its parts. A part can move a hand with its own `grips`. A weapon without any gets a guess, and a line in the log.
+- An `.obj` can have pieces (`o NAME`), and a part `hides` them.
+- The glove's bones are in `data/hands.toml`.
+- `cargo test --release -p game hands -- --nocapture` measures every weapon with every part: how deep hands go into it and it into you, in millimetres.

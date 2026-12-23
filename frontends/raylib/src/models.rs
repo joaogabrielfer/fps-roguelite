@@ -262,6 +262,28 @@ impl Model {
     fn mesh(&self, p: &Palette) -> Mesh {
         self.some(p, 0, self.corners.len())
     }
+    /// The triangles of every piece.
+    pub fn surfaces(&self) -> Vec<(String, Vec<[Vec3; 3]>)> {
+        self.parts().map(|(n, from, to)| (n.into(), self.corners[from..to].chunks_exact(3).map(|c| [c[0].0, c[1].0, c[2].0]).collect())).collect()
+    }
+    fn parts(&self) -> impl Iterator<Item = (&str, usize, usize)> {
+        let whole = self.pieces.is_empty().then_some(("", 0, self.corners.len()));
+        let end = |i: usize| self.pieces.get(i + 1).map_or(self.corners.len(), |p| p.1);
+        whole.into_iter().chain(self.pieces.iter().enumerate().map(move |(i, (n, from))| (n.as_str(), *from, end(i))))
+    }
+    /// All of it as one, with every piece somewhere else.
+    pub fn posed(&self, at: impl Fn(&str) -> Mat4) -> Mesh {
+        let p = palette(0);
+        let looks: Vec<(Rgb, Paint)> = self.materials.iter().map(|n| material(n, &p)).collect();
+        let mut s = Shape::default();
+        for (name, from, to) in self.parts() {
+            let m = at(name);
+            for (p, n, open, k) in &self.corners[from..to] {
+                s.corner_of_model(m.transform_point3(*p), m.transform_vector3(*n).normalize_or(Vec3::Y), looks[*k].0, *open, looks[*k].1);
+            }
+        }
+        s.build()
+    }
     fn some(&self, p: &Palette, from: usize, to: usize) -> Mesh {
         let looks: Vec<(Rgb, Paint)> = self.materials.iter().map(|n| material(n, p)).collect();
         let mut s = Shape::default();
@@ -305,12 +327,8 @@ pub fn thing(files: &Files, name: &str) -> Result<Mesh, String> {
 
 /// The same in its pieces, so that some can be left out.
 pub fn pieces(files: &Files, name: &str) -> Result<Vec<(String, Mesh)>, String> {
-    let mut m = Model::read(files, name)?;
-    if m.pieces.is_empty() {
-        m.pieces.push((String::new(), 0));
-    }
-    let end = |i: usize| m.pieces.get(i + 1).map_or(m.corners.len(), |p| p.1);
-    Ok(m.pieces.iter().enumerate().map(|(i, (n, from))| (n.clone(), m.some(&palette(0), *from, end(i)))).collect())
+    let m = Model::read(files, name)?;
+    Ok(m.parts().map(|(n, from, to)| (n.into(), m.some(&palette(0), from, to))).collect())
 }
 
 #[derive(Clone)]
@@ -989,15 +1007,13 @@ pub fn sky(air: &Air) -> Mesh {
     s.build()
 }
 
-/// Your hands and what they hold. The grip is at the origin and the weapon points to -z.
+/// Your arms, and the candle.
 pub struct Held {
-    pub whip: Vec<(String, Mesh)>,
-    pub shotgun: Vec<(String, Mesh)>,
-    pub pump: Vec<(String, Mesh)>,
-    /// Your other hand with a candlestick. The plate goes on top, at the origin.
-    pub candle: Vec<(String, Mesh)>,
-    /// Your arms from outside, above and below the elbow. Each is one long, to -z.
+    /// What the candle stands on in your other hand. The plate goes on top, at the origin.
+    pub stick: Mesh,
+    /// Your arms, above and below the elbow. Each is one long, to -z.
     pub arm: [Mesh; 2],
+    pub cuff: Mesh,
     pub boot: Mesh,
     pub plate: Mesh,
     pub cage: Mesh,
@@ -1008,8 +1024,8 @@ pub struct Held {
 
 impl Held {
     pub fn new(files: &Files) -> Result<Held, String> {
-        let (t, p) = (|n| thing(files, n), |n| pieces(files, n));
-        Ok(Held { whip: p("whip")?, shotgun: p("shotgun")?, pump: p("pump")?, candle: p("candle_hand")?, arm: [t("arm_top")?, t("arm_low")?], boot: t("boot")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
+        let t = |n| thing(files, n);
+        Ok(Held { stick: t("candlestick")?, arm: [t("arm_top")?, t("arm_low")?], cuff: t("cuff")?, boot: t("boot")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
     }
 }
 

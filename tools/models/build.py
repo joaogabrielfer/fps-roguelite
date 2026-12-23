@@ -405,62 +405,62 @@ def arm(kind):
 # ---------- your hands and what they hold ----------
 # The grip is at the origin and the weapon points to -z.
 
-def grip(at, left=False, wide=0.024):
-    """A gloved hand closed around a rod along z with its lace cuff, and the sleeve behind it as a second piece."""
-    g = lambda x, y, z: v(x, y, z)
+def bones():
+    """The skeleton of the glove from data/hands.toml. The game bends it the same way."""
+    import tomllib
+    with open(os.path.join(os.path.dirname(__file__), "../../data/hands.toml"), "rb") as f:
+        return tomllib.load(f)["glove"]
+
+
+def glove():
+    """Your right hand, flat, in pieces that the game closes around things. x goes to the first finger, y along the
+    fingers, z out of the palm."""
+    g = bones()
+    names = ("first", "middle", "ring", "little", "thumb")
+    base = {n: v(*g[n]["at"]) for n in names}
     parts = [
-        (ball(g(0.030, -0.050, 0.004), (0.036, 0.046, 0.066)), "glove", 0),
-        (ball(g(0.050, -0.018, -0.004), (0.022, 0.036, 0.066)), "glove", 0.02),
-        (stick(g(0.026, -0.060, 0.045), g(0.046, -0.098, 0.150), 0.040, 0.034), "glove", 0.025),
-        (ball(g(0.000, -0.052, 0.045), (0.034, 0.030, 0.036)), "glove", 0.02),
+        (box((0.001, 0.002, -0.0185), (0.058, 0.046, 0.0175), 0.0165), "glove", 0),
+        (ball((-0.004, -0.044, -0.0190), (0.048, 0.034, 0.0180)), "glove", 0.018),
+        (stick((0, -0.050, -0.0180), (0, -0.112, -0.0170), 0.0300, 0.0285), "glove", 0.020),
+        (stick(base["thumb"] + v(-0.022, -0.004, -0.003), base["thumb"], 0.0170, 0.0190), "glove", 0.014),
     ]
-    for i in range(4):
-        z = -0.056 + i * 0.0365
-        r = (0.0172, 0.0186, 0.0184, 0.0162)[i]
-        k = (0.0, 0.004, 0.003, -0.004)[i]
-        a, b, c, d = g(0.058, 0.004, z), g(0.040 + k, 0.044 + k, z - 0.002), g(-0.012, 0.050 + k, z - 0.005), g(-0.043, 0.018, z - 0.006)
-        parts += [(stick(a, b, r * 1.12, r * 1.06), "glove", 0.012), (stick(b, c, r * 1.04, r), "glove", 0.007), (stick(c, d, r, r * 0.86), "glove", 0.007),
-                  (ball(b, r * 1.18), "glove", 0.006)]
-    parts += [(stick(g(-0.018, -0.046, 0.040), g(-0.047, -0.012, 0.004), 0.021, 0.0185), "glove", 0.014),
-              (stick(g(-0.047, -0.012, 0.004), g(-0.044, 0.012, -0.034), 0.0185, 0.0150), "glove", 0.007)]
-    # Seams on the back of the hand.
-    for i in range(3):
-        z = -0.037 + i * 0.0365
-        parts += [(stick(g(0.074, -0.030, z + 0.004), g(0.067, 0.012, z), 0.0022), "seam", 0.002, "cut")]
-    m = sculpt(parts, 0.0034, 1500, smooth=60)
-    r = random.Random(8)
-    way = v(0.075, -0.17, 0.42)
-    way /= np.linalg.norm(way)
-    a = g(0.045, -0.096, 0.140)
-    # Two rows of lace, then the sleeve with its folds.
-    side = np.cross(way, v(0, 1, 0))
-    side /= np.linalg.norm(side)
-    up = np.cross(side, way)
+    for n in names[:4]:
+        parts.append((ball(base[n] + v(0, 0, -0.0030), g[n]["thick"] * 1.12), "glove", 0.008))
+    # Three seams on the back.
+    for n in names[:3]:
+        x = base[n][0] - 0.015
+        parts.append((stick((x, 0.036, -0.0375), (x * 0.75, -0.022, -0.0375), 0.0022), "seam", 0.002, "cut"))
+    out = [("palm", sculpt(parts, 0.0034, 620, smooth=60))]
+    for n in names:
+        b = g[n]
+        way, r = v(*b.get("way", (0, 1, 0))), b["thick"]
+        way /= np.linalg.norm(way)
+        at = base[n]
+        for i, l in enumerate(b["long"]):
+            end = at + way * l
+            r0, r1 = r * (1 - 0.06 * i), r * (0.94 - 0.06 * i)
+            piece = [(stick(at, end, r0, r1), "glove", 0), (ball(at, r0 * 1.05), "glove", 0.004)]
+            out.append((f"{n}_{i}", sculpt(piece, 0.0030, 120 if i < 2 else 130, smooth=60)))
+            at = end
+    return out
 
-    def ring(c, rad, n, wave, k, seed=0):
-        return [c + (side * math.cos(t) + up * math.sin(t)) * rad * (1 + wave * math.sin(t * k + seed)) for t in np.arange(n) / n * TAU]
-    for j, (s, l, big) in enumerate(((0.000, -0.050, 0.088), (0.022, -0.030, 0.096))):
-        n = 34
-        rows = [ring(a + way * s, 0.044, n, 0, 1), ring(a + way * (s + l * 0.55), big * 0.80, n, 0.05, 11, j), ring(a + way * (s + l), big, n, 0.09, 17, j)]
+
+def cuff():
+    """Two rows of lace and a band, around the wrist at the origin. The hand is at -z."""
+    def ring(z, rad, n, wave, k, seed=0):
+        return [v(math.cos(t), math.sin(t), 0) * rad * (1 + wave * math.sin(t * k + seed)) + v(0, 0, z) for t in np.arange(n) / n * TAU]
+    m = Mesh()
+    n = 30
+    for j, (z, l, big) in enumerate(((0.006, -0.026, 0.054), (0.020, -0.016, 0.062))):
+        rows = [ring(z, 0.036, n, 0, 1), ring(z + l * 0.55, big * 0.82, n, 0.05, 11, j), ring(z + l, big, n, 0.09, 17, j)]
         m = m + sheet(lambda u, w: rows[int(round(w * 2))][int(round(u * n)) % n], n, 2, "lace", wrap=True, smooth=25)
-    m = m + tube([a + way * q for q in (0.012, 0.026, 0.044, 0.056)], [0.054, 0.066, 0.066, 0.056], 14, "trimmed", caps=False)
-    rings, rad = [], []
-    for i in range(11):
-        t = i / 10
-        rings.append(a + way * (0.05 + t * 0.52) + v(0.10, -0.06, 0) * t * t)
-        rad.append(0.056 + 0.075 * t ** 0.8 + 0.009 * math.sin(i * 2.4))
-    s = tube(rings, rad, 16, lambda u, w: "sleeve2" if int(u * 8) % 4 == 0 else "sleeve", caps=False, smooth=45)
-    s.pos += np.array([[r.uniform(-0.004, 0.004) for _ in range(3)] for _ in s.pos])
-    # Buttons along the cuff.
-    for i in range(3):
-        c = rings[1 + i] + (up * 0.75 - side * 0.66) * rad[1 + i] * 1.02
-        s = s + sculpt([(ball(c, 0.0095), "brass", 0)], 0.003, 40)
-    return [(k.mirrored() if left else k).moved(at) for k in (m, s)]
+    m = m + tube([(0, 0, q) for q in (0.010, 0.022, 0.038, 0.052)], [0.040, 0.050, 0.052, 0.046], 14, "trimmed", caps=False)
+    return m + sculpt([(ball((0.040, 0.040, 0.030), 0.0095), "brass", 0)], 0.003, 40)
 
 
-def whip(held=True):
+def whip():
     on = lambda z: v(0.0, 0.004 - (z - 0.16) * 0.07, z)
-    (mine, sleeve), m = grip((0, 0, 0)) if held else (Mesh(), Mesh()), Mesh()
+    m = Mesh()
     zs = np.linspace(0.19, -0.27, 24)
     m = m + tube([on(z) for z in zs], [0.0215 - 0.004 * (i / 23) + 0.0022 * math.sin(i / 23 * math.pi) for i in range(24)], 12, "wood")
     # Leather strips plaited over the front half.
@@ -496,17 +496,17 @@ def whip(held=True):
         q = [p, p + v(math.cos(a) * 0.02, -l * 0.5, 0.008), p + v(math.cos(a) * 0.016, -l, -0.006)]
         t = v(0.0, 0, 0.0085)
         m = m + Mesh([q[0] - t, q[0] + t, q[1] + t * 1.2, q[1] - t * 1.2, q[2] + t * 0.4, q[2] - t], [(0, 1, 2), (0, 2, 3), (3, 2, 4), (3, 4, 5)], ["trimmed", "sleeve", "lace", "ribbon"][i], 10)
-    return [("hand", mine), ("sleeve", sleeve), ("handle", m)]
+    return [("handle", m)]
 
 
-def shotgun(held=True):
-    (mine, sleeve), m = grip((0, -0.052, 0.030)) if held else (Mesh(), Mesh()), Mesh()
+def shotgun():
+    m = Mesh()
     barrels = Mesh()
     for d in (-1, 1):
         x = d * 0.0335
-        rings = [(-0.02, 0.0365), (-0.05, 0.0365), (-0.09, 0.0345), (-0.30, 0.0330), (-0.301, 0.0365), (-0.325, 0.0365), (-0.326, 0.0325),
+        rings = [(-0.075, 0.0), (-0.075, 0.0255), (-0.02, 0.0270), (-0.02, 0.0365), (-0.05, 0.0365), (-0.09, 0.0345), (-0.30, 0.0330), (-0.301, 0.0365), (-0.325, 0.0365), (-0.326, 0.0325),
                  (-0.60, 0.0310), (-0.722, 0.0305), (-0.724, 0.0350), (-0.748, 0.0350), (-0.748, 0.0262), (-0.62, 0.0250)]
-        mats = ["steel"] * 4 + ["brass", "brass"] + ["steel"] * 3 + ["brass", "brass", "ink"]
+        mats = ["ink", "ink", "brass"] + ["steel"] * 4 + ["brass", "brass"] + ["steel"] * 3 + ["brass", "brass", "ink"]
         barrels = barrels + lathe(rings, 14, mats, "z").moved((x, 0.045, 0))
         # A hammer like a bird's head.
         p = curve([(x * 0.9, 0.050, 0.055), (x * 0.95, 0.088, 0.074), (x * 0.95, 0.118, 0.072), (x * 0.95, 0.128, 0.050)], 4)
@@ -548,38 +548,34 @@ def shotgun(held=True):
     # Marks, one for each parade.
     for i in range(6):
         m = m + block((-0.0365, 0.004 - i * 0.0045, 0.118 + i * 0.013), (0.004, 0.020, 0.0035), "ink", turn(x=-20), 0.001)
-    return [("hand", mine), ("sleeve", sleeve), ("barrels", barrels), ("body", body), ("stock", m)]
+    return [("barrels", barrels), ("body", body), ("stock", m)]
 
 
-def pump(held=True):
-    """The left hand, and the wood it slides."""
+def pump():
+    """The wood that slides."""
     def f(z):
         return 0.043 + 0.006 * math.sin((z + 0.35) * 14)
     zs = np.linspace(-0.34, -0.57, 16)
     m = tube([(0, 0.002, z) for z in zs], [f(z) + (0.0032 if i % 2 else 0) for i, z in enumerate(zs)], 14, "wood", flat=0.94)
     m = m + tube([(0, 0.002, -0.335), (0, 0.002, -0.348)], 0.047, 14, "brass") + tube([(0, 0.002, -0.562), (0, 0.002, -0.576)], 0.044, 14, "brass")
-    if not held:
-        return [("wood", m)]
-    # The same hand from below: turned, and closed around something thicker.
-    out = [("wood", m)]
-    for name, h in zip(("hand", "sleeve"), grip((0, 0, 0), True)):
-        h.pos = h.pos * v(1.28, 1.28, 1.12)
-        out.append((name, h.moved((0.0, -0.008, -0.445), turn(z=-62) @ turn(y=14))))
-    return out
+    return [("wood", m)]
 
 
-def candle_hand():
-    """Your left hand with a candlestick. The plate goes on top of it, at the origin."""
-    # The rod in the hand points ahead. Here it points up, and the arm comes from below.
-    hand, sleeve = (h.moved((0, -0.118, 0), turn(y=-16) @ turn(x=74)) for h in grip((0, 0, 0), True))
-    m = lathe([(-0.205, 0.0), (-0.204, 0.040), (-0.190, 0.044), (-0.180, 0.024), (-0.160, 0.022), (-0.070, 0.022), (-0.052, 0.034), (-0.040, 0.022), (-0.010, 0.030), (0.0, 0.0)], 10, "brass", smooth=50)
-    return [("hand", hand), ("sleeve", sleeve), ("stick", m)]
+def shell():
+    """One shell for the shotgun, the brass end at +z."""
+    m = lathe([(-0.046, 0.0), (-0.046, 0.0150), (-0.041, 0.0225), (0.022, 0.0232)], 10, ["ribbon", "ribbon", "red"], "z")
+    return m + lathe([(0.022, 0.0250), (0.040, 0.0250), (0.040, 0.0285), (0.047, 0.0285), (0.047, 0.009), (0.044, 0.0)], 10, ["brass", "brass", "brass", "brass", "steel2"], "z")
+
+
+def candlestick():
+    """What you hold the candle with. The plate goes on top of it, at the origin."""
+    return lathe([(-0.205, 0.0), (-0.204, 0.040), (-0.190, 0.044), (-0.180, 0.024), (-0.160, 0.022), (-0.070, 0.022), (-0.052, 0.034), (-0.040, 0.022), (-0.010, 0.030), (0.0, 0.0)], 10, "brass", smooth=50)
 
 
 def sleeve(top):
     """Half an arm for when you're seen from outside: one long, from the shoulder or the elbow at the origin to -z."""
     r = random.Random(4 + top)
-    rad = [0.105, 0.112, 0.108, 0.100, 0.104, 0.096, 0.100, 0.092, 0.086] if top else [0.086, 0.096, 0.092, 0.098, 0.090, 0.092, 0.080, 0.070, 0.058]
+    rad = [0.105, 0.112, 0.108, 0.100, 0.104, 0.096, 0.100, 0.092, 0.086] if top else [0.086, 0.096, 0.092, 0.096, 0.086, 0.086, 0.072, 0.062, 0.050]
     m = tube([(0, 0, -i / 8) for i in range(9)], rad, 10, lambda u, w: ["sleeve", "sleeve", "lace", "trimmed", "sleeve", "sleeve", "ribbon", "sleeve"][min(int(w * 8), 7)], smooth=30)
     # Strips of cloth, like on the rest of you.
     for row in range(2 if top else 1):
@@ -719,7 +715,7 @@ MODELS = {
     "body_0": (body_0, 0.35), "body_1": (body_1, 0.35), "body_2": (body_2, 0.35),
     "head_0": (head_0, 0.22), "head_1": (head_1, 0.22), "head_2": (head_2, 0.22),
     "arm_0": (lambda: arm(0), 0.20), "arm_1": (lambda: arm(1), 0.20), "arm_2": (lambda: arm(2), 0.20),
-    "whip": (whip, 0.07), "shotgun": (shotgun, 0.07), "pump": (pump, 0.07), "boot": (boot, 0.08), "candle_hand": (candle_hand, 0.07), "arm_top": (lambda: sleeve(True), 0.12), "arm_low": (lambda: sleeve(False), 0.12),
+    "whip": (whip, 0.07), "shotgun": (shotgun, 0.07), "pump": (pump, 0.07), "boot": (boot, 0.08), "candlestick": (candlestick, 0.07), "glove": (glove, 0.05), "cuff": (cuff, 0.05), "shell": (shell, 0.05), "arm_top": (lambda: sleeve(True), 0.12), "arm_low": (lambda: sleeve(False), 0.12),
     "wax": (wax, 0.10), "plate": (plate, 0.10), "neighbour": (neighbour, 0.16),
 }
 
