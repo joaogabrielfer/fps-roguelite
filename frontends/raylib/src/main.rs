@@ -1302,6 +1302,13 @@ fn shots(
                     hands = *i;
                     cmds.extend(c.clone());
                 }
+                if let Some((button, ago)) = args.act {
+                    let left = when - tick as f32 * DT;
+                    hands.buttons = if left <= ago + DT * 0.5 && left > ago - 0.05 { button } else { 0 };
+                    if button == Input::RELOAD && left > ago {
+                        sim.arms.loaded = sim.arms.loaded.min(1);
+                    }
+                }
                 view.before_tick(sim);
                 sim.step(&hands, &cmds);
                 if inputs.is_empty() {
