@@ -1,6 +1,6 @@
 //! Attacks. Every weapon is described in `data/weapons`, there is no code for a single weapon here.
 
-use crate::data::{Attack, Data, Shape};
+use crate::data::{Attack, Data, Shape, Stat};
 use crate::enemy::Enemy;
 use crate::player::Input;
 use crate::world::{Event, Hurt, Sim};
@@ -22,6 +22,8 @@ pub struct Arms {
     /// The enemy on the end of the weapon.
     pub holding: Option<u32>,
     pub held_for: f32,
+    /// Already hopped off the floor since the last landing.
+    pub hopped: bool,
     want: [f32; 2],
 }
 
@@ -37,17 +39,31 @@ impl Arms {
             since_second: 9.0,
             holding: None,
             held_for: 0.0,
+            hopped: false,
             want: [9.0; 2],
         }
+    }
+
+    /// What stays of a weapon while it's on your back: its shells and its cooldown. A reload has to start again.
+    pub fn put_away(mut self, data: &Data) -> Self {
+        let fresh = Arms::new(&self.weapon, data);
+        self = Arms { loaded: self.loaded.min(fresh.loaded), cooldown: self.cooldown, hopped: self.hopped, ..fresh };
+        self
     }
 }
 
 /// Runs the weapon for one step. `pressed` holds the buttons that went down just now.
 pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let data = sim.data.clone();
-    let Some(w) = data.weapons.get(&sim.arms.weapon) else { return };
+    let Some(w) = sim.weapon().cloned() else { return };
+    let w = &w;
+    let rate = sim.run.as_ref().map_or(1.0, |r| r.rate());
+    let quick = sim.run.as_ref().is_some_and(|r| r.has(Stat::Handling)) && sim.player.sliding;
+    let free = sim.run.as_ref().is_some_and(|r| r.has(Stat::Capacity)) && sim.rng.unit() < 0.1;
     let grace = data.movement.slide.hold_grace;
+    let landed = sim.player.on_ground;
     let a = &mut sim.arms;
+    a.hopped &= !landed;
     a.cooldown = (a.cooldown - DT).max(0.0);
     a.since_attack = (a.since_attack + DT).min(9.0);
     a.since_second = (a.since_second + DT).min(9.0);
@@ -58,7 +74,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     }
 
     if a.reloading > 0.0 {
-        a.reloading -= DT;
+        a.reloading -= if quick { 9.0 } else { DT };
         if a.reloading <= 0.0 {
             a.reloading = 0.0;
             a.loaded = w.magazine;
@@ -66,7 +82,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         }
     } else if w.magazine > 0
         && a.windup.is_none()
-        && (a.loaded == 0 && a.cooldown <= 0.0 || pressed & Input::RELOAD != 0 && a.loaded < w.magazine)
+        && (a.loaded == 0 || pressed & Input::RELOAD != 0 && a.loaded < w.magazine)
     {
         a.reloading = w.reload;
         sim.events.push(Event::Reloading);
@@ -91,17 +107,19 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         }
         return;
     }
-    if a.cooldown > 0.0 || a.reloading > 0.0 {
+    if a.cooldown > 0.0 {
         return;
     }
     for second in [false, true] {
         let Some(def) = (if second { w.second.as_ref() } else { Some(&w.attack) }) else { continue };
-        if a.want[second as usize] > grace || (w.magazine > 0 && a.loaded < def.cost) {
+        // Something that needs no shells can be done while the other hand loads.
+        let busy = a.reloading > 0.0 && (def.cost > 0 || !second);
+        if busy || a.want[second as usize] > grace || (w.magazine > 0 && a.loaded < def.cost) {
             continue;
         }
         a.want[second as usize] = 9.0;
-        a.loaded -= def.cost.min(a.loaded);
-        a.cooldown = def.cooldown;
+        a.loaded -= if free { 0 } else { def.cost.min(a.loaded) };
+        a.cooldown = def.cooldown / rate;
         a.windup = Some((def.windup, second));
         if second {
             a.since_second = 0.0
@@ -139,12 +157,14 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     second,
                 });
                 if def.floor_hop > 0.0
+                    && !sim.arms.hopped
                     && !sim.player.on_ground
                     && sim.player.vel.y < 0.0
                     && wall.is_some_and(|h| h.n.y > 0.6)
                 {
                     sim.player.vel.y = def.floor_hop;
                     sim.player.slamming = false;
+                    sim.arms.hopped = true;
                     sim.events.push(Event::FloorHop);
                 }
                 for (id, dist) in found {
@@ -159,9 +179,17 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     }
                 }
             }
+            let pulls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Reach));
+            let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
             for (id, damage, sweet, k) in hits {
                 let force = k / def.pellets.max(1) as f32;
-                sim.hurt(id, Hurt { damage, push: look * def.push * force + Vec3::Y * def.lift * force, sweet, knock: false });
+                let (damage, crit) = crate::run::worth(sim, id, damage);
+                let mut push = look * def.push * force + Vec3::Y * def.lift * force;
+                if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {
+                    push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);
+                }
+                sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false });
+                bowl(sim, id, bowls && force > 0.4);
             }
         }
         Shape::Cone => {
@@ -180,9 +208,12 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 })
                 .map(|e| e.id)
                 .collect();
+            let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
             for id in hits {
                 let push = look * def.push + Vec3::Y * def.lift;
-                sim.hurt(id, Hurt { damage: def.damage, push, sweet: false, knock: true });
+                let (damage, crit) = crate::run::worth(sim, id, def.damage);
+                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true });
+                bowl(sim, id, bowls);
             }
         }
         Shape::Grab => {
@@ -202,14 +233,22 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         }
     }
     if def.recoil > 0.0 && !sim.player.on_ground {
-        sim.player.vel -= look * def.recoil;
+        sim.player.push(-look * def.recoil, def.recoil_cap);
+    }
+}
+
+/// Somebody pushed hard enough to hurt whoever they fly into.
+fn bowl(sim: &mut Sim, id: u32, yes: bool) {
+    if let Some(e) = sim.enemy_mut(id).filter(|e| yes && e.thrown <= 0.0) {
+        e.thrown = 20.0;
+        e.thrown_hits.clear();
     }
 }
 
 /// An enemy is on the end of the weapon. Letting go trips it into whoever is behind.
 fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let Some(id) = sim.arms.holding else { return };
-    let def = data.weapons.get(&sim.arms.weapon).and_then(|w| w.second.clone()).unwrap_or_default();
+    let def = sim.weapon().and_then(|w| w.second.clone()).unwrap_or_default();
     sim.arms.held_for += DT;
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
@@ -231,7 +270,8 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         sim.arms.holding = None;
         sim.arms.cooldown = def.cooldown;
         sim.events.push(Event::Threw { enemy: id });
-        sim.hurt(id, Hurt { damage: def.damage, push: Vec3::ZERO, sweet: false, knock: true });
+        let (damage, crit) = crate::run::worth(sim, id, def.damage);
+        sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true });
     } else {
         e.vel *= 1.0 - 8.0 * DT;
     }

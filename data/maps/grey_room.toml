@@ -103,8 +103,8 @@ up = "-z"
 look = "ramp"
 [[ramp]]
 id = "yard_catch"
-at = [0.0, 0.0, -48.0]
-size = [10.0, 4.0, 12.0]
+at = [0.0, 0.0, -46.0]
+size = [10.0, 3.0, 12.0]
 up = "+z"
 look = "ramp"
 
@@ -134,7 +134,7 @@ up = "-z"
 look = "ramp"
 [[ramp]]
 id = "catch"
-at = [-34.0, 0.0, -79.0]
+at = [-34.0, 0.0, -75.5]
 size = [16.0, 2.6, 12.0]
 up = "+z"
 look = "ramp"
@@ -170,8 +170,8 @@ look = "block"
 # --- Right side: long drop, waves, finish ---
 [[ramp]]
 id = "drop"
-at = [33.0, 0.0, -76.0]
-size = [18.0, 5.0, 16.0]
+at = [33.0, 0.0, -78.5]
+size = [18.0, 5.0, 21.0]
 up = "-z"
 look = "ramp"
 [[ramp]]
@@ -304,6 +304,7 @@ solid = true
 
 [[prop]]
 model = "bunting"
+look = "lights"
 at = [61.0, 7.0, 10.0]
 to = [71.0, 7.4, 6.0]
 [[prop]]
@@ -312,6 +313,7 @@ at = [61.0, 8.6, 1.0]
 to = [71.0, 7.2, -4.0]
 [[prop]]
 model = "bunting"
+look = "lights"
 at = [61.0, 9.6, -9.0]
 to = [71.0, 9.6, -13.0]
 [[prop]]
@@ -330,6 +332,84 @@ at = [61.6, 3.9, -17.0]
 [[prop]]
 model = "candle"
 at = [70.0, 5.0, -31.5]
+
+# --- Lamps, so you know where you are ---
+[[prop]]
+model = "lamp"
+at = [-6.5, 0.0, 26.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [9.0, 0.0, 20.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-24.0, 0.0, 34.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-24.5, 0.0, -6.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-24.5, 0.0, -44.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-44.0, 0.0, -70.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-20.0, 0.0, -88.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-6.0, 0.0, -60.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [8.0, 0.0, -60.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [22.0, 0.0, -80.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [44.0, 0.0, -44.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [22.0, 0.0, -16.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [44.0, 0.0, 8.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [22.0, 0.0, 26.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [52.0, 0.0, 34.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [80.0, 0.0, 24.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-60.0, 0.0, 10.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-60.0, 0.0, -50.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [4.0, 0.0, -88.0]
+yaw = 0.0
 
 # --- Who stands where ---
 [[enemy]]
@@ -431,7 +511,7 @@ size = [16.0, 12.0, 14.0]
 [[course.gate]]
 id = "hill"
 at = [-34.0, 0.0, -40.0]
-size = [18.0, 40.0, 5.0]
+size = [15.0, 40.0, 5.0]
 [[course.gate]]
 id = "corner"
 at = [-30.0, 0.0, -101.0]
@@ -444,6 +524,10 @@ size = [5.0, 60.0, 28.0]
 id = "deck"
 at = [33.0, 5.0, -90.0]
 size = [22.0, 50.0, 8.0]
+[[course.gate]]
+id = "low_gate"
+at = [33.0, 0.0, 0.0]
+size = [18.0, 1.25, 2.0]
 [[course.gate]]
 id = "finish"
 at = [33.0, 0.0, 22.0]

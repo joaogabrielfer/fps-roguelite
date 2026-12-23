@@ -75,6 +75,8 @@ pub struct Player {
     jumped: bool,
     judged_slide: bool,
     judged_jump: bool,
+    /// The last landing was a slide or a slam. For a moment after it, a jump goes as high as one out of a slide.
+    landed_low: bool,
 }
 
 impl Player {
@@ -102,6 +104,7 @@ impl Player {
             jumped: true,
             judged_slide: true,
             judged_jump: true,
+            landed_low: false,
         }
     }
 
@@ -130,6 +133,16 @@ impl Player {
         let add = amount * (1.0 - v / m.run.soft_cap).max(0.0);
         self.vel += dir * add;
         add
+    }
+
+    /// Pushed by your own weapon. What would make you faster fades towards `cap`.
+    pub fn push(&mut self, by: Vec3, cap: f32) {
+        let was = flat(self.vel);
+        let now = was + flat(by);
+        let (a, b) = (was.length(), now.length());
+        let to = if b > a && cap > 0.0 { a + (b - a) * (1.0 - a / cap).max(0.0) } else { b };
+        let now = scale_to(now, to);
+        self.vel = Vec3::new(now.x, self.vel.y + by.y, now.z);
     }
 
     /// Thrown back up by something you landed on.
@@ -214,7 +227,12 @@ impl Player {
             }
             events.push(Event::Timing { what: Timed::Slide, ms, good });
         }
-        if pressed & Input::JUMP != 0 && !self.judged_jump && self.since_land < 0.4 && self.since_land > m.landing.window
+        // After a small hop there was nothing to win, so being late isn't worth a message.
+        if pressed & Input::JUMP != 0
+            && !self.judged_jump
+            && self.fall > m.landing.jump_min_fall
+            && self.since_land < 0.4
+            && self.since_land > m.landing.window
         {
             self.judged_jump = true;
             events.push(Event::Timing { what: Timed::Jump, ms, good: false });
@@ -258,7 +276,8 @@ impl Player {
             let slower = (speed - drag * DT).max(0.0);
             v = scale_to(v, slower);
             v = turn(v, wish, m.slide.turn * DT);
-            if slower < m.slide.crawl {
+            // Not on a slope, where it would hold you in place instead of letting you slide down.
+            if slower < m.slide.crawl && !(self.sliding && side.length() > 0.05) {
                 v = approach(v, wish * m.slide.crawl, m.run.accel * 0.5 * DT);
             }
         } else if speed > m.run.speed + 0.01 {
@@ -277,7 +296,8 @@ impl Player {
     }
 
     fn jump(&mut self, m: &Movement, events: &mut Vec<Event>) {
-        let mut up = if self.sliding { m.jump.from_slide } else { m.jump.speed };
+        let from_slide = self.sliding || (self.landed_low && self.since_land <= m.landing.window);
+        let mut up = if from_slide { m.jump.from_slide } else { m.jump.speed };
         let mut perfect = false;
         if self.since_land <= m.landing.window && self.fall > m.landing.jump_min_fall && self.fall_left > 0.0 {
             up += self.fall * m.landing.jump_height * self.fall_left;
@@ -292,7 +312,7 @@ impl Player {
         }
         // Running up a slope throws you higher.
         up += self.vel.y.max(0.0) * m.slope.jump_lift;
-        events.push(Event::Jump { from_slide: self.sliding, perfect });
+        events.push(Event::Jump { from_slide, perfect });
         self.vel.y = up;
         self.on_ground = false;
         self.sliding = false;
@@ -363,10 +383,37 @@ impl Player {
             }
         }
 
+        // Coming down just below the top of something: onto it, instead of stopping dead against its side.
+        let mut floor = floor;
+        if !was_on && wall && floor.is_none() && self.vel.y <= 0.0 {
+            let lift = solid.trace(start, Vec3::Y * m.body.ledge, half).t * m.body.ledge;
+            let (over, ..) = slide_move(solid, start + Vec3::Y * lift, flat(self.vel), half, DT, walkable, true);
+            let down = solid.trace(over, Vec3::NEG_Y * lift, half);
+            if lift > 0.01 && down.t < 1.0 && down.n.y >= walkable && !down.stuck
+                && flat(over - start).length() > flat(self.vel).length() * DT * 0.7
+            {
+                mid = over + Vec3::NEG_Y * lift * down.t;
+                floor = Some((down.n, self.vel));
+            }
+        }
+
         if let Some((n, before)) = floor {
             self.vel = vel;
             if !was_on {
                 self.land(n, before, mid.y - up.y, slide_held, m, events);
+                let on = solid.trace(mid, Vec3::NEG_Y * 0.05, half).brush;
+                let spring = solid.brushes.get(on).map_or(0.0, |b| b.bounce);
+                if spring > 0.0 && before.y < -2.0 {
+                    self.vel.y = (2.0 * m.air.gravity * spring).sqrt();
+                    self.on_ground = false;
+                    self.sliding = false;
+                    self.jumped = true;
+                    self.since_ground = LONG_AGO;
+                    self.pos = mid - up;
+                    self.peak = self.pos.y;
+                    events.push(Event::Spring);
+                    return;
+                }
             }
             self.ground = n;
             self.on_ground = true;
@@ -405,8 +452,11 @@ impl Player {
         // a tiny hop would pay like a long fall.
         let dropped = (self.peak - height).max(0.0);
         let earned = (2.0 * m.air.gravity * m.slam.gravity * dropped).sqrt();
+        // And hardly any height is worth hardly anything, or hammering jump and slide beats every
+        // well timed landing.
+        let worth = ((dropped - m.landing.low) / (m.landing.full - m.landing.low).max(0.01)).clamp(0.0, 1.0);
         // Landing against a slope hits harder, landing along it softer.
-        self.fall = ((-before.y).min(earned) + along(run, n).y * 0.5).clamp(0.0, m.landing.max_fall);
+        self.fall = ((-before.y).min(earned) * worth + along(run, n).y * 0.5).clamp(0.0, m.landing.max_fall);
         self.fall_left = 1.0;
         self.since_land = 0.0;
         self.on_ground = true;
@@ -421,7 +471,9 @@ impl Player {
                 gained = self.gain(self.fall * m.landing.perfect_speed, m);
                 self.fall_left = 0.0;
                 self.judged_slide = true;
-                events.push(Event::Timing { what: Timed::Slide, ms: -self.since_slide * 1000.0, good: true });
+                if self.fall >= 3.0 {
+                    events.push(Event::Timing { what: Timed::Slide, ms: -self.since_slide * 1000.0, good: true });
+                }
             } else {
                 gained = self.gain(self.fall * m.landing.held_speed, m);
                 self.fall_left = 0.5;
@@ -436,6 +488,7 @@ impl Player {
             self.judged_jump = true;
             events.push(Event::Timing { what: Timed::Jump, ms: -self.since_jump * 1000.0, good: false });
         }
+        self.landed_low = self.sliding || self.slamming;
         events.push(Event::Land { fall: self.fall, slam: self.slamming, gained });
         self.slamming = false;
         self.vel = along(flat(self.vel), n);

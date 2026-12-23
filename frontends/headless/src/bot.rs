@@ -1,0 +1,244 @@
+//! Plays whole runs, to see whether the numbers make sense. It only has hands and eyes, like a player.
+
+use crate::game::{Game, Skill, r1, r2};
+use crate::pilot::{aim, wobble};
+use crate::search::{each, threads};
+use serde_json::{Value, json};
+use sim::data::Stat;
+use sim::enemy::Act;
+use sim::nav::Field;
+use sim::player::flat;
+use sim::run::Phase;
+use sim::{Command, DT, Data, Event, HZ, Input, Vec3, angle_diff, angles_to};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+struct Bot {
+    side: f32,
+    turn_in: u32,
+    way: Field,
+    way_age: u32,
+    off: (f32, f32),
+    reading: u32,
+}
+
+/// Plays one tick of a run.
+fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
+    let s = &g.sim;
+    let Some(run) = &s.run else { return Err("no run is going on".into()) };
+    if !run.cards.is_empty() {
+        b.reading += 1;
+        if b.reading < 10 {
+            return g.tick(&[]);
+        }
+        b.reading = 0;
+        let good = |c: &sim::run::Card| {
+            c.rank * 3
+                + match c.stat {
+                    Stat::Damage | Stat::Rate | Stat::Wax => 2,
+                    Stat::Health | Stat::Reach | Stat::Capacity | Stat::Handling | Stat::CritChance => 1,
+                    _ => 0,
+                }
+        };
+        let best = (0..run.cards.len()).max_by_key(|i| good(&run.cards[*i])).unwrap_or(0);
+        return g.tick(&[Command::Pick(best)]);
+    }
+    let me = s.player.pos;
+    let eye = s.player.eye(&s.data.movement);
+    let (nav, _) = run.nav();
+    let sees = |at: Vec3| {
+        let d = at - eye;
+        s.solid.ray(eye, d.normalize_or_zero(), d.length()).1.is_none()
+    };
+    // The nearest one in sight, or just the nearest.
+    let target = s
+        .enemies
+        .iter()
+        .filter(|e| e.alive())
+        .map(|e| {
+            let mid = e.middle(&s.data.enemies[&e.kind]);
+            let far = mid.distance(eye);
+            let turn = angle_diff(angles_to(mid - eye).0, g.hands.yaw).abs();
+            let hidden = !sees(mid);
+            // Close, in front, and first of all whoever is taking a breath.
+            let cost = far + turn * 2.0 + if hidden { 25.0 } else { 0.0 } - if matches!(e.act, Act::Wind(_)) { 3.0 } else { 0.0 };
+            (cost, mid, far, hidden, s.data.enemies[&e.kind].width, e.pos)
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    let goal = match (&target, run.phase) {
+        (_, Phase::Clear) => s.map_def().room.as_ref().and_then(|r| {
+            r.exit.iter().map(|x| x.at).min_by(|a, b| a.distance(me).total_cmp(&b.distance(me)))
+        }),
+        (Some(t), _) => Some(t.5),
+        _ => None,
+    };
+    b.way_age += 1;
+    if b.way_age > 20 {
+        b.way_age = 0;
+        b.way = nav.field(goal.and_then(|p| nav.under(p)), 1.3);
+    }
+    let next = nav.next(&b.way, me, 1.3);
+    let gun = run.gear.magazine > 0;
+    let reach = run.gear.attack.range;
+    // Where this weapon works best.
+    let want = if gun { 5.0 } else { reach * 0.88 };
+    b.turn_in = b.turn_in.saturating_sub(1);
+    if b.turn_in == 0 {
+        b.side = -b.side;
+        b.turn_in = HZ + (s.tick * 7919 % 150) as u32;
+    }
+    let mut go = Vec3::ZERO;
+    let mut fire = false;
+    let mut hop = false;
+    let mut look = None;
+    let clear = run.phase == Phase::Clear;
+    match target.filter(|_| !clear) {
+        Some((_, mid, far, hidden, wide, _)) => {
+            look = Some(mid);
+            let to = flat(mid - me).normalize_or_zero();
+            let side = Vec3::new(-to.z, 0.0, to.x) * b.side;
+            if hidden || far > want + 1.5 {
+                go = next.map_or(to, |n| flat(n - me).normalize_or_zero());
+                hop = next.is_some_and(|n| n.y > me.y + 0.55);
+            } else if far < want - 1.2 {
+                go = -to + side * 0.8;
+            } else {
+                go = side + to * 0.1;
+            }
+            let (yaw, pitch) = angles_to(mid - eye);
+            let miss = angle_diff(yaw + b.off.0, g.hands.yaw).abs().max((pitch + b.off.1 - g.hands.pitch).abs());
+            fire = !hidden && far < if gun { 11.0 } else { reach + wide * 0.5 } && miss < 0.05;
+        }
+        None => {
+            if let Some(n) = next.or(goal) {
+                go = flat(n - me).normalize_or_zero();
+                look = Some(eye + go * 5.0);
+                hop = n.y > me.y + 0.55;
+            }
+        }
+    }
+    if careful {
+        // Out of the way of whoever is running, and of balls about to land here.
+        for e in &s.enemies {
+            if let Act::Rush { dir, .. } = e.act {
+                let to = flat(me - e.pos);
+                if to.length() < 9.0 && to.dot(dir) > 0.0 {
+                    let side = Vec3::new(-dir.z, 0.0, dir.x);
+                    go = side * if to.dot(side) >= 0.0 { 1.0 } else { -1.0 };
+                }
+            }
+        }
+        for ball in &s.balls {
+            let time = 0.7;
+            let there = ball.at + ball.vel * time - Vec3::Y * 4.5 * time * time;
+            if there.distance(me) < 3.5 {
+                go = flat(me - there).normalize_or(go);
+            }
+        }
+    }
+    if let Some(n) = run.neighbour.filter(|n| flat(n.at - me).length() < 7.0) {
+        go = flat(me - n.at).normalize_or(go);
+    }
+    if let Some(at) = look {
+        let off = b.off;
+        aim(g, at, off.0, off.1);
+    }
+    let (sin, cos) = g.hands.yaw.sin_cos();
+    g.hands.x = go.dot(Vec3::new(cos, 0.0, -sin));
+    g.hands.z = go.dot(Vec3::new(-sin, 0.0, -cos));
+    let stuck = g.sim.player.speed() < 1.5 && go != Vec3::ZERO && g.sim.tick % 60 < 8;
+    g.hands.buttons = if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
+    let before = g.sim.arms.since_attack;
+    g.tick(&[])?;
+    if g.sim.arms.since_attack < before {
+        b.off = wobble(g, 5);
+    }
+    Ok(())
+}
+
+pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>) -> Result<Value, String> {
+    if !data.weapons.contains_key(weapon) {
+        return Err(format!("no weapon \"{weapon}\""));
+    }
+    let hands = Skill::named(skill)?;
+    let first = data.maps.keys().next().unwrap().clone();
+    let all = each(games, |i| {
+        let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
+        g.reports = Some(reports.to_path_buf());
+        g.skill = hands;
+        let mut b = Bot { side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0 };
+        let mut fault = g.tick(&[Command::Run(weapon.into())]).err();
+        // Seconds in each room, and the lowest the candle got there.
+        let mut rooms: Vec<(f32, f32)> = vec![];
+        let (mut called, mut harmed) = (0, 0.0);
+        let mut by: BTreeMap<String, f32> = BTreeMap::new();
+        while fault.is_none() && g.sim.seconds() < minutes * 60.0 {
+            if matches!(g.sim.run.as_ref().unwrap().phase, Phase::Over(_)) {
+                break;
+            }
+            g.log.clear();
+            fault = play(&mut g, &mut b, skill != "new").err();
+            let r = g.sim.run.as_ref().unwrap();
+            while rooms.len() <= r.room as usize {
+                rooms.push((0.0, 1.0));
+            }
+            let last = rooms.last_mut().unwrap();
+            if r.phase == Phase::Fight && !r.waits() {
+                last.0 += DT;
+                last.1 = last.1.min(r.wax);
+            }
+            for e in &g.sim.events {
+                match e {
+                    Event::Neighbour { here: true } => called += 1,
+                    Event::Harmed { damage, .. } => {
+                        harmed += damage;
+                        *by.entry(format!("{damage:.0}")).or_default() += 1.0;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some(p) = record.filter(|_| i == 0) {
+            fault = fault.or(std::fs::write(p, json!({ "replay": g.replay }).to_string()).err().map(|e| e.to_string()));
+        }
+        let r = g.sim.run.clone().unwrap();
+        // Where it was when it didn't work out, to find places that are hard to get to.
+        let left = json!({ "seed": seed + i as u64, "end": r.phase, "room": g.sim.map, "me": crate::game::round3(g.sim.player.pos),
+            "left": g.sim.enemies.iter().filter(|e| e.alive()).take(4).map(|e| json!([e.kind, crate::game::round3(e.pos)])).collect::<Vec<_>>() });
+        (r, rooms, called, harmed, by, fault, left)
+    });
+    let n = all.len() as f32;
+    let mut ends: BTreeMap<String, u32> = BTreeMap::new();
+    let mut hits: BTreeMap<String, f32> = BTreeMap::new();
+    for a in &all {
+        let end = match a.0.phase {
+            Phase::Over(e) => format!("{e:?}").to_lowercase(),
+            _ => "ran out of time".into(),
+        };
+        *ends.entry(end).or_default() += 1;
+        for (k, v) in &a.4 {
+            *hits.entry(k.clone()).or_default() += v / n;
+        }
+    }
+    let rooms: Vec<Value> = (0..data.run.length as usize)
+        .filter_map(|i| {
+            let seen: Vec<_> = all.iter().filter_map(|a| a.1.get(i)).collect();
+            let k = seen.len() as f32;
+            (k > 0.0).then(|| {
+                json!({ "room": i + 1, "reached": seen.len(), "seconds": r1(seen.iter().map(|s| s.0).sum::<f32>() / k),
+                        "lowest_candle": r2(seen.iter().map(|s| s.1).sum::<f32>() / k) })
+            })
+        })
+        .collect();
+    let mean = |f: &dyn Fn(&sim::run::Run) -> f32| r1(all.iter().map(|a| f(&a.0)).sum::<f32>() / n);
+    let faults: Vec<_> = all.iter().enumerate().filter_map(|(i, a)| a.5.as_ref().map(|f| json!({ "seed": seed + i as u64, "problem": f }))).collect();
+    Ok(json!({
+        "weapon": weapon, "skill": skill, "games": games, "threads": threads(), "ends": ends,
+        "minutes": mean(&|r| r.time / 60.0), "kills": mean(&|r| r.kills as f32), "levels": mean(&|r| r.level as f32),
+        "health_lost": r1(all.iter().map(|a| a.3).sum::<f32>() / n), "hits_by_damage": hits.iter().map(|(k, v)| (k.clone(), json!(r1(*v)))).collect::<serde_json::Map<_, _>>(),
+        "neighbour_came": r1(all.iter().map(|a| a.2 as f32).sum::<f32>() / n),
+        "lost": all.iter().filter(|a| a.0.phase != Phase::Over(sim::run::End::Won)).take(8).map(|a| a.6.clone()).collect::<Vec<_>>(),
+        "rooms": rooms, "faults": faults.len(), "first_faults": faults.into_iter().take(5).collect::<Vec<_>>(),
+    }))
+}

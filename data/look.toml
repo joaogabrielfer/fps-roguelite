@@ -1,21 +1,39 @@
-# The picture. Chosen on the board in round 5.
-lines = 540         # height of the small picture. 0 = as sharp as the window
-step = 32           # how coarse the colours are. 0 = all colours
-wobble = 1.0        # how much corners jump
-grain = 0.5         # strength of the surface texture
-fog = "#3a1e42"
-fog_far = 95.0
-candle = 0.55       # light from the candle on your weapon
-sky_top = "#140a22"
-sky_low = "#5a2a50"
+# Colours and light. Everything you can change in the menu is in picture.toml.
+fine = 2            # draws it this many times larger and shrinks it, so edges don't crawl. 1 = off
+grain = 0.8         # strength of the surface patterns
 fov = 105.0         # sideways, in degrees
 weapon_fov = 62.0
 poses = 12.0        # enemy poses per second. They still move smoothly
 
+# Sky. Far things fade into it.
+sky_top = "#0e0f2c"
+sky_middle = "#3a2358"
+sky_low = "#8a4562"
+fog_far = 150.0
+
+# Light. Worked out when the map loads, with shadows.
+moon_from = [-0.50, 0.40, -0.76]
+moon = "#c6cdf4"
+moon_power = 1.5
+above = "#7a74c8"   # from the sky
+above_power = 0.75
+below = "#8a5060"   # from the ground
+below_power = 0.45
+light_detail = 0.4  # metres between two points. Smaller is sharper and loads slower
+candle = 0.5        # light from the candle on your weapon
+
+# How each surface looks. paint: plain, slabs, cobble, plaster, tiles or glow. trim is the edge along the top.
 [looks]
-ground = { color = "#68646f", grid = true }
-wall = { color = "#4b4658", grid = true }
-block = { color = "#8d8896", grid = true }
-tall = { color = "#9c7b86", grid = true }
-ramp = { color = "#7f92a3", grid = true }
-cobble = { color = "#6d5a66", cobble = true }
+ground = { color = "#93887f", paint = "slabs" }
+wall = { color = "#7c7496", paint = "plaster", trim = "#b5abc4" }
+block = { color = "#c4a57c", paint = "slabs", trim = "#eed9ae" }
+tall = { color = "#b8604a", paint = "plaster", trim = "#f0c98c" }
+ramp = { color = "#6d9c98", paint = "slabs", trim = "#c4e0d0" }
+cobble = { color = "#8c7c80", paint = "cobble" }
+post = { color = "#3f6f6a", paint = "plain" }
+roof = { color = "#a4503a", paint = "tiles", trim = "#f0c98c" }
+awning = { color = "#c23c3c", paint = "stripes" }
+row_teal = { color = "#3f8f86", paint = "plaster", trim = "#f0e2bd" }
+row_ochre = { color = "#d99a3a", paint = "plaster", trim = "#f0e2bd" }
+row_rose = { color = "#c07f98", paint = "plaster", trim = "#f0e2bd" }
+row_blue = { color = "#6487b8", paint = "plaster", trim = "#f0e2bd" }

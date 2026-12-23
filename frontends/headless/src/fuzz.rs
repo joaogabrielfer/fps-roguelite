@@ -25,9 +25,20 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
         let mut fault = None;
         let mut kills = 0;
         let mut top = 0.0f32;
+        // A room is played as a run, over and over.
+        let room = g.sim.map_def().room.is_some();
         while g.sim.tick < end && fault.is_none() {
             g.forget();
-            fault = turn(&mut g, way, &mut r).err();
+            if room && g.sim.run.as_ref().is_none_or(|r| matches!(r.phase, sim::run::Phase::Over(_))) {
+                fault = g.tick(&[Command::Run(["whip", "shotgun"][r.next_u32() as usize % 2].into())]).err();
+                // Not always from the first room, or the last ones are never seen.
+                let n = r.next_u32() % g.sim.data.run.length;
+                fault = fault.or(g.tick(&[Command::Room(n)]).err());
+            }
+            while g.sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()) && fault.is_none() {
+                fault = g.tick(&[Command::Pick(r.next_u32() as usize % 5)]).err();
+            }
+            fault = fault.or(turn(&mut g, way, &mut r).err());
             kills += g.log.iter().filter(|e| matches!(e.1, Event::Kill { .. })).count();
             top = top.max(g.top_speed);
         }

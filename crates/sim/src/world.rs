@@ -2,9 +2,10 @@
 //! That is the whole interface: the raylib window and the headless JSON frontend both use only this.
 
 use crate::collide::Solid;
-use crate::data::{Data, MapDef};
-use crate::enemy::{self, Enemy};
+use crate::data::{BlowKind, Data, MapDef, Movement, Weapon};
+use crate::enemy::{self, Ball, Enemy, Hunt};
 use crate::player::{Input, Player, flat};
+use crate::run::{self, Card, End, Phase, Run};
 use crate::weapon::{self, Arms};
 use crate::{DT, HZ, Rng, map};
 use glam::Vec3;
@@ -21,8 +22,14 @@ pub enum Command {
     ClearCrowd,
     /// Goes to a named place on the map.
     Place(String),
-    /// Goes to the start of the course.
+    /// Goes to the start of the course, or begins the run again.
     Restart,
+    /// Starts a run with this weapon.
+    Run(String),
+    /// Goes straight to a room of the run, for testing. The first is 0.
+    Room(u32),
+    /// Takes a level-up card. The first is 0.
+    Pick(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -49,7 +56,7 @@ pub enum Event {
     FloorHop,
     Caught { enemy: u32 },
     Threw { enemy: u32 },
-    Hit { enemy: u32, damage: f32, sweet: bool, at: Vec3 },
+    Hit { enemy: u32, damage: f32, sweet: bool, crit: bool, at: Vec3 },
     Kill { enemy: u32, at: Vec3, push: Vec3 },
     Reloading,
     Reloaded,
@@ -57,12 +64,33 @@ pub enum Event {
     Lap { seconds: f32, best: bool },
     /// Fell out of the map and was put back.
     Fell,
+    /// Landed on something that throws you up.
+    Spring,
+
+    // The rest only happens in a run.
+    Room { number: u32 },
+    Wave,
+    Came { enemy: u32, at: Vec3 },
+    /// An attack is coming.
+    Warn { enemy: u32, what: BlowKind, at: Vec3 },
+    Swing { enemy: u32, hit: bool },
+    Spat { enemy: u32, at: Vec3 },
+    /// Fire. `yours` only hurts enemies, the other kind only you.
+    Burst { at: Vec3, wide: f32, yours: bool },
+    Harmed { damage: f32, from: Vec3 },
+    Cards,
+    Took { card: Card },
+    Neighbour { here: bool },
+    /// Everyone is dead and the exits are open.
+    Cleared,
+    Over { end: End },
 }
 
 pub struct Hurt {
     pub damage: f32,
     pub push: Vec3,
     pub sweet: bool,
+    pub crit: bool,
     pub knock: bool,
 }
 
@@ -86,7 +114,11 @@ pub struct Sim {
     pub tick: u64,
     pub player: Player,
     pub arms: Arms,
+    /// The weapons you aren't holding.
+    pub bag: Vec<Arms>,
     pub enemies: Vec<Enemy>,
+    pub balls: Vec<Ball>,
+    pub run: Option<Run>,
     pub lap: Lap,
     pub rng: Rng,
     /// What happened in the last step.
@@ -104,11 +136,14 @@ impl Sim {
         let mut sim = Sim {
             player: Player::new(def.spawn.at, def.spawn.yaw.to_radians()),
             arms: Arms::new(weapon, &data),
+            bag: vec![],
             solid,
             map: map_id.into(),
             seed,
             tick: 0,
             enemies: vec![],
+            balls: vec![],
+            run: None,
             lap: Lap::default(),
             rng: Rng::new(seed),
             events: vec![],
@@ -133,12 +168,26 @@ impl Sim {
         if !data.weapons.contains_key(&self.arms.weapon) {
             self.arms = Arms::new(data.weapons.keys().next().unwrap(), &data);
         }
+        self.bag.retain(|a| data.weapons.contains_key(&a.weapon));
         self.solid = solid;
         self.data = data;
+        run::refresh(self);
         Ok(())
     }
 
-    fn add_enemy(&mut self, kind: &str, at: Vec3, yaw: f32) -> u32 {
+    /// The weapon in your hand, with everything a run did to it.
+    pub fn weapon(&self) -> Option<&Weapon> {
+        match &self.run {
+            Some(r) => Some(&r.gear),
+            None => self.data.weapons.get(&self.arms.weapon),
+        }
+    }
+    /// How you move right now.
+    pub fn movement(&self) -> &Movement {
+        self.run.as_ref().map_or(&self.data.movement, |r| &r.legs)
+    }
+
+    pub(crate) fn add_enemy(&mut self, kind: &str, at: Vec3, yaw: f32) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
         self.enemies.push(Enemy::new(id, kind, &self.data.enemies[kind], at, yaw));
@@ -159,19 +208,34 @@ impl Sim {
         self.tick += 1;
         for c in commands {
             self.command(c);
-            if matches!(c, Command::Place(_) | Command::Restart) {
+            if matches!(c, Command::Place(_) | Command::Restart | Command::Run(_) | Command::Room(_)) {
                 // Arriving somewhere also decides where you look, whatever the hands were doing.
                 (input.yaw, input.pitch) = (self.player.yaw, 0.0);
             }
         }
+        if self.run.as_ref().is_some_and(Run::waits) {
+            return;
+        }
         let data = self.data.clone();
-        let m = &data.movement;
+        let mut m = self.movement().clone();
+        if self.run.as_ref().is_some_and(|r| r.has(crate::data::Stat::Speed) && r.since_kill < 3.0) {
+            m.run.soft_cap *= 1.5;
+        }
         let pressed = input.buttons & !self.player.held;
-        self.player.step(&input, m, &self.solid.clone(), &mut self.events);
+        self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
         self.stomp();
         weapon::step(self, &input, pressed);
         let floor = self.map_def().floor;
-        enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor);
+        if self.run.is_some() {
+            enemy::fight(self);
+        }
+        let hunt = self.run.as_ref().map(|r| {
+            let (nav, field) = r.nav();
+            let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
+            let alive = self.enemies.iter().filter(|e| e.alive()).count();
+            Hunt { nav, field, full: busy >= data.run.room.attackers, last: alive <= data.run.room.last && r.coming() == 0 }
+        });
+        enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor, hunt);
         self.thrown();
         self.make_room();
         self.course();
@@ -181,15 +245,34 @@ impl Sim {
             self.lap.running = false;
             self.events.push(Event::Fell);
         }
+        run::step(self);
     }
 
     fn command(&mut self, c: &Command) {
         match c {
+            Command::Run(w) => run::start(self, w),
+            Command::Pick(i) => run::pick(self, *i),
+            Command::Room(n) if self.run.is_some() => run::enter(self, *n, 0.0),
+            Command::Room(_) => {}
+            Command::Restart if self.run.is_some() => {
+                let w = self.arms.weapon.clone();
+                run::start(self, &w)
+            }
+            // One weapon for each run, and no shortcuts.
+            _ if self.run.is_some() => {}
             Command::Weapon(w) => {
-                if self.data.weapons.contains_key(w) {
-                    self.let_go();
-                    self.arms = Arms::new(w, &self.data);
-                }
+                let Some(def) = self.data.weapons.get(w).filter(|_| self.arms.weapon != *w) else { return };
+                let draw = def.draw;
+                self.let_go();
+                let next = match self.bag.iter().position(|a| a.weapon == *w) {
+                    Some(i) => self.bag.remove(i),
+                    None => Arms::new(w, &self.data),
+                };
+                let mut old = std::mem::replace(&mut self.arms, next).put_away(&self.data);
+                old.cooldown = old.cooldown.min(2.0);
+                self.arms.hopped |= old.hopped;
+                self.arms.cooldown = self.arms.cooldown.max(draw);
+                self.bag.push(old);
             }
             Command::Crowd(n) => {
                 let Some(kind) = ["runner", "dummy"].into_iter().find(|k| self.data.enemies.contains_key(*k)) else {
@@ -236,7 +319,7 @@ impl Sim {
         }
     }
 
-    fn go(&mut self, at: Vec3, yaw: f32) {
+    pub(crate) fn go(&mut self, at: Vec3, yaw: f32) {
         self.let_go();
         let held = self.player.held;
         self.player = Player::new(at, yaw.to_radians());
@@ -267,7 +350,7 @@ impl Sim {
         self.enemy_mut(id).unwrap().since_bounce = 0.0;
         self.events.push(Event::Bounce { enemy: id });
         let damage = if slam { s.damage } else { 0.0 };
-        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, knock: slam });
+        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam });
     }
 
     pub fn hurt(&mut self, id: u32, h: Hurt) {
@@ -283,16 +366,29 @@ impl Sim {
         }
         e.health -= h.damage;
         e.since_hurt = 0.0;
+        // Hit while taking a breath: they swallow it.
+        let blow = d.attack.as_ref().filter(|a| a.kind == BlowKind::Spit && a.swallow > 0.0);
+        let swallowed = blow.filter(|_| matches!(e.act, enemy::Act::Wind(_))).cloned();
+        if swallowed.is_some() {
+            e.health = 0.0;
+        }
         if h.knock {
             e.down = e.down.max(0.9);
         }
         let at = e.middle(d);
-        self.events.push(Event::Hit { enemy: id, damage: h.damage, sweet: h.sweet, at });
+        self.events.push(Event::Hit { enemy: id, damage: h.damage, sweet: h.sweet, crit: h.crit, at });
         if e.health <= 0.0 {
             e.health = 0.0;
             e.dead_for = 0.0;
             e.grabbed = false;
+            e.act = enemy::Act::None;
             self.events.push(Event::Kill { enemy: id, at, push: h.push });
+            if h.crit {
+                run::crit_kill(self, at, h.damage);
+            }
+            if let Some(a) = swallowed {
+                run::blast(self, at, a.swallow, a.swallow_damage);
+            }
         }
     }
 
@@ -312,7 +408,7 @@ impl Sim {
         for (i, id, damage, vel) in hits {
             self.enemies[i].thrown_hits.push(id);
             self.enemies[i].vel *= 0.85;
-            self.hurt(id, Hurt { damage, push: flat(vel) * 0.6 + Vec3::Y * 4.0, sweet: false, knock: true });
+            self.hurt(id, Hurt { damage, push: flat(vel) * 0.6 + Vec3::Y * 4.0, sweet: false, crit: false, knock: true });
         }
     }
 
@@ -392,6 +488,12 @@ impl Sim {
         {
             return Err(format!("the weapon holds enemy {id}, which doesn't exist"));
         }
+        if let Some(r) = &self.run {
+            let fine = r.health.is_finite() && r.wax.is_finite() && (0.0..=r.most_wax).contains(&r.wax);
+            if !fine || (r.health <= 0.0 && !matches!(r.phase, Phase::Over(_))) {
+                return Err(format!("the run is in an impossible state: health {}, candle {}", r.health, r.wax));
+            }
+        }
         for e in &self.enemies {
             if !(e.pos.is_finite() && e.vel.is_finite()) {
                 return Err(format!("enemy {}'s position or speed isn't a number", e.id));
@@ -420,6 +522,13 @@ impl Sim {
             vec(e.pos);
             vec(e.vel);
             vec(Vec3::new(e.health, e.down, e.id as f32));
+        }
+        run::print(self, |v| {
+            vec(v);
+        });
+        for arms in self.bag.iter().chain([&self.arms]) {
+            add(arms.loaded as u64);
+            add(arms.cooldown.to_bits() as u64);
         }
         add(self.rng.0);
         add(self.tick);

@@ -1,0 +1,106 @@
+# A run: rooms, the candle, level-ups and the Neighbour. Everything here is a first guess.
+
+rooms = ["bandstand", "clothesline_yard"]   # taken in turn
+length = 8                                  # rooms until you made it
+
+[candle]
+seconds = 25.0          # from full to empty
+kill = 0.035            # part of a full candle that every kill gives back
+low = 0.25              # below this it's nearly out:
+low_refill = 2.0        # kills give this many times more, and the fog closes in
+faster = 0.05           # burns this much faster every room
+
+[body]
+health = 100.0
+kill = 1.5              # health back for every kill
+mercy = 0.35            # seconds nothing can hurt you after a hit
+
+[neighbour]
+far = 26.0              # how far away they appear
+speed = 3.4             # a walk
+faster = 0.16           # and this much faster every second
+reach = 1.1             # this close and they take the mask off
+leave = 0.5             # they go when the candle is this full, or the room is over
+
+[room]
+more = 0.16             # this many more enemies every room
+tougher = 0.06          # and each has this much more health
+attackers = 3           # at most this many attack at once. The rest keep their distance
+last = 3                # the last ones come to you
+arrive = 0.8            # seconds before the first ones come out
+
+[level]
+first = 7               # kills for the first level-up
+more = 2                # and this many more for each one after it
+fine = 0.24             # chance of each rarity
+royal = 0.05
+luck = 25.0             # this much luck doubles the chance of Royal
+crit_chance = 0.05      # before any cards
+crit_damage = 2.0
+
+# The normal upgrades. amounts: Worn, Fine, Royal. A Royal one also does what `royal` says.
+# Slam, potency and area wait until something in the game can use them.
+[cards.damage]
+name = "Damage"
+amounts = [0.08, 0.14, 0.20]
+text = "more damage"
+royal = "The first hit on each enemy counts twice"
+[cards.rate]
+name = "Attack speed"
+amounts = [0.06, 0.11, 0.16]
+text = "faster attacks"
+royal = "All of it doubled for 2 seconds after a perfect landing"
+[cards.handling]
+name = "Handling"
+amounts = [0.08, 0.15, 0.25]
+text = "faster reload"
+royal = "Sliding reloads at once"
+magazine = true
+[cards.crit_chance]
+name = "Critical chance"
+amounts = [0.04, 0.07, 0.10]
+text = "critical chance"
+royal = "Critical kills hurt everyone around them"
+[cards.crit_damage]
+name = "Critical damage"
+amounts = [0.12, 0.22, 0.35]
+text = "critical damage"
+royal = "After a critical kill the next hit is critical too"
+[cards.reach]
+name = "Reach"
+amounts = [0.08, 0.15, 0.22]
+text = "more range"
+royal = "Hits at the end of your range pull enemies in"
+[cards.capacity]
+name = "Capacity"
+amounts = [0.17, 0.34, 0.50]
+text = "more shells"
+royal = "One shot in ten is free"
+magazine = true
+[cards.shove]
+name = "Shove"
+amounts = [0.12, 0.20, 0.30]
+text = "harder push"
+royal = "Enemies you push hurt whoever they hit"
+[cards.speed]
+name = "Speed"
+amounts = [0.02, 0.04, 0.06]
+text = "faster running"
+royal = "Kills lift the speed limit for 3 seconds"
+[cards.health]
+name = "Health"
+amounts = [6.0, 12.0, 20.0]
+text = "more health"
+royal = "Healing past the top becomes a shield"
+whole = true
+[cards.wax]
+name = "Wax"
+amounts = [0.05, 0.09, 0.14]
+text = "more candle from kills"
+royal = "The candle holds a quarter more"
+[cards.luck]
+name = "Luck"
+amounts = [5.0, 9.0, 15.0]
+text = "luck, for rarer cards"
+royal = "The next level-up has five cards"
+whole = true

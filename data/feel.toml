@@ -8,7 +8,7 @@ name = "Tilt when you move sideways"
 about = "Quake's lean. The camera rolls a little towards the side you move to."
 group = "Camera"
 order = 1
-pick = "light"
+pick = "strong"
 [strafe_tilt.options]
 1_off = { degrees = 0.0, speed = 8.0 }
 2_light = { degrees = 1.3, speed = 8.0 }
@@ -21,7 +21,7 @@ name = "Lean into fast turns"
 about = "Like a motorbike: turning while fast rolls the camera into the turn."
 group = "Camera"
 order = 2
-pick = "off"
+pick = "strong"
 [turn_tilt.options]
 1_off = { degrees = 0.0 }
 2_light = { degrees = 2.0 }
@@ -32,7 +32,7 @@ name = "Camera while sliding"
 about = "How you see that you're on the ground."
 group = "Camera"
 order = 3
-pick = "lean"
+pick = "snap"
 [slide_camera.options]
 1_low = { roll = 0.0, shake = 0.0, drop_speed = 16.0 }
 2_lean = { roll = 3.0, shake = 0.0, drop_speed = 16.0 }
@@ -44,7 +44,7 @@ name = "Dip when you land"
 about = "The view sinks and comes back. Harder falls sink more."
 group = "Camera"
 order = 4
-pick = "light"
+pick = "springy"
 [landing_dip.options]
 1_off = { metres = 0.0, stiff = 14.0, pitch = 0.0 }
 2_light = { metres = 0.14, stiff = 16.0, pitch = 0.0 }
@@ -67,7 +67,7 @@ name = "Bob while running"
 about = "The view goes up and down with your steps."
 group = "Camera"
 order = 6
-pick = "off"
+pick = "light"
 [walk_bob.options]
 1_off = { up = 0.0, side = 0.0, roll = 0.0, rate = 11.0 }
 2_light = { up = 0.025, side = 0.0, roll = 0.0, rate = 11.0 }
@@ -90,7 +90,7 @@ name = "Camera while slamming"
 about = "What the drop feels like."
 group = "Camera"
 order = 8
-pick = "pull"
+pick = "rattle"
 [slam_camera.options]
 1_nothing = { fov = 0.0, shake = 0.0, hit = 0.0 }
 2_pull = { fov = 9.0, shake = 0.0, hit = 0.5 }
@@ -209,7 +209,7 @@ name = "Blood"
 about = "Flat shapes that stay on the floor, and pieces."
 group = "Hits"
 order = 43
-pick = "a lot"
+pick = "absurd"
 [blood.options]
 1_some = { splats = 1.0, pieces = 5.0, size = 0.9 }
 "2_a lot" = { splats = 3.0, pieces = 14.0, size = 1.4 }

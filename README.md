@@ -1,6 +1,6 @@
 # FPS roguelite
 
-The design is in [DESIGN.md](DESIGN.md). This is the first build: a grey room with movement, a whip and a shotgun.
+The design is in [DESIGN.md](DESIGN.md). So far there's a grey room to practise moving, and the candle test: eight short rooms with three enemies, a candle that kills keep burning, and level-up cards.
 
 ## Play
 
@@ -10,9 +10,9 @@ cargo run --release -p game
 
 It needs Rust, `cmake`, `clang` and a C compiler. On Arch: `sudo pacman -S --needed base-devel cmake clang rustup`.
 
-The controls are on screen for the first seconds, and in the menu (Esc). In the menu's **Feel lab** you pick between versions of each camera, weapon and hit effect, mark them, and press **Copy report**.
+It opens on a menu: pick the candle test with the whip or the shotgun, or the grey room. The controls are on screen for the first seconds, and in the menu (Esc). In the menu, **Feel** has versions of each camera, weapon and hit effect, and **Picture** has versions of the look: texture size, dirt, colours, screens and fonts. Mark the ones you like and press **Copy report**.
 
-To change numbers, edit any file in `data/` while the game runs. Start with `data/movement.toml`.
+To change numbers, edit any file in `data/` while the game runs. Start with `data/run.toml` and `data/movement.toml`.
 
 ## Windows
 
@@ -38,6 +38,7 @@ In WSL, clone the repo inside Linux (`~`) rather than under `/mnt/c`. Both work,
 | `data` | Every number, weapon, enemy, map and effect. See [docs/DATA.md](docs/DATA.md) |
 | `mods` | Folders laid over `data` |
 | `scripts` | Building for Windows |
+| `tools/models` | Makes the models and the woodcuts, in Blender. Only needed to change them |
 | `playtests` | Plans the headless frontend plays and checks |
 | `board` | The idea board |
 
@@ -50,4 +51,5 @@ cargo test                                                    # the rules
 cargo build --profile playtest -p headless
 target/playtest/headless plan playtests/*.json                # scripted play
 target/playtest/headless fuzz --games 1000 --seconds 60       # thousands of bad players
+target/playtest/headless runs --games 120                     # a bot plays whole runs
 ```

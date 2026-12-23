@@ -71,6 +71,10 @@ impl Game {
         let input = self.hands.clean();
         self.replay.add(&input, commands);
         self.sim.step(&input, commands);
+        if self.sim.events.iter().any(|e| matches!(e, Event::Room { .. })) {
+            // Arriving somewhere decides where you look.
+            (self.hands.yaw, self.hands.pitch) = (self.sim.player.yaw, 0.0);
+        }
         let t = self.sim.seconds();
         for e in &self.sim.events {
             if !matches!(e, Event::Line { .. } | Event::LeftGround | Event::Attack { .. }) {

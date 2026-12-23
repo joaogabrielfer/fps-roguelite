@@ -114,24 +114,56 @@ impl Sounds {
         add("late", 2, make(0.14, move |t| sine(t, 240.0 - t * 500.0) * fall(t, 22.0) * 0.25));
         add("tick", 2, make(0.05, move |t| sine(t, 620.0) * fall(t, 80.0) * 0.4));
         add("gate", 2, make(0.4, move |t| (sine(t, 660.0) + sine(t, 990.0) * 0.5) * fall(t, 9.0) * 0.3));
+        // One sound for each attack, always the same, at least half a second before it.
+        let mut a = Hiss::new(31);
+        add("claw", 3, make(0.5, move |t| {
+            let growl = (sine(t, 74.0 + t * 90.0) + sine(t, 111.0 + t * 130.0) * 0.6) * (0.6 + 0.4 * sine(t, 31.0));
+            (growl * 0.5 + a.low(700.0) * 0.6) * (t * 5.0).min(1.0) * fall((t - 0.35).max(0.0), 14.0)
+        }));
+        add("rush", 3, make(0.55, move |t| {
+            // Two notes on a whistle.
+            let f = if t < 0.22 { 1180.0 } else { 1570.0 };
+            sine(t, f + 24.0 * sine(t, 27.0)) * 0.3 * (t * 40.0).min(1.0) * fall((t - 0.42).max(0.0), 20.0) * if (t - 0.22).abs() < 0.015 { 0.0 } else { 1.0 }
+        }));
+        let mut a = Hiss::new(32);
+        add("breath", 3, make(1.0, move |t| a.high(700.0 + t * 1500.0) * (t * 1.1).powf(1.5) * 0.75 * if t > 0.95 { 0.2 } else { 1.0 }));
+        let (mut a, mut b) = (Hiss::new(33), Hiss::new(34));
+        add("burst", 3, make(0.6, move |t| (a.low(1500.0) * fall(t, 9.0) * 1.9 + b.low(260.0) * fall(t, 5.0) * 2.2) * (t * 90.0).min(1.0)));
+        let mut a = Hiss::new(35);
+        add("hurt", 2, make(0.3, move |t| sine(t, 130.0 - t * 160.0) * fall(t, 12.0) * 0.8 + a.low(900.0) * fall(t, 20.0) * 1.2));
+        add("level", 1, make(0.9, move |t| {
+            let n = |t: f32, f: f32| if t < 0.0 { 0.0 } else { (sine(t, f) + sine(t, f * 2.0) * 0.4) * fall(t, 6.0) * 0.26 };
+            n(t, 523.0) + n(t - 0.08, 659.0) + n(t - 0.16, 784.0) + n(t - 0.24, 1046.0)
+        }));
+        add("open", 1, make(1.4, move |t| (sine(t, 392.0) + sine(t, 588.0) * 0.6 + sine(t, 1063.0) * 0.3) * fall(t, 3.2) * 0.34));
+        // The candle going out: a low bell and a breath of air.
+        let mut a = Hiss::new(36);
+        add("out", 1, make(2.4, move |t| {
+            (sine(t, 98.0) + sine(t, 103.8) * 0.8 + sine(t, 233.0) * 0.3) * fall(t, 1.6) * 0.42 + a.low(1200.0) * fall(t, 7.0) * 0.8
+        }));
         let mut a = Hiss::new(11);
         add("reload", 1, make(1.0, move |t| {
             let click = |t: f32, a: &mut Hiss| if t < 0.0 { 0.0 } else { a.high(1500.0) * fall(t, 75.0) };
             click(t - 0.12, &mut a) * 0.6 + click(t - 0.5, &mut a) * 0.6 + click(t - 0.86, &mut a) * 1.1
         }));
         // Loops: two copies of a swell, half a turn apart, always add up to the same loudness.
-        for (name, seed, cut) in [("wind", 21, 900.0), ("scrape", 22, 2600.0)] {
+        for (name, seed, cut) in [("wind", 21, 900.0), ("scrape", 22, 2600.0), ("dread", 23, 160.0)] {
             let mut a = Hiss::new(seed);
             let long = 2.0;
             add(name, 2, make(long, move |t| {
                 let swell = (t / long * std::f32::consts::PI).sin();
-                (if name == "wind" { a.low(cut) * 1.8 } else { a.high(cut) * 0.35 + a.low(cut) * 0.3 }) * swell
+                (if name == "dread" { a.low(cut) * 1.6 + (sine(t, 55.0) + sine(t, 58.5)) * 0.3 } else if name == "wind" { a.low(cut) * 1.8 } else { a.high(cut) * 0.35 + a.low(cut) * 0.3 }) * swell
             }));
         }
         s
     }
 
     pub fn play(&mut self, name: &'static str, volume: f32, pitch: f32) {
+        self.play_from(name, volume, pitch, 0.0);
+    }
+
+    /// `side` is where it comes from: -1 left, 1 right.
+    pub fn play_from(&mut self, name: &'static str, volume: f32, pitch: f32, side: f32) {
         let Some(l) = self.list.get(name).filter(|_| self.on) else { return };
         let i = self.next.entry(name).or_insert(0);
         let s = l[*i % l.len()];
@@ -139,6 +171,7 @@ impl Sounds {
         unsafe {
             ffi::SetSoundVolume(s, (volume * self.volume).clamp(0.0, 1.0));
             ffi::SetSoundPitch(s, pitch.clamp(0.3, 3.0));
+            ffi::SetSoundPan(s, side.clamp(-0.8, 0.8));
             ffi::PlaySound(s);
         }
     }

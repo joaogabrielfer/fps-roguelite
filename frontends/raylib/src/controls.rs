@@ -215,6 +215,7 @@ impl Controls {
                 256 => "Esc",
                 340 => "Shift",
                 341 => "Ctrl",
+                257 => "Enter",
                 262..=265 => "Arrows",
                 _ => "key",
             }

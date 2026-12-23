@@ -44,7 +44,8 @@ pub enum Target {
 
 pub const HELP: &str = "steps: {seconds|ticks|until, x, z, yaw, pitch, turn, hold:[jump,slide,attack,second,reload]} | \
 {do:go_to, at:[x,z]|enemy|gate, slide, near} | {do:look_at, at:[x,y,z]|enemy} | {do:attack, enemy, times, near} | \
-{do:throw, enemy, yaw} | {do:slam_on, enemy} | {do:land, with:slide|jump|nothing, error_ms, slam} | {do:command, command:{weapon:\"shotgun\"}}";
+{do:throw, enemy, yaw} | {do:slam_on, enemy} | {do:land, with:slide|jump|nothing, error_ms, slam} | {do:command, command:{weapon:\"shotgun\"}|{run:\"whip\"}|{room:2}|{pick:0}}. \
+In a run, time stands still while run.choose has cards: pick one (0 is the first).";
 
 type Done = Result<String, String>;
 
@@ -178,7 +179,7 @@ fn point(g: &Game, s: &Step, middle: bool) -> Result<Option<Vec3>, String> {
 }
 
 /// Turns towards a point as fast as these hands can. Returns how far off the aim still is, in radians.
-fn aim(g: &mut Game, at: Vec3, off_yaw: f32, off_pitch: f32) -> f32 {
+pub fn aim(g: &mut Game, at: Vec3, off_yaw: f32, off_pitch: f32) -> f32 {
     let eye = g.sim.player.eye(&g.sim.data.movement);
     let (yaw, pitch) = angles_to(at - eye);
     let by = g.skill.turn_speed.to_radians() / HZ as f32;
@@ -189,7 +190,7 @@ fn aim(g: &mut Game, at: Vec3, off_yaw: f32, off_pitch: f32) -> f32 {
     (dy.abs() - by).max(0.0).hypot((dp.abs() - by).max(0.0))
 }
 
-fn wobble(g: &Game, salt: u64) -> (f32, f32) {
+pub fn wobble(g: &Game, salt: u64) -> (f32, f32) {
     let mut r = sim::Rng::new(g.sim.tick * 31 + g.sim.seed + salt);
     r.next_u32();
     let a = g.skill.aim_degrees.to_radians();

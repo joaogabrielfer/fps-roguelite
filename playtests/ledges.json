@@ -1,11 +1,11 @@
 [
   {"about": "The blocks in the yard teach one thing each. This climbs all of them the way they are meant.", "op": "new"},
   {"about": "1.4 m: a normal jump.",
-   "op": "act", "steps": [{"do": "go_to", "at": [-6, 6]}, {"seconds": 0.7, "yaw": 90, "z": 1, "hold": ["jump"]}, {"until": "ground", "z": 0.5}],
+   "op": "act", "steps": [{"do": "go_to", "at": [-7, 6], "near": 0.4}, {"seconds": 0.7, "yaw": 90, "z": 1, "hold": ["jump"]}, {"until": "ground", "z": 0.5}],
    "expect": {"/now/player/at/1": [1.35, 1.45]}},
   {"about": "2.8 m: a jump out of a slide.",
    "op": "act", "steps": [
-     {"do": "go_to", "at": [-12, 4.3], "near": 0.4}, {"seconds": 0.3, "yaw": 0},
+     {"do": "go_to", "at": [-12, 3.55], "near": 0.4}, {"seconds": 0.3, "yaw": 0},
      {"ticks": 6, "hold": ["slide"]}, {"ticks": 12, "z": 1, "hold": ["slide", "jump"]}, {"until": "ground"}, {"until": "stopped"}],
    "expect": {"/now/player/at/1": [2.75, 2.85]}},
   {"about": "6.4 m: jump out of a slide, slam, and jump again right as you land.",

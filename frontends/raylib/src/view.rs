@@ -1,13 +1,18 @@
 //! Draws the game and gives it feel. Reads the rules, never changes them.
 
 use crate::feel::{Feel, Settings};
-use crate::gfx::{Air, Camera, Finish, Gfx, Loose, Mat4, Mesh, Paint, Rgb, hex, shade};
+use crate::files::Files;
+use crate::gfx::{Air, Camera, Finish, Gfx, Surface, Loose, Mat4, Mesh, Paint, Rgb, Shape, hex, shade};
+use crate::light::{Light, Night, Probe};
 use crate::models::{self, Held, Look, NECK, PERSON_HEIGHT, Person, SHOULDER};
 use crate::sound::Sounds;
 use glam::{EulerRot, Quat};
-use sim::enemy::Enemy;
+use sim::data::{BlowKind, MapDef};
+use sim::collide::Solid;
+use sim::enemy::{Act, BALL_PULL, Enemy};
 use sim::player::flat;
 use sim::replay::Ghost;
+use sim::run::Phase;
 use sim::world::Timed;
 use sim::{DT, Event, Rng, Sim, Vec3, angle_diff, look_dir};
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -15,12 +20,9 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use toml::{Table, Value};
 
 pub struct Picture {
-    pub lines: i32,
-    pub step: f32,
-    pub wobble: f32,
+    fine: i32,
+    palette: Vec<f32>,
     pub air: Air,
-    sky_top: Rgb,
-    sky_low: Rgb,
     pub fov: f32,
     weapon_fov: f32,
     poses: f32,
@@ -37,14 +39,42 @@ impl Picture {
                 .ok_or(format!("look: {k} is missing or isn't a number"))
         };
         let col = |k: &str| t.get(k).and_then(Value::as_str).map(hex).ok_or(format!("look: {k} is missing"));
-        let on = |v: &Value, k: &str| v.get(k).and_then(Value::as_bool).unwrap_or(false);
+        // Light adds up, colours on a screen don't. This turns one into the other.
+        let light = |k: &str| -> Result<Vec3, String> {
+            let c = col(k)?.map(|c| (c as f32 / 255.0).powf(2.2));
+            Ok(Vec3::from(c) * num(&format!("{k}_power"))?)
+        };
+        let list = |k: &str| -> Option<Vec3> {
+            let v: Vec<f32> = t.get(k)?.as_array()?.iter().filter_map(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).map(|v| v as f32).collect();
+            (v.len() == 3).then(|| Vec3::from_slice(&v))
+        };
         Ok(Picture {
-            lines: num("lines")? as i32,
-            step: num("step")?,
-            wobble: num("wobble")?,
-            air: Air { fog: col("fog")?, far: num("fog_far")?.max(1.0), grain: num("grain")?, candle: num("candle")? },
-            sky_top: col("sky_top")?,
-            sky_low: col("sky_low")?,
+            fine: (num("fine")? as i32).clamp(1, 4),
+            palette: raw
+                .get("picture")
+                .and_then(|p| p.get("palette")?.as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .flat_map(|c| hex(c).map(|c| c as f32 / 255.0))
+                .chain(std::iter::repeat(0.0))
+                .take(96)
+                .collect(),
+            air: Air {
+                top: col("sky_top")?,
+                mid: col("sky_middle")?,
+                low: col("sky_low")?,
+                far: num("fog_far")?.max(1.0),
+                grain: num("grain")?,
+                candle: num("candle")?,
+                night: Night {
+                    moon_from: list("moon_from").ok_or("look: moon_from needs three numbers")?.normalize_or(Vec3::Y),
+                    moon: light("moon")?,
+                    above: light("above")?,
+                    below: light("below")?,
+                    detail: num("light_detail")?.clamp(0.1, 4.0),
+                },
+            },
             fov: num("fov")?,
             weapon_fov: num("weapon_fov")?,
             poses: num("poses")?.max(1.0),
@@ -55,14 +85,18 @@ impl Picture {
                 .flatten()
                 .map(|(k, v)| {
                     let color = hex(v.get("color").and_then(Value::as_str).unwrap_or("#ff00ff"));
-                    let paint =
-                        if on(v, "grid") { Paint::Grid } else if on(v, "cobble") { Paint::Cobble } else { Paint::Plain };
-                    (k.clone(), Look { color, paint })
+                    let name = v.get("paint").and_then(Value::as_str).unwrap_or("plain");
+                    let paint = Paint::named(name).ok_or(format!("look: {k} has paint = \"{name}\", which doesn't exist"))?;
+                    let trim = v.get("trim").and_then(Value::as_str).map(hex);
+                    Ok((k.clone(), Look { color, paint, trim }))
                 })
-                .collect(),
+                .collect::<Result<_, String>>()?,
         })
     }
 }
+
+/// You, among the numbers of the enemies.
+const ME: u32 = u32::MAX;
 
 struct Bit {
     at: Vec3,
@@ -75,11 +109,36 @@ struct Bit {
     wet: bool,
     /// Dust floats and shrinks.
     dust: bool,
+    glow: bool,
 }
 
 struct Stain {
     at: Mat4,
     mesh: usize,
+    light: Probe,
+}
+
+/// A map, ready to draw.
+struct Scene {
+    level: Mesh,
+    sky: Mesh,
+    light: Light,
+    /// The light on the map, as a picture.
+    dots: (usize, Vec<u8>),
+}
+
+impl Scene {
+    fn new(def: &MapDef, solid: &Solid, pic: &Picture) -> Scene {
+        let mut s = Shape::default();
+        models::level(&mut s, solid, &pic.looks);
+        let glow = models::props(&mut s, &def.prop, solid);
+        let mut stops = solid.clone();
+        stops.brushes.retain(|b| b.visible);
+        stops.brushes.extend(glow.stops);
+        let light = Light::new(pic.air.night, stops, glow.lamps);
+        let dots = light.bake(&mut s);
+        Scene { level: s.build(), sky: models::sky(&pic.air), light, dots }
+    }
 }
 
 struct Crack {
@@ -96,6 +155,16 @@ pub struct Marker {
     pub damage: f32,
 }
 
+/// Who you are aiming at, for the crosshair.
+#[derive(Clone, Copy)]
+pub struct Aim {
+    pub id: u32,
+    pub far: f32,
+    /// In the part of the range where it hits hardest.
+    pub strong: bool,
+    pub reached: bool,
+}
+
 /// A timed press, for the overlay.
 pub struct Press {
     pub what: Timed,
@@ -106,13 +175,16 @@ pub struct Press {
 
 pub struct View {
     pub pic: Picture,
-    level: Mesh,
-    props: Mesh,
-    sky: Mesh,
+    /// Every map seen so far, so going through a door never makes you wait.
+    scenes: HashMap<String, Scene>,
+    now: String,
+    /// Light on everyone who moves, by enemy.
+    lit: HashMap<u32, (Vec3, Probe)>,
     people: Vec<Person>,
     held: Held,
     splats: Vec<Mesh>,
     blob: Mesh,
+    neighbour: Mesh,
     before: HashMap<u32, (Vec3, f32)>,
     last_pos: Vec3,
     rng: Rng,
@@ -143,10 +215,21 @@ pub struct View {
     // Things in the world
     bits: Vec<Bit>,
     stains: VecDeque<Stain>,
+    layer: u32,
     cracks: Vec<Crack>,
     dust_due: f32,
     pub markers: Vec<Marker>,
+    pub aim: Option<Aim>,
+    /// Half the view, top to bottom, as a slope. Turns angles into places on the screen.
+    pub half_view: f32,
     pub presses: VecDeque<Press>,
+    /// Where you were hurt from, and how long ago.
+    pub hurts: Vec<(Vec3, f32)>,
+    /// How far you can see now.
+    far: f32,
+    /// Seconds since you came into this room, or since something in it changed.
+    pub arrived: f32,
+    pub opened: f32,
     pub edge: f32,
     /// Seconds the game should hold still.
     pub freeze: f32,
@@ -158,15 +241,21 @@ fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
 }
 
 impl View {
-    pub fn new(sim: &Sim) -> Result<View, String> {
+    pub fn new(sim: &Sim, g: &mut Gfx, files: &Files) -> Result<View, String> {
         let pic = Picture::load(&sim.data.raw)?;
-        Ok(View {
-            level: models::level(&sim.solid, &pic.looks),
-            props: models::props(&sim.map_def().prop, &sim.solid),
-            sky: models::sky(pic.sky_top, pic.sky_low),
+        let scene = Scene::new(sim.map_def(), &sim.solid, &pic);
+        let mut view = View {
+            far: pic.air.far,
+            hurts: vec![],
+            arrived: 9.0,
+            opened: 9.0,
+            neighbour: models::thing(files, "neighbour")?,
+            scenes: HashMap::from([(sim.map.clone(), scene)]),
+            now: sim.map.clone(),
+            lit: HashMap::new(),
             pic,
-            people: (0..4).map(Person::new).collect(),
-            held: Held::new(),
+            people: models::people(files)?,
+            held: Held::new(files)?,
             splats: (1..7).map(models::splat).collect(),
             blob: models::blob(),
             before: HashMap::new(),
@@ -195,22 +284,61 @@ impl View {
             weapon_slide: 0.0,
             bits: vec![],
             stains: VecDeque::new(),
+            layer: 0,
             cracks: vec![],
             dust_due: 0.0,
             markers: vec![],
+            aim: None,
+            half_view: 1.0,
             presses: VecDeque::new(),
             edge: 0.0,
             freeze: 0.0,
             rumble: (0.0, 0.0),
-        })
+        };
+        view.light(g);
+        Ok(view)
+    }
+
+    fn light(&mut self, g: &mut Gfx) {
+        if let Some(s) = self.scenes.get_mut(&self.now) {
+            g.set_light(s.dots.0, &mut s.dots.1);
+        }
+    }
+
+    /// Shows the map the game is on. A run builds all of its rooms before the first one.
+    pub fn follow(&mut self, sim: &Sim, g: &mut Gfx) {
+        if sim.run.is_some() {
+            for id in &sim.data.run.rooms {
+                if !self.scenes.contains_key(id) {
+                    let def = &sim.data.maps[id];
+                    if let Ok(solid) = sim::map::build(def) {
+                        self.scenes.insert(id.clone(), Scene::new(def, &solid, &self.pic));
+                    }
+                }
+            }
+        }
+        if self.now != sim.map {
+            self.now = sim.map.clone();
+            if !self.scenes.contains_key(&self.now) {
+                self.scenes.insert(self.now.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));
+            }
+            self.light(g);
+            self.clean();
+            self.lit.clear();
+            self.cracks.clear();
+            self.last_pos = sim.player.pos;
+        }
     }
 
     /// The map or the look changed on disk.
-    pub fn rebuild(&mut self, sim: &Sim) -> Result<(), String> {
+    pub fn rebuild(&mut self, sim: &Sim, g: &mut Gfx, files: &Files) -> Result<(), String> {
+        (self.people, self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
         self.pic = Picture::load(&sim.data.raw)?;
-        self.level = models::level(&sim.solid, &self.pic.looks);
-        self.props = models::props(&sim.map_def().prop, &sim.solid);
-        self.sky = models::sky(self.pic.sky_top, self.pic.sky_low);
+        self.scenes.clear();
+        self.scenes.insert(sim.map.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));
+        self.now = sim.map.clone();
+        self.light(g);
+        self.lit.clear();
         Ok(())
     }
 
@@ -235,8 +363,14 @@ impl View {
             self.last_pos = p.pos;
             self.step_up = 0.0;
         }
-        let whip = sim.data.weapons.get(&sim.arms.weapon).is_some_and(|w| w.model == "whip");
+        let whip = sim.weapon().is_some_and(|w| w.model == "whip");
         let mut lines = 0;
+        // How loud something is from there, and on which side.
+        let heard = |at: Vec3| {
+            let to = at - p.pos;
+            let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
+            (1.0 / (1.0 + to.length() / 9.0), to.normalize_or_zero().dot(right))
+        };
         for e in &sim.events {
             match e {
                 Event::Jump { perfect, .. } => snd.play("jump", 0.7, if *perfect { 1.3 } else { 1.0 }),
@@ -322,6 +456,65 @@ impl View {
                 }
                 Event::Reloading => snd.play("reload", 0.6, 1.0),
                 Event::Gate { .. } => snd.play("gate", 0.7, 1.0),
+                Event::Spring => {
+                    snd.play("bounce", 0.8, 0.8);
+                    self.rumble = (0.4, 0.1);
+                }
+                Event::Room { .. } => {
+                    self.arrived = 0.0;
+                    self.hurts.clear();
+                }
+                Event::Came { at, .. } => {
+                    for _ in 0..4 {
+                        self.puff(*at + Vec3::Y * 0.4, 2.2);
+                    }
+                }
+                Event::Warn { what, at, .. } => {
+                    let (loud, side) = heard(*at);
+                    let name = match what {
+                        BlowKind::Claw => "claw",
+                        BlowKind::Rush => "rush",
+                        BlowKind::Spit => "breath",
+                    };
+                    snd.play_from(name, 0.35 + loud * 0.6, 1.0, side);
+                }
+                Event::Swing { .. } => snd.play("jump", 0.4, 1.4),
+                Event::Spat { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("burst", loud * 0.6, 1.7, side);
+                }
+                Event::Burst { at, wide, yours } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("burst", 0.3 + loud * 0.7, if *yours { 0.8 } else { 1.1 }, side);
+                    for i in 0..26 {
+                        self.puff(*at, wide * 2.6);
+                        let c = if *yours { ["#ffd070", "#ffb040", "#fff0c0"] } else { ["#ff4a6a", "#ff7a8a", "#d02850"] };
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow, b.size) = (hex(c[i % 3]), true, b.size * 2.4);
+                    }
+                    if *yours {
+                        self.shake = self.shake.max(loud * 0.8);
+                    }
+                }
+                Event::Harmed { damage, from } => {
+                    snd.play("hurt", 0.9, 1.0);
+                    self.hurts.push((*from, 0.0));
+                    self.shake = self.shake.max(0.5 + damage / 40.0);
+                    self.rumble = (0.9, 0.15);
+                }
+                Event::Cards => snd.play("level", 0.7, 1.0),
+                Event::Took { .. } => snd.play("gate", 0.7, 1.3),
+                Event::Neighbour { here } => {
+                    self.opened = 0.0;
+                    snd.play(if *here { "out" } else { "open" }, 0.9, if *here { 1.0 } else { 1.4 });
+                }
+                Event::Cleared => {
+                    self.opened = 0.0;
+                    snd.play("open", 0.8, 1.0);
+                }
+                Event::Over { end } => {
+                    snd.play(if *end == sim::run::End::Won { "level" } else { "out" }, 0.9, 0.8);
+                }
                 Event::Lap { best, .. } => snd.play("perfect", 0.8, if *best { 1.5 } else { 0.8 }),
                 _ => {}
             }
@@ -340,6 +533,7 @@ impl View {
             spin: r.range(0.0, 6.0),
             wet: false,
             dust: true,
+            glow: false,
         });
     }
 
@@ -359,6 +553,7 @@ impl View {
                 spin: r.range(0.0, 6.0),
                 wet: i % 3 == 0,
                 dust: false,
+                glow: false,
             });
         }
         if self.bits.len() > 900 {
@@ -370,7 +565,7 @@ impl View {
                 let r = &mut self.rng;
                 let d = Vec3::new(r.range(-1.0, 1.0), 0.0, r.range(-1.0, 1.0)) * size * 0.8;
                 let v = d * 3.0 + push * 0.2 + Vec3::Y;
-                self.bits.push(Bit { at, vel: v, size: 0.1, color: hex("#7d1020"), left: 3.0, spin: 0.0, wet: true, dust: false });
+                self.bits.push(Bit { at, vel: v, size: 0.1, color: hex("#7d1020"), left: 3.0, spin: 0.0, wet: true, dust: false, glow: false });
             }
         }
     }
@@ -497,15 +692,58 @@ impl View {
         self.bits.retain(|b| b.left > 0.0 && b.size > 0.004);
         let size = feel.get("blood", "size");
         for (at, n, s) in wet {
-            let k = (0.4 + s * 6.0 * self.rng.range(0.7, 1.5)) * size;
-            let lift = 0.012 + self.rng.unit() * 0.012;
+            let mut k = (0.4 + s * 6.0 * self.rng.range(0.7, 1.5)) * size;
+            // Smaller near an edge, so it doesn't hang in the air.
+            let (u, w) = n.any_orthonormal_pair();
+            let held = |k: f32| {
+                [u, -u, w, -w].iter().all(|d| {
+                    let from = at + *d * k * 0.55 + n * 0.1;
+                    sim.solid.inside(from, Vec3::ZERO).is_none() && sim.solid.ray(from, -n, 0.2).1.is_some()
+                })
+            };
+            for _ in 0..3 {
+                if !held(k) {
+                    k *= 0.55;
+                }
+            }
+            // Each one a little higher than the last, so two never fight for the same spot.
+            self.layer = (self.layer + 1) % 64;
+            let lift = 0.012 + self.layer as f32 * 0.0006;
             let yaw = self.rng.range(0.0, 6.28);
             let mesh = self.rng.next_u32() as usize % self.splats.len();
-            self.stains.push_back(Stain { at: models::lay(at + n * lift, n, yaw, k), mesh });
+            let light = self.scenes[&self.now].light.at(at + n * 0.1);
+            self.stains.push_back(Stain { at: models::lay(at + n * lift, n, yaw, k), mesh, light });
         }
         while self.stains.len() > 350 {
             self.stains.pop_front();
         }
+        self.aim = aim(sim);
+        for h in &mut self.hurts {
+            h.1 += dt;
+        }
+        self.hurts.retain(|h| h.1 < 1.0);
+        self.arrived += dt;
+        self.opened += dt;
+        // A low candle brings the fog in, until people only appear at arm's length.
+        let open = self.pic.air.far;
+        let far = sim.run.as_ref().map_or(open, |r| {
+            let low = sim.data.run.candle.low;
+            let k = if r.phase == Phase::Fight { (r.wax / low).clamp(0.0, 1.0) } else { 1.0 };
+            if k < 1.0 { 9.0 + 24.0 * k } else { open }
+        });
+        self.far = ease(self.far, far, if far < self.far { 1.3 } else { 0.9 }, dt);
+
+        // Light is only looked up again after moving a little, and changes smoothly.
+        let me = std::iter::once((ME, p.pos + Vec3::Y * 1.2));
+        for (id, at) in me.chain(sim.enemies.iter().map(|e| (e.id, e.pos + Vec3::Y * 1.0))) {
+            let near = self.lit.get(&id).is_some_and(|l| l.0.distance_squared(at) < 0.25);
+            if !near {
+                let now = self.scenes[&self.now].light.at(at);
+                let was = self.lit.get(&id).map_or(now, |l| l.1);
+                self.lit.insert(id, (at, was.lerp(now, 0.35)));
+            }
+        }
+
         for c in &mut self.cracks {
             c.age += dt;
         }
@@ -541,7 +779,7 @@ impl View {
         ghost: Option<&Ghost>,
         window: (i32, i32),
     ) {
-        g.resize(if set.lines >= 0 { set.lines } else { self.pic.lines }, window);
+        surfaces(g, feel, &self.pic, window);
         let aspect = g.width as f32 / g.height as f32;
         let (yaw, pitch) = look;
         let p = &sim.player;
@@ -570,28 +808,50 @@ impl View {
         let fov = if set.fov > 0.0 { set.fov } else { self.pic.fov };
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(fov + self.fov_extra, aspect) };
         let half = |f: f32| (f.to_radians() * 0.5).tan();
-        self.lens = half(Self::tall(self.pic.weapon_fov, aspect)) / half(cam.fov);
+        self.half_view = half(cam.fov);
+        self.lens = half(Self::tall(self.pic.weapon_fov, aspect)) / self.half_view;
         let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
-        let air = Air { candle: self.pic.air.candle * flicker, ..self.pic.air };
-        g.begin(eye, &air, self.pic.wobble);
-        g.camera(&cam, 0.05, 400.0, |g| {
-            g.behind(|| g.draw(&self.sky, Mat4::from_translation(eye)));
-            g.draw(&self.level, Mat4::IDENTITY);
-            g.draw(&self.props, Mat4::IDENTITY);
+        let lit = 0.2 + 0.8 * (wax(sim) * 2.0).min(1.0);
+        let air = Air { candle: self.pic.air.candle * flicker * lit, far: self.far, ..self.pic.air };
+        let scene = &self.scenes[&self.now];
+        g.begin(eye, &air);
+        g.camera(&cam, 0.1, 400.0, |g| {
+            g.behind(|| g.draw(&scene.sky, Mat4::from_translation(eye)));
+            g.baked(true);
+            g.draw(&scene.level, Mat4::IDENTITY);
+            g.baked(false);
             for s in &self.stains {
+                g.probe(&s.light);
                 g.draw(&self.splats[s.mesh], s.at);
             }
             let mut loose = Loose::default();
-            g.on_body(true);
             for e in &sim.enemies {
+                g.probe(&self.light_of(e.id));
                 self.enemy(g, sim, feel, e, k, &mut loose);
             }
             if let Some(q) = ghost.filter(|_| set.ghost && sim.lap.running).and_then(|h| h.at(sim.lap.ticks as f32 + k)) {
                 self.ghost(g, q, eye);
             }
-            g.on_body(false);
+            g.probe(&self.light_of(ME));
             for b in &self.bits {
-                loose.cube(b.at, b.size, b.spin, b.color);
+                // Right in front of your eyes they shrink, so blood never hides who is behind it.
+                let near = ((b.at.distance(eye) - 0.6) / 3.0).clamp(0.12, 1.0);
+                if b.glow {
+                    loose.cube(b.at, b.size * near, b.spin, b.color, Paint::Glow);
+                } else {
+                    loose.drop(b.at, b.vel, b.size * near, b.spin, b.color);
+                }
+            }
+            self.dangers(sim, k, &mut loose);
+            self.exits(sim, &mut loose);
+            if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
+                // The one thing the fog doesn't hide.
+                g.fog(60.0);
+                g.probe(&Probe { around: Vec3::splat(0.55), ..Probe::default() });
+                let to = flat(eye - n.at);
+                let turn = Quat::from_rotation_y(sim::angles_to(to).0) * Quat::from_rotation_z((self.time * 3.0).sin() * 0.02);
+                g.draw(&self.neighbour, Mat4::from_rotation_translation(turn, n.at + Vec3::Y * (self.time * 6.0).sin().abs() * 0.03));
+                g.fog(self.far);
             }
             g.loose(&loose);
         });
@@ -599,14 +859,91 @@ impl View {
         g.end();
     }
 
+    fn light_of(&self, id: u32) -> Probe {
+        self.lit.get(&id).map_or(Probe::default(), |l| l.1)
+    }
+
     pub fn finish(&self, sim: &Sim, feel: &Feel) -> Finish {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
         Finish {
-            step: self.pic.step,
             lines: fast * feel.get("speed_lines", "amount"),
-            edge: [1.0, 0.78, 0.3, self.edge],
-            time: self.time,
+            edge: {
+                let hurt = self.hurts.iter().map(|h| 1.0 - h.1 / 0.6).fold(0.0f32, f32::max);
+                let weak = sim.run.as_ref().map_or(0.0, |r| (0.35 - r.health / r.most_health).max(0.0) * 1.6);
+                let bad = (hurt * 0.9).max(weak);
+                if bad > self.edge { [0.85, 0.06, 0.16, bad] } else { [1.0, 0.78, 0.3, self.edge] }
+            },
+            ..polish(feel, self.half_view, self.time)
+        }
+    }
+
+    /// Balls of fire, and where each one comes down.
+    fn dangers(&self, sim: &Sim, k: f32, loose: &mut Loose) {
+        let (hot, pink, dark) = (hex("#ff5a70"), hex("#ffb0b8"), hex("#c02048"));
+        for b in &sim.balls {
+            let at = b.at + b.vel * (k - 1.0) * DT;
+            let r = 0.24 + (self.time * 30.0).sin() * 0.03;
+            loose.cube(at, r, self.time * 9.0, hot, Paint::Glow);
+            loose.cube(at, r * 0.75, -self.time * 7.0, pink, Paint::Glow);
+            for i in 1..5 {
+                let back = i as f32 * 0.035;
+                let was = at - b.vel * back - Vec3::Y * BALL_PULL * 0.5 * back * back;
+                loose.cube(was, r * (1.0 - i as f32 * 0.17), self.time * 5.0 + i as f32, if i < 3 { hot } else { dark }, Paint::Glow);
+            }
+            let (mut p, mut v) = (b.at, b.vel);
+            for _ in 0..90 {
+                let d = v * 0.05;
+                let h = sim.solid.trace(p, d, Vec3::splat(0.15));
+                if h.t < 1.0 {
+                    let mid = p + d * h.t - h.n * 0.11;
+                    let (u, w) = h.n.any_orthonormal_pair();
+                    let n = 14;
+                    for i in 0..n {
+                        let q = |i: usize, r: f32| {
+                            let a = i as f32 / n as f32 * PI * 2.0;
+                            mid + (u * a.cos() + w * a.sin()) * r
+                        };
+                        loose.quad([q(i, b.burst), q(i + 1, b.burst), q(i + 1, b.burst - 0.12), q(i, b.burst - 0.12)], hot, Paint::Glow);
+                    }
+                    break;
+                }
+                p += d;
+                v.y -= BALL_PULL * 0.05;
+            }
+        }
+    }
+
+    /// Ways out: tied shut while anyone is alive, and full of light after.
+    fn exits(&self, sim: &Sim, loose: &mut Loose) {
+        let (Some(r), Some(room)) = (&sim.run, &sim.map_def().room) else { return };
+        let open = r.phase == Phase::Clear;
+        for x in &room.exit {
+            let along_z = x.size.z > x.size.x || sim.map_def().spawn.at.z.abs() < x.at.x.abs();
+            let across = if along_z { Vec3::Z * x.size.z } else { Vec3::X * x.size.x } * 0.48;
+            // On the side you come from.
+            let front = x.at - if along_z { Vec3::X * x.at.x.signum() * x.size.x * 0.5 } else { Vec3::Z * x.at.z.signum() * x.size.z * 0.5 };
+            let p = |side: f32, y: f32| front + across * side + Vec3::Y * y;
+            if open {
+                let c = hex(if (self.time * 2.0).fract() < 0.5 { "#ffd060" } else { "#ffe08a" });
+                for (a, b) in [((-1.0, 0.0), (-1.0, 4.4)), ((1.0, 0.0), (1.0, 4.4)), ((-1.0, 4.4), (1.0, 4.4))] {
+                    loose.stick(p(a.0, a.1), p(b.0, b.1), 0.09, 0.09, c, Paint::Glow);
+                }
+                for i in 0..14 {
+                    let t = (self.time * 0.45 + i as f32 * 0.37).fract();
+                    let side = ((i * 37 % 14) as f32 / 7.0 - 1.0) * 0.9;
+                    loose.cube(p(side, t * 4.3), 0.05 * (1.0 - t) + 0.02, self.time + i as f32, hex("#ffe9a8"), Paint::Glow);
+                }
+                // An arrow above it, high enough to see from the other side of the room.
+                let tip = p(0.0, 5.4 + (self.time * 4.0).sin() * 0.25);
+                let w = across.normalize() * 0.7;
+                loose.tri([tip, tip + Vec3::Y * 1.0 + w, tip + Vec3::Y * 1.0 - w], c, Paint::Glow);
+            } else {
+                for y in [0.7, 1.5, 2.3] {
+                    loose.stick(p(-1.0, y), p(0.0, y - 0.18), 0.03, 0.03, hex("#8a5a3a"), Paint::Plain);
+                    loose.stick(p(0.0, y - 0.18), p(1.0, y), 0.03, 0.03, hex("#8a5a3a"), Paint::Plain);
+                }
+            }
         }
     }
 
@@ -626,7 +963,7 @@ impl View {
         g.tint(hex("#8fd0ff"), 0.75);
         let who = &self.people[1];
         g.draw(&who.body, m);
-        g.draw(&who.heads[0], m * Mat4::from_translation(NECK));
+        g.draw(&who.head, m * Mat4::from_translation(NECK));
         g.tint([0; 3], 0.0);
     }
 
@@ -641,8 +978,8 @@ impl View {
         if dead && e.dead_for > 1.6 && d.respawn > 0.0 {
             return;
         }
-        let who = &self.people[e.id as usize * 7 % self.people.len()];
-        let head = &who.heads[e.id as usize % 3];
+        let (colours, kind_of, wide) = models::who(&d.model, e.id);
+        let who = &self.people[kind_of * models::COLOURS + colours];
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
         let speed = flat(e.vel).length();
         let s = d.height / PERSON_HEIGHT;
@@ -667,6 +1004,51 @@ impl View {
             lean.z = (t * 2.1).sin() * 0.04;
             left.0 = (t * 1.6).sin() * 0.1;
             right.0 = -(t * 1.6).sin() * 0.1;
+        }
+        // The warning before an attack: one pose each, held long enough to read.
+        let blow = d.attack.as_ref();
+        let kind = blow.map(|b| b.kind);
+        let mut puffed = 1.0;
+        let mut warn = 0.0;
+        match e.act {
+            Act::Wind(age) if !dead => {
+                let q = (age / blow.map_or(1.0, |b| b.windup)).min(1.0);
+                let fast = (q * 5.0).min(1.0);
+                let tremble = (t * 50.0).sin() * 0.05;
+                warn = 0.2 + 0.35 * (q * PI * 5.0).sin().abs();
+                lift = 0.0;
+                match kind {
+                    Some(BlowKind::Rush) => {
+                        // Down like a runner at the start.
+                        lean = Vec3::new(-0.75 * fast, 0.0, tremble);
+                        left = (-1.0, 0.25);
+                        right = (1.5, 0.25);
+                    }
+                    Some(BlowKind::Spit) => {
+                        // Leans back and swells.
+                        lean = Vec3::new(0.5 * fast, 0.0, tremble * 0.6);
+                        left = (-0.5, 0.9 * fast);
+                        right = (-0.5, 0.9 * fast);
+                        puffed = 1.0 + 0.4 * q;
+                    }
+                    _ => {
+                        lean = Vec3::new(0.25 * fast, 0.0, tremble);
+                        left = (0.4, 2.5 * fast);
+                        right = (0.4, 2.5 * fast);
+                    }
+                }
+            }
+            Act::Rush { .. } => {
+                lean = Vec3::new(-0.6, 0.0, (t * 26.0).sin() * 0.16);
+                left = (-1.5, 0.5);
+                right = (-1.5, 0.5);
+            }
+            Act::Rest(rest) if blow.is_some_and(|b| b.rest - rest < 0.22 && b.rest >= rest) && kind == Some(BlowKind::Claw) => {
+                lean = Vec3::new(-0.55, 0.0, 0.0);
+                left = (1.7, 0.1);
+                right = (1.7, 0.1);
+            }
+            _ => {}
         }
         if e.grabbed {
             lean = Vec3::new(0.35, 0.0, (t * 40.0).sin() * 0.12);
@@ -697,7 +1079,7 @@ impl View {
             squash *= 1.0 - (e.dead_for - 0.9).clamp(0.0, 0.7) * 1.3;
         }
         let base = Mat4::from_scale_rotation_translation(
-            Vec3::new(s, s * squash, s),
+            Vec3::new(s * wide * puffed.sqrt(), s * squash, s * wide * puffed.sqrt()),
             Quat::from_euler(EulerRot::YXZ, yaw + lean.y, lean.x, lean.z),
             at + Vec3::Y * lift * s,
         );
@@ -705,9 +1087,18 @@ impl View {
         if flash > 0.0 {
             g.flash(flash);
         }
+        // The whip's strong part is hard to judge by eye, so whoever stands in it glows.
+        let glows = self.aim.is_some_and(|a| a.strong && a.id == e.id) && sim.weapon().is_some_and(|w| w.attack.sweet_from.is_some());
+        if warn > 0.0 && flash <= 0.0 {
+            // Whatever is about to hurt you is red.
+            g.tint(hex("#ff3050"), warn);
+        } else if glows && flash <= 0.0 && feel.get("crosshair", "reach") > 0.0 {
+            g.tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
+        }
         g.draw(&who.body, base);
         let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, 0.0, (t * 2.3).sin() * 0.07);
-        g.draw(head, base * Mat4::from_rotation_translation(nod, NECK));
+        let big = Vec3::splat(if kind == Some(BlowKind::Spit) { puffed } else { 1.0 }) / Vec3::new(wide, 1.0, wide).max(Vec3::ONE);
+        g.draw(&who.head, base * Mat4::from_scale_rotation_translation(big, nod, NECK));
         for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
             let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
             let m = Mat4::from_scale_rotation_translation(
@@ -720,6 +1111,7 @@ impl View {
         if flash > 0.0 {
             g.flash(0.0);
         }
+        g.tint([0; 3], 0.0);
         let (far, hit) = sim.solid.ray(at + Vec3::Y * 0.3, Vec3::NEG_Y, 14.0);
         if let Some(h) = hit {
             let size = d.width * 1.5 * (1.0 - far / 16.0);
@@ -732,7 +1124,7 @@ impl View {
     fn weapon(&self, g: &mut Gfx, sim: &Sim, feel: &Feel, eye: Vec3, fwd: Vec3, up: Vec3, aspect: f32) {
         const TINY: f32 = 0.08;
         let a = &sim.arms;
-        let Some(def) = sim.data.weapons.get(&a.weapon) else { return };
+        let Some(def) = sim.weapon() else { return };
         let whip = def.model == "whip";
         let right = fwd.cross(up);
         let frame = Mat4::from_cols(right.extend(0.0), up.extend(0.0), (-fwd).extend(0.0), eye.extend(1.0));
@@ -740,7 +1132,7 @@ impl View {
         let bob = |key: &str| feel.get("weapon_bob", key) * self.moving;
         let step = self.stride * feel.get("weapon_bob", "rate");
         let sl = self.weapon_slide;
-        let mut at = if whip { Vec3::new(0.30, -0.27, -0.66) } else { Vec3::new(0.24, -0.27, -0.56) };
+        let mut at = if whip { Vec3::new(0.27, -0.235, -0.72) } else { Vec3::new(0.25, -0.275, -0.64) };
         at.x += bob("side") * step.sin() + self.sway.0 * 0.5;
         at.y += bob("up") * (step * 2.0).sin() - self.sway.1 * 0.4 + feel.get("weapon_slide", "lift") * sl;
         at.z += feel.get("weapon_slide", "back") * sl;
@@ -842,15 +1234,32 @@ impl View {
             }
         }
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(self.pic.weapon_fov, aspect) };
-        // Everything here is tiny and near the flame, so the light is set by hand.
-        g.candle(eye, 0.16);
+        // Everything here is tiny, so the flame's light is the same strength on all of it.
+        let full = wax(sim);
+        // The candle is the clock, so it's big enough to read out of the corner of your eye.
+        const TALL: f32 = 0.15;
+        let foot = if whip { Vec3::new(0.0, 0.028, -0.18) } else { Vec3::new(0.0, 0.092, -0.14) };
+        let wide = if whip { 1.0 } else { 0.72 };
+        let high = (0.012 + full * TALL) * wide;
+        let flame = foot + Vec3::new(-0.03, high + 0.03, 0.0);
+        g.candle(to_world.transform_point3(flame), 0.75 * if full > 0.0 { 0.4 + 0.6 * (full * 2.0).min(1.0) } else { 0.12 });
+        g.probe(&self.light_of(ME));
+        g.in_front(if whip { 0.5 } else { 0.7 });
         g.camera(&cam, 0.004, 40.0, |g| {
-            g.on_body(true);
             g.draw(if whip { &self.held.whip } else { &self.held.shotgun }, to_world);
+            let stand = to_world * Mat4::from_translation(foot);
+            g.draw(&self.held.plate, stand * Mat4::from_scale(Vec3::splat(0.34 * wide)));
+            g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(0.38 * wide, high, 0.38 * wide)));
+            if full > 0.0 {
+                // Nearly out, it jumps.
+                let wild = 1.0 + (0.3 - full).max(0.0) * 1.6 * (self.time * 23.0).sin();
+                let grow = 0.36 * (0.65 + 0.35 * (full * 3.0).min(1.0)) * wild;
+                let lean = Quat::from_rotation_z((self.time * 7.0).sin() * 0.12 - self.sway.0 * 1.5);
+                g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.36, grow, 0.36) * wide, lean, Vec3::Y * high));
+            }
             if !whip {
                 g.draw(&self.held.pump, to_world * hand);
             }
-            g.on_body(false);
             g.loose(&loose);
         });
     }
@@ -893,4 +1302,73 @@ impl View {
         }
     }
 
+}
+
+/// How full the candle is. In the grey room it never burns down.
+/// The size of the picture and its patterns, as picked in the picture lab.
+pub fn surfaces(g: &mut Gfx, feel: &Feel, pic: &Picture, window: (i32, i32)) {
+    g.resize(feel.get("picture_size", "lines") as i32, pic.fine, window);
+    g.surface(Surface {
+        dots: feel.get("texture_size", "dots") as usize,
+        dirt: feel.get("dirt", "amount"),
+        gravel: feel.get("dirt", "gravel"),
+    });
+    g.palette.clone_from(&pic.palette);
+}
+
+/// What the picture lab does to a finished picture.
+pub fn polish(feel: &Feel, slope: f32, time: f32) -> Finish {
+    Finish {
+        slope,
+        corners: feel.get("corners", "amount"),
+        ink: [feel.get("ink", "amount"), feel.get("ink", "dots")],
+        glow: [feel.get("glow", "amount"), feel.get("glow", "from")],
+        contrast: feel.get("mood", "contrast").max(0.1),
+        saturation: feel.get("mood", "saturation"),
+        wash: ["red", "green", "blue"].map(|k| feel.get("mood", k)),
+        film: [feel.get("film", "grain"), feel.get("film", "edges")],
+        steps: feel.get("colours", "steps"),
+        levels: feel.get("colours", "levels"),
+        palette: feel.get("colours", "palette") > 0.0,
+        dither: feel.get("dither", "kind"),
+        screen: feel.get("screen", "kind"),
+        time,
+        ..Default::default()
+    }
+}
+
+fn wax(sim: &Sim) -> f32 {
+    sim.run.as_ref().map_or(0.85, |r| r.wax)
+}
+
+/// The enemy the weapon would hit from here, or the one it would hit from a few steps closer.
+fn aim(sim: &Sim) -> Option<Aim> {
+    let w = &sim.weapon()?.attack;
+    let (eye, look) = (sim.player.eye(&sim.data.movement), sim.player.look());
+    if w.pellets > 1 {
+        // Anyone the cloud touches.
+        let wide = (w.spread * 0.5).to_radians();
+        return sim
+            .enemies
+            .iter()
+            .filter(|e| e.alive())
+            .filter_map(|e| {
+                let d = &sim.data.enemies[&e.kind];
+                let to = e.middle(d) - eye;
+                let far = to.length().max(0.1);
+                // Tall and thin, so up and down counts for less.
+                let (yaw, pitch) = (angle_diff(sim::angles_to(to).0, sim.player.yaw), sim::angles_to(to).1 - sim.player.pitch);
+                let hit = yaw.abs() < wide + (d.width * 0.5 / far).atan() && pitch.abs() < wide + (d.height * 0.5 / far).atan();
+                let seen = hit && sim.solid.ray(eye, to / far, far).1.is_none();
+                let far = (far - d.width * 0.5).max(0.0);
+                seen.then(|| Aim { id: e.id, far, strong: far <= w.fade_from.unwrap_or(w.range), reached: far < w.range })
+            })
+            .min_by(|a, b| a.far.total_cmp(&b.far));
+    }
+    let reach = sim.solid.ray(eye, look, w.range * 1.7).0;
+    let all = sim::weapon::targets_on_line(&sim.enemies, &sim.data, eye, look, reach, w.thickness);
+    // A weapon that goes through people counts the furthest one it reaches.
+    let (id, far) = *all.iter().rev().find(|t| t.1 <= w.range).or(all.first())?;
+    let reached = far <= w.range;
+    Some(Aim { id, far, strong: reached && sim::weapon::strength(w, far).1, reached })
 }

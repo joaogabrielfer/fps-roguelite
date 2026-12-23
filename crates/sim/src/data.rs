@@ -16,6 +16,7 @@ pub struct Data {
     pub weapons: BTreeMap<String, Weapon>,
     pub enemies: BTreeMap<String, Enemy>,
     pub maps: BTreeMap<String, MapDef>,
+    pub run: RunDef,
     /// Everything that was read, for parts of the program that have their own files (feel, controls, look).
     pub raw: Table,
     pub mods: Vec<String>,
@@ -43,6 +44,7 @@ pub struct Body {
     pub eye: f32,
     pub slide_eye: f32,
     pub step: f32,
+    pub ledge: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -107,6 +109,8 @@ pub struct Landing {
     pub held_speed: f32,
     pub jump_height: f32,
     pub jump_min_fall: f32,
+    pub low: f32,
+    pub full: f32,
     pub max_fall: f32,
 }
 
@@ -132,6 +136,9 @@ pub struct Weapon {
     pub magazine: u32,
     #[serde(default)]
     pub reload: f32,
+    /// Seconds before it can be used after taking it out.
+    #[serde(default)]
+    pub draw: f32,
     pub attack: Attack,
     pub second: Option<Attack>,
 }
@@ -178,7 +185,9 @@ pub struct Attack {
     pub lift: f32,
     /// Pushes you away from where you aim, only in the air.
     pub recoil: f32,
-    /// Upwards speed from hitting the ground while falling.
+    /// The push fades towards this speed, so shooting backwards isn't an engine. 0 means no limit.
+    pub recoil_cap: f32,
+    /// Upwards speed from hitting the ground while falling, once until you land.
     pub floor_hop: f32,
     /// Longest time an enemy can be held.
     pub hold: f32,
@@ -218,6 +227,141 @@ pub struct Enemy {
     /// Seconds until it stands up again. 0 means it stays dead.
     #[serde(default)]
     pub respawn: f32,
+    /// Jumps onto things up to this high to get to you.
+    #[serde(default)]
+    pub climb: f32,
+    /// This many come out side by side.
+    #[serde(default)]
+    pub row: u32,
+    /// Without one it's a dummy.
+    #[serde(default)]
+    pub attack: Option<Blow>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BlowKind {
+    /// Hits whoever is still close when the wind-up ends.
+    #[default]
+    Claw,
+    /// Runs in a straight line and can't stop.
+    Rush,
+    /// A ball in a high curve. Being hit during the wind-up makes it burst.
+    Spit,
+}
+
+/// How an enemy attacks. `windup` is the warning: one pose and one sound, always the same.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Blow {
+    pub kind: BlowKind,
+    /// Starts when you are between these two distances.
+    pub from: f32,
+    pub range: f32,
+    /// How close you must be to get hurt.
+    pub reach: f32,
+    pub windup: f32,
+    pub rest: f32,
+    pub damage: f32,
+    /// Of the run, or of the ball.
+    pub speed: f32,
+    pub time: f32,
+    pub burst: f32,
+    pub swallow: f32,
+    pub swallow_damage: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunDef {
+    pub rooms: Vec<String>,
+    pub length: u32,
+    pub candle: CandleDef,
+    pub body: RunBody,
+    pub neighbour: NeighbourDef,
+    pub room: RoomRules,
+    pub level: LevelDef,
+    pub cards: BTreeMap<Stat, CardDef>,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandleDef {
+    pub seconds: f32,
+    pub kill: f32,
+    pub low: f32,
+    pub low_refill: f32,
+    pub faster: f32,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunBody {
+    pub health: f32,
+    pub kill: f32,
+    pub mercy: f32,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeighbourDef {
+    pub far: f32,
+    pub speed: f32,
+    pub faster: f32,
+    pub reach: f32,
+    pub leave: f32,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomRules {
+    pub more: f32,
+    pub tougher: f32,
+    pub attackers: usize,
+    pub last: usize,
+    pub arrive: f32,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelDef {
+    pub first: u32,
+    pub more: u32,
+    pub fine: f32,
+    pub royal: f32,
+    pub luck: f32,
+    pub crit_chance: f32,
+    pub crit_damage: f32,
+}
+
+/// What a level-up card can raise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stat {
+    Damage,
+    Rate,
+    Handling,
+    CritChance,
+    CritDamage,
+    Reach,
+    Capacity,
+    Shove,
+    Speed,
+    Health,
+    Wax,
+    Luck,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardDef {
+    pub name: String,
+    /// Worn, Fine and Royal.
+    pub amounts: [f32; 3],
+    pub text: String,
+    /// What a Royal one does on top.
+    pub royal: String,
+    /// Only for weapons that reload.
+    #[serde(default)]
+    pub magazine: bool,
+    /// The amount is a number, not a percentage.
+    #[serde(default)]
+    pub whole: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -234,6 +378,30 @@ pub struct MapDef {
     pub enemy: Vec<EnemySpot>,
     pub place: Vec<Place>,
     pub course: Option<Course>,
+    pub room: Option<Room>,
+}
+
+/// What makes a map a room of a run. You come in at `spawn`.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Room {
+    /// Where enemies come from.
+    pub door: Vec<Vec3>,
+    pub exit: Vec<Exit>,
+    pub wave: Vec<Wave>,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Exit {
+    pub at: Vec3,
+    pub size: Vec3,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wave {
+    /// Comes when this many or fewer are left.
+    pub when: usize,
+    pub who: BTreeMap<String, u32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -256,6 +424,9 @@ pub struct BoxDef {
     pub yaw: f32,
     #[serde(default)]
     pub look: String,
+    /// Landing on it throws you this many metres up.
+    #[serde(default)]
+    pub bounce: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -357,6 +528,7 @@ impl Data {
             weapons: parts(&raw, "weapons")?,
             enemies: parts(&raw, "enemies")?,
             maps: parts(&raw, "maps")?,
+            run: part(raw.get("run").cloned(), "run")?,
             raw,
             mods,
         };
@@ -401,9 +573,25 @@ impl Data {
                     return Err(format!("maps/{id}: a ramp has up = \"{}\", use +x, -x, +z or -z", r.up));
                 }
             }
+            for w in map.room.iter().flat_map(|r| &r.wave) {
+                if let Some(k) = w.who.keys().find(|k| !self.enemies.contains_key(*k)) {
+                    return Err(format!("maps/{id}: a wave has \"{k}\", which is no enemy"));
+                }
+            }
             if map.course.as_ref().is_some_and(|c| c.gate.len() < 2) {
                 return Err(format!("maps/{id}: a course needs at least two gates"));
             }
+        }
+        for r in &self.run.rooms {
+            let Some(room) = self.maps.get(r).map(|m| &m.room) else {
+                return Err(format!("run: there is no map \"{r}\""));
+            };
+            if room.as_ref().is_none_or(|r| r.door.is_empty() || r.exit.is_empty() || r.wave.is_empty()) {
+                return Err(format!("maps/{r}: to be in a run it needs a [room] with doors, exits and waves"));
+            }
+        }
+        if self.run.rooms.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 {
+            return Err("run: it needs a room, three cards and a candle that lasts more than 0 seconds".into());
         }
         Ok(())
     }

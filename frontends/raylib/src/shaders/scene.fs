@@ -1,67 +1,173 @@
 #version 330
-// kind: 0 plain, 1 with a metre grid, 2 cobbles, 3 glows, 4 sky
+// The kinds are listed in gfx.rs, at Paint.
 in vec3 at;
 in vec3 local;
 in vec3 normal;
+in vec3 flatNormal;
 in vec4 color;
-flat in float kind;
+in vec2 spot;
+in float worn;                // 1 deep in a fold or a corner of a model
+flat in int kind;
+uniform sampler2D texture0;   // one pattern in each channel: slabs, cobbles, plaster, roof tiles
+uniform sampler2D texture1;   // light that was worked out when the map was loaded, and how open each place is
+uniform sampler2D texture2;   // dirt: stains, streaks, gravel, scratches
+uniform sampler2D texture3;   // cloth, wood, metal, painted paper
+uniform float dots;           // how many dots a pattern has
+uniform float tile;           // metres of a model that one pattern covers
+uniform float dirt;
+uniform float gravel;
 uniform vec3 eye;
-uniform vec3 fogColor;
+uniform vec3 skyTop;
+uniform vec3 skyMid;
+uniform vec3 skyLow;
+uniform vec3 moonFrom;
+uniform vec3 moonLight;
 uniform float fogFar;
 uniform float grain;
 uniform float flash;
-uniform float onBody;
+uniform float baked;          // 1: use texture1. 0: use the three below
+uniform vec3 around;
+uniform vec3 lamps;
+uniform float moonSeen;
 uniform vec3 candle;
 uniform float candlePower;
 uniform vec4 tint;
 out vec4 result;
 
-float noise(vec3 p) {
-    p = floor(p);
-    return fract(sin(p.x * 12.9 + p.y * 78.2 + p.z * 37.7) * 43758.5);
+const float METRES = 8.0;     // size of the pattern on maps
+
+// Sharp dots up close that don't shimmer: only their edges are blended, and far away smaller copies are used.
+vec4 sharp(sampler2D what, vec2 uv) {
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    vec2 t = uv * dots;
+    vec2 w = max(abs(dx) + abs(dy), vec2(1e-6)) * dots;
+    vec2 seam = floor(t + 0.5);
+    t = seam + clamp((t - seam) / w, -0.5, 0.5);
+    return textureGrad(what, t / dots, dx, dy);
 }
-float line(vec2 p, float every, float thick) {
-    vec2 q = abs(fract(p / every + 0.5) - 0.5) * every;
-    vec2 w = max(fwidth(p), vec2(thick));
-    vec2 l = 1.0 - smoothstep(w * 0.5, w, q);
-    return max(l.x, l.y) * min(1.0, thick * 3.0 / max(w.x, w.y));
+vec3 sky(vec3 d) {
+    float h = clamp(d.y, 0.0, 1.0);
+    vec3 c = mix(skyLow, skyMid, smoothstep(0.0, 0.26, h));
+    c = mix(c, skyTop, smoothstep(0.12, 0.75, h));
+    float m = max(dot(d, moonFrom), 0.0);
+    return c + vec3(0.30, 0.22, 0.30) * pow(m, 14.0) * 0.5 + vec3(0.5, 0.42, 0.36) * pow(m, 180.0) * 0.5;
 }
 void main() {
     vec3 c = color.rgb;
-    if (kind > 3.5) { result = vec4(c, 1.0); return; }
-    float far = distance(at, eye);
+    if (kind == 4) { result = vec4(c, color.a); return; }
+    if (kind == 5) {
+        vec3 d = normalize(local);
+        c = sky(d);
+        float m = dot(d, moonFrom);
+        vec3 side = normalize(cross(moonFrom, vec3(0.0, 1.0, 0.0)));
+        vec2 on = vec2(dot(d, side), dot(d, cross(side, moonFrom))) / 0.062;
+        float disc = 1.0 - smoothstep(0.97, 1.0, length(on));
+        if (m > 0.0 && disc > 0.0) {
+            float spots = smoothstep(0.34, 0.30, distance(on, vec2(-0.35, 0.3))) + smoothstep(0.24, 0.20, distance(on, vec2(0.12, 0.52)))
+                + smoothstep(0.30, 0.26, distance(on, vec2(0.25, -0.2))) + smoothstep(0.14, 0.10, distance(on, vec2(-0.3, -0.45)));
+            c = mix(c, vec3(0.97, 0.88, 0.70) - 0.10 * min(spots, 1.0), disc);
+        }
+        result = vec4(c, 1.0);
+        return;
+    }
+    vec3 way = at - eye;
+    float far = length(way);
     float fog = 1.0 - exp(-pow(far / fogFar, 2.0));
-    if (kind > 2.5) { result = vec4(mix(c, fogColor, fog * 0.6), color.a); return; }
+    vec3 behind = sky(normalize(vec3(way.x, 0.0, way.z) + vec3(1e-5)));
+    if (kind == 3) { result = vec4(mix(c, behind, fog * 0.6), color.a); return; }
+    if (kind == 8) {
+        // A soft shadow, one metre across.
+        float k = 1.0 - smoothstep(0.12, 0.5, length(local.xz));
+        result = vec4(0.03, 0.02, 0.07, k * 0.62 * (1.0 - fog));
+        return;
+    }
 
     float l = length(normal);
     vec3 n = l > 0.01 ? normal / l : vec3(0.0, 1.0, 0.0);
-    // Things that move carry their texture with them.
-    vec3 q = mix(at, local, onBody);
-    if (kind > 1.5) {
-        vec2 s = q.xz / vec2(0.42, 0.3);
-        s.x += mod(floor(s.y), 2.0) * 0.5;
-        vec2 f = fract(s);
-        float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-        c *= 0.72 + 0.5 * noise(vec3(floor(s), 3.0));
-        c *= mix(0.6, 1.0, smoothstep(0.02, 0.14, edge));
-    } else if (kind > 0.5) {
-        vec3 a = abs(n);
-        vec2 p = a.y > 0.6 ? q.xz : (a.x > a.z ? q.zy : q.xy);
-        c *= 1.0 - 0.2 * line(p, 1.0, 0.03);
-        c *= 1.0 - 0.3 * line(p, 5.0, 0.07);
+    float shine = 0.0;
+    if (kind == 14) {
+        // Blood: thick in some places, and still wet.
+        vec4 d = sharp(texture2, at.xz / 3.0 + at.y * 0.17);
+        c *= 0.62 + d.r * 0.62;
+        c *= 0.80 + d.b * 0.40;
+        shine = 0.55 * d.r;
     }
-    // Texture dots smaller than a pixel would only flicker, so they fade out with distance.
-    vec3 w = fwidth(q * 9.0);
-    float seen = 1.0 - smoothstep(0.7, 2.6, max(w.x, max(w.y, w.z)));
-    c *= 1.0 + (noise(q * 9.0 + 0.01) - 0.5) * grain * seen;
+    float open = baked > 0.5 ? texture(texture1, spot).a : 1.0;
+    if (kind >= 10 && kind < 14) {
+        // Things that move carry their pattern with them.
+        vec3 a = abs(flatNormal);
+        vec2 p = a.y > a.x && a.y > a.z ? local.xz : (a.x > a.z ? local.zy : local.xy);
+        if (kind == 11) p = a.y > a.x || a.x > a.y ? (a.x > a.y ? local.yz : local.xz) : local.xy;
+        vec2 uv = p / tile;
+        vec4 t = sharp(texture3, uv);
+        float k = kind == 10 ? t.r : kind == 11 ? t.g : kind == 12 ? t.b : t.a;
+        vec4 d = sharp(texture2, uv * 0.7 + 0.31);
+        c *= mix(1.0, k * 1.35, grain);
+        c *= mix(1.0, 0.72 + d.b * 0.56, gravel * 0.7);
+        // Dirt sits in the folds and at the hem.
+        float g = clamp(worn * 0.9 + d.r * 0.55 * (0.4 + worn), 0.0, 1.0) * min(dirt, 1.3);
+        c = mix(c, c * vec3(0.34, 0.26, 0.22) + vec3(0.02, 0.012, 0.006), min(g, 0.92));
+        shine = kind == 12 ? 0.9 * k : kind == 13 ? 0.18 : 0.0;
+    } else if (kind != 0 && kind != 14) {
+        vec3 a = abs(n);
+        vec2 p = a.y > 0.5 ? at.xz : (a.x > a.z ? at.zy : at.xy);
+        vec2 q = vec2(p.x, -p.y);
+        // Roof tiles run down the roof.
+        if (kind == 7 && a.x > a.z) p = p.yx;
+        vec4 t = sharp(texture0, p / METRES);
+        vec4 d = sharp(texture2, q / METRES);
+        // The same patterns again, much larger, so the repetition can't be seen.
+        float wide = texture(texture2, p / (METRES * 5.3) + 0.37).r;
+        float k = kind == 1 ? t.r : kind == 2 ? t.g : kind == 7 ? t.a : t.b;
+        c *= mix(1.0, k * 1.35, grain);
+        c *= mix(1.0, 0.66 + d.b * 0.68, gravel);
+        if (dirt > 0.0) {
+            bool wall = a.y < 0.5;
+            float corner = 1.0 - open;
+            // Dark where nobody sweeps, and patches everywhere.
+            float g = smoothstep(0.18, 0.85, corner + d.r * 0.35 - 0.08) * 0.85;
+            g = max(g, d.r * (0.25 + 0.55 * wide) * (wall ? 0.65 : 0.8));
+            if (wall) g = max(g, d.g * (0.35 + 0.5 * wide));
+            g *= dirt;
+            // Soot on the walls, mud on the floor, and something green where it's always wet.
+            vec3 filth = wall ? vec3(0.40, 0.33, 0.33) : vec3(0.42, 0.33, 0.27);
+            filth = mix(filth, vec3(0.30, 0.38, 0.27), smoothstep(0.45, 0.9, corner) * 0.7);
+            c = mix(c, c * filth, clamp(g, 0.0, 0.95));
+            c *= mix(1.0, d.a, min(dirt, 1.0) * 0.6);
+        }
+    }
 
-    vec3 light = vec3(0.34, 0.30, 0.44)
-        + max(dot(n, normalize(vec3(-0.55, 0.75, 0.6))), 0.0) * vec3(0.8, 0.66, 0.5)
-        + max(dot(n, normalize(vec3(0.3, 0.35, -1.0))), 0.0) * vec3(0.35, 0.15, 0.1);
-    float near = distance(at, candle);
-    light += vec3(1.0, 0.72, 0.38) * candlePower * exp(-near * near / 14.0);
-    c *= light;
+    if (kind == 9) {
+        // Cloth: every other stripe is cream.
+        float x = abs(n.x) > 0.7 ? at.z : at.x;
+        c = mix(c, vec3(0.93, 0.86, 0.72), step(0.5, fract(x * 1.0)));
+    }
+
+    vec3 light;
+    if (baked > 0.5) {
+        light = texture(texture1, spot).rgb;
+        light *= light * 4.0;
+    } else {
+        light = around * (1.5 + 0.5 * n.y) + lamps * (0.85 + 0.15 * n.y)
+            + moonLight * moonSeen * max(dot(n, moonFrom), 0.0);
+        // A thin bright edge, so people stand out from the dark behind them.
+        float edge = 1.0 - abs(dot(n, way / max(far, 0.001)));
+        if (l > 0.01) light += (moonLight * 0.5 + around) * edge * edge * edge * 0.8;
+    }
+    vec3 to = candle - at;
+    float near = length(to);
+    light += vec3(1.0, 0.62, 0.28) * candlePower * exp(-near * near / 16.0) * (0.45 + 0.55 * max(dot(n, to / max(near, 0.001)), 0.0));
+
+    c = pow(c, vec3(2.2)) * light;
+    if (shine > 0.0) {
+        // The moon and the candle on metal.
+        vec3 v = -way / max(far, 0.001);
+        float m = pow(max(dot(n, normalize(moonFrom + v)), 0.0), 24.0) * (0.3 + 0.7 * moonSeen);
+        float f = pow(max(dot(n, normalize(to / max(near, 0.001) + v)), 0.0), 18.0) * candlePower * exp(-near * near / 16.0);
+        c += (moonLight * m * 0.5 + vec3(1.0, 0.62, 0.28) * f) * shine * (1.0 - worn);
+    }
+    c = pow(c, vec3(1.0 / 2.2));
     c = mix(c, vec3(1.0, 0.95, 0.85), flash);
     c = mix(c, tint.rgb, tint.a);
-    result = vec4(mix(c, fogColor, fog), color.a);
+    result = vec4(mix(c, behind, fog), color.a);
 }

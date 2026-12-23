@@ -1,27 +1,32 @@
-//! Text and menus, always as sharp as the window, over the coarse picture.
+//! What is on the screen while you play, always as sharp as the window, over the coarse picture.
 
 use crate::controls::Controls;
-use crate::feel::{Feel, Settings, Verdict};
-use crate::gfx::{Rgb, rect, ring, stroke, text_width, write};
-use crate::view::View;
-use sim::data::Shape;
+use crate::feel::Feel;
+use crate::gfx::{Rgb, arc, rect, ring, stroke};
+use crate::print::{Face, Print, turned};
+use crate::view::{Aim, View};
 use sim::replay::Ghost;
-use sim::weapon::{strength, targets_on_line};
+use sim::run::{End, Phase};
 use sim::world::Timed;
 use sim::{DT, HZ, Sim};
 
-const PAPER: Rgb = [240, 226, 190];
-const INK: Rgb = [24, 12, 28];
-const GOLD: Rgb = [242, 182, 50];
-const RED: Rgb = [216, 80, 60];
-const GREEN: Rgb = [150, 205, 120];
-const DIM: Rgb = [170, 150, 168];
+pub const PAPER: Rgb = [240, 226, 190];
+pub const INK: Rgb = [27, 15, 21];
+pub const GOLD: Rgb = [242, 182, 50];
+pub const RED: Rgb = [216, 70, 52];
+pub const GREEN: Rgb = [150, 205, 120];
+pub const DIM: Rgb = [176, 160, 160];
+/// The second colour in prints.
+pub const BLOOD: Rgb = [168, 40, 34];
+/// In range, but not where it hits hardest.
+const NEAR: Rgb = [235, 130, 110];
 
-pub struct Hud {
+pub struct Hud<'a> {
     pub w: f32,
     pub h: f32,
-    /// Size of one letter, in tens of pixels.
+    /// Thickness of thin lines, in whole pixels.
     pub u: i32,
+    pub print: &'a Print,
 }
 
 /// Numbers about the program itself.
@@ -58,53 +63,78 @@ pub fn clock(ticks: u32) -> String {
     if s >= 60.0 { format!("{}:{:05.2}", s as u32 / 60, s % 60.0) } else { format!("{s:.2}") }
 }
 
-impl Hud {
-    pub fn new(w: i32, h: i32) -> Hud {
-        Hud { w: w as f32, h: h as f32, u: (h as f32 / 540.0).round().max(1.0) as i32 }
+/// Letter sizes on a screen 1080 pixels high. The first is for everything you read, the others are titles.
+const SIZES: [f32; 5] = [27.0, 27.0, 44.0, 66.0, 96.0];
+
+impl<'a> Hud<'a> {
+    pub fn new(w: i32, h: i32, print: &'a Print) -> Hud<'a> {
+        Hud { w: w as f32, h: h as f32, u: (h as f32 / 540.0).round().max(1.0) as i32, print }
     }
-    fn size(&self, k: i32) -> i32 {
-        self.u * 10 * k
-    }
+    /// Everything is laid out for a screen 540 high.
     fn px(&self, v: f32) -> f32 {
-        v * self.u as f32
+        v * self.h / 540.0
+    }
+    fn face(k: i32) -> Face {
+        if k > 1 { Face::Title } else { Face::Text }
+    }
+    fn size(&self, k: i32) -> f32 {
+        SIZES[k as usize] * self.h / 1080.0
+    }
+    pub fn width(&self, s: &str, k: i32) -> f32 {
+        self.print.width(s, self.size(k), Self::face(k))
+    }
+    /// Text without a shadow, for paper.
+    pub fn write(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
+        self.print.write(s, x, y, self.size(k), Self::face(k), c, 1.0);
     }
     /// Text with a dark edge, readable over anything.
     fn say(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
-        let d = self.u as f32 * k as f32;
-        write(s, x + d, y + d, self.size(k), INK, 0.85);
-        write(s, x, y, self.size(k), c, 1.0);
+        let d = self.u as f32 * if k > 2 { 2.0 } else { 1.0 };
+        for (dx, dy, a) in [(d, d, 0.9), (-d, 0.0, 0.5), (0.0, -d, 0.5), (d, 0.0, 0.5), (0.0, d * 2.0, 0.5)] {
+            self.print.write(s, x + dx, y + dy, self.size(k), Self::face(k), INK, a);
+        }
+        self.write(s, x, y, k, c);
     }
     fn say_mid(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
-        self.say(s, x - text_width(s, self.size(k)) * 0.5, y, k, c);
+        self.say(s, x - self.width(s, k) * 0.5, y, k, c);
+    }
+    /// A strip of ink with rough edges.
+    pub fn block(&self, x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32) {
+        self.print.surface("block", x, y, w, h, self.px(7.0).min(h * 0.30), c, a);
+    }
+    /// A printed bar, full up to `part`.
+    fn bar(&self, x: f32, y: f32, w: f32, h: f32, part: f32, c: Rgb) {
+        let b = self.px(2.5);
+        self.block(x - b, y - b, w + b * 2.0, h + b * 2.0, INK, 0.92);
+        if part > 0.0 {
+            self.block(x, y, (w * part.min(1.0)).max(b * 2.0), h, c, 1.0);
+        }
     }
 
     pub fn crosshair(&self, sim: &Sim, feel: &Feel, view: &View) {
         let (x, y) = (self.w * 0.5, self.h * 0.5);
         let u = self.u as f32;
-        let mut c = PAPER;
-        let mut wide = 0.0;
-        if feel.get("crosshair", "reach") > 0.0
-            && let Some(w) = sim.data.weapons.get(&sim.arms.weapon)
-            && w.attack.shape == Shape::Line
-        {
-            let (eye, look) = (sim.player.eye(&sim.data.movement), sim.player.look());
-            let reach = sim.solid.ray(eye, look, w.attack.range).0;
-            if let Some(t) = targets_on_line(&sim.enemies, &sim.data, eye, look, reach, w.attack.thickness).last() {
-                let sweet = strength(&w.attack, t.1).1;
-                c = if sweet { GOLD } else { [235, 130, 110] };
-                wide = if sweet { 1.0 } else { 0.0 };
-            }
-        }
+        let reach = feel.get("crosshair", "reach") > 0.0;
+        let aim = view.aim.filter(|_| reach);
+        let c = match aim {
+            Some(a) if a.strong => GOLD,
+            Some(a) if a.reached => NEAR,
+            _ => PAPER,
+        };
         if feel.get("crosshair", "dot") > 0.0 {
             rect(x - 2.0 * u, y - 2.0 * u, 4.0 * u, 4.0 * u, INK, 0.7);
             rect(x - u, y - u, 2.0 * u, 2.0 * u, c, 1.0);
         }
-        if wide > 0.0 {
-            ring(x, y, 11.0 * u, 2.0 * u, GOLD, 0.95);
-        }
         if feel.get("crosshair", "cross") > 0.0 {
             for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0f32)] {
                 stroke(x + dx * 4.0 * u, y + dy * 4.0 * u, x + dx * 10.0 * u, y + dy * 10.0 * u, 2.0 * u, c, 1.0);
+            }
+        }
+        if let Some(w) = sim.weapon() {
+            if w.attack.pellets > 1 {
+                self.cloud(sim, view, &w.attack, w.magazine, w.reload, c);
+            } else if let (Some(from), Some(a)) = (w.attack.sweet_from, aim) {
+                self.distance(&w.attack, from, &a);
             }
         }
         let size = feel.get("hit_marker", "size");
@@ -125,6 +155,53 @@ impl Hud {
         }
     }
 
+    /// For weapons that shoot many pellets: a ring exactly as large as the cloud. The bottom shows what is loaded.
+    fn cloud(&self, sim: &Sim, view: &View, w: &sim::data::Attack, magazine: u32, reload: f32, c: Rgb) {
+        let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
+        let real = (w.spread * 0.5).to_radians().tan() / view.half_view.max(0.1) * self.h * 0.5;
+        let arms = &sim.arms;
+        // Jumps outwards with a shot and settles.
+        let r = real.max(8.0 * u) * (1.0 + 0.45 * (-arms.since_attack * 9.0).exp());
+        let strong = c == GOLD;
+        let empty = arms.reloading > 0.0 || (magazine > 0 && arms.loaded == 0);
+        let (c, a) = if empty { (DIM, 0.55) } else { (c, 0.95) };
+        let thick = if strong && !empty { 3.0 } else { 2.0 } * u;
+        for (from, to) in [(-42.0, 42.0), (138.0, 222.0)] {
+            arc(x, y, r, thick + 2.0 * u, from - 1.5, to + 1.5, INK, 0.55);
+            arc(x, y, r, thick, from, to, c, a);
+        }
+        if magazine == 0 {
+            return;
+        }
+        // One piece for each shell. While you reload they fill up again.
+        let full = if arms.reloading > 0.0 { ((1.0 - arms.reloading / reload.max(0.01)) * magazine as f32) as u32 } else { arms.loaded };
+        let step = 72.0 / magazine as f32;
+        for i in 0..magazine {
+            let from = 126.0 - i as f32 * step;
+            let on = i < full;
+            arc(x, y, r, 4.0 * u, from - step + 1.5, from - 1.5, INK, 0.55);
+            arc(x, y, r, 2.0 * u, from - step + 2.5, from - 2.5, if on { RED } else { DIM }, if on { 1.0 } else { 0.25 });
+        }
+    }
+
+    /// For weapons that hit hardest at one distance: a small scale under the crosshair, from you to the end of the range.
+    fn distance(&self, w: &sim::data::Attack, strong_from: f32, a: &Aim) {
+        let (x, y, u) = (self.w * 0.5, self.h * 0.5 + 24.0 * self.u as f32, self.u as f32);
+        let half = 30.0 * u;
+        let to = |m: f32| x - half + (m / w.range).clamp(0.0, 1.12) * half * 2.0;
+        rect(x - half - u, y - u, half * 2.0 + 2.0 * u, 5.0 * u, INK, 0.65);
+        rect(to(0.0), y, to(w.close_until) - to(0.0), 3.0 * u, DIM, 0.35);
+        rect(to(w.close_until), y, to(strong_from) - to(w.close_until) - u, 3.0 * u, PAPER, 0.7);
+        rect(to(strong_from), y, to(w.range) - to(strong_from), 3.0 * u, GOLD, 1.0);
+        let m = to(a.far);
+        rect(m - 2.0 * u, y - 4.0 * u, 4.0 * u, 11.0 * u, INK, 0.8);
+        rect(m - u, y - 3.0 * u, 2.0 * u, 9.0 * u, if a.strong { GOLD } else if a.reached { PAPER } else { RED }, 1.0);
+        if a.strong {
+            ring(self.w * 0.5, self.h * 0.5, 12.0 * u, 4.0 * u, INK, 0.5);
+            ring(self.w * 0.5, self.h * 0.5, 11.0 * u, 2.0 * u, GOLD, 1.0);
+        }
+    }
+
     /// Speed, height, timing and frame rate.
     pub fn overlay(&self, sim: &Sim, view: &View, ghost: Option<&Ghost>, meter: &Meter) {
         let u = self.u as f32;
@@ -133,21 +210,45 @@ impl Hud {
         let run = sim.data.movement.run.speed;
         let c = if v > run * 2.0 { GOLD } else if v > run + 0.3 { [250, 214, 150] } else { PAPER };
         self.say(&format!("{v:.0}"), x, y, 4, c);
-        let tw = text_width(&format!("{v:.0}"), self.size(4));
-        self.say("m/s", x + tw + 6.0 * u, y + 23.0 * u, 1, DIM);
+        let tw = self.width(&format!("{v:.0}"), 4);
+        self.say("m/s", x + tw + self.px(5.0), y + self.px(25.0), 1, DIM);
         // The bar goes up to the soft cap, with a mark at running speed.
         let wide = self.px(150.0);
         let by = self.h - self.px(28.0);
         let cap = sim.data.movement.run.soft_cap;
-        rect(x - u, by - u, wide + 2.0 * u, 7.0 * u, INK, 0.7);
-        rect(x, by, wide * (v / cap).min(1.0), 5.0 * u, c, 1.0);
+        self.bar(x, by, wide, self.px(5.0), v / cap, c);
         rect(x + wide * run / cap, by - 2.0 * u, 2.0 * u, 9.0 * u, PAPER, 0.8);
         let below = {
             let m = &sim.data.movement;
             sim.solid.trace(sim.player.middle(m), -sim::Vec3::Y * 100.0, sim.player.half(m)).t * 100.0
         };
-        self.say(&format!("height {below:.1}"), x + wide + 14.0 * u, by - 3.0 * u, 1, DIM);
+        self.say(&format!("height {below:.1}"), x + wide + 14.0 * u, by - self.px(5.0), 1, DIM);
 
+        self.timing(sim, view);
+        let mx = self.w * 0.5;
+        let (fps, slow) = meter.fps();
+        let mut t = format!("{fps:.0} fps, slowest {slow:.0}");
+        let n = sim.enemies.iter().filter(|e| e.crowd).count();
+        if n > 0 {
+            t = format!("{n} runners   rules {:.2} ms   {t}", meter.rules_ms);
+        }
+        let tw = self.width(&t, 1);
+        self.say(&t, self.w - tw - self.px(12.0), self.px(10.0), 1, if fps > 59.0 { DIM } else { RED });
+
+        // The lap.
+        let lap = &sim.lap;
+        if lap.running && lap.ticks > 0 {
+            self.say_mid(&clock(lap.ticks), mx, self.px(14.0), 2, PAPER);
+        } else if let Some(l) = lap.last.filter(|_| !lap.running) {
+            self.say_mid(&format!("Lap {}", clock(l)), mx, self.px(14.0), 2, if lap.best == Some(l) { GOLD } else { PAPER });
+        }
+        if let Some(g) = ghost {
+            self.say_mid(&format!("best {}", clock(g.ticks)), mx, self.px(38.0), 1, DIM);
+        }
+    }
+
+    pub fn timing(&self, sim: &Sim, view: &View) {
+        let u = self.u as f32;
         // Early or late: a strip around the moment of landing, and the last few presses.
         let (mx, my) = (self.w * 0.5, self.h - self.px(46.0));
         let half = self.px(120.0);
@@ -172,35 +273,234 @@ impl Hud {
             }
         }
 
-        let (fps, slow) = meter.fps();
-        let mut t = format!("{fps:.0} fps, slowest {slow:.0}");
-        let n = sim.enemies.iter().filter(|e| e.crowd).count();
-        if n > 0 {
-            t = format!("{n} runners   rules {:.2} ms   {t}", meter.rules_ms);
-        }
-        let tw = text_width(&t, self.size(1));
-        self.say(&t, self.w - tw - self.px(12.0), self.px(10.0), 1, if fps > 59.0 { DIM } else { RED });
+    }
 
-        // The lap.
-        let lap = &sim.lap;
-        if lap.running && lap.ticks > 0 {
-            self.say_mid(&clock(lap.ticks), mx, self.px(14.0), 2, PAPER);
-        } else if let Some(l) = lap.last.filter(|_| !lap.running) {
-            self.say_mid(&format!("Lap {}", clock(l)), mx, self.px(14.0), 2, if lap.best == Some(l) { GOLD } else { PAPER });
+    /// Everything on screen in a run. The candle isn't here on purpose: it's on your weapon.
+    pub fn run(&self, sim: &Sim, view: &View, overlay: bool) {
+        let Some(r) = &sim.run else { return };
+        if matches!(r.phase, Phase::Over(_)) {
+            return;
         }
-        if let Some(g) = ghost {
-            self.say_mid(&format!("best {}", clock(g.ticks)), mx, self.px(38.0), 1, DIM);
+        let u = self.u as f32;
+        let (x, y) = (self.px(18.0), self.h - self.px(40.0));
+        let long = self.px(170.0);
+        let part = r.health / r.most_health;
+        let c = if part < 0.35 { RED } else { PAPER };
+        self.bar(x, y, long, self.px(12.0), part, c);
+        if r.shield > 0.0 {
+            self.block(x, y, long * (r.shield / r.most_health).min(1.0), self.px(4.0), [120, 190, 225], 1.0);
+        }
+        self.say(&format!("{:.0}", r.health.ceil()), x + long + self.px(9.0), y - self.px(6.0), 2, c);
+        // Kills to the next level-up.
+        self.bar(x, y + self.px(18.0), long, self.px(4.0), r.got as f32 / r.need.max(1) as f32, GOLD);
+
+        let mid = self.w * 0.5;
+        let left = sim.enemies.iter().filter(|e| e.alive()).count() + r.coming();
+        let mut t = format!("Room {} of {}", r.room + 1, sim.data.run.length);
+        if r.phase == Phase::Fight && left <= 5 && left > 0 && r.wave_is_last(sim) {
+            t += &format!("   {left} left");
+        }
+        self.say_mid(&t, mid, self.px(12.0), 1, DIM);
+        if view.arrived < 2.4 {
+            self.say_mid(&sim.map_def().name, mid, self.h * 0.22, 4, PAPER);
+        }
+        if r.phase == Phase::Clear && view.arrived > 1.0 {
+            self.say_mid("The way out is open", mid, self.h * 0.11, 2, GOLD);
+        } else if r.neighbour.is_some() {
+            if view.opened < 4.0 {
+                self.say_mid("Somebody knows who you are", mid, self.h * 0.24, 2, RED);
+            }
+            self.say_mid("Kill to feed the candle, or finish the room", mid, self.h * 0.24 + self.px(27.0), 1, PAPER);
+        }
+        // Where you were hurt from, as an arc around the crosshair.
+        for (from, age) in &view.hurts {
+            let turn = sim::angle_diff(sim::angles_to(*from - sim.player.pos).0, sim.player.yaw).to_degrees();
+            arc(mid, self.h * 0.5, 46.0 * u, 5.0 * u, -90.0 - turn - 24.0, -90.0 - turn + 24.0, [255, 60, 90], (1.0 - age).max(0.0));
+        }
+        if overlay {
+            self.timing(sim, view);
         }
     }
 
+    /// The level-up: booklets dropped on a string. Gives the one that was clicked. `age` is how long they have been there.
+    pub fn cards(&self, sim: &Sim, c: &Controls, mouse: (f32, f32), click: bool, age: f32) -> Option<usize> {
+        let r = sim.run.as_ref()?;
+        let n = r.cards.len();
+        if n == 0 {
+            return None;
+        }
+        rect(0.0, 0.0, self.w, self.h, INK, 0.62 * (age * 8.0).min(1.0));
+        let k = (self.w / (self.px(200.0) * n as f32 + self.px(40.0))).min(1.0);
+        let (wide, high, gap) = (self.px(172.0) * k, self.px(258.0) * k, self.px(26.0) * k);
+        let line = self.h * 0.5 - high * 0.5;
+        self.say_mid("Choose one", self.w * 0.5, line - self.px(92.0), 4, PAPER);
+        let sag = |x: f32| line - self.px(16.0) + (1.0 - (x / self.w * 2.0 - 1.0).powi(2)) * self.px(16.0);
+        self.string(&sag);
+        let x0 = self.w * 0.5 - (wide * n as f32 + gap * (n - 1) as f32) * 0.5;
+        let mut clicked = None;
+        for (i, card) in r.cards.iter().enumerate() {
+            let def = &sim.data.run.cards[&card.stat];
+            let x = x0 + i as f32 * (wide + gap);
+            let over = mouse.0 >= x && mouse.0 < x + wide && mouse.1 >= line - self.px(16.0) && mouse.1 < line + high;
+            // They fall one after another and swing until they hang still.
+            let t = (age - i as f32 * 0.05).max(0.0);
+            let fall = (1.0 - t * 7.0).max(0.0).powi(2) * self.h * 0.7;
+            let swing = (t * 13.0).sin() * (-t * 5.0).exp() * 7.0 + [-1.3, 0.9, -0.6, 1.4, -1.0][i % 5];
+            let top = sag(x + wide * 0.5);
+            let y = top + self.px(4.0) - fall;
+            turned(x + wide * 0.5, top - fall, if over { 0.0 } else { swing }, if over { 1.05 } else { 1.0 }, || {
+                let royal = card.rank == 2;
+                let paper: Rgb = [[202, 190, 162], [134, 182, 172], [238, 190, 72]][card.rank];
+                self.print.surface("block", x + self.px(5.0), y + self.px(6.0), wide, high, self.px(6.0), INK, 0.55);
+                self.print.picture("booklet", x, y, wide, high, if over { paper.map(|c| c.saturating_add(14)) } else { paper }, None, 1.0);
+                let in_ = |v: f32| self.px(v) * k;
+                let (left, across) = (x + in_(17.0), wide - in_(30.0));
+                self.write(sim::run::RANKS[card.rank], left, y + in_(17.0), 1, INK);
+                let key = c.name(&format!("card{}", i + 1));
+                let kw = self.width(&key, 1).max(in_(8.0)) + in_(10.0);
+                self.block(left + across - kw, y + in_(15.0), kw, in_(17.0), INK, 1.0);
+                self.write(&key, left + across - kw * 0.5 - self.width(&key, 1) * 0.5, y + in_(17.0), 1, paper);
+                self.fit(&def.name, left, y + in_(31.0), across, in_(29.0), INK);
+                // The picture, inside a frame. Royal ones get a second colour.
+                let side = in_(116.0);
+                let px = left + (across - side) * 0.5;
+                let stat = serde_json::to_value(card.stat).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+                self.print.picture(&stat, px, y + in_(60.0), side, side, INK, royal.then_some([224, 92, 58]), 1.0);
+                let v = def.amounts[card.rank];
+                let much = if def.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
+                let mut ty = y + in_(174.0);
+                self.write(&much, left, ty, 3, if royal { BLOOD } else { INK });
+                let after = left + self.width(&much, 3) + in_(8.0);
+                let used = self.lines(&def.text, after, ty + in_(6.0), left + across - after, INK) - ty;
+                ty += used.max(in_(32.0));
+                if royal {
+                    self.lines(&def.royal, left, ty, across, BLOOD);
+                } else {
+                    let have = r.get(card.stat);
+                    if have > 0.0 {
+                        let now = if def.whole { format!("You have +{have:.0}") } else { format!("You have +{:.0}%", have * 100.0) };
+                        self.write(&now, left, y + high - in_(33.0), 1, INK);
+                    }
+                }
+                self.pin(x + wide * 0.5, top - fall, k);
+            });
+            if over && click {
+                clicked = Some(i);
+            }
+        }
+        clicked
+    }
+
+    /// The string everything hangs on. `at` gives its height.
+    pub fn string(&self, at: &dyn Fn(f32) -> f32) {
+        let n = 28;
+        let p = |i: usize| (i as f32 / n as f32) * (self.w + 40.0) - 20.0;
+        for (dy, thick, c, a) in [(self.px(2.0), 2.4, INK, 0.5), (0.0, 2.2, [96, 74, 48], 1.0), (-self.px(0.5), 1.0, [196, 164, 112], 1.0)] {
+            for i in 0..n {
+                stroke(p(i), at(p(i)) + dy, p(i + 1), at(p(i + 1)) + dy, self.px(thick), c, a);
+            }
+        }
+    }
+    /// A clothespin.
+    pub fn pin(&self, x: f32, y: f32, k: f32) {
+        let (w, h) = (self.px(12.0) * k, self.px(35.0) * k);
+        self.print.picture("pin", x - w * 0.5, y - h * 0.62, w, h, INK, Some([206, 160, 98]), 1.0);
+    }
+    /// A title as large as fits, up to `tall`.
+    pub fn fit(&self, s: &str, x: f32, y: f32, across: f32, tall: f32, c: Rgb) -> f32 {
+        let w = self.print.width(s, tall, Face::Title);
+        let px = if w > across { tall * across / w } else { tall };
+        self.print.write(s, x, y + (tall - px) * 0.5, px, Face::Title, c, 1.0);
+        self.print.width(s, px, Face::Title)
+    }
+
+    /// Text on as many lines as it needs. Gives the height after it.
+    pub fn lines(&self, text: &str, x: f32, mut y: f32, wide: f32, c: Rgb) -> f32 {
+        let mut l = String::new();
+        for w in text.split(' ') {
+            if !l.is_empty() && self.width(&format!("{l} {w}"), 1) > wide {
+                self.write(&l, x, y, 1, c);
+                y += self.px(12.5);
+                l.clear();
+            }
+            l = format!("{l} {w}").trim().to_string();
+        }
+        self.write(&l, x, y, 1, c);
+        y + self.px(12.5)
+    }
+
+    /// How the run went, printed on one sheet.
+    pub fn over(&self, sim: &Sim, c: &Controls, best: u32, age: f32) {
+        let Some(r) = &sim.run else { return };
+        let Phase::Over(end) = r.phase else { return };
+        rect(0.0, 0.0, self.w, self.h, INK, 0.66 * (age * 3.0).min(1.0));
+        let (title, why, cut, paper): (_, _, _, Rgb) = match end {
+            End::Won => ("Every room is quiet", "That was all of them. The rest of the town isn't built yet.", "won", [240, 200, 96]),
+            End::Killed => ("You're dead", "It's Tuesday morning again.", "killed", [214, 128, 122]),
+            End::Unmasked => ("They took your mask off", "Your neighbour knew it was you all along.", "unmasked", [150, 170, 184]),
+        };
+        let (wide, high) = (self.px(620.0).min(self.w * 0.94), self.px(400.0));
+        let (x, y) = ((self.w - wide) * 0.5, (self.h - high) * 0.46 + (1.0 - age * 4.0).max(0.0).powi(2) * self.h);
+        turned(self.w * 0.5, self.h * 0.5, -1.1, 1.0, || {
+            self.print.surface("block", x + self.px(7.0), y + self.px(8.0), wide, high, self.px(8.0), INK, 0.6);
+            self.print.surface("sheet", x, y, wide, high, self.px(45.0), paper, 1.0);
+            let pad = self.px(26.0);
+            self.fit(title, x + pad, y + self.px(18.0), wide - pad * 2.0, self.px(60.0), INK);
+            let side = self.px(232.0);
+            let top = y + self.px(88.0);
+            self.print.picture(cut, x + pad, top, side, side, INK, None, 1.0);
+            let left = x + pad + side + self.px(24.0);
+            let across = x + wide - pad - left;
+            let mut ty = self.lines(why, left, top, across, INK) + self.px(8.0);
+            let time = format!("{}:{:02}", r.time as u32 / 60, r.time as u32 % 60);
+            for (big, small) in [(format!("{} of {}", r.room + 1, sim.data.run.length), "room"), (time, "minutes"), (r.kills.to_string(), "kills")] {
+                self.write(&big, left, ty, 2, INK);
+                self.write(small, left + self.width(&big, 2) + self.px(7.0), ty + self.px(8.0), 1, INK);
+                ty += self.px(23.0);
+            }
+            ty += self.px(8.0);
+            let mut seen = vec![];
+            for card in &r.taken {
+                if !seen.contains(&card.stat) {
+                    seen.push(card.stat);
+                }
+            }
+            let row = |s: &_| {
+                let d = &sim.data.run.cards[s];
+                let v = r.get(*s);
+                if d.whole { format!("{} +{v:.0}", d.name) } else { format!("{} +{:.0}%", d.name, v * 100.0) }
+            };
+            // Two columns, as many as fit.
+            for (i, s) in seen.iter().enumerate().take(12) {
+                let (a, b) = (i % 2, i / 2);
+                self.write(&row(s), left + a as f32 * across * 0.52, ty + b as f32 * self.px(14.0), 1, INK);
+            }
+            if best > 0 {
+                self.write(&format!("Your furthest so far is room {best}"), left, top + side - self.px(12.0), 1, INK);
+            }
+            let by = y + high - self.px(54.0);
+            let go = format!("{}   one more go", c.name("jump"));
+            let gw = self.width(&go, 2) + self.px(24.0);
+            self.block(x + pad, by, gw, self.px(30.0), INK, 1.0);
+            self.write(&go, x + pad + self.px(12.0), by + self.px(4.0), 2, paper);
+            self.write(&format!("{}   everything else", c.name("menu")), x + pad + gw + self.px(18.0), by + self.px(9.0), 1, INK);
+        });
+    }
+
+    /// Shells, standing in a row.
     pub fn ammo(&self, sim: &Sim) {
-        let Some(w) = sim.data.weapons.get(&sim.arms.weapon).filter(|w| w.magazine > 0) else { return };
-        let u = self.u as f32;
+        let Some(w) = sim.weapon().filter(|w| w.magazine > 0) else { return };
+        let (wide, high) = (self.px(9.0), self.px(24.0));
         for i in 0..w.magazine {
-            let x = self.w - self.px(20.0) - i as f32 * 9.0 * u;
+            let x = self.w - self.px(28.0) - i as f32 * self.px(13.0);
+            let y = self.h - self.px(42.0);
             let full = i < sim.arms.loaded;
-            rect(x - u, self.h - 35.0 * u, 7.0 * u, 18.0 * u, INK, 0.7);
-            rect(x, self.h - 34.0 * u, 5.0 * u, 16.0 * u, if full { RED } else { INK }, if full { 1.0 } else { 0.4 });
+            let b = self.px(2.0);
+            self.block(x - b, y - b, wide + b * 2.0, high + b * 2.0, INK, if full { 0.95 } else { 0.5 });
+            if full {
+                self.block(x, y, wide, high * 0.72, RED, 1.0);
+                self.block(x, y + high * 0.70, wide, high * 0.30, [222, 170, 80], 1.0);
+            }
         }
     }
 
@@ -217,7 +517,7 @@ impl Hud {
             } else {
                 "1 whip   2 shotgun   T time trial   G next place   C adds 20 runners   X removes them".into()
             },
-            format!("{} feel lab and settings. Arrows switch effects while you play", c.name("menu")),
+            format!("{} menu. Arrows switch effects while you play", c.name("menu")),
         ];
         let y = self.h * 0.16;
         for (i, l) in lines.iter().enumerate() {
@@ -225,308 +525,36 @@ impl Hud {
         }
     }
 
-    /// The effect that the arrow keys change, shown for a moment.
+    /// The effect that the arrow keys change, on a slip of paper for a moment.
     pub fn effect(&self, feel: &Feel, i: usize, age: f32) {
         if age > 2.2 {
             return;
         }
         let e = &feel.list[i];
-        let y = self.h * 0.3;
         let t = &e.options[e.pick].0;
-        let w = text_width(&e.name, self.size(1)).max(text_width(t, self.size(2))) + self.px(28.0);
-        rect(self.w * 0.5 - w * 0.5, y - self.px(8.0), w, self.px(56.0), INK, 0.72);
-        self.say_mid(&e.name, self.w * 0.5, y, 1, DIM);
-        self.say_mid(t, self.w * 0.5, y + self.px(13.0), 2, GOLD);
-        let n = e.options.len();
-        for k in 0..n {
-            let x = self.w * 0.5 + (k as f32 - (n - 1) as f32 * 0.5) * self.px(10.0);
-            rect(x - self.px(3.0), y + self.px(38.0), self.px(6.0), self.px(3.0), if k == e.pick { GOLD } else { DIM }, 1.0);
-        }
+        let w = self.width(&e.name, 1).max(self.width(t, 2)).max(self.px(12.0) * e.options.len() as f32) + self.px(44.0);
+        let (x, y, h) = (self.w * 0.5 - w * 0.5, self.h * 0.27, self.px(66.0));
+        turned(self.w * 0.5, y, -1.2, 1.0, || {
+            self.print.surface("sheet", x, y, w, h, self.px(22.0), PAPER, 1.0);
+            let mid = |s: &str, k: i32| self.w * 0.5 - self.width(s, k) * 0.5;
+            self.write(&e.name, mid(&e.name, 1), y + self.px(8.0), 1, INK);
+            self.write(t, mid(t, 2), y + self.px(23.0), 2, BLOOD);
+            let n = e.options.len();
+            for k in 0..n {
+                let x = self.w * 0.5 + (k as f32 - (n - 1) as f32 * 0.5) * self.px(12.0);
+                self.block(x - self.px(4.0), y + self.px(50.0), self.px(8.0), self.px(5.0), if k == e.pick { BLOOD } else { INK }, if k == e.pick { 1.0 } else { 0.35 });
+            }
+        });
     }
 
-    pub fn toast(&self, s: &str, bad: bool) {
+    /// A short message, `at` this height.
+    pub fn toast(&self, s: &str, bad: bool, at: f32) {
         for (i, l) in s.lines().take(6).enumerate() {
-            let y = self.h * 0.62 + i as f32 * self.px(15.0);
-            let w = text_width(l, self.size(1)) + self.px(16.0);
-            rect((self.w - w) * 0.5, y - self.px(3.0), w, self.px(15.0), INK, 0.88);
-            self.say_mid(l, self.w * 0.5, y, 1, if bad { [255, 130, 105] } else { GOLD });
+            let y = self.h * at + i as f32 * self.px(21.0);
+            let w = self.width(l, 1) + self.px(28.0);
+            self.block((self.w - w) * 0.5, y - self.px(4.0), w, self.px(22.0), INK, 0.96);
+            self.write(l, self.w * 0.5 - self.width(l, 1) * 0.5, y, 1, if bad { [255, 130, 105] } else { GOLD });
         }
-    }
-}
-
-// ---------- the menu ----------
-
-#[derive(Clone, Copy, PartialEq)]
-pub enum Tab {
-    Feel,
-    Settings,
-    Controls,
-}
-
-pub struct Menu {
-    pub open: bool,
-    pub tab: Tab,
-    pub row: usize,
-    scroll: usize,
-}
-
-/// What the player did in the menu this frame.
-#[derive(Default)]
-pub struct Did {
-    pub up: bool,
-    pub down: bool,
-    pub left: bool,
-    pub right: bool,
-    pub next_tab: bool,
-    pub verdict: Option<Verdict>,
-    pub mouse: (f32, f32),
-    pub click: bool,
-    pub mouse_moved: bool,
-    pub wheel: f32,
-}
-
-#[derive(PartialEq)]
-pub enum Ask {
-    Nothing,
-    Copy,
-    Resume,
-    Quit,
-    Sound,
-}
-
-const SETTINGS: usize = 9;
-
-impl Menu {
-    pub fn new() -> Menu {
-        Menu { open: false, tab: Tab::Feel, row: 0, scroll: 0 }
-    }
-
-    fn setting(&self, i: usize, set: &mut Settings, base_fov: f32, base_lines: i32, by: i32) -> (&'static str, String) {
-        let step = |v: &mut f32, d: f32, lo: f32, hi: f32| {
-            if by != 0 {
-                *v = ((*v + d * by as f32) / d).round() * d;
-                *v = v.clamp(lo, hi);
-            }
-        };
-        let yes = |b: bool| if b { "on" } else { "off" }.to_string();
-        let flip = |b: &mut bool| *b ^= by != 0;
-        match i {
-            0 => {
-                step(&mut set.sensitivity, 0.05, 0.05, 8.0);
-                ("Mouse speed", format!("{:.2}", set.sensitivity))
-            }
-            1 => {
-                step(&mut set.stick, 0.05, 0.1, 4.0);
-                ("Stick speed", format!("{:.2}", set.stick))
-            }
-            2 => {
-                flip(&mut set.invert);
-                ("Up looks down", yes(set.invert))
-            }
-            3 => {
-                let mut f = if set.fov > 0.0 { set.fov } else { base_fov };
-                let was = f;
-                step(&mut f, 5.0, 70.0, 120.0);
-                if f != was {
-                    set.fov = f;
-                }
-                ("How wide you see", format!("{f:.0} degrees"))
-            }
-            4 => {
-                let l = [180, 270, 360, 540, 720, 0];
-                let now = if set.lines >= 0 { set.lines } else { base_lines };
-                let at = l.iter().position(|x| *x == now).unwrap_or(3) as i32;
-                if by != 0 {
-                    set.lines = l[(at + by).rem_euclid(l.len() as i32) as usize];
-                }
-                let now = if set.lines >= 0 { set.lines } else { base_lines };
-                ("Lines in the picture", if now == 0 { "as many as the window".into() } else { now.to_string() })
-            }
-            5 => {
-                step(&mut set.volume, 0.05, 0.0, 1.0);
-                ("Volume", format!("{:.0}%", set.volume * 100.0))
-            }
-            6 => {
-                flip(&mut set.overlay);
-                ("Speed, timing and frame rate", yes(set.overlay))
-            }
-            7 => {
-                flip(&mut set.ghost);
-                ("Show my best lap", yes(set.ghost))
-            }
-            _ => {
-                flip(&mut set.vsync);
-                ("Match the monitor", if set.vsync { "on" } else { "off, no frame limit" }.into())
-            }
-        }
-    }
-
-    /// Reads what was done and draws the result.
-    #[allow(clippy::too_many_arguments)]
-    pub fn run(&mut self, hud: &Hud, d: &Did, feel: &mut Feel, set: &mut Settings, c: &Controls, base_fov: f32, base_lines: i32) -> Ask {
-        let px = |v: f32| hud.px(v);
-        let mut ask = Ask::Nothing;
-        let wide = px(450.0).min(hud.w);
-        rect(0.0, 0.0, wide, hud.h, INK, 0.9);
-        rect(wide, 0.0, px(2.0), hud.h, GOLD, 1.0);
-        let inside = |x: f32, y: f32, w: f32, h: f32| {
-            d.mouse.0 >= x && d.mouse.0 < x + w && d.mouse.1 >= y && d.mouse.1 < y + h
-        };
-
-        let mut x = px(16.0);
-        for (t, name) in [(Tab::Feel, "Feel lab"), (Tab::Settings, "Settings"), (Tab::Controls, "Controls")] {
-            let w = text_width(name, hud.size(2));
-            if d.click && inside(x - px(4.0), px(8.0), w + px(8.0), px(28.0)) {
-                (self.tab, self.row, self.scroll) = (t, 0, 0);
-            }
-            hud.say(name, x, px(12.0), 2, if self.tab == t { GOLD } else { DIM });
-            x += w + px(22.0);
-        }
-        if d.next_tab {
-            self.tab = match self.tab {
-                Tab::Feel => Tab::Settings,
-                Tab::Settings => Tab::Controls,
-                Tab::Controls => Tab::Feel,
-            };
-            (self.row, self.scroll) = (0, 0);
-        }
-
-        let top = px(44.0);
-        let line = px(15.0);
-        let foot = hud.h - px(92.0);
-        let rows = match self.tab {
-            Tab::Feel => feel.list.len(),
-            Tab::Settings => SETTINGS,
-            Tab::Controls => 0,
-        };
-        let fit = (((foot - top) / line) as usize).max(3);
-        if rows > 0 {
-            if d.down {
-                self.row = (self.row + 1) % rows
-            }
-            if d.up {
-                self.row = (self.row + rows - 1) % rows
-            }
-            self.scroll = (self.scroll as f32 - d.wheel * 2.0).clamp(0.0, rows.saturating_sub(fit) as f32) as usize;
-            if d.up || d.down {
-                self.scroll = self.scroll.clamp((self.row + 1).saturating_sub(fit), self.row);
-            }
-            let (value_x, right) = (px(240.0), wide - px(14.0));
-            for i in self.scroll..rows.min(self.scroll + fit) {
-                let y = top + (i - self.scroll) as f32 * line;
-                let over = inside(0.0, y, wide, line);
-                if over && (d.mouse_moved || d.click) {
-                    self.row = i;
-                }
-                let on = i == self.row;
-                let mut by = if on { d.right as i32 - d.left as i32 } else { 0 };
-                if d.click && over && d.mouse.0 > value_x - px(10.0) {
-                    by = if d.mouse.0 < value_x + px(4.0) { -1 } else { 1 };
-                }
-                if by != 0 || (on && d.verdict.is_some()) {
-                    ask = Ask::Sound;
-                }
-                if on {
-                    rect(0.0, y - px(2.0), wide, line, GOLD, 0.16);
-                }
-                let (name, value, mark) = match self.tab {
-                    Tab::Feel => {
-                        if by != 0 {
-                            feel.change(i, by);
-                        }
-                        let e = &mut feel.list[i];
-                        if let Some(v) = d.verdict.filter(|_| on) {
-                            e.verdict = if e.verdict == v { Verdict::None } else { v };
-                        }
-                        (e.name.clone(), e.options[e.pick].0.clone(), e.verdict)
-                    }
-                    _ => {
-                        let (n, v) = self.setting(i, set, base_fov, base_lines, by);
-                        (n.to_string(), v, Verdict::None)
-                    }
-                };
-                hud.say(&name, px(16.0), y, 1, if on { PAPER } else { DIM });
-                hud.say("<", value_x - px(8.0), y, 1, if on { GOLD } else { DIM });
-                hud.say(&value, value_x + px(4.0), y, 1, if on { GOLD } else { PAPER });
-                hud.say(">", value_x + px(10.0) + text_width(&value, hud.size(1)), y, 1, if on { GOLD } else { DIM });
-                let (t, col) = match mark {
-                    Verdict::Like => ("like", GREEN),
-                    Verdict::Maybe => ("maybe", GOLD),
-                    Verdict::No => ("no", RED),
-                    Verdict::None => ("", DIM),
-                };
-                hud.say(t, right - text_width(t, hud.size(1)), y, 1, col);
-            }
-            if rows > fit {
-                let h = foot - top;
-                rect(wide - px(5.0), top, px(2.0), h, DIM, 0.3);
-                rect(wide - px(5.0), top + h * self.scroll as f32 / rows as f32, px(2.0), h * fit as f32 / rows as f32, GOLD, 1.0);
-            }
-        } else {
-            let rows = [
-                ("jump", "Jump. Press it as you land to turn a fall into height"),
-                ("slide", "Slide. In the air: slam"),
-                ("attack", "Attack"),
-                ("second", "Second attack"),
-                ("reload", "Reload"),
-                ("restart", "Time trial from the start"),
-                ("place", "Go to the next place"),
-                ("crowd", "Add 20 runners"),
-                ("clear", "Remove them, and clean the floor"),
-                ("overlay", "Speed and timing on or off"),
-                ("full", "Full screen"),
-                ("picture", "Save a picture"),
-            ];
-            for (i, (a, t)) in rows.iter().enumerate() {
-                let y = top + i as f32 * line;
-                hud.say(&c.name(a), px(16.0), y, 1, GOLD);
-                hud.say(t, px(90.0), y, 1, PAPER);
-            }
-            let y = top + (rows.len() + 1) as f32 * line;
-            for (i, t) in [
-                "Buttons are in data/controls.toml.",
-                "Movement is in data/movement.toml. Save it while",
-                "the game runs and it changes at once.",
-            ]
-            .iter()
-            .enumerate()
-            {
-                hud.say(t, px(16.0), y + i as f32 * line, 1, DIM);
-            }
-        }
-
-        if self.tab == Tab::Feel {
-            let e = &feel.list[self.row.min(feel.list.len() - 1)];
-            // Long sentences go on two lines.
-            let mut y = foot + px(6.0);
-            let mut l = String::new();
-            for w in e.about.split(' ') {
-                if text_width(&format!("{l} {w}"), hud.size(1)) > wide - px(32.0) {
-                    hud.say(&l, px(16.0), y, 1, PAPER);
-                    y += px(13.0);
-                    l.clear();
-                }
-                l = format!("{l} {w}").trim().to_string();
-            }
-            hud.say(&l, px(16.0), y, 1, PAPER);
-            let k = if c.on_pad { "Mark it:  X like   Y maybe   B no" } else { "Mark it:  1 like   2 maybe   3 no" };
-            hud.say(k, px(16.0), foot + px(36.0), 1, DIM);
-        }
-
-        let mut x = px(16.0);
-        for (name, a) in [("Play", Ask::Resume), ("Copy report", Ask::Copy), ("Quit", Ask::Quit)] {
-            let w = text_width(name, hud.size(2)) + px(16.0);
-            let y = hud.h - px(36.0);
-            let over = inside(x, y, w, px(26.0));
-            rect(x, y, w, px(26.0), if over { GOLD } else { PAPER }, if over { 0.95 } else { 0.14 });
-            let c = if over { INK } else { PAPER };
-            write(name, x + px(8.0), y + px(4.0), hud.size(2), c, 1.0);
-            if over && d.click {
-                ask = a;
-            }
-            x += w + px(10.0);
-        }
-        ask
     }
 }
 

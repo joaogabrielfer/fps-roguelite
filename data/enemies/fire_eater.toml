@@ -1,0 +1,25 @@
+# Takes a breath you can hear, then blows a slow ball of fire in a high curve.
+# Hit during the breath, they swallow it and burst.
+name = "Fire-Eater"
+model = "fire_eater"
+mind = "chase"
+health = 30.0
+width = 0.9
+height = 1.9
+weight = 1.3
+speed = 4.2
+accel = 30.0
+stop_at = 13.0
+climb = 3.7
+
+[attack]
+kind = "spit"
+from = 3.0
+range = 28.0
+windup = 1.0
+rest = 2.2
+damage = 17.0
+speed = 13.0
+burst = 2.0             # metres around where the ball lands
+swallow = 4.0           # metres around them when they burst
+swallow_damage = 45.0

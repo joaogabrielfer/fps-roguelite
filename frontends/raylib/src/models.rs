@@ -1,7 +1,10 @@
-//! Everything you see is built from code: maps, people, houses, weapons.
+//! Maps and houses are built here from code. People, weapons and the candle come from data/models,
+//! which tools/models/build.py makes with Blender.
 
-use crate::gfx::{Mat4, Mesh, Paint, Rgb, Shape, hex, shade};
-use sim::collide::Solid;
+use crate::files::Files;
+use crate::gfx::{Air, Mat4, Mesh, Paint, Rgb, Shape, hex, shade};
+use crate::light::Lamp;
+use sim::collide::{Brush, Plane, Solid};
 use sim::data::PropDef;
 use sim::{Rng, Vec3};
 use std::collections::BTreeMap;
@@ -41,175 +44,328 @@ fn palette(i: usize) -> Palette {
 }
 
 /// One papangu in four pieces, so it can be posed like a puppet. About 2.2 tall, looking to -z.
+/// The right arm is the left one in a mirror.
 pub struct Person {
     pub body: Mesh,
-    pub heads: [Mesh; 3],
+    pub head: Mesh,
     pub arm: Mesh,
 }
 
 pub const PERSON_HEIGHT: f32 = 2.2;
 pub const NECK: Vec3 = Vec3::new(0.0, 1.45, 0.0);
 pub const SHOULDER: Vec3 = Vec3::new(0.36, 1.38, 0.0);
+/// How many sorts of people there are, and in how many colours each.
+pub const KINDS: usize = 3;
+pub const COLOURS: usize = 4;
 
-impl Person {
-    pub fn new(i: usize) -> Person {
-        let p = palette(i);
-        let mut r = Rng::new(i as u64 + 7);
-        let mut s = Shape::default();
-        s.lathe(
-            Vec3::ZERO,
-            &[[0.0, 0.52, 0.46], [0.5, 0.43, 0.36], [1.02, 0.33, 0.27], [1.4, 0.4, 0.27], [1.56, 0.2, 0.17]],
-            9,
-            &p.cloth,
-            0.16,
-            &mut r,
-        );
-        for i in 0..11 {
-            let a = |k: f32| (i as f32 + k) / 11.0 * TAU;
-            let (a, b, c) = (a(0.0), a(0.5), a(1.0));
-            s.tri(
-                [
-                    v(a.cos() * 0.22, 1.52, a.sin() * 0.2),
-                    v(c.cos() * 0.22, 1.52, c.sin() * 0.2),
-                    v(b.cos() * 0.58, 1.32 + r.unit() * 0.1, b.sin() * 0.46),
-                ],
-                v(0.0, 1.2, 0.0),
-                if i % 2 == 0 { p.brow } else { p.trim },
-                Paint::Plain,
-            );
-        }
-        let mut arm = Shape::default();
-        arm.limb(Vec3::ZERO, v(0.26, -0.36, -0.05), 0.13, 0.13, p.cloth[0], Paint::Plain);
-        arm.limb(v(0.26, -0.36, -0.05), v(0.16, -0.68, -0.2), 0.14, 0.1, p.cloth[2], Paint::Plain);
-        arm.limb(v(0.16, -0.68, -0.2), v(0.16, -0.81, -0.24), 0.085, 0.06, hex("#efe6d2"), Paint::Plain);
-        let heads = std::array::from_fn(|kind| {
-            let mut h = Shape::default();
-            let mut r = Rng::new((i * 3 + kind) as u64 + 90);
-            h.lathe(
-                v(0.0, 0.0, 0.08),
-                &[[0.0, 0.24, 0.2], [0.3, 0.33, 0.26], [0.6, 0.25, 0.22], [0.75, 0.04, 0.04]],
-                8,
-                &[p.cloth[1]],
-                0.08,
-                &mut r,
-            );
-            mask(&mut h, v(0.0, 0.37, -0.06), 0.37, kind, &p, &mut r);
-            h.build()
-        });
-        Person { body: s.build(), heads, arm: arm.build() }
+/// Each kind of enemy has its own colours and its own face, so you know who it is from far away.
+/// Gives the palette, the kind of person, and how wide they are.
+pub fn who(model: &str, id: u32) -> (usize, usize, f32) {
+    match model {
+        "reveller" => (2, 1, 1.0),
+        "latecomer" => (1, 0, 0.82),
+        "fire_eater" => (0, 2, 1.15),
+        // The dummies of the grey room are all mixed.
+        _ => (id as usize * 7 % COLOURS, id as usize % KINDS, 1.0),
     }
 }
 
-/// A papier-mache face. kind: 0 long nose, 1 wide grin, 2 horned.
-fn mask(m: &mut Shape, at: Vec3, s: f32, kind: usize, pal: &Palette, r: &mut Rng) {
-    const NU: usize = 10;
-    const NV: usize = 12;
-    let gauss = |u: f32, v: f32, a: f32, b: f32, s: f32, t: f32| {
-        (-((u - a) / s).powi(2) - ((v - b) / t).powi(2)).exp()
-    };
-    let nose = if kind == 0 { 0.85 } else { 0.38 };
-    let mut p = vec![];
-    for j in 0..=NV {
-        for i in 0..=NU {
-            let (u, y) = (i as f32 / NU as f32 * 2.0 - 1.0, j as f32 / NV as f32 * 2.0 - 1.0);
-            let w = (1.0 - y * y * 0.86).max(0.0).sqrt() * if y < 0.0 { 1.0 + y * 0.22 } else { 1.0 };
-            let au = u.abs();
-            let mut h = (1.0 - u * u * 0.92).max(0.0) * 0.55 * w;
-            h += nose * gauss(u, y, 0.0, if kind == 0 { -0.06 } else { -0.02 }, 0.17, 0.24)
-                + 0.2 * gauss(au, y, 0.45, 0.47, 0.3, 0.11)
-                + 0.2 * gauss(au, y, 0.55, -0.18, 0.24, 0.22)
-                - 0.22 * gauss(au, y, 0.42, 0.24, 0.2, 0.14)
-                + 0.16 * gauss(u, y, 0.0, -0.86, 0.3, 0.16)
-                - 0.16 * gauss(u, y, 0.0, -0.5, if kind == 1 { 0.6 } else { 0.36 }, 0.11);
-            let mut jit = || (r.unit() - 0.5) * 0.035;
-            p.push(at + v(u * w * 0.8 + jit(), y * 1.08 + jit(), -h + jit()) * s);
+/// Everybody, by kind and then by colours.
+pub fn people(files: &Files) -> Result<Vec<Person>, String> {
+    let mut all = vec![];
+    for kind in 0..KINDS {
+        let parts = ["body", "head", "arm"].map(|n| Model::read(files, &format!("{n}_{kind}")));
+        let [body, head, arm] = parts;
+        let (body, head, arm) = (body?, head?, arm?);
+        for i in 0..COLOURS {
+            let p = palette(i);
+            all.push(Person { body: body.mesh(&p), head: head.mesh(&p), arm: arm.mesh(&p) });
         }
     }
-    let ink = hex("#130a14");
-    let grin = |u: f32| if kind == 1 { -0.56 + u * u * 0.42 } else { -0.52 + u * u * 0.1 };
-    let wide = if kind == 1 { 0.62 } else { 0.36 };
-    let k = |i: usize, j: usize| j * (NU + 1) + i;
-    let inside = at + v(0.0, 0.0, 1.0);
-    for j in 0..NV {
-        for i in 0..NU {
-            for half in [false, true] {
-                let (a, b) = if half { (0.67, 0.33) } else { (0.33, 0.67) };
-                let u = (i as f32 + a) / NU as f32 * 2.0 - 1.0;
-                let y = (j as f32 + b) / NV as f32 * 2.0 - 1.0;
-                let au = u.abs();
-                let mut c = pal.skin;
-                if au > 0.5 && y < -0.02 && y > -0.38 {
-                    c = pal.cheek
+    Ok(all)
+}
+
+/// What each material in the models looks like.
+fn material(name: &str, p: &Palette) -> (Rgb, Paint) {
+    let of = |c: &str, paint| (hex(c), paint);
+    match name {
+        "skin" => (p.skin, Paint::Mask),
+        "cheek" => (p.cheek, Paint::Mask),
+        "brow" => (p.brow, Paint::Mask),
+        "nose" => (p.nose, Paint::Mask),
+        "lip" => (p.lip, Paint::Mask),
+        "cloth0" => (p.cloth[0], Paint::Cloth),
+        "cloth1" => (p.cloth[1], Paint::Cloth),
+        "cloth2" => (p.cloth[2], Paint::Cloth),
+        "trim" => (p.trim, Paint::Cloth),
+        "ink" => of("#0d070e", Paint::Plain),
+        "eye" => of("#ffd36a", Paint::Glow),
+        "ember" => of("#ff7a30", Paint::Glow),
+        "teeth" => of("#e9dcb4", Paint::Plain),
+        "bone" | "tooth" => of("#e2d3ab", Paint::Mask),
+        "glove" => of("#d9c8a6", Paint::Cloth),
+        "seam" => of("#7d6a4e", Paint::Plain),
+        "lace" => of("#ece0c4", Paint::Cloth),
+        "trimmed" => of("#c98d2c", Paint::Cloth),
+        "sleeve" => of("#96262b", Paint::Cloth),
+        "sleeve2" => of("#7a1d27", Paint::Cloth),
+        "ribbon" => of("#2f7f78", Paint::Cloth),
+        "leather" => of("#4a2b1d", Paint::Cloth),
+        "leather2" => of("#7a3a24", Paint::Cloth),
+        "rope" => of("#a5854f", Paint::Cloth),
+        "wood" => of("#7a4527", Paint::Wood),
+        "brass" => of("#c0893a", Paint::Metal),
+        "steel" => of("#5a586a", Paint::Metal),
+        "steel2" => of("#37343f", Paint::Metal),
+        "bottle" => of("#3f6b4a", Paint::Metal),
+        "wax" => of("#eeddb4", Paint::Plain),
+        "wax2" => of("#fff0c0", Paint::Plain),
+        "shirt" => of("#b3b0a4", Paint::Cloth),
+        "trousers" => of("#3f3f4a", Paint::Cloth),
+        "bare" => of("#bd9070", Paint::Plain),
+        "lips" => of("#a5665a", Paint::Plain),
+        "smile" => of("#6a332e", Paint::Plain),
+        "hair" => of("#241b1b", Paint::Cloth),
+        _ => of("#ff00ff", Paint::Plain),
+    }
+}
+
+/// A model from data/models, before it has colours.
+pub struct Model {
+    materials: Vec<String>,
+    /// Three for each triangle: place, direction, how open it is there, and which material.
+    corners: Vec<(Vec3, Vec3, f32, usize)>,
+}
+
+impl Model {
+    pub fn read(files: &Files, name: &str) -> Result<Model, String> {
+        let file = format!("models/{name}.obj");
+        let bytes = files.read(&file)?;
+        let bad = |i: usize| format!("data/{file}, line {}: not understood", i + 1);
+        let text = std::str::from_utf8(&bytes).map_err(|_| bad(0))?;
+        let (mut place, mut way) = (vec![], vec![]);
+        let mut m = Model { materials: vec![], corners: vec![] };
+        let mut now = 0;
+        for (i, l) in text.lines().enumerate() {
+            let mut w = l.split_ascii_whitespace();
+            match w.next() {
+                Some("v") => {
+                    let n: Vec<f32> = w.filter_map(|t| t.parse().ok()).collect();
+                    if n.len() < 3 {
+                        return Err(bad(i));
+                    }
+                    // The colour of a corner says how open it is. Models from elsewhere don't have one.
+                    place.push((v(n[0], n[1], n[2]), n.get(3).copied().unwrap_or(1.0)));
                 }
-                if y > 0.4 && y < 0.55 && au > 0.18 && au < 0.75 || y > 0.72 && (i + j) % 2 == 1 {
-                    c = pal.brow
+                Some("vn") => {
+                    let n: Vec<f32> = w.filter_map(|t| t.parse().ok()).collect();
+                    way.push(if n.len() == 3 { v(n[0], n[1], n[2]) } else { return Err(bad(i)) });
                 }
-                if au < 0.16 && y < 0.1 && y > -0.26 {
-                    c = pal.nose
+                Some("usemtl") => {
+                    let name = w.next().unwrap_or_default();
+                    now = m.materials.iter().position(|q| q == name).unwrap_or_else(|| {
+                        m.materials.push(name.into());
+                        m.materials.len() - 1
+                    });
                 }
-                if au > 0.24 && au < 0.62 && y > 0.13 && y < 0.36 {
-                    c = ink
+                Some("f") => {
+                    let mut face = vec![];
+                    for t in w {
+                        // place, place/x/direction or place//direction, counted from 1.
+                        let nth = |t: Option<&str>| t.and_then(|t| t.parse::<usize>().ok()).and_then(|k| k.checked_sub(1));
+                        let p = nth(t.split('/').next()).and_then(|k| place.get(k)).ok_or_else(|| bad(i))?;
+                        let n = nth(t.split('/').nth(2)).and_then(|k| way.get(k)).copied();
+                        face.push((p.0, n.unwrap_or(Vec3::Y), p.1, now));
+                    }
+                    for k in 1..face.len().saturating_sub(1) {
+                        m.corners.extend([face[0], face[k], face[k + 1]]);
+                    }
                 }
-                let g = (y - grin(u)).abs();
-                if au < wide && g < 0.15 {
-                    c = pal.lip
-                }
-                if au < wide - 0.1 && g < 0.075 {
-                    c = if kind == 1 && i % 2 == 1 { hex("#f4e7c4") } else { ink }
-                }
-                let t = if half { [k(i, j), k(i + 1, j + 1), k(i + 1, j)] } else { [k(i, j), k(i, j + 1), k(i + 1, j + 1)] };
-                m.tri(t.map(|q| p[q]), inside, c, Paint::Plain);
+                _ => {}
             }
         }
-    }
-    if kind == 2 {
-        for d in [-1.0, 1.0] {
-            let q = |x: f32, y: f32, z: f32| at + v(x * d, y, z) * s;
-            m.limb(q(0.42, 0.82, -0.1), q(0.85, 1.3, -0.15), 0.16 * s, 0.1 * s, pal.brow, Paint::Plain);
-            m.limb(q(0.85, 1.3, -0.15), q(0.72, 1.75, -0.2), 0.1 * s, 0.015 * s, pal.skin, Paint::Plain);
+        if m.materials.is_empty() {
+            m.materials.push(String::new());
         }
+        Ok(m)
     }
+
+    fn mesh(&self, p: &Palette) -> Mesh {
+        let looks: Vec<(Rgb, Paint)> = self.materials.iter().map(|n| material(n, p)).collect();
+        let mut s = Shape::default();
+        for (at, n, open, m) in &self.corners {
+            s.corner_of_model(*at, *n, looks[*m].0, *open, looks[*m].1);
+        }
+        s.build()
+    }
+}
+
+/// One model, or a whole person ("person_1"), with its lowest and highest corner. For looking at it up close.
+pub fn portrait(files: &Files, name: &str, colours: usize) -> Result<(Vec<(Mesh, Mat4)>, Vec3, Vec3), String> {
+    let one = Mat4::IDENTITY;
+    let parts: Vec<(String, Mat4)> = match name.strip_prefix("person_") {
+        Some(k) => vec![
+            (format!("body_{k}"), one),
+            (format!("head_{k}"), Mat4::from_translation(NECK)),
+            (format!("arm_{k}"), Mat4::from_translation(SHOULDER)),
+            (format!("arm_{k}"), Mat4::from_scale(v(-1.0, 1.0, 1.0)) * Mat4::from_translation(SHOULDER)),
+        ],
+        None if name == "shotgun" => vec![(name.into(), one), ("pump".into(), one)],
+        None => vec![(name.into(), one)],
+    };
+    let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
+    let mut out = vec![];
+    for (n, at) in parts {
+        let m = Model::read(files, &n)?;
+        for c in &m.corners {
+            let p = at.transform_point3(c.0);
+            (low, high) = (low.min(p), high.max(p));
+        }
+        out.push((m.mesh(&palette(colours)), at));
+    }
+    Ok((out, low, high))
+}
+
+/// A model that always has the same colours.
+pub fn thing(files: &Files, name: &str) -> Result<Mesh, String> {
+    Ok(Model::read(files, name)?.mesh(&palette(0)))
 }
 
 #[derive(Clone)]
 pub struct Look {
     pub color: Rgb,
     pub paint: Paint,
+    /// Colour of the edge along the top, so you can see where things end.
+    pub trim: Option<Rgb>,
 }
 
-/// The solid parts of a map as one model.
-pub fn level(solid: &Solid, looks: &BTreeMap<String, Look>) -> Mesh {
-    let mut s = Shape::default();
-    for b in solid.brushes.iter().filter(|b| b.visible) {
-        let look = looks.get(&b.look).cloned().unwrap_or(Look { color: hex("#ff00ff"), paint: Paint::Grid });
-        for f in 0..b.faces {
-            // Nobody sees the underside of the ground.
-            if b.planes[f].n.y < -0.9 && b.min.y < 0.1 {
-                continue;
-            }
-            let p = b.polygon(f);
-            if let Some(&first) = p.first() {
-                s.poly(&p, first - b.planes[f].n * 10.0, look.color, look.paint);
-            }
+const TRIM: f32 = 0.2;
+
+/// Cuts a flat shape along a plane: what is in front, and what is behind.
+fn cut(p: &[Vec3], n: Vec3, d: f32) -> (Vec<Vec3>, Vec<Vec3>) {
+    let (mut front, mut back) = (vec![], vec![]);
+    for i in 0..p.len() {
+        let (a, b) = (p[i], p[(i + 1) % p.len()]);
+        let (x, y) = (a.dot(n) - d, b.dot(n) - d);
+        if x >= 0.0 {
+            front.push(a);
+        }
+        if x <= 0.0 {
+            back.push(a);
+        }
+        if x * y < 0.0 {
+            let m = a.lerp(b, x / (x - y));
+            front.push(m);
+            back.push(m);
         }
     }
-    s.build()
+    (front, back)
 }
 
-/// Houses, the church, bunting and candles.
-pub fn props(list: &[PropDef], solid: &Solid) -> Mesh {
-    let mut s = Shape::default();
+/// The solid parts of a map.
+pub fn level(s: &mut Shape, solid: &Solid, looks: &BTreeMap<String, Look>) {
+    for b in solid.brushes.iter().filter(|b| b.visible) {
+        let look = looks.get(&b.look).cloned().unwrap_or(Look { color: hex("#ff00ff"), paint: Paint::Plain, trim: None });
+        for f in 0..b.faces {
+            let n = b.planes[f].n;
+            // Nobody sees the underside of the ground.
+            if n.y < -0.9 && b.min.y < 0.1 {
+                continue;
+            }
+            let mut p = b.polygon(f);
+            let Some(&first) = p.first() else { continue };
+            let inside = first - n * 10.0;
+            if let Some(c) = look.trim {
+                // A strip along every edge of the top, and at the top of the sides.
+                let mut strips = vec![];
+                if n.y > 0.5 {
+                    let whole = p.clone();
+                    let mid = whole.iter().sum::<Vec3>() / whole.len() as f32;
+                    for i in 0..whole.len() {
+                        let (a, b) = (whole[i], whole[(i + 1) % whole.len()]);
+                        let mut out = (b - a).cross(n).normalize_or_zero();
+                        if out.dot(mid - a) > 0.0 {
+                            out = -out;
+                        }
+                        let (strip, rest) = cut(&p, out, a.dot(out) - TRIM);
+                        strips.push(strip);
+                        p = rest;
+                    }
+                } else if n.y.abs() < 0.1 && b.planes.iter().take(b.faces).any(|q| q.n.y > 0.999) {
+                    let (strip, rest) = cut(&p, Vec3::Y, b.max.y - TRIM);
+                    strips.push(strip);
+                    p = rest;
+                }
+                for q in strips.iter().filter(|q| q.len() > 2) {
+                    s.poly(q, inside, c, Paint::Plaster);
+                }
+            }
+            s.poly(&p, inside, look.color, look.paint);
+        }
+    }
+}
+
+/// What gives light and what stops it, collected while things are built.
+#[derive(Default)]
+pub struct Glow {
+    pub lamps: Vec<Lamp>,
+    pub stops: Vec<Brush>,
+}
+
+impl Glow {
+    fn lamp(&mut self, at: Vec3, c: Rgb, power: f32, reach: f32) {
+        let c = c.map(|c| (c as f32 / 255.0).powf(2.2) * power);
+        self.lamps.push(Lamp { at, color: Vec3::from(c), reach });
+    }
+    fn stop(&mut self, low: Vec3, high: Vec3) {
+        let (low, high) = (low.min(high), low.max(high));
+        let planes = [Vec3::X, Vec3::Y, Vec3::Z].into_iter().flat_map(|n| [Plane { n, d: high.dot(n) }, Plane { n: -n, d: -low.dot(n) }]);
+        self.stops.extend(Brush::new(planes.collect(), "", ""));
+    }
+}
+
+const FLAME: Rgb = [255, 176, 84];
+
+/// Houses, the church, lamps, bunting and candles.
+pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
+    let mut g = Glow::default();
     for (i, p) in list.iter().enumerate() {
         let mut r = Rng::new(i as u64 * 31 + 5);
         match p.model.as_str() {
-            "house" => house(&mut s, p, solid, &mut r),
-            "church" => church(&mut s, p, solid),
-            "bunting" => bunting(&mut s, p.at, p.to),
-            "candle" => candle(&mut s, p.at, 1.6, 0.8),
-            _ => s.block(p.at, p.size.max(Vec3::ONE), hex("#ff00ff"), Paint::Grid),
+            "house" => house(s, &mut g, p, solid, &mut r, true),
+            // Only the front. The wall itself is part of the map, so you can stand on it.
+            "row" => house(s, &mut g, p, solid, &mut r, false),
+            "sheets" => sheets(s, p.at, p.to, &mut r),
+            "church" => church(s, &mut g, p, solid),
+            "bunting" => bunting(s, &mut g, p.at, p.to, p.look == "lights"),
+            "lamp" => lamp(s, &mut g, p.at, p.yaw),
+            "candle" => {
+                candle(s, p.at, 1.6, 0.8);
+                g.lamp(p.at + Vec3::Y * 0.8, FLAME, 1.6, 6.0);
+            }
+            _ => s.block(p.at, p.size.max(Vec3::ONE), hex("#ff00ff"), Paint::Plain),
         }
     }
-    s.build()
+    g
+}
+
+/// An iron post with a lantern on an arm.
+fn lamp(s: &mut Shape, g: &mut Glow, at: Vec3, yaw: f32) {
+    let iron = hex("#2b2436");
+    let (sin, cos) = yaw.to_radians().sin_cos();
+    let out = v(cos, 0.0, -sin);
+    s.tube::<8>(at, at + Vec3::Y * 0.35, 0.17, 0.13, iron, Paint::Plain);
+    s.tube::<6>(at + Vec3::Y * 0.35, at + Vec3::Y * 3.7, 0.065, 0.05, iron, Paint::Plain);
+    let arm = at + Vec3::Y * 3.55;
+    s.limb(arm, arm + out * 0.75 + Vec3::Y * 0.22, 0.035, 0.03, iron, Paint::Plain);
+    let hang = arm + out * 0.7 - Vec3::Y * 0.12;
+    s.lathe(hang, &[[0.10, 0.20, 0.20], [0.20, 0.13, 0.13], [0.32, 0.02, 0.02]], 6, &[iron], 0.0, &mut Rng::new(1));
+    s.block(hang - Vec3::Y * 0.32, v(0.24, 0.42, 0.24), hex("#ffcf7a"), Paint::Glow);
+    s.block(hang - Vec3::Y * 0.38, v(0.30, 0.06, 0.30), iron, Paint::Plain);
+    for (x, z) in [(-0.13, -0.13), (0.13, -0.13), (-0.13, 0.13), (0.13, 0.13)] {
+        s.block(hang + v(x, -0.32, z), v(0.035, 0.42, 0.035), iron, Paint::Plain);
+    }
+    g.lamp(hang - Vec3::Y * 0.1, FLAME, 6.0, 13.0);
 }
 
 /// Turns points given as (out of the front wall, up, along the wall) into the world.
@@ -264,24 +420,27 @@ fn wall_color(look: &str) -> Rgb {
     })
 }
 
-fn house(s: &mut Shape, p: &PropDef, solid: &Solid, r: &mut Rng) {
+fn house(s: &mut Shape, g: &mut Glow, p: &PropDef, solid: &Solid, r: &mut Rng, whole: bool) {
     let c = wall_color(&p.look);
     let cream = hex("#f0e2bd");
     let f = Front::new(p, solid);
     let (deep, high) = (p.size.x, p.size.y);
     // Walls and roof.
-    let k = |o: f32, y: f32, z: f32| f.p(o, p.at.y + y, z);
     let h = f.half;
-    for (a, b) in [((0.0, -h), (0.0, h)), ((-deep, -h), (-deep, h)), ((0.0, -h), (-deep, -h)), ((0.0, h), (-deep, h))] {
-        s.poly(&[k(a.0, 0.0, a.1), k(a.0, high, a.1), k(b.0, high, b.1), k(b.0, 0.0, b.1)], f.inside, c, Paint::Plain);
-    }
-    let tile = hex("#a4503a");
-    let ridge = 1.3;
-    for (a, b) in [(0.25, -deep * 0.5), (-deep - 0.25, -deep * 0.5)] {
-        s.poly(&[k(a, high, -h), k(b, high + ridge, -h), k(b, high + ridge, h), k(a, high, h)], f.inside, tile, Paint::Plain);
-    }
-    for z in [-h, h] {
-        s.tri([k(0.0, high, z), k(-deep * 0.5, high + ridge, z), k(-deep, high, z)], f.inside, c, Paint::Plain);
+    if whole {
+        let k = |o: f32, y: f32, z: f32| f.p(o, p.at.y + y, z);
+        for (a, b) in [((0.0, -h), (0.0, h)), ((-deep, -h), (-deep, h)), ((0.0, -h), (-deep, -h)), ((0.0, h), (-deep, h))] {
+            s.poly(&[k(a.0, 0.0, a.1), k(a.0, high, a.1), k(b.0, high, b.1), k(b.0, 0.0, b.1)], f.inside, c, Paint::Plaster);
+        }
+        g.stop(k(0.0, 0.0, -h), k(-deep, high, h));
+        let tile = hex("#a4503a");
+        let ridge = 1.3;
+        for (a, b) in [(0.25, -deep * 0.5), (-deep - 0.25, -deep * 0.5)] {
+            s.poly(&[k(a, high, -h), k(b, high + ridge, -h), k(b, high + ridge, h), k(a, high, h)], f.inside, tile, Paint::Tiles);
+        }
+        for z in [-h, h] {
+            s.tri([k(0.0, high, z), k(-deep * 0.5, high + ridge, z), k(-deep, high, z)], f.inside, c, Paint::Plaster);
+        }
     }
     // Front: a dark foot, a door, windows on every floor, trim.
     let dark = shade(c, 0.5);
@@ -310,6 +469,9 @@ fn house(s: &mut Shape, p: &PropDef, solid: &Solid, r: &mut Rng) {
             let glass = if lit { hex("#ffc460") } else { hex("#2a2036") };
             f.slab(s, z - 0.68, z + 0.68, y + 0.85, y + 2.65, 0.1, cream);
             f.sheet(s, z - 0.5, z + 0.5, y + 1.0, y + 2.45, 0.13, glass, if lit { Paint::Glow } else { Paint::Plain });
+            if lit {
+                g.lamp(f.p(0.75, y + 1.7, z), FLAME, 1.5, 6.5);
+            }
             f.sheet(s, z - 0.04, z + 0.04, y + 1.0, y + 2.45, 0.15, hex("#4b2430"), Paint::Plain);
             f.sheet(s, z - 0.5, z + 0.5, y + 1.7, y + 1.77, 0.15, hex("#4b2430"), Paint::Plain);
             let shut = shade(hex(["#25507c", "#1e6b5a", "#7a2348", "#8a4a2a"][r.next_u32() as usize % 4]), 1.0);
@@ -328,7 +490,7 @@ fn house(s: &mut Shape, p: &PropDef, solid: &Solid, r: &mut Rng) {
     }
 }
 
-fn church(s: &mut Shape, p: &PropDef, solid: &Solid) {
+fn church(s: &mut Shape, g: &mut Glow, p: &PropDef, solid: &Solid) {
     let c = wall_color("white");
     let gold = hex("#e8a93a");
     let f = Front::new(p, solid);
@@ -339,23 +501,25 @@ fn church(s: &mut Shape, p: &PropDef, solid: &Solid) {
     for (a, b, t) in
         [((0.0, -h), (0.0, h), nave), ((-d, -h), (-d, h), nave), ((0.0, -h), (-d, -h), nave), ((0.0, h), (-d, h), nave)]
     {
-        s.poly(&[k(a.0, 0.0, a.1), k(a.0, t, a.1), k(b.0, t, b.1), k(b.0, 0.0, b.1)], f.inside, c, Paint::Plain);
+        s.poly(&[k(a.0, 0.0, a.1), k(a.0, t, a.1), k(b.0, t, b.1), k(b.0, 0.0, b.1)], f.inside, c, Paint::Plaster);
     }
-    s.poly(&[k(0.0, nave, -h), k(-d, nave, -h), k(-d, nave, h), k(0.0, nave, h)], f.inside, hex("#a4503a"), Paint::Plain);
+    g.stop(k(0.0, 0.0, -h), k(-d, nave, h));
+    s.poly(&[k(0.0, nave, -h), k(-d, nave, -h), k(-d, nave, h), k(0.0, nave, h)], f.inside, hex("#a4503a"), Paint::Tiles);
     // A curved gable between two towers.
     let steps = 8;
     let curve = |i: usize| {
         let t = i as f32 / steps as f32 * 2.0 - 1.0;
-        (t * (h - 3.4), nave + (t * PI * 0.5).cos().powf(0.6) * 3.2)
+        (t * (h - 3.4), nave + (t * PI * 0.5).cos().max(0.0).powf(0.6) * 3.2)
     };
     for i in 0..steps {
         let (a, b) = (curve(i), curve(i + 1));
-        s.poly(&[k(0.02, nave - 0.2, a.0), k(0.02, a.1, a.0), k(0.02, b.1, b.0), k(0.02, nave - 0.2, b.0)], f.inside, c, Paint::Plain);
+        s.poly(&[k(0.02, nave - 0.2, a.0), k(0.02, a.1, a.0), k(0.02, b.1, b.0), k(0.02, nave - 0.2, b.0)], f.inside, c, Paint::Plaster);
         s.limb(k(0.1, a.1, a.0), k(0.1, b.1, b.0), 0.18, 0.18, gold, Paint::Plain);
     }
     for z in [-h + 1.7, h - 1.7] {
         let at = k(-1.6, nave, z);
-        s.block(at, v(3.3, 3.2, 3.3), c, Paint::Plain);
+        s.block(at, v(3.3, 3.2, 3.3), c, Paint::Plaster);
+        g.stop(at - v(1.6, 0.0, 1.6), at + v(1.6, 3.4, 1.6));
         s.block(at + Vec3::Y * 3.2, v(3.7, 0.3, 3.7), gold, Paint::Plain);
         s.lathe(at + Vec3::Y * 3.5, &[[0.0, 1.5, 1.5], [0.8, 1.25, 1.25], [1.4, 0.6, 0.6], [2.6, 0.03, 0.03]], 8, &[hex("#3f8f86")], 0.0, &mut Rng::new(1));
         f.sheet(s, z - 0.6, z + 0.6, nave + 0.8, nave + 2.4, 0.1, hex("#2a1a2c"), Paint::Plain);
@@ -367,6 +531,7 @@ fn church(s: &mut Shape, p: &PropDef, solid: &Solid) {
     for z in [-h + 1.7, h - 1.7] {
         f.slab(s, z - 0.75, z + 0.75, y + 1.4, y + 3.9, 0.14, gold);
         f.sheet(s, z - 0.55, z + 0.55, y + 1.6, y + 3.7, 0.18, hex("#ffc460"), Paint::Glow);
+        g.lamp(f.p(1.2, y + 2.6, z), FLAME, 2.6, 9.0);
     }
     for z in [-1.0, 0.0, 1.0] {
         f.sheet(s, z * 2.4 - 0.5, z * 2.4 + 0.5, y + 5.2, y + 6.8, 0.1, hex("#ffb050"), Paint::Glow);
@@ -375,7 +540,7 @@ fn church(s: &mut Shape, p: &PropDef, solid: &Solid) {
     f.slab(s, -h, h, y - 2.0, y + 0.7, 0.1, shade(c, 0.55));
 }
 
-fn bunting(s: &mut Shape, a: Vec3, b: Vec3) {
+fn bunting(s: &mut Shape, g: &mut Glow, a: Vec3, b: Vec3, lights: bool) {
     let cols = ["#d8402f", "#f2b632", "#3f8f86", "#f0dcae", "#6b3379", "#6b8fc0"].map(hex);
     let n = 22;
     let p = |i: usize| {
@@ -385,9 +550,57 @@ fn bunting(s: &mut Shape, a: Vec3, b: Vec3) {
     for i in 0..n {
         let (q, w) = (p(i), p(i + 1));
         s.limb(q, w, 0.012, 0.012, hex("#1e1420"), Paint::Plain);
+        if lights && i % 3 == 1 {
+            s.block(w - Vec3::Y * 0.2, Vec3::splat(0.13), hex(["#ffd98a", "#ff9a6a", "#ffe9b0"][i / 3 % 3]), Paint::Glow);
+            continue;
+        }
         let tip = (q + w) * 0.5 - Vec3::Y * 0.42;
         s.tri([q, w, tip], q + v(0.0, 0.0, 9.0), cols[i % cols.len()], Paint::Plain);
     }
+    if lights {
+        for t in [0.2, 0.5, 0.8] {
+            g.lamp(p((n as f32 * t) as usize) - Vec3::Y * 0.4, FLAME, 1.6, 11.0);
+        }
+    }
+}
+
+/// Washing on a line. Nothing stops you there, but you can't see through it.
+fn sheets(s: &mut Shape, a: Vec3, b: Vec3, r: &mut Rng) {
+    let cols = ["#e8dcc4", "#d9cbb0", "#c98aa0", "#8fa6c8", "#e0b45c", "#e8dcc4"].map(hex);
+    let long = a.distance(b);
+    let sag = |t: f32| a.lerp(b, t) - Vec3::Y * (t * PI).sin() * 0.35;
+    for i in 0..16 {
+        s.limb(sag(i as f32 / 16.0), sag((i + 1) as f32 / 16.0), 0.012, 0.012, hex("#1e1420"), Paint::Plain);
+    }
+    let out = (b - a).cross(Vec3::Y).normalize();
+    let mut x = r.range(0.6, 2.0);
+    while x < long - 2.4 {
+        let wide = r.range(1.5, 2.5);
+        let (high, c) = (r.range(1.9, 2.7), cols[r.next_u32() as usize % cols.len()]);
+        // Soft folds, deeper at the bottom.
+        let n = 6;
+        let turn = r.range(0.0, 6.0);
+        let q = |k: usize, y: f32| {
+            let t = k as f32 / n as f32;
+            sag((x + wide * t) / long) - Vec3::Y * high * y + out * (t * 9.0 + turn).sin() * (0.05 + 0.13 * y)
+        };
+        for k in 0..n {
+            let c = shade(c, if k % 2 == 0 { 1.0 } else { 0.86 });
+            for (y0, y1) in [(0.0, 0.5), (0.5, 1.0)] {
+                s.poly(&[q(k, y0), q(k + 1, y0), q(k + 1, y1), q(k, y1)], q(k, y0) - out, c, Paint::Plain);
+            }
+        }
+        x += wide + r.range(0.15, 1.6);
+    }
+}
+
+/// The flame of the candle on your weapon.
+fn flame() -> Mesh {
+    let mut flame = Shape::default();
+    flame.limb(Vec3::ZERO, v(0.0, 0.03, 0.0), 0.006, 0.006, hex("#2a1a14"), Paint::Plain);
+    flame.limb(v(0.0, 0.02, 0.0), v(0.0, 0.07, 0.0), 0.012, 0.032, [255, 170, 60], Paint::Glow);
+    flame.limb(v(0.0, 0.07, 0.0), v(0.0, 0.19, 0.0), 0.032, 0.002, [255, 236, 150], Paint::Glow);
+    flame.build()
 }
 
 pub fn candle(s: &mut Shape, at: Vec3, size: f32, level: f32) {
@@ -399,82 +612,117 @@ pub fn candle(s: &mut Shape, at: Vec3, size: f32, level: f32) {
     s.limb(q(0.07 + h), q(0.16 + h), 0.024 * size, 0.002, [255, 236, 150], Paint::Glow);
 }
 
-/// The dome around everything.
-pub fn sky(top: Rgb, low: Rgb) -> Mesh {
+/// Everything too far away to reach: sky, stars, hills, and the town on them.
+pub fn sky(air: &Air) -> Mesh {
     let mut s = Shape::default();
-    let mix = |t: f32| -> Rgb { std::array::from_fn(|i| (low[i] as f32 + (top[i] as f32 - low[i] as f32) * t) as u8) };
-    let (rows, cols) = (10, 24);
+    let (rows, cols) = (8, 24);
     let p = |i: usize, j: usize| {
-        let (a, e) = (i as f32 / cols as f32 * TAU, (j as f32 / rows as f32 * 1.1 - 0.1) * PI * 0.5);
+        let (a, e) = (i as f32 / cols as f32 * TAU, (j as f32 / rows as f32 * 1.4 - 0.4) * PI * 0.5);
         v(a.cos() * e.cos(), e.sin(), a.sin() * e.cos()) * 100.0
     };
     for j in 0..rows {
         for i in 0..cols {
-            let t = ((j as f32 / rows as f32 * 1.1 - 0.1).max(0.0) * 2.2).min(1.0);
-            s.poly(&[p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)], Vec3::ZERO, mix(t), Paint::Sky);
+            s.poly(&[p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)], Vec3::ZERO, [0; 3], Paint::Dome);
         }
     }
+    let mix = |a: Rgb, b: Rgb, t: f32| -> Rgb { std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t) as u8) };
     let mut r = Rng::new(12);
-    for _ in 0..90 {
-        let (a, e) = (r.range(0.0, TAU), r.range(0.35, 1.4));
+    for _ in 0..170 {
+        let (a, e) = (r.range(0.0, TAU), r.range(0.3, 1.45));
         let d = v(a.cos() * e.cos(), e.sin(), a.sin() * e.cos());
-        let u = d.cross(Vec3::Y).normalize() * r.range(0.12, 0.3);
+        if d.dot(air.night.moon_from) > 0.985 {
+            continue;
+        }
+        let u = d.cross(Vec3::Y).normalize() * r.range(0.10, 0.24);
         let w = d.cross(u);
         let c = d * 98.0;
-        s.poly(&[c - u, c + w, c + u, c - w], Vec3::ZERO, hex("#e9d9b8"), Paint::Sky);
+        let bright = r.range(0.35, 1.0) * ((e - 0.2) * 1.6).min(1.0);
+        s.poly(&[c - u, c + w, c + u, c - w], Vec3::ZERO, mix(air.top, hex("#fff0d0"), bright), Paint::Flat);
     }
-    // A low, heavy moon.
-    let d = v(-0.55, 0.42, -0.72).normalize();
-    let (u, w) = (d.cross(Vec3::Y).normalize(), d.cross(d.cross(Vec3::Y).normalize()));
-    let disc: Vec<Vec3> = (0..14).map(|i| i as f32 / 14.0 * TAU).map(|a| d * 97.0 + (u * a.cos() + w * a.sin()) * 4.6).collect();
-    s.poly(&disc, Vec3::ZERO, hex("#e8c98a"), Paint::Sky);
+    // Two rows of hills. The near one has a town on it.
+    let ink = hex("#120c22");
+    let ground = |a: f32, seed: f32| {
+        let w = |k: f32, o: f32| (a * k + o * seed).sin();
+        w(2.0, 1.3) * 0.5 + w(5.0, 2.1) * 0.3 + w(11.0, 0.7) * 0.2
+    };
+    let at = |a: f32, y: f32, far: f32| v(a.cos() * far, y, a.sin() * far);
+    for (far, high, vary, dark, seed) in [(95.0, 11.5, 4.5, 0.38, 1.0), (92.0, 8.0, 2.6, 0.66, 4.0)] {
+        let c = mix(air.low, ink, dark);
+        let n = 90;
+        let y = |i: usize| high + ground(i as f32 / n as f32 * TAU, seed) * vary;
+        for i in 0..n {
+            let (a, b) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+            s.poly(&[at(a, -12.0, far), at(a, y(i), far), at(b, y(i + 1), far), at(b, -12.0, far)], Vec3::ZERO, c, Paint::Flat);
+        }
+        if dark < 0.5 {
+            continue;
+        }
+        let mut a = 0.0;
+        while a < TAU {
+            let base = high + ground(a, seed) * vary - 0.6;
+            let wide = r.range(0.016, 0.034);
+            let far = far - 0.5;
+            let wall = |s: &mut Shape, a0: f32, a1: f32, y0: f32, y1: f32, c: Rgb, k: f32| {
+                s.poly(&[at(a0, y0, far - k), at(a0, y1, far - k), at(a1, y1, far - k), at(a1, y0, far - k)], Vec3::ZERO, c, Paint::Flat);
+            };
+            match r.next_u32() % 11 {
+                0 => {
+                    // A church with two towers.
+                    let t = base + 4.6;
+                    wall(&mut s, a, a + 0.05, base - 3.0, base + 3.0, c, 0.0);
+                    for q in [a, a + 0.036] {
+                        wall(&mut s, q, q + 0.014, base, t, c, 0.0);
+                        wall(&mut s, q + 0.005, q + 0.009, t - 1.2, t - 0.5, hex("#f0a860"), 0.4);
+                        s.tri([at(q - 0.002, t, far), at(q + 0.016, t, far), at(q + 0.007, t + 1.9, far)], Vec3::ZERO, c, Paint::Flat);
+                    }
+                    a += 0.075;
+                }
+                1 | 2 => {
+                    // A coconut palm.
+                    let top = base + r.range(3.4, 5.2);
+                    let lean = r.range(-0.012, 0.012);
+                    s.poly(&[at(a, base - 2.0, far), at(a + lean, top, far), at(a + lean + 0.0025, top, far), at(a + 0.004, base - 2.0, far)], Vec3::ZERO, c, Paint::Flat);
+                    for i in 0..7 {
+                        let t = i as f32 / 6.0 * PI * 1.25 - 0.4;
+                        let (x, y) = (t.cos(), t.sin());
+                        let q = |k: f32, y: f32| at(a + lean + 0.001 + x * 0.021 * k, top + y, far - 0.2);
+                        s.poly(&[q(0.0, -0.1), q(0.5, y * 1.0 + 0.45), q(1.0, y * 0.9 - 0.6), q(0.5, y * 1.0 - 0.05)], Vec3::ZERO, c, Paint::Flat);
+                    }
+                    a += 0.03;
+                }
+                _ => {
+                    let t = base + r.range(1.0, 2.6);
+                    wall(&mut s, a, a + wide, base - 3.0, t, c, 0.0);
+                    s.tri([at(a - 0.002, t, far), at(a + wide + 0.002, t, far), at(a + wide * 0.5, t + r.range(0.5, 1.0), far)], Vec3::ZERO, c, Paint::Flat);
+                    for i in 0..2 {
+                        if r.unit() < 0.5 {
+                            let q = a + wide * (0.2 + 0.42 * i as f32);
+                            wall(&mut s, q, q + wide * 0.17, t - 0.75, t - 0.25, hex(["#f0a860", "#e8c070", "#c87850"][r.next_u32() as usize % 3]), 0.4);
+                        }
+                    }
+                    a += wide + if r.unit() < 0.3 { r.range(0.01, 0.05) } else { 0.0 };
+                }
+            }
+        }
+    }
     s.build()
 }
 
-/// Your right hand and what it holds. The grip is at the origin and the weapon points to -z.
+/// Your hands and what they hold. The grip is at the origin and the weapon points to -z.
 pub struct Held {
     pub whip: Mesh,
     pub shotgun: Mesh,
     pub pump: Mesh,
+    pub plate: Mesh,
+    /// One unit tall when it is full.
+    pub wax: Mesh,
+    pub flame: Mesh,
 }
 
 impl Held {
-    pub fn new() -> Held {
-        let (glove, sleeve, trim) = (hex("#efe6d2"), hex("#b8322e"), hex("#f2b632"));
-        let wood = hex("#6a3b22");
-        let steel = hex("#77727f");
-        let hand = |s: &mut Shape, grip: Vec3| {
-            s.block(grip + v(0.0, -0.055, 0.0), v(0.11, 0.11, 0.12), glove, Paint::Plain);
-            for i in 0..4 {
-                let z = -0.045 + i as f32 * 0.03;
-                s.limb(grip + v(-0.05, 0.02, z), grip + v(0.045, 0.055, z), 0.02, 0.017, shade(glove, 0.94), Paint::Plain);
-            }
-            s.limb(grip + v(0.01, -0.02, 0.05), grip + v(0.05, -0.1, 0.2), 0.055, 0.07, glove, Paint::Plain);
-            s.limb(grip + v(0.045, -0.09, 0.18), grip + v(0.06, -0.12, 0.23), 0.1, 0.1, trim, Paint::Plain);
-            s.limb(grip + v(0.055, -0.11, 0.22), grip + v(0.16, -0.3, 0.65), 0.09, 0.14, sleeve, Paint::Plain);
-        };
-        let mut w = Shape::default();
-        hand(&mut w, Vec3::ZERO);
-        w.limb(v(0.0, 0.0, 0.16), v(0.0, 0.03, -0.24), 0.026, 0.021, wood, Paint::Plain);
-        for z in [0.15, 0.09, -0.09, -0.15, -0.21] {
-            w.limb(v(0.0, 0.002 - (z - 0.16) * 0.08, z), v(0.0, 0.004 - (z - 0.16) * 0.08, z - 0.022), 0.033, 0.033, trim, Paint::Plain);
-        }
-        candle(&mut w, v(0.0, 0.05, -0.15), 0.27, 0.85);
-        let mut g = Shape::default();
-        hand(&mut g, v(0.0, -0.05, 0.02));
-        for d in [-1.0, 1.0] {
-            g.limb(v(d * 0.034, 0.045, -0.02), v(d * 0.034, 0.045, -0.72), 0.034, 0.032, steel, Paint::Plain);
-            g.limb(v(d * 0.034, 0.045, -0.715), v(d * 0.034, 0.045, -0.735), 0.027, 0.027, hex("#1b151f"), Paint::Plain);
-        }
-        g.block(v(0.0, -0.01, 0.05), v(0.1, 0.1, 0.2), shade(steel, 0.75), Paint::Plain);
-        g.limb(v(0.0, 0.03, 0.14), v(0.0, -0.09, 0.42), 0.045, 0.07, wood, Paint::Plain);
-        g.block(v(0.0, 0.08, -0.7), v(0.016, 0.025, 0.02), trim, Paint::Plain);
-        candle(&mut g, v(0.0, 0.1, -0.1), 0.27, 0.85);
-        let mut p = Shape::default();
-        p.limb(v(0.0, 0.0, -0.34), v(0.0, 0.0, -0.54), 0.056, 0.052, wood, Paint::Plain);
-        p.block(v(-0.01, -0.09, -0.44), v(0.12, 0.09, 0.12), glove, Paint::Plain);
-        p.limb(v(-0.04, -0.07, -0.4), v(-0.2, -0.3, -0.05), 0.06, 0.1, sleeve, Paint::Plain);
-        Held { whip: w.build(), shotgun: g.build(), pump: p.build() }
+    pub fn new(files: &Files) -> Result<Held, String> {
+        let t = |n| thing(files, n);
+        Ok(Held { whip: t("whip")?, shotgun: t("shotgun")?, pump: t("pump")?, plate: t("plate")?, wax: t("wax")?, flame: flame() })
     }
 }
 
@@ -482,23 +730,23 @@ impl Held {
 pub fn splat(seed: u64) -> Mesh {
     let mut r = Rng::new(seed);
     let mut s = Shape::default();
-    let n = 11;
-    let edge: Vec<Vec3> = (0..n)
-        .map(|i| {
-            let a = i as f32 / n as f32 * TAU;
-            let k = if i % 2 == 0 { r.range(0.36, 0.62) } else { r.range(0.2, 0.36) };
-            v(a.cos() * k, 0.0, a.sin() * k)
-        })
-        .collect();
-    let c = hex("#8c1420");
+    // A pool with soft bulges, and long drops thrown outwards.
+    let n = 26;
+    let waves: Vec<[f32; 3]> = (2..7).map(|k| [k as f32, r.range(0.0, TAU), r.range(0.02, 0.17) / (k as f32).sqrt()]).collect();
+    let edge = |a: f32| 0.36 + waves.iter().map(|w| (a * w[0] + w[1]).sin() * w[2]).sum::<f32>();
+    let at = |a: f32, k: f32| v(a.cos() * k, 0.0, a.sin() * k);
+    let c = hex("#7a0f1a");
     for i in 0..n {
-        s.tri([Vec3::ZERO, edge[i], edge[(i + 1) % n]], -Vec3::Y, c, Paint::Plain);
+        let (a, b) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+        s.tri([Vec3::ZERO, at(a, edge(a)), at(b, edge(b))], -Vec3::Y, c, Paint::Blood);
     }
-    for _ in 0..4 {
+    for _ in 0..9 {
         let a = r.range(0.0, TAU);
-        let at = v(a.cos(), 0.0, a.sin()) * r.range(0.55, 0.9);
-        let k = r.range(0.04, 0.11);
-        s.poly(&[at + v(-k, 0.0, 0.0), at + v(0.0, 0.0, k), at + v(k, 0.0, 0.0), at + v(0.0, 0.0, -k)], at - Vec3::Y, c, Paint::Plain);
+        let from = edge(a) + r.range(0.02, 0.22);
+        let (long, wide) = (r.range(0.04, 0.20), r.range(0.015, 0.045));
+        let side = at(a + PI * 0.5, wide);
+        let (p, q) = (at(a, from), at(a, from + long));
+        s.poly(&[p, p + (q - p) * 0.55 + side, q + side * 0.4, q - side * 0.4, p + (q - p) * 0.55 - side], p - Vec3::Y, c, Paint::Blood);
     }
     s.build()
 }
@@ -506,8 +754,7 @@ pub fn splat(seed: u64) -> Mesh {
 /// A round shadow, one metre across.
 pub fn blob() -> Mesh {
     let mut s = Shape::default();
-    let p: Vec<Vec3> = (0..10).map(|i| i as f32 / 10.0 * TAU).map(|a| v(a.cos() * 0.5, 0.0, a.sin() * 0.5)).collect();
-    s.poly(&p, -Vec3::Y, hex("#2a2130"), Paint::Plain);
+    s.poly(&[v(-0.5, 0.0, -0.5), v(0.5, 0.0, -0.5), v(0.5, 0.0, 0.5), v(-0.5, 0.0, 0.5)], -Vec3::Y, [0; 3], Paint::Shadow);
     s.build()
 }
 

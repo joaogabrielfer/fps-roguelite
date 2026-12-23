@@ -5,9 +5,14 @@
 
 mod controls;
 mod feel;
+mod files;
 mod gfx;
 mod hud;
+mod light;
+mod menu;
 mod models;
+mod patterns;
+mod print;
 mod sound;
 mod view;
 #[cfg(windows)]
@@ -15,10 +20,15 @@ mod windows;
 
 use controls::Controls;
 use feel::{Feel, Settings, Verdict};
+use files::Files;
 use gfx::Gfx;
-use hud::{Ask, Did, Hud, Menu, Meter};
+use hud::{Hud, Meter};
+use menu::{Ask, Did, Menu, Page};
+use print::Print;
+use glam::{EulerRot, Quat};
 use raylib::ffi;
 use sim::replay::{Ghost, Replay};
+use sim::run::Phase;
 use sim::{Command, DT, Data, Event, Input, Sim};
 use sound::Sounds;
 use std::path::{Path, PathBuf};
@@ -30,11 +40,16 @@ const USAGE: &str = "\
 game                      play
   --place ID              start at yard, course, street or wall
   --weapon ID             start with whip or shotgun
+  --run ID                start a run with this weapon at once
+  --room N                and go straight to this room
   --replay FILE           watch a recording, for example one from reports/
   --root DIR              the folder with data/ and mods/
 For tests, without showing a window:
   --shot SECONDS:FILE     save a picture at that moment (can be repeated)
-  --size 1280x720   --feel EFFECT=OPTION   --menu
+  --model NAME            look at one model instead, or at person_0 to person_2.
+                          Then SECONDS is how far it's turned, in degrees, and --room its colours
+  --size 1280x720   --feel EFFECT=OPTION
+  --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate";
 
 #[derive(Default)]
@@ -42,11 +57,14 @@ struct Args {
     root: Option<PathBuf>,
     place: Option<String>,
     weapon: Option<String>,
+    run: Option<String>,
+    room: Option<u32>,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
-    menu: bool,
+    menu: Option<Page>,
+    model: Option<String>,
     speed_test: Option<u32>,
 }
 
@@ -59,6 +77,8 @@ fn args() -> Result<Args, String> {
             "--root" => a.root = Some(v()?.into()),
             "--place" => a.place = Some(v()?),
             "--weapon" => a.weapon = Some(v()?),
+            "--run" => a.run = Some(v()?),
+            "--room" => a.room = v()?.parse().ok(),
             "--replay" => a.replay = Some(v()?.into()),
             "--shot" => {
                 let s = v()?;
@@ -73,7 +93,8 @@ fn args() -> Result<Args, String> {
                 let s = v()?;
                 a.feel.extend(s.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())));
             }
-            "--menu" => a.menu = true,
+            "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
+            "--model" => a.model = Some(v()?),
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
         }
@@ -111,6 +132,7 @@ fn shipped() -> toml::Table {
     for (k, s) in [
         ("movement", include_str!("../../../data/movement.toml")),
         ("look", include_str!("../../../data/look.toml")),
+        ("run", include_str!("../../../data/run.toml")),
     ] {
         t.insert(k.into(), toml::Value::Table(s.parse().unwrap_or_default()));
     }
@@ -128,6 +150,22 @@ fn shipped() -> toml::Table {
 fn load_ghost(path: &Path, map: &str) -> Option<Ghost> {
     let g: Ghost = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
     (g.map == map).then_some(g)
+}
+
+/// A run that ended, kept in save/runs.json and put in the report.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Gone {
+    weapon: String,
+    room: u32,
+    end: String,
+    seconds: u32,
+    kills: u32,
+    cards: u32,
+}
+impl Gone {
+    fn line(&self) -> String {
+        format!("{}: {} in room {} after {}:{:02}, {} kills, {} cards", self.weapon, self.end, self.room, self.seconds / 60, self.seconds % 60, self.kills, self.cards)
+    }
 }
 
 /// The lap being driven and the best one so far.
@@ -173,7 +211,7 @@ fn play() -> Result<(), String> {
     let mut set = Settings::load(&root);
     if test {
         // Pictures must not depend on somebody's settings.
-        set = Settings { sensitivity: 1.0, stick: 1.0, overlay: true, ghost: true, lines: -1, ..Default::default() };
+        set = Settings { sensitivity: 1.0, stick: 1.0, overlay: true, ghost: true, ..Default::default() };
     }
 
     let watch: Option<Replay> = match &args.replay {
@@ -188,8 +226,9 @@ fn play() -> Result<(), String> {
     let mut sim = Sim::new(data.clone(), &map, seed)?;
     let mut feel = Feel::load(&data.raw, &set)?;
     for (k, v) in &args.feel {
-        let e = feel.list.iter_mut().find(|e| e.id == *k).ok_or(format!("no effect \"{k}\""))?;
-        e.pick = e.options.iter().position(|o| o.0 == *v).ok_or(format!("{k} has no option \"{v}\""))?;
+        let i = feel.list.iter().position(|e| e.id == *k).ok_or(format!("no effect \"{k}\""))?;
+        let to = feel.list[i].options.iter().position(|o| o.0 == *v).ok_or(format!("{k} has no option \"{v}\""))?;
+        feel.pick(i, to);
     }
     let mut keys = Controls::load(&data.raw)?;
 
@@ -213,8 +252,14 @@ fn play() -> Result<(), String> {
         }
     }
     let mut g = Gfx::new();
+    let files = Files::new(&root, &data.mods);
+    if let Some(name) = &args.model {
+        let pic = view::Picture::load(&data.raw)?;
+        return portraits(&args, name, &files, &pic, &mut g, &feel, size);
+    }
+    let mut print = Print::new(&files);
     let mut snd = Sounds::new(!test);
-    let mut view = View::new(&sim)?;
+    let mut view = View::new(&sim, &mut g, &files)?;
 
     if test {
         let mut todo = vec![];
@@ -224,10 +269,12 @@ fn play() -> Result<(), String> {
         if let Some(w) = &args.weapon {
             todo.push(Command::Weapon(w.clone()));
         }
+        todo.extend(args.run.clone().map(Command::Run));
+        todo.extend(args.room.map(|r| Command::Room(r.saturating_sub(1))));
         if let Some(n) = args.speed_test {
-            return speed_test(n, todo, &mut sim, &mut view, &mut g, &feel, &set, &mut snd, size);
+            return speed_test(n, todo, &mut sim, &mut view, &mut g, &feel, &set, &mut snd, &mut print, size);
         }
-        return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, size);
+        return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, size);
     }
 
     let ghost_file = root.join("save/ghost_grey_room.json");
@@ -243,6 +290,16 @@ fn play() -> Result<(), String> {
     if let Some(w) = &args.weapon {
         todo.push(Command::Weapon(w.clone()));
     }
+    todo.extend(args.run.clone().map(Command::Run));
+    todo.extend(args.room.map(|r| Command::Room(r.saturating_sub(1))));
+    let runs_file = root.join("save/runs.json");
+    let mut runs: Vec<Gone> = std::fs::read_to_string(&runs_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    let old_runs = runs.len();
+    // Seconds the cards, or the end, have been on screen.
+    let mut shown = 0.0f32;
+    let mut still = 0;
+    // Start over with this weapon. Empty means the grey room.
+    let mut again: Option<String> = None;
     let mut place = 0;
     let mut behind = 0.0f32;
     let mut record = Replay::new(&map, seed);
@@ -257,7 +314,14 @@ fn play() -> Result<(), String> {
         (0..r.ticks).map(move |i| (r.input, if i == 0 { r.commands.clone() } else { vec![] }))
     }).collect::<Vec<_>>().into_iter());
     let mut last = Instant::now();
-    unsafe { ffi::DisableCursor() };
+    if args.run.is_none() && args.place.is_none() && args.weapon.is_none() && watching.is_none() {
+        menu.show();
+        // So there is light on your hands before you start.
+        view.animate(&sim, &feel, yaw, pitch, 0.0, 0.0);
+    } else {
+        menu.playing = true;
+        unsafe { ffi::DisableCursor() };
+    }
 
     loop {
         if unsafe { ffi::WindowShouldClose() } {
@@ -280,7 +344,7 @@ fn play() -> Result<(), String> {
             if s != seen {
                 seen = s;
                 feel.keep(&mut set);
-                match reload(&root, &mut sim, &mut view, &set) {
+                match reload(&root, &mut sim, &mut view, &mut g, &mut print, &set) {
                     Ok((f, k)) => {
                         (feel, keys) = (f, k);
                         effect = effect.min(feel.list.len() - 1);
@@ -293,16 +357,41 @@ fn play() -> Result<(), String> {
             }
         }
 
-        if keys.hit("menu") {
-            menu.open = !menu.open;
-            unsafe { if menu.open { ffi::EnableCursor() } else { ffi::DisableCursor() } }
+        // Choosing a card needs the mouse, and so does nothing else outside the menu.
+        let choosing = sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()) && watching.is_none();
+        let over = sim.run.as_ref().is_some_and(|r| matches!(r.phase, Phase::Over(_)));
+        if (choosing || over) && !menu.open {
+            if shown == 0.0 && choosing {
+                unsafe { ffi::EnableCursor() };
+            }
+            shown += dt;
+        } else if !choosing && !over {
+            if shown > 0.0 && !menu.open {
+                unsafe { ffi::DisableCursor() };
+                // The jump of the mouse to the middle isn't you looking around.
+                unsafe { ffi::GetMouseDelta() };
+                still = 2;
+            }
+            shown = 0.0;
+        }
+
+        // The same button leaves a page of the menu, and then the menu.
+        let back = keys.hit("menu") && menu.open && menu.page != Page::Home;
+        if keys.hit("menu") && !back {
+            if menu.open {
+                menu.open = false;
+                menu.playing = true;
+            } else {
+                menu.show();
+            }
+            unsafe { if menu.open || choosing { ffi::EnableCursor() } else { ffi::DisableCursor() } }
             keys.forget();
             feel.keep(&mut set);
             set.save(&root);
             meter.clear();
         }
         if !unsafe { ffi::IsWindowFocused() } && !menu.open {
-            menu.open = true;
+            menu.show();
             unsafe { ffi::EnableCursor() };
         }
         if keys.hit("full") {
@@ -313,37 +402,53 @@ fn play() -> Result<(), String> {
             played += dt;
             // The view turns every frame, long before the rules run.
             let near = keys.on_pad && near_enemy(&sim, keys.stick.slow_angle);
-            let (mx, my) = unsafe { let d = ffi::GetMouseDelta(); (d.x, d.y) };
+            let (mut mx, mut my) = unsafe { let d = ffi::GetMouseDelta(); (d.x, d.y) };
+            if choosing || over || still > 0 {
+                (mx, my) = (0.0, 0.0);
+                still = (still - 1).max(0);
+            }
             let up = if set.invert { -1.0 } else { 1.0 };
             let k = (keys.mouse_scale * set.sensitivity).to_radians();
             yaw -= mx * k;
             pitch -= my * k * up;
-            let (sx, sy) = keys.look();
+            let (sx, sy) = if choosing || over { (0.0, 0.0) } else { keys.look() };
             let slow = if near { keys.stick.slow_near } else { 1.0 } * set.stick * dt;
             yaw -= sx * keys.stick.turn.to_radians() * slow;
             pitch -= sy * keys.stick.tilt.to_radians() * slow * up;
             pitch = pitch.clamp(-1.55, 1.55);
             yaw %= std::f32::consts::TAU;
 
+            // A moment first, so a key you were already pressing doesn't choose for you.
+            if choosing && shown > 0.2 {
+                for i in 0..5 {
+                    if keys.hit(["card1", "card2", "card3", "card4", "card5"][i]) {
+                        todo.push(Command::Pick(i));
+                    }
+                }
+            }
+            if over && shown > 0.8 && (keys.hit("jump") || keys.hit("restart")) {
+                again = Some(sim.arms.weapon.clone());
+            }
+            let grey = sim.run.is_none();
             for (k, w) in [("whip", "whip"), ("shotgun", "shotgun")] {
-                if keys.hit(k) {
+                if keys.hit(k) && grey {
                     todo.push(Command::Weapon(w.into()));
                 }
             }
-            if keys.hit("swap") {
+            if keys.hit("swap") && grey {
                 todo.push(Command::Weapon(if sim.arms.weapon == "whip" { "shotgun" } else { "whip" }.into()));
             }
-            if keys.hit("restart") {
+            if keys.hit("restart") && grey {
                 todo.push(Command::Restart);
             }
-            if keys.hit("crowd") {
+            if keys.hit("crowd") && grey {
                 if let Some(n) = crowd_line(&sim, &meter) {
                     crowd_note = Some(n);
                 }
                 todo.push(Command::Crowd(20));
                 meter.clear();
             }
-            if keys.hit("clear") {
+            if keys.hit("clear") && grey {
                 if let Some(n) = crowd_line(&sim, &meter) {
                     crowd_note = Some(n);
                 }
@@ -351,7 +456,7 @@ fn play() -> Result<(), String> {
                 view.clean();
                 meter.clear();
             }
-            if keys.hit("place") {
+            if keys.hit("place") && grey {
                 let l = &sim.map_def().place;
                 if !l.is_empty() {
                     place = (place + 1) % l.len();
@@ -363,7 +468,7 @@ fn play() -> Result<(), String> {
                 set.overlay ^= true;
             }
             let n = feel.list.len();
-            let by = keys.hit("effect_down") as usize + keys.hit("effect_up") as usize * (n - 1);
+            let by = if choosing { 0 } else { keys.hit("effect_down") as usize + keys.hit("effect_up") as usize * (n - 1) };
             if by > 0 {
                 // The first press only shows which one it is.
                 if effect_age < 2.2 {
@@ -371,7 +476,7 @@ fn play() -> Result<(), String> {
                 }
                 effect_age = 0.0;
             }
-            let turn = keys.hit("option_right") as i32 - keys.hit("option_left") as i32;
+            let turn = if choosing { 0 } else { keys.hit("option_right") as i32 - keys.hit("option_left") as i32 };
             if turn != 0 {
                 feel.change(effect, turn);
                 effect_age = 0.0;
@@ -407,11 +512,18 @@ fn play() -> Result<(), String> {
                 record.add(&input, &cmds);
                 sim.step(&input, &cmds);
                 ran += 1;
-                if cmds.iter().any(|c| matches!(c, Command::Place(_) | Command::Restart)) || sim.events.contains(&Event::Fell) {
+                if cmds.iter().any(|c| matches!(c, Command::Place(_) | Command::Restart)) || sim.events.iter().any(|e| matches!(e, Event::Fell | Event::Room { .. })) {
                     yaw = sim.player.yaw;
                     pitch = 0.0;
                 }
                 view.after_tick(&sim, &feel, &mut snd);
+                if let Some(Event::Over { end }) = sim.events.iter().find(|e| matches!(e, Event::Over { .. }))
+                    && let Some(r) = sim.run.as_ref().filter(|_| watching.is_none())
+                {
+                    runs.push(Gone { weapon: r.weapon.clone(), room: r.room + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
+                    let _ = std::fs::create_dir_all(root.join("save"));
+                    let _ = std::fs::write(&runs_file, serde_json::to_string(&runs).unwrap_or_default());
+                }
                 // Somebody else's recording never becomes your best lap on disk.
                 if laps.after_tick(&sim) && watching.is_none() {
                     let _ = std::fs::create_dir_all(root.join("save"));
@@ -431,12 +543,15 @@ fn play() -> Result<(), String> {
             if ran > 0 {
                 meter.rules_ms = meter.rules_ms * 0.95 + began.elapsed().as_secs_f32() * 1000.0 / ran as f32 * 0.05;
             }
-            view.animate(&sim, &feel, yaw, pitch, walk.0, dt);
+            // Everything stands still while you choose.
+            view.animate(&sim, &feel, yaw, pitch, walk.0, if choosing || over { 0.0 } else { dt });
             let v = sim.player.vel.length();
             let k = ((v - 9.0) / 28.0).clamp(0.0, 1.0);
             snd.hum("wind", k * k.sqrt() * feel.get("wind", "volume"), 0.7 + k * 0.9, dt);
             let s = if sim.player.sliding && sim.player.on_ground { (sim.player.speed() / 24.0).min(1.0) } else { 0.0 };
             snd.hum("scrape", s * 0.4, 0.7 + s * 0.6, dt);
+            let dread = sim.run.as_ref().filter(|_| !over).and_then(|r| r.neighbour).map_or(0.0, |n| 1.0 / (1.0 + n.at.distance(sim.player.pos) / 10.0));
+            snd.hum("dread", dread, 0.8 + dread * 0.5, dt);
             if view.rumble.1 > 0.0 && keys.on_pad {
                 unsafe { ffi::SetGamepadVibration(0, view.rumble.0, view.rumble.0, view.rumble.1) };
                 view.rumble.1 = 0.0;
@@ -444,31 +559,70 @@ fn play() -> Result<(), String> {
         } else {
             snd.hum("wind", 0.0, 1.0, dt);
             snd.hum("scrape", 0.0, 1.0, dt);
+            snd.hum("dread", 0.0, 1.0, dt);
         }
+        if let Some(w) = again.take() {
+            // A new game each time, with its own luck and its own recording.
+            let seed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64);
+            sim = Sim::new(sim.data.clone(), &map, seed)?;
+            record = Replay::new(&map, seed);
+            sim.lap.best = laps.best.as_ref().map(|b| b.ticks);
+            data_changed = false;
+            todo.clear();
+            if !w.is_empty() {
+                todo.push(Command::Run(w));
+                view.before_tick(&sim);
+                record.add(&Input::default(), &todo);
+                sim.step(&Input::default(), &std::mem::take(&mut todo));
+                view.after_tick(&sim, &feel, &mut snd);
+            }
+            (yaw, pitch, behind) = (sim.player.yaw, 0.0, 0.0);
+            keys.forget();
+            meter.clear();
+        }
+        view.follow(&sim, &mut g);
 
         view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window);
+        let mut finish = view.finish(&sim, &feel);
+        if menu.open || over {
+            // It warned you. Now it's only in the way of reading.
+            finish.edge[3] *= 0.25;
+            finish.lines = 0.0;
+        }
+        g.finish(&finish);
         unsafe {
             ffi::BeginDrawing();
             ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
         }
-        g.show(window, &view.finish(&sim, &feel));
-        let hud = Hud::new(window.0, window.1);
+        g.show(window, &finish);
+        print.letters(&feel);
+        let hud = Hud::new(window.0, window.1, &print);
         let mut quit = false;
         if menu.open {
-            let ask = menu.run(&hud, &did(&keys), &mut feel, &mut set, &keys, view.pic.fov, view.pic.lines);
+            let ask = menu.run(&hud, &Did { back, dt, ..did() }, &mut feel, &mut set, &keys, view.pic.fov);
             match ask {
                 Ask::Resume => {
                     menu.open = false;
+                    menu.playing = true;
                     unsafe { ffi::DisableCursor() };
                     keys.forget();
                     feel.keep(&mut set);
                     set.save(&root);
                     meter.clear();
                 }
+                Ask::Run(_) | Ask::Practice => {
+                    again = Some(if let Ask::Run(w) = ask { w.into() } else { String::new() });
+                    menu.open = false;
+                    menu.playing = true;
+                    unsafe { ffi::DisableCursor() };
+                    still = 2;
+                    feel.keep(&mut set);
+                    set.save(&root);
+                }
                 Ask::Copy => {
                     let mut changed = vec![];
                     let old = shipped();
-                    let now: toml::Table = ["movement", "look", "weapons"]
+                    let now: toml::Table = ["movement", "look", "run", "weapons"]
                         .iter()
                         .filter_map(|k| Some((k.to_string(), sim.data.raw.get(*k)?.clone())))
                         .collect();
@@ -478,6 +632,8 @@ fn play() -> Result<(), String> {
                         extra.push(format!("best lap {} s", hud::clock(b.ticks)));
                     }
                     extra.extend(crowd_line(&sim, &meter).or(crowd_note.clone()));
+                    extra.push(format!("candle test: {} runs today, {} in all", runs.len() - old_runs, runs.len()));
+                    extra.extend(runs.iter().rev().take(12).map(Gone::line));
                     extra.push(if keys.on_pad { "with a controller" } else { "with mouse and keyboard" }.into());
                     let text = feel.report(&changed, &extra);
                     let _ = std::fs::create_dir_all(root.join("save"));
@@ -494,13 +650,21 @@ fn play() -> Result<(), String> {
                 }
                 Ask::Nothing => {}
             }
+        } else if sim.run.is_some() {
+            view_hud(&hud, &sim, &feel, &view, None, &meter, &set);
+            let (m, click) = unsafe { (ffi::GetMousePosition(), ffi::IsMouseButtonPressed(0)) };
+            if choosing && let Some(i) = hud.cards(&sim, &keys, (m.x, m.y), click && shown > 0.35, shown) {
+                todo.push(Command::Pick(i));
+            }
+            hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
+            hud.effect(&feel, effect, effect_age);
         } else {
             view_hud(&hud, &sim, &feel, &view, laps.best.as_ref(), &meter, &set);
             hud.hints(&keys, if played < 14.0 && watching.is_none() { 1.0 } else { 0.0 });
             hud.effect(&feel, effect, effect_age);
         }
         if toast.2 < 2.0 {
-            hud.toast(&toast.0, toast.1);
+            hud.toast(&toast.0, toast.1, if menu.open { 0.862 } else { 0.66 });
         }
         if keys.hit("picture") {
             let n = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis());
@@ -533,7 +697,8 @@ fn play() -> Result<(), String> {
 fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings) {
     hud.crosshair(sim, feel, view);
     hud.ammo(sim);
-    if set.overlay {
+    hud.run(sim, view, set.overlay);
+    if set.overlay && sim.run.is_none() {
         hud.overlay(sim, view, ghost.filter(|_| set.ghost), meter);
     }
 }
@@ -544,13 +709,15 @@ fn crowd_line(sim: &Sim, meter: &Meter) -> Option<String> {
     (n > 0).then(|| format!("{n} runners: {fps:.0} fps, slowest {slow:.0}"))
 }
 
-fn reload(root: &Path, sim: &mut Sim, view: &mut View, set: &Settings) -> Result<(Feel, Controls), String> {
+fn reload(root: &Path, sim: &mut Sim, view: &mut View, g: &mut Gfx, print: &mut Print, set: &Settings) -> Result<(Feel, Controls), String> {
     let data = Arc::new(Data::load(root)?);
     let feel = Feel::load(&data.raw, set)?;
     let keys = Controls::load(&data.raw)?;
     view::Picture::load(&data.raw)?;
+    let files = Files::new(root, &data.mods);
     sim.set_data(data)?;
-    view.rebuild(sim)?;
+    view.rebuild(sim, g, &files)?;
+    print.reload(&files);
     Ok((feel, keys))
 }
 
@@ -578,19 +745,18 @@ fn near_enemy(sim: &Sim, degrees: f32) -> bool {
     })
 }
 
-fn did(keys: &Controls) -> Did {
+fn did() -> Did {
     unsafe {
         let hit = |k: i32| ffi::IsKeyPressed(k) || ffi::IsKeyPressedRepeat(k);
         let pad = |b: i32| ffi::IsGamepadAvailable(0) && ffi::IsGamepadButtonPressed(0, b);
         let m = ffi::GetMousePosition();
         let d = ffi::GetMouseDelta();
-        let _ = keys;
         Did {
             up: hit(265) || pad(1),
             down: hit(264) || pad(3),
             left: hit(263) || pad(4),
             right: hit(262) || pad(2),
-            next_tab: hit(258) || pad(11),
+            enter: hit(257) || pad(7),
             verdict: if hit(49) || pad(8) {
                 Some(Verdict::Like)
             } else if hit(50) || pad(5) {
@@ -604,8 +770,42 @@ fn did(keys: &Controls) -> Did {
             click: ffi::IsMouseButtonPressed(0),
             mouse_moved: d.x != 0.0 || d.y != 0.0,
             wheel: ffi::GetMouseWheelMove(),
+            ..Default::default()
         }
     }
+}
+
+/// Pictures of one model from any side.
+fn portraits(args: &Args, name: &str, files: &Files, pic: &view::Picture, g: &mut Gfx, feel: &Feel, size: (i32, i32)) -> Result<(), String> {
+    let (parts, low, high) = models::portrait(files, name, args.room.unwrap_or(0) as usize)?;
+    let target = unsafe { ffi::LoadRenderTexture(size.0, size.1) };
+    let mid = (low + high) * 0.5;
+    let far = (high - low).length() * 1.15;
+    for (turn, file) in &args.shots {
+        let at = mid + Quat::from_euler(EulerRot::YXZ, turn.to_radians(), -0.15, 0.0) * sim::Vec3::new(0.0, 0.0, -far);
+        view::surfaces(g, feel, pic, size);
+        g.begin(at, &gfx::Air { candle: 0.0, far: 1000.0, ..pic.air });
+        let cam = gfx::Camera { at, to: mid, up: sim::Vec3::Y, fov: 45.0 };
+        g.camera(&cam, far as f64 * 0.05, far as f64 * 4.0, |g| {
+            g.probe(&light::Probe { around: sim::Vec3::splat(0.35), lamps: sim::Vec3::new(0.55, 0.38, 0.2), moon: 1.0 });
+            g.pattern(if far < 2.0 { 0.6 } else { 4.0 });
+            for (m, at) in &parts {
+                g.draw(m, *at);
+            }
+        });
+        g.end();
+        let finish = view::polish(feel, (22.5f32).to_radians().tan(), 0.0);
+        g.finish(&finish);
+        unsafe { ffi::BeginTextureMode(target) };
+        g.show(size, &finish);
+        unsafe {
+            ffi::EndTextureMode();
+            let mut img = ffi::LoadImageFromTexture(target.texture);
+            ffi::ImageFlipVertical(&mut img);
+            gfx::save_png(img, Path::new(file))?;
+        }
+    }
+    Ok(())
 }
 
 /// Plays without a window at a steady 60 pictures a second and saves some of them.
@@ -621,6 +821,7 @@ fn shots(
     set: &mut Settings,
     keys: &Controls,
     snd: &mut Sounds,
+    print: &mut Print,
     size: (i32, i32),
 ) -> Result<(), String> {
     let mut inputs: Vec<(Input, Vec<Command>)> = vec![];
@@ -651,24 +852,39 @@ fn shots(
                     hands.yaw = sim.player.yaw;
                 }
                 view.after_tick(sim, feel, snd);
+                view.follow(sim, g);
                 laps.after_tick(sim);
                 tick += 1;
             }
             meter.add(1.0 / 60.0);
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
+        view.follow(sim, g);
         view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size);
-        let hud = Hud::new(size.0, size.1);
+        print.letters(feel);
+        let hud = Hud::new(size.0, size.1, print);
+        let finish = view.finish(sim, feel);
+        g.finish(&finish);
+        if let Some(p) = args.menu {
+            menu.go(p);
+            menu.playing = sim.run.is_some();
+            // Until everything hangs still. This goes to the hidden window.
+            for _ in 0..150 {
+                menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
+            }
+        }
         unsafe {
             ffi::BeginTextureMode(target);
             ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
         }
-        g.show(size, &view.finish(sim, feel));
-        if args.menu {
-            menu.run(&hud, &Did::default(), feel, set, keys, view.pic.fov, view.pic.lines);
+        g.show(size, &finish);
+        if args.menu.is_some() {
+            menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
         } else {
             view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set);
-            if tick < 240 {
+            hud.cards(sim, keys, (0.0, 0.0), false, 9.0);
+            hud.over(sim, keys, 5, 9.0);
+            if tick < 240 && sim.run.is_none() {
                 hud.hints(keys, 1.0);
             }
         }
@@ -693,6 +909,7 @@ fn speed_test(
     feel: &Feel,
     set: &Settings,
     snd: &mut Sounds,
+    print: &mut Print,
     size: (i32, i32),
 ) -> Result<(), String> {
     todo.push(Command::Crowd(n));
@@ -717,14 +934,18 @@ fn speed_test(
             view.before_tick(sim);
             sim.step(&Input { yaw, ..Default::default() }, &std::mem::take(&mut todo));
             view.after_tick(sim, feel, snd);
+            view.follow(sim, g);
             rules += t.elapsed().as_secs_f32();
             ticks += 1;
         }
         view.animate(sim, feel, yaw, 0.0, 0.0, dt);
         view.draw(g, sim, feel, set, (yaw, 0.0), behind / DT, None, size);
+        let finish = view.finish(sim, feel);
+        g.finish(&finish);
         unsafe { ffi::BeginDrawing() };
-        g.show(size, &view.finish(sim, feel));
-        view_hud(&Hud::new(size.0, size.1), sim, feel, view, None, &meter, set);
+        g.show(size, &finish);
+        print.letters(feel);
+        view_hud(&Hud::new(size.0, size.1, print), sim, feel, view, None, &meter, set);
         unsafe { ffi::EndDrawing() };
     }
     let (fps, slow) = meter.fps();

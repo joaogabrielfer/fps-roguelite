@@ -28,6 +28,7 @@ pub fn observe(g: &Game) -> Value {
                 "id": e.id, "kind": e.kind, "at": round3(e.pos), "distance": r1(to.length()), "turn": turn, "tilt": tilt,
                 "in_sight": s.solid.ray(eye, to.normalize_or_zero(), to.length()).1.is_none(),
                 "health": r1(e.health), "lying": e.down > 0.0, "held": e.grabbed,
+                "attack": e.act,
             })
         })
         .collect();
@@ -38,7 +39,27 @@ pub fn observe(g: &Game) -> Value {
         json!({ "id": c.id, "at": round3(c.at), "turn": bearing(c.at.with_y(eye.y)).0,
                 "distance": r1(sim::player::flat(c.at - p.pos).length()) })
     });
+    let run = s.run.as_ref().map(|r| {
+        let exits: Vec<Value> = s.map_def().room.iter().flat_map(|m| &m.exit).map(|x| {
+            json!({ "at": round3(x.at), "turn": bearing(x.at.with_y(eye.y)).0 })
+        }).collect();
+        let balls: Vec<Value> = s.balls.iter().map(|b| json!({ "at": round3(b.at), "going": round3(b.vel) })).collect();
+        let named = |c: &sim::run::Card| {
+            let d = &s.data.run.cards[&c.stat];
+            json!({ "name": d.name, "rank": sim::run::RANKS[c.rank], "amount": d.amounts[c.rank], "text": d.text,
+                    "royal": (c.rank == 2).then_some(&d.royal) })
+        };
+        json!({
+            "room": r.room + 1, "rooms": s.data.run.length, "map": s.map_def().name, "phase": r.phase,
+            "health": r1(r.health), "most_health": r1(r.most_health), "candle": (r.wax as f64 * 100.0).round() / 100.0,
+            "kills": r.kills, "level": r.level, "kills_to_level": r.need - r.got.min(r.need), "still_to_come": r.coming(),
+            "choose": r.cards.iter().map(named).collect::<Vec<_>>(), "taken": r.taken.iter().map(named).collect::<Vec<_>>(),
+            "neighbour": r.neighbour.map(|n| json!({ "at": round3(n.at), "turn": bearing(n.at.with_y(eye.y)).0, "distance": r1(sim::player::flat(n.at - p.pos).length()) })),
+            "balls": balls, "exits": exits,
+        })
+    });
     json!({
+        "run": run,
         "time": (s.seconds() as f64 * 100.0).round() / 100.0,
         "player": {
             "at": round3(p.pos), "speed": r1(p.speed()), "climb": r1(p.vel.y),

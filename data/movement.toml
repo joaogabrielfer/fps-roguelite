@@ -8,14 +8,15 @@ slide_height = 1.0
 eye = 1.62
 slide_eye = 0.78
 step = 0.5              # steps up to this height are climbed without jumping
+ledge = 0.35            # coming down this far below an edge still puts you on top
 
 [run]
-speed = 10.0
+speed = 8.5
 accel = 95.0            # how fast you reach running speed
 brake = 60.0            # how fast you stop
 over_speed_drag = 9.0   # speed lost per second while running faster than `speed`
 turn = 7.0              # radians per second you can turn while running fast
-soft_cap = 42.0         # every gain shrinks towards this speed
+soft_cap = 32.0         # every gain shrinks towards this speed
 
 [air]
 gravity = 26.0
@@ -26,13 +27,13 @@ brake = 22.0            # holding back
 [jump]
 speed = 9.0             # about 1.5 m high
 from_slide = 12.5       # about 3 m high
-buffer = 0.1            # a jump pressed this early still happens
+buffer = 0.12           # a jump pressed this early still happens
 coyote = 0.1            # a jump this late after an edge still happens
 
 [slide]
-boost = 3.0
-boost_below = 14.0      # no boost above this speed
-free_speed = 10.0       # faster than this, a slide loses `drag` of the rest per second
+boost = 2.5
+boost_below = 12.0      # no boost above this speed
+free_speed = 8.5        # faster than this, a slide loses `drag` of the rest per second
 drag = 0.62
 drag_min = 1.1
 turn = 2.4
@@ -50,14 +51,16 @@ reach = 1.0             # how close you have to land
 
 [landing]
 window = 0.12           # how early or late a press can be and still be perfect
-perfect_speed = 0.34    # part of the fall that becomes speed when you press slide in time
-held_speed = 0.17       # and when slide is just held
+perfect_speed = 0.28    # part of the fall that becomes speed when you press slide in time
+held_speed = 0.14       # and when slide is just held
 jump_height = 0.32      # part of the fall that becomes height when you jump in time
 jump_min_fall = 14.0    # softer landings than this give no extra height
+low = 1.5               # falling less far than this, in metres, is worth nothing
+full = 2.5              # and from here on it counts completely
 max_fall = 48.0
 
 [slope]
-slide_pull = 0.75       # how much of gravity a slide feels on a slope
+slide_pull = 0.62       # how much of gravity a slide feels on a slope
 run_pull = 0.25
 jump_lift = 0.6         # running up a slope adds this part of your climb to a jump
 max_degrees = 50.0

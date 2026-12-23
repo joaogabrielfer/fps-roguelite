@@ -1,5 +1,6 @@
 //! The game without a window, for agents and tests. See docs/HEADLESS.md.
 
+mod bot;
 mod fuzz;
 mod game;
 mod host;
@@ -20,7 +21,10 @@ headless                         talk JSON on stdin and stdout, one object per l
 headless serve [--socket FILE]   keep games running for many agents at once
 headless call JSON...            send lines to a running `serve` and print the answers
 headless fuzz [--games N] [--seconds S] [--seed N] [--map ID]
-headless replay FILE...          play recordings and check them
+headless runs [--weapon ID] [--skill perfect|good|new] [--games N] [--seed N]
+                                 a bot plays whole runs, to check the balance.
+                                 --record FILE keeps the first one, to watch in the game
+headless replay FILE... [--story]  play recordings and check them. --story lists what happened
 headless plan FILE...            play test plans and check what they expect
 headless bench                   how many times faster than real time
 Every command takes --root DIR (the folder with data/ and mods/).";
@@ -38,14 +42,29 @@ fn main() -> ExitCode {
     let seconds = flag("--seconds").and_then(|v| v.parse().ok()).unwrap_or(60.0);
     let seed = flag("--seed").and_then(|v| v.parse().ok()).unwrap_or(1);
     let map = flag("--map").unwrap_or("grey_room".into());
+    let weapon = flag("--weapon").unwrap_or("whip".into());
+    let record = flag("--record").map(PathBuf::from);
+    let skill = flag("--skill").unwrap_or("good".into());
+    let story = args.iter().any(|a| a == "--story");
+    args.retain(|a| a != "--story");
     let word = args.first().cloned();
     let rest = args.get(1..).unwrap_or_default().to_vec();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
     let result = match word.as_deref() {
         None => talk(&root),
         Some("serve") => serve(&root, &socket),
         Some("call") => call(&socket, &rest),
         Some("fuzz") => run_fuzz(&root, &map, games, seconds, seed),
-        Some("replay") => replays(&root, &rest),
+        Some("runs") => sim::Data::load(&root)
+            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 20.0, seed, &skill, &root.join("reports"), record.as_deref()))
+            .map(|v| {
+                println!("{}", serde_json::to_string_pretty(&v).unwrap());
+                v["faults"] == 0
+            }),
+        Some("replay") => replays(&root, &rest, story),
         Some("plan") => plans(&root, &rest),
         Some("bench") => bench(&root, &map),
         _ => {
@@ -145,7 +164,7 @@ fn run_fuzz(root: &Path, map: &str, games: usize, seconds: f32, seed: u64) -> Re
     Ok(v["faults"] == 0)
 }
 
-fn replays(root: &Path, files: &[String]) -> Result<bool, String> {
+fn replays(root: &Path, files: &[String], story: bool) -> Result<bool, String> {
     let data = Arc::new(sim::Data::load(root)?);
     let mut good = true;
     for f in files {
@@ -153,11 +172,19 @@ fn replays(root: &Path, files: &[String]) -> Result<bool, String> {
         let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{f}: {e}"))?;
         let rec: Replay = serde_json::from_value(v["replay"].take()).map_err(|e| format!("{f}: {e}"))?;
         let mut fault = None;
-        let end = rec.play(data.clone(), |s| match s.check() {
+        let end = rec.play(data.clone(), |s| {
+            for e in s.events.iter().filter(|_| story) {
+                use sim::Event::*;
+                if matches!(e, Room { .. } | Wave | Cards | Took { .. } | Neighbour { .. } | Cleared | Over { .. } | Lap { .. } | Harmed { .. } | Fell) {
+                    println!("{:7.2}  {}", s.seconds(), serde_json::to_string(e).unwrap_or_default());
+                }
+            }
+            match s.check() {
             Ok(()) => true,
             Err(e) => {
                 fault = Some(e);
                 false
+            }
             }
         })?;
         good &= fault.is_none();

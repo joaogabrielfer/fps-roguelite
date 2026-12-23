@@ -7,8 +7,10 @@ pub mod collide;
 pub mod data;
 pub mod enemy;
 pub mod map;
+pub mod nav;
 pub mod player;
 pub mod replay;
+pub mod run;
 pub mod weapon;
 pub mod world;
 

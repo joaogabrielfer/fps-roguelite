@@ -1,4 +1,4 @@
-//! The feel lab: camera, weapon and hit effects with several versions each, and what you think of them.
+//! The feel lab and the picture lab: effects with several versions each, and what you think of them.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -7,6 +7,8 @@ use toml::{Table, Value};
 
 pub struct Effect {
     pub id: String,
+    /// The file it comes from: "feel" or "picture".
+    pub lab: &'static str,
     pub name: String,
     pub about: String,
     order: i64,
@@ -33,7 +35,6 @@ pub struct Settings {
     pub sensitivity: f32,
     pub stick: f32,
     pub fov: f32,
-    pub lines: i32,
     pub volume: f32,
     pub overlay: bool,
     pub ghost: bool,
@@ -50,7 +51,6 @@ impl Settings {
             volume: 0.6,
             overlay: true,
             ghost: true,
-            lines: -1,
             ..Default::default()
         };
         let Ok(text) = std::fs::read_to_string(root.join("save/settings.toml")) else { return fresh };
@@ -75,14 +75,18 @@ pub struct Feel {
 
 impl Feel {
     pub fn load(raw: &Table, kept: &Settings) -> Result<Feel, String> {
-        let t = raw.get("feel").and_then(|f| f.as_table()).ok_or("data/feel.toml is missing")?;
         let mut list = vec![];
-        for (id, v) in t {
+        let mut all = vec![];
+        for lab in ["feel", "picture"] {
+            let t = raw.get(lab).and_then(|f| f.as_table()).ok_or(format!("data/{lab}.toml is missing"))?;
+            all.extend(t.iter().filter(|e| e.1.is_table()).map(|(id, v)| (lab, id, v)));
+        }
+        for (lab, id, v) in all {
             let word = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
             let mut options: Vec<(String, Table)> = v
                 .get("options")
                 .and_then(Value::as_table)
-                .ok_or(format!("feel: {id} has no options"))?
+                .ok_or(format!("{lab}: {id} has no options"))?
                 .iter()
                 .filter_map(|(k, o)| Some((k.clone(), o.as_table()?.clone())))
                 .collect();
@@ -96,13 +100,14 @@ impl Feel {
                 }
             }
             let find = |name: &str| options.iter().position(|o| o.0 == name);
-            let default = find(&word("pick")).ok_or(format!("feel: {id} picks \"{}\", which isn't an option", word("pick")))?;
+            let default = find(&word("pick")).ok_or(format!("{lab}: {id} picks \"{}\", which isn't an option", word("pick")))?;
             let (pick, verdict) = kept
                 .feel
                 .get(id)
                 .map_or((default, Verdict::None), |(n, v)| (find(n).unwrap_or(default), *v));
             list.push(Effect {
                 id: id.clone(),
+                lab,
                 name: word("name"),
                 about: word("about"),
                 order: v.get("order").and_then(Value::as_integer).unwrap_or(999),
@@ -135,14 +140,46 @@ impl Feel {
         }
     }
 
+    /// A word of the version that is on.
+    pub fn word(&self, id: &str, key: &str) -> &str {
+        self.list.iter().find(|e| e.id == id).and_then(|e| e.options[e.pick].1.get(key)?.as_str()).unwrap_or_default()
+    }
+
     pub fn change(&mut self, i: usize, by: i32) {
-        let e = &mut self.list[i];
-        e.pick = (e.pick as i32 + by).rem_euclid(e.options.len() as i32) as usize;
+        let n = self.list[i].options.len() as i32;
+        self.pick(i, (self.list[i].pick as i32 + by).rem_euclid(n) as usize);
+    }
+
+    /// Picks a version. One with a `set` also picks versions of others.
+    pub fn pick(&mut self, i: usize, to: usize) {
+        self.list[i].pick = to;
+        let sets = |o: &Table| o.get("set").and_then(Value::as_table).cloned();
+        if let Some(set) = sets(&self.list[i].options[to].1) {
+            for (id, name) in &set {
+                if let Some(e) = self.list.iter_mut().find(|e| e.id == *id)
+                    && let Some(at) = e.options.iter().position(|o| Some(o.0.as_str()) == name.as_str())
+                {
+                    e.pick = at;
+                }
+            }
+            return;
+        }
+        // Changing one thing may leave the ready-made look, or arrive at another one.
+        let now: Vec<(String, String)> = self.list.iter().map(|e| (e.id.clone(), e.options[e.pick].0.clone())).collect();
+        let same = |o: &(String, Table)| {
+            sets(&o.1).is_some_and(|s| s.iter().all(|(id, name)| now.iter().any(|n| n.0 == *id && Some(n.1.as_str()) == name.as_str())))
+        };
+        for k in 0..self.list.len() {
+            let e = &mut self.list[k];
+            if k != i && e.options.iter().any(|o| o.1.contains_key("set")) {
+                e.pick = e.options.iter().position(same).unwrap_or(e.options.len() - 1);
+            }
+        }
     }
 
     /// Text to paste back into the conversation.
     pub fn report(&self, changed: &[String], extra: &[String]) -> String {
-        let mut s = String::from("GREY ROOM REPORT\n");
+        let mut s = String::from("GAME REPORT\n");
         for (v, title) in [
             (Verdict::Like, "Like"),
             (Verdict::Maybe, "Maybe"),

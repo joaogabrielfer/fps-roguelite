@@ -2,11 +2,12 @@ name = "Shotgun"
 model = "shotgun"
 magazine = 6
 reload = 1.1
+draw = 0.25
 
 [attack]
 shape = "line"
 pellets = 10
-spread = 9.0
+spread = 7.0
 damage = 9.0
 range = 45.0
 thickness = 0.06
@@ -16,6 +17,7 @@ fade_from = 9.0
 push = 9.0
 lift = 2.5
 recoil = 2.5            # pushes you back while in the air
+recoil_cap = 18.0       # and less and less towards this speed
 
 # A shove with the stock.
 [second]

@@ -3,7 +3,7 @@
   {"op": "act", "steps": [
     {"do": "command", "command": "restart"},
     {"do": "go_to", "at": [-34, -26]},
-    {"do": "go_to", "at": [-34, -63], "slide": true},
+    {"do": "go_to", "at": [-34, -63.6], "slide": true, "near": 0.4},
     {"seconds": 1, "hold": ["jump"], "z": 1},
     {"do": "go_to", "at": [-30, -90]},
     {"do": "go_to", "at": [-14, -108.5]}

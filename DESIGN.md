@@ -2,7 +2,7 @@
 
 Only things João has decided go in this file. Proposals live in [IDEAS.md](IDEAS.md) and on the board (`board/index.html`), and move here once agreed.
 
-Last updated: 2026-12-22, after round 5
+Last updated: 2026-12-22, after the first pictures of the candle test
 
 ## The game in one paragraph
 
@@ -47,27 +47,29 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **You are the papangu,** one of the masked revellers of Pernambuco's carnival. The old ones walked ahead of the Ash Wednesday procession with a whip, clearing the way, and were banned. That's why carnival here never ended.
 - **The last parade.** A city made a deal: while the drums play, nobody dies. The masks grew into the faces and the parade can't stop.
 - **It's always Tuesday.** Ash Wednesday never came, so the last day of carnival repeats. You die and it's Tuesday morning again. Everyone in town forgets except the people in your workshop. This replaces the tape.
+- **Inspired by real carnival, not a copy of it.** Enemies and bosses can bend the traditions they come from.
+- **A maracatu is seen, never fought.** Now and then one crosses the end of the street. The enemies step aside, and it's the one parade that isn't cursed.
 - **The King of the parade** is the final boss. He is visible from minute one, on a float that is always a bit closer.
-- **La Ursa,** the carnival bear and its handler, is the Thief boss.
-- **The Judge** boss is a panel of literal parade judges. Kill one and their rule is gone.
 - **You knock on doors.** Reward doors are the front doors of houses.
 - **The hub** is the costume workshop where floats are built. Unlocks fill it up.
 - Blood and bodies stay for the whole run. Once a room is over they become part of the map's model.
 - **Later maps:** the meat market, the string theatre, the fairground.
 - Mostly serious (2 of 5), dark (2 of 5), filthy (4 of 5), chunky shapes (4 of 5), maximum gore (5 of 5), a medium amount of story (3 of 5).
-- **Look: full retro low poly.** 540 lines, few colours with dithering, light wobble, soft texture. Text, menus and the aim dot are drawn at full resolution.
+- **Look: full retro low poly, and dirty.** Few lines, few levels of brightness with dithering, soot and stains on everything. Text, menus and the aim dot are drawn at full resolution.
+- **The picture has its own options in the menu,** like the feel lab: size of the texture dots, dirt, number of lines, colours, screen effects and fonts. The fonts should feel retro, never like a default.
+- **Nothing shakes or crawls when you move.** Dirt is part of the surface and stays where it is. Patterns never overlap. Lamps, the moon and shadows are worked out once per room.
 - **At low candle the fog closes in,** until enemies appear at arm's length.
 - One mask shape and colour per enemy type. Candle yellow only on things that help you. Blood in big flat shapes. The weapon gets the most detail. Enemies change pose 12 times a second, like puppets, but their position and the area you can hit move smoothly.
-- Book, menus, map and loading screens are woodcuts, like cordel prints.
+- Book, menus, map and loading screens are woodcuts, like cordel prints. They should look made by hand and with care, not like simple boxes.
 - **Cover:** the mask by candlelight.
 - **Gore is useful:** slippery blood, bodies that can be ground up, thrown or jumped from.
-- Camera and hit effects that other fast shooters have, such as tilting when you move sideways. Which ones, and how strong, comes from João's feel lab report.
-- Maybe: frevo umbrella as the Kite, careta Sprinters, frevo that follows your speed.
+- Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
+- Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
 ## Scope
 
 - **First version:** a single map and a single run.
-- **Build order:** grey room (movement, whip and shotgun, no systems), then a candle test (Reveller, Sprinter, Spitter, candle, level-ups, the Neighbour), then one full run.
+- **Build order:** grey room (movement, whip and shotgun, no systems), then a candle test (Reveller, Latecomer and Fire-Eater in the Bandstand and the Clothesline Yard, with candle, level-ups and the Neighbour), then one full run. The candle test asks one thing: do you want one more go?
 - **Later:** meta-progression across new maps, with Hades-style discovery, and more game modes: Boss night and Open fair, maybe One candle.
 
 ## Movement
@@ -92,6 +94,21 @@ Supporting rules:
 - Slamming onto an enemy bounces you.
 - Air control is simple: you steer towards where you look, with no speed gain.
 - Slightly early or late jumps still count.
+- **A landing only pays for height you really fell.** Tapping slam on tiny hops gives nothing.
+- **Slow enough to always know where you are.** The first speeds were too much.
+
+### Feel
+
+Picked in the feel lab. All of it can be changed in the menu.
+
+| Strong | Light or simple | Off |
+|---|---|---|
+| Tilt when you move sideways, and when you turn | View widens a little with speed, light speed lines | Nod on jumps |
+| Camera snaps down in a slide | Light head bob and light shaking | |
+| Springy dip on landing | Weapon trails behind the camera, swings as you run, turns sideways in a slide | |
+| Slam rattles the camera | Kick on both weapon and view | |
+| Absurd amounts of blood | Whip drawn as a rope | |
+| The game stops for an instant on kills | A cross when you hit, and enemies flash and flinch | |
 
 ### Movement gear
 
@@ -125,7 +142,19 @@ Supporting rules:
 ## Maps
 
 - Ultrakill-style levels, mixed with more open segments and maybe some fully open maps later.
-- **First map:** a chain of closed arenas joined by movement routes, with wide-open pockets.
+- **First map:** a town on a hill. A chain of closed arenas joined by movement routes, with wide-open pockets. You enter by the water and the parade is at the top, with the King's float climbing the other side.
+- **Handmade rooms in a new order.** Each act picks from its own rooms, and each room has a few variants, such as a blocked stair or no lamps. You learn rooms, not routes. It needs about six per act.
+- **Four heights for every map:** 1.4 m is a normal jump, 2.8 m a jump out of a slide, 6.4 m a perfect slam and jump, 10.4 m two of them in a row.
+
+| | Rooms |
+|---|---|
+| Low Town | The Bandstand (first room of the game), The Fish Quay, Clothesline Yard (awnings bounce you up, sheets hide enemies) |
+| Open, after act 1 | The Cane Field, with the stall |
+| The Slopes | The Long Stairs, The Church Roof (slam on the bell to stun everyone), Three Terraces |
+| Open, after act 2 | Cemetery Hill, where the open house can be |
+| The Avenue | The Float Shed, The Stands, The Club |
+
+**Between rooms:** Rooftops, The big slope, The runaway cart, Awnings. Ten to fifteen seconds each, candle paused, nobody in the way.
 
 ## Inside a run
 
@@ -136,6 +165,8 @@ Supporting rules:
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **Level-ups offer 1 of 3 choices** on screen, as in Megabonk. Mostly normal weapon upgrades of different rarities, and rarely a tome if there's an empty slot. To be tried before anything automatic. Everything pauses while you choose. All 15 normal upgrades from round 4 are in.
 - **Luck** is one stat for level-ups, doors and stalls. It comes from level-ups, a perk, a cursed door that lends it, and The Cheat mask. No protection against bad streaks. Maybe: black cats.
+- **As many rooms as you manage.** Bosses come at set minutes and the King at 20, so being fast earns more doors. Enemies get tougher per room, never per minute.
+- **A room is over when everyone is dead.** The last three walk to you, so you never search.
 - **Three acts, then the King.** Going on after him is described below.
 - Health comes from aggression.
 - **Doors show their reward.** Kinds: Part, Magazine, Inscription, Vault (money), Workbench, Double door (miniboss with two rewards), Cursed door, and Tome (new tomes if you have a slot, and tome upgrades). Maybe: Training, Gear upgrade.
@@ -160,7 +191,7 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
-- **The whip:** a crack in a straight line, 8 metres long. The last metre does triple damage and it's weak up close. The second attack catches an enemy by the leg, and letting go trips them into whoever is behind. Cracking the floor while falling gives a small hop. It teaches distance.
+- **The whip:** a crack in a straight line, 8 metres long. The last two metres do triple damage, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy by the leg, and letting go trips them into whoever is behind. Cracking the floor while falling gives a small hop. It teaches distance.
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
 - **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
@@ -248,10 +279,65 @@ The screen is called **The Fitting**.
 ## Enemies and bosses
 
 - **Most enemies are normal.** Each room has one or two special types at most.
-- **Normal enemies:** Reveller, Sprinter, Spitter, Big Head, Crawler, Stilt walker, Thrower, Knot (several people sharing one costume).
-- **Special types in:** Shield, Flyer, Leech, Totem, Couple. Maybe: Sniper, Bomber.
 - Each special type tests something about your movement and can be used to your advantage.
-- Each boss changes a rule. **In:** The Judge, The Tide, The Thief, The Crowd, The Landlord. Maybe: The Twin.
+
+### Normal enemies
+
+| Enemy | What they do | What you can do with it |
+|---|---|---|
+| Reveller | Walks at you and claws. More than half of any room | Anything. It falls apart where you hit it |
+| Latecomer | Runs in a straight line, no brakes | They come in rows. Step aside and they hit each other |
+| Fire-Eater | Takes a breath you can hear, then blows a slow ball of fire in a high curve | Hit them during the breath and they burst |
+| Big Head | Slow, headbutts | The best thing to bounce on. Three slams and the head comes off, to throw |
+| Underfoot | Low, grabs your ankle and ends your slide | Slide over it for a little speed |
+| Stilt Walker | Stabs from above, steps over walls | Trip it. It falls the way you pull and crushes whoever is there |
+| Good Arm | Throws wax balls, bottles, then its own arm | Hit everything back. Out of arms, it runs |
+| Huddle | Three people in one costume, hits in threes | Splits into three: more kills, more candle |
+
+### Special types
+
+| Type | What they do | What you can do with it |
+|---|---|---|
+| Front Door | Carries a door that stops everything | Land on it and it's a ramp |
+| Paper Bird | Circles, and dives when you stand still | Bounce on it to get your gear back |
+| Hugger | Jumps on your back and drinks the candle | Slam to get it off: a big refill |
+| Standard-Bearer | Nobody near the banner can die | Pull it down and everyone near gets faster, you too |
+| The Newlyweds | Joined by a veil that cuts. Kill both within 2 s | Drag one and the veil does the work |
+| The Balcony | Aims from a window | Its shots go through others. The window is a way in |
+| Short Fuse | Runs in covered in firecrackers | Kick it back into the crowd |
+| The Trombone | Everyone attacks on its beat, and faster | You know exactly when |
+| The Sweeper | Cleans up blood, bodies and teeth | Kill it and everything comes back out |
+
+### Rules for every enemy
+
+- One sound and one pose before every attack, at least half a second before.
+- At most three attack at once.
+- Whatever hurts you is red or pink. Yellow only helps.
+- Health comes in whole hits. A damage bonus should save a hit on somebody.
+- Tougher means dressed up: each act adds a layer, and each layer does something new.
+
+### Bosses
+
+Two on the way, then the King.
+
+| Boss | The rule it changes | How you win | Drops |
+|---|---|---|---|
+| The Judges | Three signs, each forbids something | Kill one and their rule is gone. The last holds two | A sign that forbids one enemy attack |
+| The Entrudo | The street floods, one height at a time | Hit its wax balls back to lower the water | A cork: once per room, blood comes back as health |
+| La Ursa | Asks for money, or steals a part and wears it | Bear and handler, joined by a rope | Your part, one rarity higher |
+| The Doll | Repeats what you did five seconds ago, four metres tall | Trick it into hurting itself | A small copy that repeats one attack per room |
+| The Block | Three hundred people inside one closing rope | Every kill makes it smaller and faster | The rope: kills hold the next enemy |
+| The Colonel's House | Pushes walls and doors out of the ground | Make it step on them, climb in, break the stove | A key: the next locked or cursed door is free |
+| The King | While the drums play, nobody dies, him included | Break the four drum carts, then he can bleed | The second Ash, and the key |
+
+- **The silence is the heart of the King's fight.** When the last cart breaks, there's only your steps, his breathing and the candle, and the street stops to watch.
+- Posters show who's next.
+- The first boss is the Judges, La Ursa or the Block. The second is the Entrudo, the House or the Doll.
+- A few normal enemies keep coming, for the candle and for builds that live from kills.
+- 90 seconds with a good build, about three minutes with a bad one.
+- After you've beaten one three times, it learns one new trick.
+- Each has a drop nobody else has.
+- Every weapon must be able to win with no parts. The headless players check it.
 
 ## Technology
 
@@ -279,14 +365,17 @@ The screen is called **The Fitting**.
 - Names for the game: Abre-Alas, Make Way, Relho, The Last Parade, Rewind the Parade, Keep the Drums Playing, Wick
 - The Rented Suit costume, the Tamer part, and in the endless part the Neighbour that never leaves and curses for staying
 - The tape as the story
+- Enemies that scatter when you slam. The Bell drop route
+- Corners that wobble in the 3D picture
 - Looks: clean papier-mâché, woodcut and stage lights for the 3D world
 
 ## Not decided yet
 
 - The name and the line under it. Leading: Figure of Death or Cinzas, with "Somebody has to bring Wednesday." or "Nobody dies tonight."
-- Which camera, weapon and hit effects stay (feel lab report)
-- Bosses, enemies and the first map in detail (round 6)
+- **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
+- All numbers of the candle test: the candle, health, level-ups and damage are first guesses
 - The revolver's parts
+- **The picture and the menus, waiting for João's verdict.** For now the look is "street" with 480 lines, heavy dirt and carved letters. The main menu is cordel booklets hanging on strings, level-up cards are booklets whose paper shows how rare they are, and the end of a run is a printed sheet
 - **Backlog:** a second level for other things you pin, not only perks. João likes the idea, but later
 
 ## Decision log
@@ -300,4 +389,7 @@ The screen is called **The Fitting**.
 | 2026-12-22 | During round 4: papangus as the main theme, low poly but modern, discoverable without a wiki, lightweight, controllers in mind, hidden costumes for late game. Leaning to Rust and raylib |
 | 2026-12-22 | Round 4: you are the papangu, eight costumes that teach wildcards, full retro look (the modern low poly idea lost), the Neighbour, candle on the weapon, the book, controls, luck, new parts, names, Rust and raylib. Tape on hold |
 | 2026-12-22 | Round 5: three acts and then an endless ash parade, six first weapons with the whip as default, facão instead of katana, three more costumes, two-level perks, always Tuesday instead of the tape, fog at low candle, final retro settings. Data-driven and playable by agents became goals. Name left open |
+| 2026-12-22 | Round 6: all seven bosses, all enemies and special types, eleven rooms, four routes, the silence for the King, as many rooms as you manage, rooms end when everyone is dead, maracatu never fought. Slam fear and the bell drop cut |
+| 2026-12-22 | First grey room report: moving is fun, but too fast. Lower speeds, longer strong part on the whip, 19 feel picks. The picture stopped wobbling, and surfaces got calmer |
 | 2026-12-22 | While building the grey room: raylib is only one of the frontends, and the headless one speaks JSON |
+| 2026-12-22 | First pictures of the candle test: too clean. The dirt comes back without the shaking, with better models, picture options and font options in the menu, and menus that look designed |

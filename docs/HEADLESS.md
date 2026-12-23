@@ -56,9 +56,28 @@ Ready-made steps press the same buttons for you:
 | `throw` | `enemy`, `yaw`. Whip only |
 | `slam_on` | `enemy` |
 | `land` | `with` slide, jump or nothing. `error_ms` is a mistake on purpose, negative is early. `slam` |
-| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}` |
+| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}`, `{"run":"whip"}`, `{"room":2}`, `{"pick":0}` |
 
 `enemy` is an id or `"nearest"`. The `skill` of a game adds aiming and timing errors to ready-made steps, so "new" plays like somebody new.
+
+## Runs
+
+`{"do":"command","command":{"run":"whip"}}` starts a run from any game. `observe` then has a `run` part: health, candle, the room and how it's going, the Neighbour, balls in the air and the exits. Each enemy's `attack` says when it's warning (`wind`) or rushing.
+
+- Time stands still while `run.choose` holds cards. Take one with `{"pick":0}`.
+- `phase` is `arriving`, `fight`, `clear` (walk into an exit) or `over`. `"restart"` begins again.
+- `{"room":2}` jumps to a room, for testing. The first is 0.
+
+A bot plays whole runs, to see what a change does to the balance:
+
+```sh
+$H runs --weapon shotgun --skill new --games 120       # who won, what hurt them, how low the candle got per room
+$H runs --games 1 --seed 5 --record run.json
+$H replay run.json --story                             # when everything happened
+cargo run --release -p game -- --replay run.json       # watch it
+```
+
+The bot hunts better than people do and gets scared by nothing. Compare its results with each other, not with a person's.
 
 ## Movement, which is hard to reason about
 

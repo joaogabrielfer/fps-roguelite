@@ -42,7 +42,7 @@ fn land(height: f32, button: u8, before: i32, hold: bool) -> (Sim, Vec<Event>) {
     let drop = |s: &mut Sim| {
         s.player.pos.y = height;
         s.player.peak = height;
-        s.player.vel = Vec3::new(0.0, 0.0, -10.0);
+        s.player.vel = Vec3::new(0.0, 0.0, -s.data.movement.run.speed);
     };
     let mut probe = game(FLAT);
     drop(&mut probe);
@@ -68,7 +68,8 @@ fn land(height: f32, button: u8, before: i32, hold: bool) -> (Sim, Vec<Event>) {
 fn running_reaches_its_speed_and_stops() {
     let mut s = game(FLAT);
     run(&mut s, 0.5, 1.0, 0);
-    assert!((s.player.speed() - 10.0).abs() < 0.05, "{}", s.player.speed());
+    let speed = s.data.movement.run.speed;
+    assert!((s.player.speed() - speed).abs() < 0.05, "{}", s.player.speed());
     run(&mut s, 0.4, 0.0, 0);
     assert!(s.player.speed() < 0.01);
 }
@@ -105,7 +106,8 @@ fn the_slide_boost_only_works_below_a_certain_speed() {
     let mut s = game(FLAT);
     run(&mut s, 0.5, 1.0, 0);
     run(&mut s, 0.02, 1.0, Input::SLIDE);
-    assert!(s.player.speed() > 12.5);
+    let m = s.data.movement.clone();
+    assert!(s.player.speed() > m.run.speed + m.slide.boost * 0.8);
     let mut top = 0.0f32;
     // Hammering the button doesn't add up.
     for _ in 0..20 {
@@ -113,7 +115,7 @@ fn the_slide_boost_only_works_below_a_certain_speed() {
         run(&mut s, 0.2, 1.0, 0);
         top = top.max(s.player.speed());
     }
-    assert!(top <= 14.01, "{top}");
+    assert!(top <= m.slide.boost_below + 0.01, "{top}");
 }
 
 #[test]
@@ -122,8 +124,9 @@ fn holding_slide_turns_part_of_the_fall_into_speed_and_timing_it_turns_more() {
     let held = land(12.0, Input::SLIDE, 60, true).0;
     // Pressed again just before the ground, without a slam from up high.
     let (perfect, events) = land(12.0, Input::SLIDE, 4, true);
-    assert!(plain < 10.2, "{plain}");
-    assert!(held.player.speed() > 13.0, "{}", held.player.speed());
+    let run = perfect.data.movement.run.speed;
+    assert!(plain < run + 0.2, "{plain}");
+    assert!(held.player.speed() > run + 1.5, "{}", held.player.speed());
     assert!(perfect.player.speed() > held.player.speed() + 1.0, "{} {}", perfect.player.speed(), held.player.speed());
     assert!(events.iter().any(|e| matches!(e, Event::Timing { what: Timed::Slide, good: true, ms } if *ms <= 0.0)));
 }
@@ -132,7 +135,7 @@ fn holding_slide_turns_part_of_the_fall_into_speed_and_timing_it_turns_more() {
 fn slightly_late_still_counts_and_too_late_is_reported() {
     let (s, e) = land(12.0, Input::SLIDE, -10, true);
     assert!(e.iter().any(|e| matches!(e, Event::Timing { good: true, ms, .. } if *ms > 0.0)), "{e:?}");
-    assert!(s.player.speed() > 14.0);
+    assert!(s.player.speed() > s.data.movement.run.speed + 2.5);
     let (_, e) = land(12.0, Input::SLIDE, -20, true);
     assert!(e.iter().any(|e| matches!(e, Event::Timing { good: false, ms, .. } if *ms > 120.0)), "{e:?}");
 }
@@ -331,6 +334,7 @@ fn damage(e: &[Event]) -> f32 {
 fn the_tip_of_the_whip_hurts_most_and_up_close_it_is_weak() {
     let hit = |d: f32| damage(&run(&mut with_dummy(d), 0.2, 0.0, Input::ATTACK));
     assert_eq!(hit(-7.8), 66.0);
+    assert_eq!(hit(-7.0), 66.0);
     assert_eq!(hit(-5.0), 22.0);
     assert!((hit(-1.5) - 8.8).abs() < 0.01);
     assert_eq!(hit(-9.5), 0.0);
@@ -373,6 +377,125 @@ fn the_shotgun_runs_out_and_reloads() {
     let shots = e.iter().filter(|e| matches!(e, Event::Attack { .. })).count();
     assert!((7..=9).contains(&shots), "{shots}");
     assert!(e.contains(&Event::Reloaded));
+}
+
+// ---------- Found by the five testing agents on 2026-12-22 ----------
+
+/// Jump and slide hammered together were faster than any well timed landing: 30 m/s for ever.
+#[test]
+fn hammering_jump_and_slide_is_no_faster_than_playing_well() {
+    let mut s = game(FLAT);
+    run(&mut s, 0.5, 1.0, 0);
+    for _ in 0..60 {
+        run(&mut s, 0.06, 1.0, Input::JUMP | Input::SLIDE);
+        run(&mut s, 0.06, 1.0, 0);
+    }
+    assert!(s.player.speed() < 14.0, "{}", s.player.speed());
+}
+
+/// The same "perfect" gave 4.5 m or 2.7 m, depending on when you let go of slide.
+#[test]
+fn a_perfect_jump_after_a_slam_is_always_as_high() {
+    let top = |late: u32| {
+        let mut s = game(FLAT);
+        run(&mut s, 0.4, 1.0, 0);
+        run(&mut s, 0.3, 1.0, Input::SLIDE);
+        run(&mut s, 0.03, 0.0, Input::SLIDE | Input::JUMP);
+        while s.player.vel.y > 0.0 {
+            run(&mut s, 1.0 / HZ as f32, 0.0, 0);
+        }
+        run(&mut s, 0.025, 0.0, Input::SLIDE);
+        while !s.player.on_ground {
+            run(&mut s, 1.0 / HZ as f32, 0.0, 0);
+        }
+        for _ in 0..late {
+            run(&mut s, 1.0 / HZ as f32, 0.0, 0);
+        }
+        let e = run(&mut s, 0.03, 0.0, Input::JUMP);
+        assert!(e.iter().any(|e| matches!(e, Event::Jump { perfect: true, .. })), "{late}: {e:?}");
+        let mut top = 0.0f32;
+        for _ in 0..HZ {
+            run(&mut s, 1.0 / HZ as f32, 0.0, 0);
+            top = top.max(s.player.pos.y);
+        }
+        top
+    };
+    let (early, late) = (top(0), top(11));
+    assert!(early > 4.0 && (early - late).abs() < 0.2, "{early} {late}");
+}
+
+/// Slides stopped and stuck halfway up a hill.
+#[test]
+fn a_slide_that_runs_out_on_a_hill_goes_back_down() {
+    let mut s = game(HILL);
+    s.player.pos = Vec3::new(0.0, 3.0, -17.0);
+    run(&mut s, 0.3, 0.0, 0);
+    let from = s.player.pos.y;
+    run(&mut s, 1.5, 0.0, Input::SLIDE);
+    assert!(s.player.pos.y < from - 0.5 && s.player.vel.z > 2.0, "{} {}", s.player.pos, s.player.vel);
+}
+
+#[test]
+fn landing_just_below_an_edge_puts_you_on_top() {
+    let mut s = game(&format!("{FLAT}\n[[box]]\nat = [0.0, 0.0, -10.0]\nsize = [10.0, 2.0, 10.0]\n"));
+    s.player.pos = Vec3::new(0.0, 2.3, -4.0);
+    s.player.vel = Vec3::new(0.0, -2.0, -8.0);
+    run(&mut s, 0.15, 1.0, 0);
+    assert!((s.player.pos.y - 2.0).abs() < 0.02 && s.player.speed() > 7.5, "{} {}", s.player.pos, s.player.vel);
+}
+
+/// Pressing the weapon's own key filled it up at once.
+#[test]
+fn changing_weapons_never_loads_them() {
+    let mut s = game(FLAT);
+    let to = |s: &mut Sim, w: &str| s.step(&Input::default(), &[Command::Weapon(w.into())]);
+    to(&mut s, "shotgun");
+    run(&mut s, 0.35, 0.0, Input::ATTACK);
+    assert_eq!(s.arms.loaded, 5);
+    to(&mut s, "shotgun");
+    assert!(s.arms.loaded == 5 && s.arms.cooldown > 0.0);
+    to(&mut s, "whip");
+    run(&mut s, 0.3, 0.0, 0);
+    to(&mut s, "shotgun");
+    assert!(s.arms.loaded == 5 && s.arms.cooldown > 0.0);
+}
+
+/// 33 m/s in 8 seconds from hopping backwards and shooting.
+#[test]
+fn shooting_backwards_is_not_an_engine() {
+    let mut s = game(FLAT);
+    s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+    for _ in 0..12 * HZ {
+        let jump = if s.player.on_ground { Input::JUMP } else { 0 };
+        run(&mut s, 1.0 / HZ as f32, -1.0, Input::ATTACK | jump);
+    }
+    assert!(s.player.speed() < 18.0, "{}", s.player.speed());
+}
+
+/// Holding attack and looking down kept you in the air for as long as you liked.
+#[test]
+fn the_whip_hops_off_the_floor_once_until_you_land() {
+    let mut s = game(FLAT);
+    s.player.pos.y = 4.0;
+    let mut hops = 0;
+    for _ in 0..4 * HZ {
+        s.step(&Input { pitch: -1.5, buttons: Input::ATTACK, ..Default::default() }, &[]);
+        hops += s.events.contains(&Event::FloorHop) as u32;
+        if s.player.on_ground {
+            break;
+        }
+    }
+    assert!(s.player.on_ground && hops == 1, "{hops}");
+}
+
+#[test]
+fn bodies_thrown_up_a_hill_slow_down() {
+    let mut s = game(&format!("{HILL}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 1.5, -13.0]\n"));
+    run(&mut s, 0.3, 0.0, 0);
+    let e = &mut s.enemies[0];
+    (e.vel, e.down) = (Vec3::new(0.0, 5.0, -17.0), 1.4);
+    run(&mut s, 1.2, 0.0, 0);
+    assert!(s.enemies[0].vel.length() < 4.0, "{}", s.enemies[0].vel);
 }
 
 #[test]

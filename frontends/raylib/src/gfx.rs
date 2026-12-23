@@ -1,8 +1,12 @@
 //! The only file that talks to raylib's drawing functions without a safety net.
 //! Everything else uses the small safe interface below.
 
+use crate::light::{Night, Probe, WIDE};
+use crate::patterns::Patterns;
 use raylib::ffi;
 use sim::Vec3;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::CString;
 
 pub use glam::Mat4;
@@ -28,7 +32,9 @@ pub fn text(s: &str) -> CString {
 /// Writes a picture and frees it. raylib's own way can't open folders like C:\Users\João on Windows.
 pub fn save_png(img: ffi::Image, file: &std::path::Path) -> Result<(), String> {
     unsafe {
-        let mut n = 0;
+        let (mut n, mut img) = (0, img);
+        // Without alpha: what was drawn over the picture leaves holes in it.
+        ffi::ImageFormat(&mut img, 4);
         let bytes = ffi::ExportImageToMemory(img, c".png".as_ptr(), &mut n);
         ffi::UnloadImage(img);
         if bytes.is_null() {
@@ -51,10 +57,46 @@ fn matrix(m: Mat4) -> ffi::Matrix {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Paint {
     Plain = 0,
-    Grid = 1,
+    Slabs = 1,
     Cobble = 2,
+    /// Gives light, so it's never dark.
     Glow = 3,
-    Sky = 4,
+    /// Exactly the colour it has.
+    Flat = 4,
+    /// The sky, worked out from the direction you look in.
+    Dome = 5,
+    Plaster = 6,
+    Tiles = 7,
+    /// A soft round shadow.
+    Shadow = 8,
+    Stripes = 9,
+    /// From here on the pattern belongs to the thing and moves with it.
+    Cloth = 10,
+    Wood = 11,
+    Metal = 12,
+    /// Painted papier-mache.
+    Mask = 13,
+    Blood = 14,
+}
+
+impl Paint {
+    /// For surfaces named in data/look.toml.
+    pub fn named(s: &str) -> Option<Paint> {
+        Some(match s {
+            "plain" => Paint::Plain,
+            "slabs" => Paint::Slabs,
+            "cobble" => Paint::Cobble,
+            "plaster" => Paint::Plaster,
+            "tiles" => Paint::Tiles,
+            "glow" => Paint::Glow,
+            "stripes" => Paint::Stripes,
+            "cloth" => Paint::Cloth,
+            "wood" => Paint::Wood,
+            "metal" => Paint::Metal,
+            "mask" => Paint::Mask,
+            _ => return None,
+        })
+    }
 }
 
 /// Collects triangles with one flat colour each.
@@ -64,11 +106,40 @@ pub struct Shape {
     normal: Vec<f32>,
     color: Vec<u8>,
     kind: Vec<f32>,
+    /// Where each corner finds its light, once that is known.
+    spot: Vec<f32>,
+    /// First corner and number of corners of every flat side.
+    sides: Vec<(usize, usize)>,
 }
 
 impl Shape {
+    pub fn sides(&self) -> &[(usize, usize)] {
+        &self.sides
+    }
+    pub fn corner(&self, k: usize) -> Vec3 {
+        Vec3::from_slice(&self.pos[k * 3..])
+    }
+    pub fn normal_of(&self, k: usize) -> Vec3 {
+        Vec3::from_slice(&self.normal[k * 3..])
+    }
+    pub fn set_spot(&mut self, k: usize, u: f32, v: f32) {
+        self.spot.resize(self.pos.len() / 3 * 2, 0.0);
+        self.spot[k * 2] = u;
+        self.spot[k * 2 + 1] = v;
+    }
+    fn side(&mut self, first: usize) {
+        let n = self.pos.len() / 3;
+        if n > first {
+            self.sides.push((first, n - first));
+        }
+    }
     /// `out` is a point inside the thing, so the surface knows which way is outside.
     pub fn tri(&mut self, p: [Vec3; 3], out: Vec3, c: Rgb, paint: Paint) {
+        let first = self.pos.len() / 3;
+        self.one(p, out, c, paint);
+        self.side(first);
+    }
+    fn one(&mut self, p: [Vec3; 3], out: Vec3, c: Rgb, paint: Paint) {
         let mut n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
         if n.dot((p[0] + p[1] + p[2]) / 3.0 - out) < 0.0 {
             n = -n;
@@ -80,11 +151,20 @@ impl Shape {
             self.kind.extend([paint as u8 as f32, 0.0]);
         }
     }
+    /// One corner of a finished model. `open` is 1 in the open and 0 deep in a fold.
+    pub fn corner_of_model(&mut self, p: Vec3, n: Vec3, c: Rgb, open: f32, paint: Paint) {
+        self.pos.extend(p.to_array());
+        self.normal.extend(n.to_array());
+        self.color.extend([c[0], c[1], c[2], 255]);
+        self.kind.extend([paint as u8 as f32, 1.0 - open]);
+    }
     /// A flat shape with any number of corners.
     pub fn poly(&mut self, p: &[Vec3], out: Vec3, c: Rgb, paint: Paint) {
+        let first = self.pos.len() / 3;
         for i in 1..p.len().saturating_sub(1) {
-            self.tri([p[0], p[i], p[i + 1]], out, c, paint);
+            self.one([p[0], p[i], p[i + 1]], out, c, paint);
         }
+        self.side(first);
     }
     /// `at` is the middle of the bottom.
     pub fn block(&mut self, at: Vec3, size: Vec3, c: Rgb, paint: Paint) {
@@ -125,19 +205,22 @@ impl Shape {
     }
     /// A tube between two points.
     pub fn limb(&mut self, a: Vec3, b: Vec3, ra: f32, rb: f32, c: Rgb, paint: Paint) {
+        self.tube::<5>(a, b, ra, rb, c, paint);
+    }
+    pub fn tube<const N: usize>(&mut self, a: Vec3, b: Vec3, ra: f32, rb: f32, c: Rgb, paint: Paint) {
         let d = (b - a).normalize_or(Vec3::Y);
         let u = d.cross(if d.y.abs() > 0.9 { Vec3::X } else { Vec3::Y }).normalize();
         let v = d.cross(u);
-        let ring = |p: Vec3, r: f32| -> [Vec3; 5] {
+        let ring = |p: Vec3, r: f32| -> [Vec3; N] {
             std::array::from_fn(|i| {
-                let t = i as f32 / 5.0 * std::f32::consts::TAU;
+                let t = i as f32 / N as f32 * std::f32::consts::TAU;
                 p + (u * t.cos() + v * t.sin()) * r
             })
         };
         let (p, q) = (ring(a, ra), ring(b, rb));
         let mid = (a + b) * 0.5;
-        for i in 0..5 {
-            let j = (i + 1) % 5;
+        for i in 0..N {
+            let j = (i + 1) % N;
             self.poly(&[p[i], q[i], q[j], p[j]], mid, c, paint);
         }
         self.poly(&p, mid, c, paint);
@@ -156,6 +239,9 @@ impl Shape {
         m.raw.normals = copy(&self.normal);
         m.raw.colors = copy(&self.color);
         m.raw.texcoords = copy(&self.kind);
+        if !self.spot.is_empty() {
+            m.raw.texcoords2 = copy(&self.spot);
+        }
         unsafe { ffi::UploadMesh(&mut m.raw, false) };
         m
     }
@@ -185,6 +271,7 @@ impl Drop for Mesh {
 
 struct Program {
     raw: ffi::Shader,
+    places: RefCell<HashMap<&'static str, i32>>,
 }
 
 impl Program {
@@ -193,12 +280,15 @@ impl Program {
         let raw = unsafe {
             ffi::LoadShaderFromMemory(v.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()), f.as_ptr())
         };
-        Program { raw }
+        Program { raw, places: Default::default() }
     }
-    fn set(&self, name: &str, v: &[f32]) {
-        let n = text(name);
+    fn set(&self, name: &'static str, v: &[f32]) {
+        let loc = *self
+            .places
+            .borrow_mut()
+            .entry(name)
+            .or_insert_with(|| unsafe { ffi::GetShaderLocation(self.raw, text(name).as_ptr()) });
         unsafe {
-            let loc = ffi::GetShaderLocation(self.raw, n.as_ptr());
             // FLOAT, VEC2, VEC3 and VEC4 are 0 to 3.
             ffi::SetShaderValue(self.raw, loc, v.as_ptr() as *const _, v.len() as i32 - 1);
         }
@@ -215,29 +305,116 @@ pub struct Camera {
 
 #[derive(Clone, Copy)]
 pub struct Air {
-    pub fog: Rgb,
+    pub top: Rgb,
+    pub mid: Rgb,
+    pub low: Rgb,
     pub far: f32,
     pub grain: f32,
     pub candle: f32,
+    pub night: Night,
 }
 
-/// What is painted over the picture at the end.
+/// Everything done to the picture after the world is drawn. See data/picture.toml.
 #[derive(Clone, Copy, Default)]
 pub struct Finish {
-    pub step: f32,
+    /// Half the view, top to bottom, as a slope.
+    pub slope: f32,
+    pub corners: f32,
+    pub ink: [f32; 2],
+    /// How strong, and how bright something must be to glow.
+    pub glow: [f32; 2],
+    pub contrast: f32,
+    pub saturation: f32,
+    pub wash: [f32; 3],
+    pub film: [f32; 2],
+    pub steps: f32,
+    pub levels: f32,
+    pub palette: bool,
+    pub dither: f32,
+    pub screen: f32,
+    /// Speed lines.
     pub lines: f32,
     pub edge: [f32; 4],
     pub time: f32,
 }
 
+/// How surfaces look now.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Surface {
+    /// Dots across a pattern.
+    pub dots: usize,
+    pub dirt: f32,
+    pub gravel: f32,
+}
+
 pub struct Gfx {
     scene: Program,
     loose: Program,
+    glow: Program,
+    print: Program,
     screen: Program,
     material: ffi::Material,
+    patterns: Patterns,
+    sheets: Vec<ffi::Texture2D>,
+    surface: Surface,
+    pub palette: Vec<f32>,
+    lit: Option<ffi::Texture2D>,
+    /// The world, large.
     target: ffi::RenderTexture2D,
+    /// What glows, blurred. The second one is only halfway there.
+    halo: [ffi::RenderTexture2D; 2],
+    /// The finished small picture.
+    small: ffi::RenderTexture2D,
+    /// The picture is drawn this many times larger and then shrunk, so edges don't crawl.
+    fine: i32,
     pub width: i32,
     pub height: i32,
+}
+
+/// `dots` has four bytes for each dot.
+fn texture(wide: usize, high: usize, dots: &mut [u8]) -> ffi::Texture2D {
+    assert_eq!(dots.len(), wide * high * 4);
+    // 7 is four channels of eight bits. The dots are copied to the graphics card and stay ours.
+    let img = ffi::Image { data: dots.as_mut_ptr().cast(), width: wide as i32, height: high as i32, mipmaps: 1, format: 7 };
+    unsafe { ffi::LoadTextureFromImage(img) }
+}
+
+/// A picture to draw into that also remembers how far away everything is.
+fn deep_target(w: i32, h: i32) -> ffi::RenderTexture2D {
+    unsafe {
+        let mut t: ffi::RenderTexture2D = std::mem::zeroed();
+        t.id = ffi::rlLoadFramebuffer();
+        let size = |id, format| ffi::Texture2D { id, width: w, height: h, mipmaps: 1, format };
+        t.texture = size(ffi::rlLoadTexture(std::ptr::null(), w, h, 7, 1), 7);
+        t.depth = size(ffi::rlLoadTextureDepth(w, h, false), 19);
+        // 0 is the colour, the first 100 is the depth, and the second one means both are textures.
+        ffi::rlFramebufferAttach(t.id, t.texture.id, 0, 100, 0);
+        ffi::rlFramebufferAttach(t.id, t.depth.id, 100, 100, 0);
+        if !ffi::rlFramebufferComplete(t.id) {
+            eprintln!("the graphics card can't make the picture the usual way");
+        }
+        t
+    }
+}
+
+fn whole(t: &ffi::RenderTexture2D) -> ffi::Rectangle {
+    // They are stored upside down.
+    ffi::Rectangle { x: 0.0, y: 0.0, width: t.texture.width as f32, height: -t.texture.height as f32 }
+}
+
+/// Draws one picture onto all of another, and ends the program that did it.
+fn pass(from: &ffi::RenderTexture2D, w: i32, h: i32) {
+    unsafe {
+        ffi::DrawTexturePro(
+            from.texture,
+            whole(from),
+            ffi::Rectangle { x: 0.0, y: 0.0, width: w as f32, height: h as f32 },
+            ffi::Vector2 { x: 0.0, y: 0.0 },
+            0.0,
+            rgba([255; 3], 1.0),
+        );
+        ffi::EndShaderMode();
+    }
 }
 
 impl Gfx {
@@ -246,53 +423,133 @@ impl Gfx {
         let (vs, fs) = (include_str!("shaders/scene.vs"), include_str!("shaders/scene.fs"));
         let scene = Program::new(Some(vs), fs);
         let loose = Program::new(Some(vs), fs);
+        let glow = Program::new(None, include_str!("shaders/glow.fs"));
+        let print = Program::new(None, include_str!("shaders/print.fs"));
         let screen = Program::new(None, include_str!("shaders/screen.fs"));
         unsafe {
             let mut material = ffi::LoadMaterialDefault();
             material.shader = scene.raw;
+            // raylib finds the first three pictures by itself.
+            let slot = ffi::ShaderLocationIndex::SHADER_LOC_MAP_ALBEDO as usize + 3;
+            *scene.raw.locs.add(slot) = ffi::GetShaderLocation(scene.raw, c"texture3".as_ptr());
             // Triangles drawn one by one are already in the right place.
             let loc = ffi::GetShaderLocation(loose.raw, c"matModel".as_ptr());
             ffi::SetShaderValueMatrix(loose.raw, loc, matrix(Mat4::IDENTITY));
-            Gfx { scene, loose, screen, material, target: std::mem::zeroed(), width: 0, height: 0 }
+            let none = || std::mem::zeroed();
+            let mut g = Gfx {
+                scene,
+                loose,
+                glow,
+                print,
+                screen,
+                material,
+                patterns: Patterns::new(),
+                sheets: vec![],
+                surface: Surface { dots: 0, dirt: 0.0, gravel: 0.0 },
+                palette: vec![0.5; 96],
+                lit: None,
+                target: none(),
+                halo: [none(), none()],
+                small: none(),
+                fine: 1,
+                width: 0,
+                height: 0,
+            };
+            g.surface(Surface { dots: 256, dirt: 0.0, gravel: 0.0 });
+            g
+        }
+    }
+
+    /// Changes how large the dots on surfaces are, and how dirty everything is.
+    pub fn surface(&mut self, s: Surface) {
+        let dots = s.dots.clamp(16, crate::patterns::N);
+        if dots != self.surface.dots {
+            for old in self.sheets.drain(..) {
+                unsafe { ffi::UnloadTexture(old) };
+            }
+            // Slot 1 is the light of the map.
+            for (which, slot) in [(0, 0), (1, 2), (2, 3)] {
+                let mut t = texture(dots, dots, &mut self.patterns.picture(which, dots));
+                unsafe {
+                    ffi::GenTextureMipmaps(&mut t);
+                    // Sharp from the side too.
+                    ffi::SetTextureFilter(t, 2);
+                    ffi::SetTextureFilter(t, 5);
+                    ffi::SetTextureWrap(t, 0);
+                    ffi::SetMaterialTexture(&mut self.material, slot, t);
+                }
+                self.sheets.push(t);
+            }
+        }
+        self.surface = Surface { dots, ..s };
+    }
+
+    /// The light of a map, from light.rs.
+    pub fn set_light(&mut self, high: usize, dots: &mut [u8]) {
+        let t = texture(WIDE, high, dots);
+        unsafe {
+            ffi::SetTextureFilter(t, 1);
+            ffi::SetTextureWrap(t, 1);
+            ffi::SetMaterialTexture(&mut self.material, 1, t);
+            if let Some(old) = self.lit.replace(t) {
+                ffi::UnloadTexture(old);
+            }
         }
     }
 
     /// Makes the small picture everything is drawn into.
-    pub fn resize(&mut self, lines: i32, window: (i32, i32)) {
+    pub fn resize(&mut self, lines: i32, fine: i32, window: (i32, i32)) {
         let h = if lines <= 0 { window.1 } else { lines.min(window.1.max(120)) }.max(1);
         let w = ((h as f32 * window.0 as f32 / window.1.max(1) as f32).round() as i32).max(1);
-        if (w, h) == (self.width, self.height) {
+        if (w, h, fine) == (self.width, self.height, self.fine) {
             return;
         }
         unsafe {
             if self.target.id != 0 {
-                ffi::UnloadRenderTexture(self.target);
+                for t in [self.target, self.halo[0], self.halo[1], self.small] {
+                    ffi::UnloadRenderTexture(t);
+                }
             }
-            self.target = ffi::LoadRenderTexture(w, h);
-            ffi::SetTextureFilter(self.target.texture, 0);
+            self.target = deep_target(w * fine, h * fine);
+            // Reading between four dots gives their average.
+            ffi::SetTextureFilter(self.target.texture, 1);
+            for t in &mut self.halo {
+                *t = ffi::LoadRenderTexture((w / 4).max(1), (h / 4).max(1));
+                ffi::SetTextureFilter(t.texture, 1);
+                ffi::SetTextureWrap(t.texture, 1);
+            }
+            self.small = ffi::LoadRenderTexture(w, h);
+            ffi::SetTextureFilter(self.small.texture, 1);
+            ffi::SetTextureWrap(self.small.texture, 1);
         }
-        (self.width, self.height) = (w, h);
+        (self.width, self.height, self.fine) = (w, h, fine);
     }
 
-    /// `wobble` is in lines of a 180 line picture, so it looks the same at any size.
-    pub fn begin(&mut self, eye: Vec3, air: &Air, wobble: f32) {
-        let px = wobble * self.height as f32 / 180.0;
-        let grid = if px > 0.0 { [self.width as f32 / 2.0 / px, self.height as f32 / 2.0 / px] } else { [0.0; 2] };
+    pub fn begin(&mut self, eye: Vec3, air: &Air) {
+        let c = |c: Rgb| c.map(|c| c as f32 / 255.0);
         for p in [&self.scene, &self.loose] {
-            p.set("grid", &grid);
             p.set("eye", &eye.to_array());
-            p.set("fogColor", &air.fog.map(|c| c as f32 / 255.0));
+            p.set("skyTop", &c(air.top));
+            p.set("skyMid", &c(air.mid));
+            p.set("skyLow", &c(air.low));
+            p.set("moonFrom", &air.night.moon_from.to_array());
+            p.set("moonLight", &air.night.moon.to_array());
             p.set("fogFar", &[air.far]);
             p.set("grain", &[air.grain]);
             p.set("candle", &eye.to_array());
             p.set("candlePower", &[air.candle]);
             p.set("flash", &[0.0]);
-            p.set("onBody", &[0.0]);
+            p.set("baked", &[0.0]);
             p.set("tint", &[0.0; 4]);
+            p.set("front", &[0.0]);
+            p.set("dots", &[self.surface.dots as f32]);
+            p.set("tile", &[4.0]);
         }
+        self.scene.set("dirt", &[self.surface.dirt]);
+        self.scene.set("gravel", &[self.surface.gravel]);
         unsafe {
             ffi::BeginTextureMode(self.target);
-            ffi::ClearBackground(rgba(air.fog, 1.0));
+            ffi::ClearBackground(rgba(air.low, 1.0));
             ffi::rlDisableBackfaceCulling();
         }
     }
@@ -338,9 +595,35 @@ impl Gfx {
     pub fn tint(&self, c: Rgb, k: f32) {
         self.scene.set("tint", &[c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, k]);
     }
-    /// The texture sticks to the thing and not to the world.
-    pub fn on_body(&self, yes: bool) {
-        self.scene.set("onBody", &[yes as u8 as f32]);
+    /// How far the next things can be seen.
+    pub fn fog(&self, far: f32) {
+        for p in [&self.scene, &self.loose] {
+            p.set("fogFar", &[far]);
+        }
+    }
+    /// For the map itself, which has its light in a picture.
+    pub fn baked(&self, yes: bool) {
+        self.scene.set("baked", &[yes as u8 as f32]);
+    }
+    /// The light on the next things that move.
+    pub fn probe(&self, l: &Probe) {
+        for p in [&self.scene, &self.loose] {
+            p.set("around", &l.around.to_array());
+            p.set("lamps", &l.lamps.to_array());
+            p.set("moonSeen", &[l.moon]);
+        }
+    }
+    /// What comes next is always in front of the world, and its patterns are this small.
+    pub fn in_front(&self, tile: f32) {
+        unsafe { ffi::rlDrawRenderBatchActive() };
+        for p in [&self.scene, &self.loose] {
+            p.set("front", &[1.0]);
+            p.set("tile", &[tile]);
+        }
+    }
+    /// How much of a model one pattern covers, in metres.
+    pub fn pattern(&self, tile: f32) {
+        self.scene.set("tile", &[tile]);
     }
     /// Draws without writing depth, for the sky.
     pub fn behind(&self, draw: impl FnOnce()) {
@@ -373,25 +656,62 @@ impl Gfx {
         }
     }
 
-    /// Puts the small picture on the screen, with few colours.
-    pub fn show(&self, window: (i32, i32), f: &Finish) {
-        self.screen.set("size", &[self.width as f32, self.height as f32]);
-        self.screen.set("step_", &[f.step]);
-        self.screen.set("lines", &[f.lines]);
-        self.screen.set("edge", &f.edge);
-        self.screen.set("time", &[f.time]);
+    /// Makes the small picture out of the large one. Call it before drawing on the window.
+    pub fn finish(&self, f: &Finish) {
+        let (w, h) = (self.width, self.height);
+        let (hw, hh) = (self.halo[0].texture.width, self.halo[0].texture.height);
         unsafe {
-            ffi::BeginShaderMode(self.screen.raw);
-            ffi::DrawTexturePro(
-                self.target.texture,
-                ffi::Rectangle { x: 0.0, y: 0.0, width: self.width as f32, height: -self.height as f32 },
-                ffi::Rectangle { x: 0.0, y: 0.0, width: window.0 as f32, height: window.1 as f32 },
-                ffi::Vector2 { x: 0.0, y: 0.0 },
-                0.0,
-                rgba([255; 3], 1.0),
-            );
-            ffi::EndShaderMode();
+            if f.glow[0] > 0.0 {
+                for (from, to, way, least) in [
+                    (&self.target, self.halo[1], [1.0 / hw as f32, 0.0], f.glow[1]),
+                    (&self.halo[1], self.halo[0], [0.0, 1.0 / hh as f32], -1.0),
+                ] {
+                    self.glow.set("way", &way);
+                    self.glow.set("from", &[least]);
+                    ffi::BeginTextureMode(to);
+                    ffi::BeginShaderMode(self.glow.raw);
+                    pass(from, hw, hh);
+                    ffi::EndTextureMode();
+                }
+            }
+            let p = &self.print;
+            p.set("size", &[w as f32, h as f32]);
+            p.set("slope", &[f.slope]);
+            p.set("corners", &[f.corners]);
+            p.set("ink", &f.ink);
+            p.set("glow", &[f.glow[0]]);
+            p.set("contrast", &[f.contrast]);
+            p.set("saturation", &[f.saturation]);
+            p.set("wash", &f.wash);
+            p.set("film", &f.film);
+            p.set("steps", &[f.steps]);
+            p.set("levels", &[f.levels]);
+            p.set("colours", &[f.palette as u8 as f32]);
+            p.set("dither", &[f.dither]);
+            p.set("lines", &[f.lines]);
+            p.set("edge", &f.edge);
+            p.set("time", &[f.time]);
+            let loc = ffi::GetShaderLocation(p.raw, c"palette".as_ptr());
+            ffi::SetShaderValueV(p.raw, loc, self.palette.as_ptr().cast(), 2, 32);
+            ffi::BeginTextureMode(self.small);
+            ffi::BeginShaderMode(p.raw);
+            for (name, t) in [(c"depth", self.target.depth), (c"halo", self.halo[0].texture)] {
+                ffi::SetShaderValueTexture(p.raw, ffi::GetShaderLocation(p.raw, name.as_ptr()), t);
+            }
+            pass(&self.target, w, h);
+            ffi::EndTextureMode();
         }
+    }
+
+    /// Puts the small picture on the window.
+    pub fn show(&self, window: (i32, i32), f: &Finish) {
+        let p = &self.screen;
+        p.set("size", &[self.width as f32, self.height as f32]);
+        p.set("scale", &[window.0 as f32 / self.width as f32, window.1 as f32 / self.height as f32]);
+        p.set("screen", &[f.screen]);
+        p.set("time", &[f.time]);
+        unsafe { ffi::BeginShaderMode(p.raw) };
+        pass(&self.small, window.0, window.1);
     }
 }
 
@@ -427,14 +747,32 @@ impl Loose {
             self.quad([a + m * ra, b + m * rb, b + n * rb, a + n * ra], shade(c, [1.0, 0.8, 0.65][i]), paint);
         }
     }
-    pub fn cube(&mut self, at: Vec3, r: f32, spin: f32, c: Rgb) {
+    /// Something wet in the air: a drop drawn out along the way it flies, or a lump once it's slow.
+    pub fn drop(&mut self, at: Vec3, vel: Vec3, r: f32, spin: f32, c: Rgb) {
+        let still = Vec3::new(spin.sin(), 0.7, spin.cos()).normalize();
+        let speed = vel.length();
+        let d = if speed > 0.5 { vel / speed } else { still };
+        let u = d.cross(if d.y.abs() > 0.9 { Vec3::X } else { Vec3::Y }).normalize();
+        let v = d.cross(u);
+        let (nose, tail) = (at + d * r, at - d * r * (1.2 + (speed * 0.35).min(3.6)));
+        let k = |i: usize| {
+            let t = i as f32 * std::f32::consts::TAU / 4.0 + spin;
+            at + (u * t.cos() + v * t.sin()) * r * if i % 2 == 0 { 0.6 } else { 0.38 }
+        };
+        for i in 0..4 {
+            let l = shade(c, [1.0, 0.8, 0.6, 0.85][i]);
+            self.tri([nose, k(i), k(i + 1)], l, Paint::Plain);
+            self.tri([tail, k(i), k(i + 1)], l, Paint::Plain);
+        }
+    }
+    pub fn cube(&mut self, at: Vec3, r: f32, spin: f32, c: Rgb, paint: Paint) {
         let (s, k) = spin.sin_cos();
         let x = Vec3::new(k, s * 0.6, -s).normalize() * r;
         let y = Vec3::new(-s * 0.6, 1.0, 0.0).normalize() * r;
         let z = x.cross(y).normalize() * r;
         for (a, b, n, l) in [(x, y, z, 0.8), (y, z, x, 0.65), (z, x, y, 1.0)] {
             for q in [n, -n] {
-                self.quad([at + q - a - b, at + q + a - b, at + q + a + b, at + q - a + b], shade(c, l), Paint::Plain);
+                self.quad([at + q - a - b, at + q + a - b, at + q + a + b, at + q - a + b], shade(c, l), paint);
             }
         }
     }
@@ -445,16 +783,22 @@ impl Loose {
 pub fn rect(x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawRectangleRec(ffi::Rectangle { x, y, width: w, height: h }, rgba(c, a)) }
 }
-/// The built-in pixel font. Sizes are multiples of 10 so it stays sharp.
-pub fn write(s: &str, x: f32, y: f32, size: i32, c: Rgb, a: f32) {
-    unsafe { ffi::DrawText(text(s).as_ptr(), x.round() as i32, y.round() as i32, size, rgba(c, a)) }
-}
-pub fn text_width(s: &str, size: i32) -> f32 {
-    unsafe { ffi::MeasureText(text(s).as_ptr(), size) as f32 }
-}
 pub fn ring(x: f32, y: f32, r: f32, thick: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawRing(ffi::Vector2 { x, y }, r - thick, r, 0.0, 360.0, 24, rgba(c, a)) }
 }
+/// A piece of a ring. Degrees, clockwise from the right.
+pub fn arc(x: f32, y: f32, r: f32, thick: f32, from: f32, to: f32, c: Rgb, a: f32) {
+    unsafe { ffi::DrawRing(ffi::Vector2 { x, y }, r - thick * 0.5, r + thick * 0.5, from, to, 16, rgba(c, a)) }
+}
 pub fn stroke(x0: f32, y0: f32, x1: f32, y1: f32, thick: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawLineEx(ffi::Vector2 { x: x0, y: y0 }, ffi::Vector2 { x: x1, y: y1 }, thick, rgba(c, a)) }
+}
+/// Three corners in any order.
+pub fn triangle(p: [(f32, f32); 3], c: Rgb, a: f32) {
+    let v = p.map(|p| ffi::Vector2 { x: p.0, y: p.1 });
+    // raylib only draws them one way round.
+    unsafe {
+        ffi::DrawTriangle(v[0], v[1], v[2], rgba(c, a));
+        ffi::DrawTriangle(v[0], v[2], v[1], rgba(c, a));
+    }
 }

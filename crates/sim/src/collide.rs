@@ -23,6 +23,8 @@ pub struct Brush {
     /// False for walls you can't see, at the edge of a map.
     pub visible: bool,
     pub id: String,
+    /// Landing on it throws you this many metres up.
+    pub bounce: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -56,7 +58,25 @@ impl Brush {
                 planes.push(Plane { n, d });
             }
         }
-        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into() })
+        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0 })
+    }
+
+    /// The height of the top at a point seen from above, if there is one and it isn't too steep to stand on.
+    pub fn top(&self, x: f32, z: f32) -> Option<f32> {
+        let (mut top, mut low, mut n) = (f32::MAX, f32::MIN, 0.0);
+        for p in &self.planes {
+            let left = p.d - p.n.x * x - p.n.z * z;
+            if p.n.y.abs() < 1e-4 {
+                if left < 0.0 {
+                    return None;
+                }
+            } else if p.n.y > 0.0 && left / p.n.y < top {
+                (top, n) = (left / p.n.y, p.n.y);
+            } else if p.n.y < 0.0 {
+                low = low.max(left / p.n.y);
+            }
+        }
+        (top > low && n > 0.6).then_some(top)
     }
 
     /// The outline of one side, counter-clockwise seen from outside.
