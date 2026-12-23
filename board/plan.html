@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FPS roguelite plan</title>
+<meta name="claude:search" content="The plan for a dark carnival first-person shooter roguelite: everything that was asked for, what is built and waiting to be played, what comes next and the whole game on one page. You mark each proposal yes, change it, later or no, add notes, and copy a report. Dark purple page with yellow and pink. Also a to-do list, roadmap or design checklist.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one column of rows, what it is on the left and your verdict on the right. A bar at the bottom collects them.
+   The same dark world as the idea board, on purpose, so there is no light theme. */
+:root {
+  --bg: #1C0E24; --panel: #2C1837; --ink: #F8EBD3; --muted: #CDB6C6; --line: #5D3E69;
+  --accent: #F2A516; --on-accent: #1C0E24; --second: #F07C99; --good: #86D9C4;
+  --display: "Bowlby One", "Arial Black", sans-serif; --body: "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.5 var(--body); padding-bottom: 96px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; line-height: 1.12; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.8rem); }
+h2 { font-size: clamp(1.5rem, 3.6vw, 2.2rem); }
+h3 { font-size: 1.12rem; }
+p { margin: 0; max-width: 66ch; }
+ul { margin: 0; padding-left: 1.15em; max-width: 66ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.wrap { width: min(1080px, 100% - 36px); margin-inline: auto; }
+.muted { color: var(--muted); }
+header { padding: 44px 0 26px; }
+header .wrap { display: grid; gap: 14px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--panel); border-block: 2px solid var(--line); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 8px 0; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 4px; }
+nav a:hover { background: var(--ink); color: var(--panel); }
+section { padding: 52px 0 0; }
+.head { display: grid; gap: 10px; margin-bottom: 18px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 14px 32px; padding: 20px 0; border-top: 1px solid var(--line); }
+.row > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.tag { justify-self: start; font-size: .84rem; font-weight: 700; padding: 1px 9px; border-radius: 4px; border: 2px solid var(--line); color: var(--muted); }
+.tag.said { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick button { background: none; border: 2px solid var(--line); border-radius: 4px; padding: 5px 11px; text-align: left; }
+.pick button:hover { border-color: var(--ink); }
+.pick button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.pick button[data-v="No"][aria-pressed="true"], .pick button[data-v="Not right"][aria-pressed="true"] { background: var(--second); border-color: var(--second); }
+textarea { width: 100%; min-height: 42px; resize: vertical; background: var(--panel); border: 2px solid var(--line); border-radius: 4px; padding: 7px 10px; }
+textarea::placeholder { color: var(--muted); opacity: 1; }
+code { font: 400 .92em ui-monospace, Consolas, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; overflow-wrap: anywhere; }
+.table { overflow-x: auto; border: 2px solid var(--line); border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .96rem; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-top: 1px solid var(--line); }
+thead th { border-top: 0; background: var(--panel); }
+tbody th { white-space: nowrap; }
+thead th:nth-child(2) { color: var(--good); } thead th:nth-child(3) { color: var(--accent); } thead th:nth-child(4) { color: var(--second); }
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--panel); border-top: 2px solid var(--line); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; }
+footer p { flex: 1 1 200px; max-width: none; }
+.main { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 4px; font-weight: 700; padding: 9px 18px; }
+.main:hover { background: var(--ink); }
+#out { display: none; width: 100%; height: 34vh; }
+#out.open { display: block; }
+@media (max-width: 780px) { .row { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>What's next for the game</h1>
+  <p>Everything you asked for that isn't built, what's built and waiting for you to play it, and the whole game at the end. Mark what you have an opinion on, skip the rest, then copy the report and paste it to me.</p>
+</div></header>
+<nav aria-label="Parts of the plan"><div class="wrap">
+  <a href="#seconds">Second attacks</a><a href="#room">Grey room</a><a href="#cards">Item cards</a><a href="#next">Then</a><a href="#large">Large ones</a><a href="#play">To play</a><a href="#game">Whole game</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<script>
+const V = ["Yes", "Change it", "Later", "No"], P = ["Good", "Not right", "Not played"];
+// id, title, text (HTML), tag, choices. "said": João said it. Without it, it's a proposal.
+const S = [
+["seconds", "Second attacks", "You liked all three of the whip and only the kick of the shotgun. Switching them during a run is worth building, if what you switch to beats the default.", [
+  ["s-keep", "What stays", "<p>Whip: swing, yank and throw. Shotgun: the kick. The firework and the shove with the stock come out of the game.</p>", "said", []],
+  ["s-how", "How you get another one", "<p>I'd use <strong>parts</strong>. A few rare ones bring a second attack with them, and it leaves when the part comes off. It already costs you a place on the weapon and a visit to the weaponsmith, so it's a real decision.</p>", "", ["Parts", "Item cards", "Bought at the weaponsmith", "Parts and item cards"]],
+  ["s-default", "What the whip starts with", "<p>The throw. It's the simplest: catch, aim, let go. That leaves room for swing and yank to be the better ones. Today it starts with the swing.</p>", "", ["Throw", "Swing", "Yank"]],
+  ["s-swing", "Flail Grip: brings the swing", "<p>Whip handle. Whoever you caught hurts everyone they touch while you swing them, and flies further when you let go.</p>", "", V],
+  ["s-yank", "Fisherman's Reel: brings the yank", "<p>Whip handle. You fly at each other, and they bounce to where you look. Works on heavy ones too, then only you fly.</p>", "", V],
+  ["s-ball", "Wrecking Ball", "<p>Whip handle, very rare. The one you caught stays on the whip and circles you for a few hits. The faster you move, the harder it hits.</p>", "", V],
+  ["s-shield", "Coat Hook: a shield", "<p>Shotgun stock. Hold to hook someone and carry them in front of you. They take the hits. Let go to kick them off.</p>", "", V],
+  ["s-feet", "Both Feet", "<p>Shotgun stock. Kick in the air with both feet: a whole row flies one way and you fly the other.</p>", "", V],
+  ["s-stomp", "Stomp", "<p>Shotgun underside, very rare. Kick the ground: everyone close goes up in the air, and each of them loads a shell.</p>", "", V],
+]],
+["room", "Grey room and console", "You only just found the other second attacks, because one line at the bottom and the V key are all there is. That's the thing to fix.", [
+  ["r-table", "A try-out table", "<p>One key opens it in the grey room. Shelves for second attacks, parts, masks and stitches, level-ups, and people to fight. Each thing shows what it does. Click to put it on, click again to take it off.</p><p>Your weapon and what you wear stay in view, so you always see what's active. A button clears everything.</p>", "said", V],
+  ["r-names", "Always say which second attack is on", "<p>Its name next to the shells, in the grey room and in a run. When you switch, one sentence says what it does.</p>", "", V],
+  ["r-console", "A debug console", "<p>The key left of 1 opens it anywhere, also in a run. It suggests words while you type and remembers what you typed. For example:</p><p><code>second yank</code> <code>give part long_tom</code> <code>mask eel 6</code> <code>teeth 100</code> <code>room 5</code> <code>crowd 80</code> <code>slow 0.3</code></p><p>The table and the console use the same list, so whatever is new in the data files is in both. A run where you used it doesn't count for records.</p>", "said", V],
+]],
+["cards", "Item cards in level-ups", "Your idea: items among the level-ups, rarer than the normal ones, never the strongest, and cards of their own kind that still belong. The list is only a start.", [
+  ["c-rule", "Level-ups raise a number, items do something", "<p>An item is one sentence without a percentage. About as good as a Fine level-up. The strong ones stay behind doors, in shops and with bosses.</p>", "", V],
+  ["c-often", "How often", "<p>I'd say about one level-up in six has one among its three cards, never two, and none in the first two level-ups.</p>", "", ["One in six", "More often", "Less often"]],
+  ["c-look", "How they look", "<p>The same paper and print, but the card lies on its side with the thing itself on it, and has no Worn, Fine or Royal plate. You see the shape before you read.</p>", "", V],
+  ["c-limit", "How many you can carry", "<p>I'd set no limit, but never the same one twice.</p>", "", ["No limit, never twice", "A limit", "The same one can come twice"]],
+  ["c-fire", "Firecracker String", "<p>Every tenth kill goes off with a bang.</p>", "", V],
+  ["c-boots", "Wet Boots", "<p>Slides leave water. Who runs through it slips.</p>", "", V],
+  ["c-key", "Church Key", "<p>The first hit after you enter a room counts twice.</p>", "", V],
+  ["c-umbrella", "Paper Umbrella", "<p>Hold jump to fall slower.</p>", "", V],
+  ["c-tooth", "Loose Tooth", "<p>Someone you send into a wall drops one more tooth.</p>", "", V],
+  ["c-stub", "Candle Stub", "<p>Once per room, a candle that goes out burns 5 more seconds.</p>", "", V],
+  ["c-drum", "Marching Drum", "<p>Every fourth hit in time with the music pushes everyone back.</p>", "", V],
+  ["c-rooster", "Rooster", "<p>It crows from where the last three are.</p>", "", V],
+  ["c-cake", "Rum Cake", "<p>Things at the stall cost half once, and everything sways for a room.</p>", "", V],
+  ["c-belt", "Rope Belt", "<p>Jump right after you throw or kick someone and you fly along.</p>", "", V],
+]],
+["next", "Then, in this order", "", [
+  ["n-level", "Level-ups that aren't always the same", "<ul><li>The three cards never raise two things of the same kind.</li><li>What you left lying last time comes less often.</li><li>Every fifth one is a choice between trades, such as more pellets but more spread.</li></ul>", "said", V],
+  ["n-hand", "Fun with one hand", "<p>Shotgun: flick it up and catch it by the pump, press it to your hip and flick shells in, spin an empty one around a finger. Whip: it curls back around your arm, and cracks behind you when you wait. The candle hand only helps for the throw and the hardest kick.</p>", "said", V],
+  ["n-say", "Say what happened to a part", "<p>A short line when one went on, went into the sack, was sold or was lost.</p>", "", V],
+  ["n-picture", "Picture page with previews", "<p>Each option shows what it changes before you pick it.</p>", "said", V],
+  ["n-row", "One of every kind of item, side by side", "<p>A page to check that masks, stitches, parts, level-ups, item cards, hooks and drinks belong together and can't be mixed up.</p>", "said", V],
+  ["n-roof", "People on roofs you can't reach", "<p>Check the second room and move them.</p>", "said", []],
+  ["n-laptop", "Speed on the laptop", "<p>250 people at 150 fps is the goal, it was 34. The work is in, but the laptop hasn't been measured since. Run the benchmark there: menu, Settings, last line.</p>", "said", []],
+  ["n-pt", "Portuguese", "<p>All at once, after the item cards and second attacks, because those bring the most new sentences.</p>", "said", ["After those", "Sooner"]],
+  ["n-mods", "Docs for people who make mods", "", "", V],
+]],
+["large", "Large ones", "One at a time. What the game misses most is variety: it has three enemies, no boss, no gear and no loadout. So I'd start with the first one here.", [
+  ["l-first", "Which one first?", "", "", ["Judges, 3 enemies, 3 pieces of gear", "The 3D menu and tutorial", "The map editor", "The revolver"]],
+  ["l-judges", "The Judges, three more enemies, three pieces of gear", "<p>The first boss is half built. Big Head, Stilt Walker and Good Arm as enemies. Meat Hook, False Step and Dead Man's Leap as gear.</p>", "", V],
+  ["l-hub", "The menu as a place", "<p>The workshop with fixed cameras. Your first run leads there and is the tutorial. The time trials would hang there too.</p>", "said", V],
+  ["l-editor", "The map editor", "<p>So maps are quicker to make, and there can be more of them.</p>", "said", V],
+  ["l-revolver", "The revolver", "<p>I'd bring its parts to you as a proposal first.</p>", "said", V],
+  ["l-still", "Builds that move less", "<p>Things that pay you for staying put, such as damage that shrinks the more you move.</p>", "said", V],
+  ["l-rain", "Rain you can hear, and a first explanation of ramming", "", "said", V],
+]],
+["play", "Built, waiting for you to play it", "", [
+  ["p-hard", "Is it hard enough?", "<p>A careful bot wins 25% of its runs, 75% before. That was measured before parts had to wait in the sack.</p>", "", ["Too easy", "Good", "Too hard"]],
+  ["p-smith", "Parts wait in the sack until a weaponsmith swaps them", "<p>Do you find one often enough?</p>", "", ["Often enough", "Too rarely", "Too often"]],
+  ["p-table", "The weaponsmith's table", "<p>Click or drag a part to the other side, right click twice to sell. Nobody has tried it with a real mouse yet.</p>", "", P],
+  ["p-square", "The Cane Field as a square", "<p>A forge, a fire, a table, a cart, signs and people.</p>", "", P],
+  ["p-doors", "Doors as houses, and what their notes say", "<p>What you win, and the price on a red strip. Look at the door from wherever you can see its sign.</p>", "", P],
+  ["p-bag", "The inventory, with the mouse", "<p>Point to read, rest half a second on a part to go close.</p>", "", P],
+  ["p-hands", "Hands on the weapon, candle on the left", "", "", P],
+  ["p-mask", "The picture when a mask levels up", "", "", P],
+  ["p-bench", "Choosing a part", "<p>Your weapon large with the names on it, and a line that says whether the part goes on or into the sack.</p>", "", P],
+  ["p-second", "Second attacks hit harder when you're fast", "", "", P],
+  ["p-sound", "Sounds, and music that reacts", "", "", P],
+]]];
+const G = [
+["World", "Papangus, night, blood that stays, the Neighbour", "The deal, always Tuesday, the maracatu that passes, the King in sight all run", "The name of the game. The Homem da Meia-Noite walking through a normal room"],
+["Movement", "Slide, slam, perfect landings, wall kicks, ramming", "10 pieces of gear", "Builds that move less. Your speed as damage on every hit. Flames on roofs"],
+["Weapons", "Whip, shotgun, second attacks", "Facão, gauntlets, war hammer, revolver, then 8 more", "The revolver's parts. How you switch second attacks"],
+["Parts", "10 for the whip, 11 for the shotgun. At most 3, and a sack for 3", "Secret parts, one pivot item per run, parts for the other weapons", "Swapping only at a weaponsmith: try it"],
+["Magazines", "", "A shape and a load, on every shot", ""],
+["Mutations", "", "Late and very strong", ""],
+["Masks", "9, they level by doing, 3 stitches each", "Finished ones hang in the workshop and get a second face", "Metronome, Undertaker, Mirror"],
+["Level-ups", "1 of 3: Worn, Fine, Royal", "The remaining normal ones", "Item cards. Less of the same"],
+["Doors", "Part, mask, teeth, weaponsmith, double, cursed, shop", "Magazine, inscription, a miniboss behind the double door", "Training, gear upgrade"],
+["Enemies", "Reveller, Latecomer, Fire-Eater", "5 more normal ones, 9 special types", ""],
+["Bosses", "", "7: two on the way, then the King", "The Judges are half built"],
+["A run", "Two acts, 8 fights, the candle, a shop", "A third act, bosses at set minutes, the King at 20, ways out after bosses, the endless ash parade", "All numbers"],
+["Maps", "Bandstand, Fish Quay, Clothesline Yard, Cane Field, Long Stairs, Church Roof", "5 more rooms, 4 routes between them, variants of each", "The map editor"],
+["Before a run", "", "10 pins, perks with two levels, wildcards, 11 costumes", "A second level for more than perks"],
+["Between runs", "", "Money that opens options, mastery, the book, ex-votos, the workshop as the menu", "Where the time trials go"],
+["The game itself", "Picture and feel options, controllers, mods, photo mode, benchmark, agents that play", "Portuguese, everything explained the first time", "A debug console"],
+];
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const n in a) n === "html" ? e.innerHTML = a[n] : e.setAttribute(n, a[n]); e.append(...k); return e; };
+const KEY = "fps-plan";
+let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} count(); };
+const all = S.flatMap(s => s[3]);
+function count() {
+  const n = all.filter(i => st[i[0]] && (st[i[0]].v || st[i[0]].n)).length;
+  document.getElementById("count").textContent = n ? `${n} marked. They stay in this browser until you copy them` : "Nothing marked yet";
+}
+function draw() {
+  const main = document.getElementById("main"); main.replaceChildren();
+  for (const [id, title, lead, items] of S) {
+    const s = $("section", { id }, $("div", { class: "head" }, $("h2", {}, title), ...(lead ? [$("p", { class: "muted" }, lead)] : [])));
+    for (const [i, name, text, tag, picks] of items) {
+      const now = st[i] || {};
+      const set = o => { st[i] = { ...st[i], ...o }; keep(); };
+      const a = $("div", {}, $("h3", {}, name), ...(tag ? [$("span", { class: "tag said" }, "You asked for this")] : []));
+      a.insertAdjacentHTML("beforeend", text);
+      const b = $("div");
+      if (picks.length) {
+        const g = $("div", { class: "pick", role: "group", "aria-label": name });
+        for (const v of picks) {
+          const p = $("button", { type: "button", "data-v": v, "aria-pressed": now.v === v }, v);
+          p.onclick = () => { const on = p.getAttribute("aria-pressed") !== "true"; g.querySelectorAll("button").forEach(q => q.setAttribute("aria-pressed", on && q === p)); set({ v: on ? v : "" }); };
+          g.append(p);
+        }
+        b.append(g);
+      }
+      const n = $("textarea", { id: "note-" + i, rows: 1, placeholder: "Note", "aria-label": "Note on " + name });
+      n.value = now.n || ""; n.oninput = () => set({ n: n.value });
+      b.append(n); s.append($("div", { class: "row" }, a, b));
+    }
+    main.append(s);
+  }
+  const rows = G.map(r => $("tr", {}, $("th", { scope: "row" }, r[0]), ...r.slice(1).map(c => $("td", {}, c))));
+  const last = $("section", { id: "game" }, $("div", { class: "head" }, $("h2", {}, "The whole game"), $("p", { class: "muted" }, "What we agreed on and what nobody has answered yet.")),
+    $("div", { class: "table", tabindex: "0", role: "region", "aria-label": "The whole game" }, $("table", {}, $("thead", {}, $("tr", {}, ...["", "In the game", "Agreed, not built", "Open"].map(h => $("th", { scope: "col" }, h)))), $("tbody", {}, ...rows))));
+  const n = $("textarea", { id: "note-else", rows: 3, placeholder: "Anything else", "aria-label": "Anything else", style: "margin-top:20px" });
+  n.value = (st.else || {}).n || ""; n.oninput = () => { st.else = { n: n.value }; keep(); };
+  last.append(n); main.append(last); count();
+}
+function report() {
+  const out = ["PLAN REPORT"];
+  for (const [, title, , items] of S) {
+    const l = items.filter(i => st[i[0]] && (st[i[0]].v || st[i[0]].n)).map(i => `- [${i[0]}] ${i[1]}: ${[st[i[0]].v, st[i[0]].n].filter(Boolean).join(". ")}`);
+    if (l.length) out.push("", title, ...l);
+  }
+  if (st.else && st.else.n) out.push("", "Anything else", st.else.n);
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const o = document.getElementById("out"); o.value = report();
+  let ok = true;
+  try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  e.target.textContent = ok ? "Copied" : "Copy it from the box";
+  o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => e.target.textContent = "Copy the report", 2500);
+};
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => st);
+const start = d => { if (d && typeof d === "object") st = { ...st, ...d }; draw(); if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); };
+hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
+</script>
+</body>
+</html>

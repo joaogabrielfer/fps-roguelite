@@ -204,6 +204,7 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
 - **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy. How fast they fly afterwards decides how much it hurts them and whoever they hit, so speed takes out a row and standing still doesn't kill. What you do with them is still being tried, see [Not decided yet](#not-decided-yet). Cracking the floor while falling gives a small hop. It teaches distance.
+- **Second attacks that stay:** all three of the whip (*swing* them through the crowd and let go, *yank* so you fly at each other, *throw*), and only the *kick* of the shotgun. The firework and the shove with the stock go.
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
 - **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
@@ -393,9 +394,7 @@ Two on the way, then the King.
 - All numbers of a run. The candle, health, level-ups and damage are second guesses, fitted to João's own runs. Teeth, prices, how often each door comes up, and what masks and parts do in numbers are first guesses
 - **What the first full run has so far, waiting for João's verdict:** two acts of four fights with the Cane Field and its stall between them, all nine masks with three stitches each, 10 parts for the whip and 11 for the shotgun, and six kinds of doors. Magazines, inscriptions, minibosses and the third act are still missing
 - The revolver's parts
-- **The second attacks.** The first ones of the whip and the shotgun weren't good enough. Three versions each are in the game, and V switches between them while you play:
-  - Whip: *swing* them through the crowd and let go, *yank* (you fly at each other and they bounce on where you look), or the old *throw*
-  - Shotgun: a *kick* that turns people into cannonballs, loads a shell for each one they hit and sends fireballs back, a *firework* that sticks and goes off, or the old shove with the *stock*
+- **Switching second attacks in a run.** João likes the idea, maybe through parts or other items. What you switch to has to be better than the default. How you get one, and which one the whip starts with, is open. Proposals are in `board/plan.html`
 - **The menus, waiting for João's verdict.** The main menu is cordel booklets hanging on strings, and the end of a run is a printed sheet
 - **Backlog, if speed should matter even more:** your own speed adds damage to every hit, and small flames on roofs and ledges that burn for a short while and refill the candle, as reasons to go places. João likes both, but later
 - **Backlog:** a second level for other things you pin, not only perks. João likes the idea, but later
@@ -419,3 +418,4 @@ Two on the way, then the King.
 | 2026-12-23 | Movement in fights: ram people into each other, and enemies who cut you off. Damage from speed and flames on roofs go to the backlog. The whip's throw hurts by how fast they fly. The feel and picture settings in the game are the ones João likes most |
 | 2026-12-23 | On a controller, cards are chosen by moving to one and pressing A. New second attacks for the whip and the shotgun are being tried. Next is the full run |
 | 2026-12-23 | João saw the full run. Doors and item cards are rejected as they are: too little cohesion. The hub becomes a 3D showcase with fixed cameras behind the menu, and the tutorial is the first run to it. Backlog: builds that move less |
+| 2026-12-23 | Second attacks: all three of the whip stay, only the kick of the shotgun. Being able to switch them in a run is wanted, how is open |

@@ -1,6 +1,6 @@
 # To do
 
-Everything asked for and not finished. What's done moves down until it has been played. `plan.md` says in which order, and what is proposed for each.
+Everything asked for and not finished. What's done moves down until it has been played. `plan.html` (published as an artifact, João marks it and pastes a report) says in which order, and what is proposed for each.
 
 ## Now
 
@@ -8,7 +8,10 @@ Everything asked for and not finished. What's done moves down until it has been 
 - [ ] One-handed tricks: reloading and pumping the shotgun with one hand while the other holds the candle, something like it for the whip. Notes in handoff-parts.md
 - [ ] Say it on screen when a part went on, went into the sack or was lost (`Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
 - [ ] Is a weaponsmith easy enough to find, now that only they swap parts? `[shop]` and `workbench` in data/run.toml
-- [ ] Grey room: a menu to get cards, masks, stitches, parts, hooks and drinks. The rules can do it already, see handoff-rules.md
+- [ ] Second attacks: take out the shotgun's firework and stock. Keep the kick, and all three of the whip
+- [ ] Switching second attacks in a run, through parts or other items. Each must be better than the default one. João hasn't picked how yet, see plan.html
+- [ ] Grey room: a proper screen for trying things out. Second attacks (now only V and a line at the bottom, João didn't notice them), cards, masks, stitches, parts, hooks, drinks and people. Always show what is active. The rules can do most of it already, see handoff-rules.md
+- [ ] A debug console for changing all of that by typing, also in a run. The same list as the grey room's screen
 - [ ] Is it hard enough now? A careful bot wins 25% of its runs (75% before). `more` and `attackers_more` in data/run.toml
 - [ ] Nobody standing on roofs that you only reach at very high speed (the second room): check
 - [ ] Picture page: a preview of what each option changes
@@ -19,7 +22,7 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 ## To say yes or no to
 
-- [ ] Items as cards among the level-ups: rarer than the normal ones, never the strongest, and clearly another kind of card. Nothing built, see plan.md
+- [ ] Items as cards among the level-ups: rarer than the normal ones, never the strongest, and clearly another kind of card. Nothing built, see plan.html
 - [ ] Ideas for level-ups that aren't always the same
 - [ ] Items for second attacks, and the whip that swings an enemy like a wrecking ball
 

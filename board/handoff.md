@@ -1,6 +1,6 @@
 # To go on in a new thread
 
-Read this first, then `todo.md` and `plan.md`. Nothing is half finished or uncommitted.
+Read this first, then `todo.md` and `plan.html`. Nothing is half finished or uncommitted.
 
 ## Where things are
 
@@ -26,3 +26,5 @@ Read this first, then `todo.md` and `plan.md`. Nothing is half finished or uncom
 
 - Yellow like a candle helps you, red hurts you. Plain words. Dirty, but nothing jiggles or overlaps.
 - Few things on screen, but never less than you need to decide.
+
+The plan page: https://claude.ai/artifact/MfCBPgrMoA6zw7YVccijAp (made from `board/plan.html`; publish it again after changing the file, and keep the ids so João's marks survive).
