@@ -161,6 +161,12 @@ impl Menu {
         self.go(Page::Home);
     }
 
+    /// The effect you're on, on the Picture page.
+    pub fn picked(&self, feel: &Feel) -> Option<usize> {
+        let lab = self.page.lab().filter(|l| self.open && *l == "picture")?;
+        (0..feel.list.len()).filter(|i| feel.list[*i].lab == lab).nth(self.row)
+    }
+
     /// Reads what was done and draws the result.
     pub fn run(&mut self, hud: &Hud, d: &Did, feel: &mut Feel, set: &mut Settings, c: &Controls, base_fov: f32) -> Ask {
         self.time += d.dt;
@@ -315,7 +321,7 @@ impl Menu {
         }
         let about = match self.page {
             Page::Feel => "You can also change them with the arrow keys while you play.",
-            Page::Picture => "Change one and watch the game on the right.",
+            Page::Picture => "The versions hang on the right. Click the one you like.",
             Page::Settings => "They are kept for next time.",
             _ => "Change them in data/controls.toml.",
         };

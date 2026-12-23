@@ -51,7 +51,7 @@ pick = "damp"
 name = "Reflections"
 about = "How much the water shows. Only does something on wet ground."
 order = 102
-pick = "strong"
+pick = "clear"
 [mirror.options]
 1_faint = { amount = 0.5, broken = 1.6 }
 2_clear = { amount = 1.0, broken = 1.0 }
@@ -96,7 +96,7 @@ pick = "light"
 name = "Stains and scratches"
 about = "On the picture itself: dust, hairs, scratches, and glass nobody ever cleaned."
 order = 106
-pick = "none"
+pick = "some"
 [dust.options]
 1_none = { amount = 0.0 }
 2_some = { amount = 0.5 }

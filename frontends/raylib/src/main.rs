@@ -26,6 +26,7 @@ mod panel;
 mod parts;
 mod patterns;
 mod photo;
+mod preview;
 mod print;
 mod smith;
 mod sound;
@@ -46,6 +47,7 @@ use hud::{Hud, Meter};
 use parts::Parts;
 use menu::{Ask, Did, Menu, Page};
 use photo::{Past, Photo};
+use preview::Preview;
 use print::Print;
 use glam::{EulerRot, Quat};
 use raylib::ffi;
@@ -95,6 +97,7 @@ For tests, without showing a window:
   --crowd 80              with this many people running after you
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
+  --row N                 and this row of that page, from 0
   --speed-test N          draw N runners as fast as possible and print the frame rate
   --benchmark             all of the benchmark, like in the menu under Settings, and print the results
   --really SECONDS        play normally for so long, with a window and sound, and print where the time went";
@@ -131,6 +134,7 @@ struct Args {
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
     menu: Option<Page>,
+    row: Option<usize>,
     model: Option<String>,
     laid: Option<String>,
     act: Option<(u8, f32)>,
@@ -185,6 +189,7 @@ fn args() -> Result<Args, String> {
                 a.feel.extend(s.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())));
             }
             "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
+            "--row" => a.row = v()?.parse().ok(),
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
             "--doors" => a.doors = v()?.split(',').map(|k| serde_json::from_value(k.into()).map_err(|_| format!("no door \"{k}\""))).collect::<Result<_, _>>()?,
@@ -459,6 +464,7 @@ fn play() -> Result<(), String> {
     let mut laps = Laps { run: Ghost { map: map.clone(), ..Default::default() }, best: load_ghost(&ghost_file, &map) };
     sim.lap.best = laps.best.as_ref().map(|b| b.ticks);
     let mut menu = Menu::new();
+    let mut preview = Preview::default();
     let mut meter = Meter::default();
     let (mut yaw, mut pitch) = (sim.player.yaw, 0.0f32);
     let mut todo: Vec<Command> = vec![];
@@ -1121,6 +1127,8 @@ fn play() -> Result<(), String> {
         view.follow(&sim, &mut g);
         parts.was("streets getting ready");
 
+        let which = menu.picked(&feel);
+        preview.update(which, &mut feel, preview::With { g: &mut g, view: &mut view, sim: &sim, set: &set, keys: &keys, print: &print, fine: &fine, look: (yaw, pitch), window });
         view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window, None);
         let mut finish = view.finish(&sim, &feel);
         if menu.open || over {
@@ -1152,7 +1160,15 @@ fn play() -> Result<(), String> {
         let mut quit = false;
         menu.in_run = sim.in_run() && sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
         if menu.open {
-            let ask = menu.run(&hud, &Did { back, dt, ..did(&keys) }, &mut feel, &mut set, &keys, view.pic.fov);
+            let mut done = Did { back, dt, ..did(&keys) };
+            if let Some(n) = preview.draw(&hud, &feel, done.mouse, done.click) {
+                if let Some(i) = which {
+                    feel.pick(i, n);
+                }
+                snd.play("tick", 0.6, 1.0);
+                done.click = false;
+            }
+            let ask = menu.run(&hud, &done, &mut feel, &mut set, &keys, view.pic.fov);
             match ask {
                 Ask::Resume => {
                     menu.open = false;
@@ -1663,6 +1679,7 @@ fn shots(
         let mut finish = view.finish(sim, feel);
         finish.hush = deck.hush(feel);
         g.finish(&finish);
+        let mut preview = Preview::default();
         if let Some(p) = args.menu {
             menu.go(p);
             menu.playing = sim.run.is_some();
@@ -1671,6 +1688,15 @@ fn shots(
             for _ in 0..150 {
                 menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
             }
+            for _ in 0..args.row.unwrap_or(0) {
+                menu.run(&hud, &Did { down: true, ..Default::default() }, feel, set, keys, view.pic.fov);
+            }
+            menu.open = true;
+            for _ in 0..8 {
+                preview.update(menu.picked(feel), feel, preview::With { g, view, sim, set, keys, print, fine, look: (hands.yaw, hands.pitch), window: size });
+            }
+            view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
+            g.finish(&finish);
         }
         let mut panels = panel::Panels::default();
         if let Some((mask, level)) = &args.grew {
@@ -1691,6 +1717,7 @@ fn shots(
         }
         g.show(size, &finish);
         if args.menu.is_some() {
+            preview.draw(&hud, feel, args.mouse, false);
             menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
         } else {
             view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set, Some(keys));

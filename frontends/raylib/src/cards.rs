@@ -437,7 +437,7 @@ impl Deck {
         self.style = Style::load(raw, &self.picks.inks);
         self.forget();
     }
-    fn forget(&mut self) {
+    pub fn forget(&mut self) {
         self.printed.drain(..).for_each(Printed::drop);
         self.leaving.drain(..).for_each(|l| l.card.drop());
         self.back.take().map(drop_target);
