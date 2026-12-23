@@ -51,9 +51,9 @@ part = { light = "#6fb4ff", name = "Gunsmith", line = "a part for your weapon" }
 mask = { light = "#4fe0b0", name = "Masks", line = "one more for your belt" }
 vault = { light = "#ffc02e", name = "Dentist", line = "{teeth} gold teeth" }
 workbench = { light = "#ff9040", name = "Workshop", line = "swap a part from your sack" }
-double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "but the next room is fuller", bad = true }
-cursed = { light = "#ff2a20", name = "Royal card", line = "{curse} for the rest of {act}", bad = true }
-shop = { light = "#a878ff", name = "Shop", line = "bring teeth" }
+double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "you get both of them", cost = "{more} more people in the next room" }
+cursed = { light = "#ff2a20", name = "Royal level-up", line = "choose 1 of 3, all of the rarest and strongest kind", cost = "{curse} until you leave {act}" }
+shop = { light = "#a878ff", name = "Shop", line = "your next stop, to spend gold teeth" }
 onward = { light = "#ffd9a0", name = "Onwards", line = "", power = 0.7 }
 
 # The level-up cards. `ranks` are Worn, Fine and Royal: paper, metal, and the plate their rank stands on.

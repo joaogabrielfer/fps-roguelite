@@ -1368,7 +1368,10 @@ fn shots(
             let mut bag = Bag::default();
             bag.show(sim, false);
             bag.point(at.parse().unwrap_or(usize::MAX), args.hold);
-            let steps: Vec<(i32, i32)> = at.split(',').filter_map(|w| Some(match w { "left" => (-1, 0), "right" => (1, 0), "up" => (0, -1), "down" => (0, 1), _ => return None })).collect();
+            let steps: Vec<(i32, i32)> = at.split(',').filter_map(|w| Some(match w { "left" => (-1, 0), "right" => (1, 0), "up" => (0, -1), "down" => (0, 1), w if w.contains('/') => (0, 0), _ => return None })).collect();
+            // 400/300 puts the mouse there.
+            let to: Vec<Option<(f32, f32)>> = at.split(',').map(|w| w.split_once('/').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))).collect();
+            let mut mouse = (0.0, 0.0);
             for _ in 0..20 {
                 bag.update(deck, sim, print, fine, size);
             }
@@ -1378,14 +1381,16 @@ fn shots(
                 bag.update(deck, sim, print, fine, size);
                 let hud = Hud::new(size.0, size.1, print);
                 let step = if i % 30 == 1 { steps[i / 30] } else { (0, 0) };
-                bag.run(&hud, &bag::Did { stage: view.places_on_stage(), step, ..Default::default() }, keys, sim, deck, 1.0 / 60.0);
+                let moved = to[i / 30].filter(|_| i % 30 == 1);
+                mouse = moved.unwrap_or(mouse);
+                bag.run(&hud, &bag::Did { stage: view.places_on_stage(), step, mouse, mouse_moved: moved.is_some(), ..Default::default() }, keys, sim, deck, 1.0 / 60.0);
             }
             let finish = view.on_stage(g, sim, feel, size, args.look_at.clone().map_or(bag.focus(), view::Focus::Place), 0.0, steps.is_empty(), 0.0);
             g.finish(&finish);
             unsafe { ffi::BeginTextureMode(target) };
             g.show(size, &finish);
             let hud = Hud::new(size.0, size.1, print);
-            bag.run(&hud, &bag::Did { stage: view.places_on_stage(), ..Default::default() }, keys, sim, deck, 0.0);
+            bag.run(&hud, &bag::Did { stage: view.places_on_stage(), mouse, ..Default::default() }, keys, sim, deck, 0.0);
             unsafe {
                 ffi::EndTextureMode();
                 let mut img = ffi::LoadImageFromTexture(target.texture);

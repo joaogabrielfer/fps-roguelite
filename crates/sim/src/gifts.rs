@@ -82,9 +82,9 @@ impl Curse {
     pub const ALL: [Curse; 3] = [Curse::ThinSkin, Curse::DryMouth, Curse::Draught];
     pub fn words(self) -> (&'static str, &'static str) {
         match self {
-            Curse::ThinSkin => ("Thin Skin", "every hit hurts half as much again"),
+            Curse::ThinSkin => ("Thin Skin", "every hit takes 50% more health"),
             Curse::DryMouth => ("Dry Mouth", "kills give no health"),
-            Curse::Draught => ("Draught", "the candle burns half as fast again"),
+            Curse::Draught => ("Draught", "your candle burns 50% faster"),
         }
     }
 }

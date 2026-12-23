@@ -90,7 +90,7 @@ In a woodcut, grey is how much ink there is and transparent is outside the shape
 
 Every way out is a house, and what it gives decides what hangs over its door. A kind has four things:
 
-1. An entry in `[doors]` in `look.toml`, with the name of the door in the rules: `light` is the colour that comes out (`light_right` if the right half has another one, `power` for how strong), `name` and `line` are for the note you read, and `bad = true` if it costs you something. `{teeth}`, `{curse}` and `{act}` are filled in.
+1. An entry in `[doors]` in `look.toml`, with the name of the door in the rules: `light` is the colour that comes out (`light_right` if the right half has another one, `power` for how strong), `name` and `line` are for the note you read, and `cost` is the bad part that comes with it, on a red strip under the rest. `{teeth}`, `{curse}`, `{act}` and `{more}` (how much fuller the next room is) are filled in.
 2. `models/sign_KIND.obj` hangs over the door. Up to 3.2 wide, its middle at 0, z towards the street. One large shape that you know from 25 metres away.
 3. `models/inside_KIND.obj` stands in the room, which goes from z -0.3 to -3.3 and is 3.4 high. One or two things.
 4. The rules have to offer it: `DoorKind` in `crates/sim/src/data.rs`, and `[doors]` in `run.toml`.

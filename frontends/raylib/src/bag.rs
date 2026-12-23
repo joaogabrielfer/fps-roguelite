@@ -5,7 +5,7 @@
 use crate::cards::{Deck, Printed, drop_target, printed, wrapped};
 use crate::controls::Controls;
 use crate::fine::{Fine, Held, Laid};
-use crate::gfx::{Rgb, disc, glow, rect, shade, stroke, triangle};
+use crate::gfx::{Rgb, arc, disc, glow, rect, shade, stroke, triangle};
 use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER, RED, rooms, spread};
 use crate::print::{Face, Print, turned};
 use crate::view::Focus;
@@ -67,8 +67,15 @@ pub struct Bag {
     items: Vec<Item>,
     /// Where the names of the places stand, once the stage is there.
     names: Vec<(String, f32)>,
-    /// The mouse went to a place on the weapon itself, here. The camera moves then, so it stays picked until you leave.
+    /// The mouse was here when the camera went to a part. Everything moves then, so it stays picked until the mouse leaves.
     went: Option<(f32, f32)>,
+    /// What the camera looks at. With the mouse it only follows once you rest on something.
+    look: usize,
+    /// The mouse was used last, not the arrows.
+    by_mouse: bool,
+    /// Seconds the mouse has been on this one, and off everything.
+    rest: f32,
+    off: f32,
     /// How close the camera is to one thing, from 0 to 1.
     zoom: f32,
     /// How far everything that hangs has moved out of the picture, because the camera is at the weapon.
@@ -121,6 +128,7 @@ impl Bag {
         self.lift = vec![0.0; self.items.len()];
         (self.open, self.from_menu, self.age, self.turn, self.at) = (true, from_menu, 0.0, 0.0, usize::MAX);
         (self.went, self.zoom, self.away) = (None, 0.0, 0.0);
+        (self.look, self.by_mouse, self.rest, self.off) = (usize::MAX, false, 0.0, 0.0);
         self.names.clear();
     }
 
@@ -139,7 +147,7 @@ impl Bag {
 
     /// For pictures: points at one and lifts it at once, or holds it.
     pub fn point(&mut self, at: usize, hold: bool) {
-        self.at = at;
+        (self.at, self.look) = (at, at);
         self.age = 9.0;
         self.zoom = self.near() as u8 as f32;
         self.away = self.at_weapon() as u8 as f32;
@@ -165,9 +173,19 @@ impl Bag {
     fn at_weapon(&self) -> bool {
         matches!(self.focus(), Focus::Place(_))
     }
+    /// How long the mouse has to rest on this one before the camera goes there.
+    fn wait(&self) -> f32 {
+        match self.items.get(self.at).map(|i| &i.what) {
+            Some(What::Place(..)) if self.at_weapon() => 0.18,
+            Some(What::Place(..)) => 0.55,
+            // The whole weapon is right there already, and it would slip away from under the mouse.
+            Some(What::Weapon) => f32::MAX,
+            _ => 0.22,
+        }
+    }
     /// What the camera should look at.
     pub fn focus(&self) -> Focus {
-        self.items.get(self.at).map_or(Focus::You, |i| i.look.clone())
+        self.items.get(self.look).map_or(Focus::You, |i| i.look.clone())
     }
 
     /// Draws everything that is real. Call it before anything is drawn on the window.
@@ -326,13 +344,14 @@ impl Bag {
         let was = self.at;
         if d.step != (0, 0) {
             self.at = self.step(d.step, &at).unwrap_or(self.at);
+            (self.look, self.by_mouse, self.went) = (self.at, false, None);
         }
         let near = |p: (f32, f32), far: f32| (d.mouse.0 - p.0).hypot(d.mouse.1 - p.1) < far;
-        if self.went.is_some_and(|w| !near(w, q(64.0))) {
-            self.went = None;
-        }
-        // Straight at a place on the weapon, or else at anything that has a box. The weapon as a whole comes last.
-        let dot = d.stage.iter().filter(|_| self.zoom < 0.05).find(|p| near(across(&p.1), q(15.0))).and_then(|p| self.items.iter().position(|i| matches!(&i.what, What::Place(n, _) if *n == p.0)));
+        // Turning the weapon around with the mouse isn't leaving it.
+        self.went = if d.drag.is_some() { self.went.map(|_| d.mouse) } else { self.went.filter(|w| near(*w, q(44.0))) };
+        // The closest place on the weapon, or else anything that has a box. The weapon as a whole comes last.
+        let far = |p: &(f32, f32)| (d.mouse.0 - across(p).0).hypot(d.mouse.1 - across(p).1);
+        let dot = d.stage.iter().filter(|p| self.zoom < 0.05 && far(&p.1) < q(24.0)).min_by(|a, b| far(&a.1).total_cmp(&far(&b.1))).and_then(|p| self.items.iter().position(|i| matches!(&i.what, What::Place(n, _) if *n == p.0)));
         let inside = |i: &usize| {
             let [x, y, w, h] = at[*i];
             (d.mouse.0 - x).abs() < w + q(3.0) && (d.mouse.1 - y).abs() < h + q(3.0)
@@ -340,18 +359,29 @@ impl Bag {
         let whole = |i: &usize| self.items[*i].what == What::Weapon;
         let on = if self.went.is_some() { Some(self.at) } else { dot.or((0..at.len()).rev().filter(|i| !whole(i)).find(inside)).or((0..at.len()).find(|i| whole(i) && self.zoom < 0.05 && inside(i))) };
         if d.mouse_moved && d.drag.is_none() {
-            if dot.is_some() && dot == on {
-                self.went = Some(d.mouse);
-            }
-            if let Some(i) = on {
-                self.at = i;
-            } else if d.mouse.0 < half - q(20.0) || self.at_weapon() {
-                // Next to everything: you as a whole. To the right of the weapon, what hangs there comes back.
-                self.at = usize::MAX;
-            }
+            self.by_mouse = true;
+            self.at = on.unwrap_or(self.at);
         }
         if self.at != was {
+            self.rest = 0.0;
+        }
+        if self.by_mouse && d.drag.is_none() {
+            (self.rest, self.off) = if on.is_some() { (self.rest + dt, 0.0) } else { (0.0, self.off + dt) };
+            // Next to everything: you as a whole, and what hangs on the right comes back. Not on the way from one name to the next.
+            if self.off > if self.at_weapon() { 0.45 } else { 0.22 } {
+                (self.at, self.look) = (usize::MAX, usize::MAX);
+            }
+            if on == Some(self.at) && self.look != self.at && self.rest >= self.wait() {
+                self.look = self.at;
+                if self.at_weapon() {
+                    self.went = Some(d.mouse);
+                }
+            }
+        }
+        if self.at != was && self.at != usize::MAX {
             self.sound = true;
+        }
+        if self.at != was {
             self.turn = 0.0;
         }
         if d.mouse.0 < half || self.at_weapon() {
@@ -454,6 +484,12 @@ impl Bag {
                         disc(p.0, p.1, q(3.2), c, seen);
                         if have.is_none() {
                             disc(p.0, p.1, q(2.0), INK, seen);
+                        }
+                        // It closes, and then the camera goes there.
+                        if hot && self.by_mouse && self.look != i {
+                            let k = (self.rest / self.wait()).min(1.0);
+                            arc(p.0, p.1, q(9.5), q(3.6), -90.0, -90.0 + 360.0 * k, INK, 0.6 * seen);
+                            arc(p.0, p.1, q(9.0), q(2.2), -90.0, -90.0 + 360.0 * k, c, seen);
                         }
                     }
                     let write = |t: &str, y: f32, px: f32, f: Face, c: Rgb| {

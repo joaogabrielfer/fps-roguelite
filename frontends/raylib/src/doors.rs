@@ -289,8 +289,8 @@ struct Kind {
     inside: Mesh,
     name: String,
     line: String,
-    /// What it costs you is written in red.
-    bad: bool,
+    /// The bad part that comes with it, on a red strip under the rest. Empty if there is none.
+    cost: String,
     /// The colour of its light, and its sign on a note.
     color: Rgb,
     picture: ffi::RenderTexture2D,
@@ -370,7 +370,7 @@ impl Doors {
                 inside: models::thing(files, &format!("inside_{id}"))?,
                 name: word("name"),
                 line: word("line"),
-                bad: t.get("bad").and_then(|v| v.as_bool()).unwrap_or(false),
+                cost: word("cost"),
             });
         }
         if !kinds.contains_key("onward") {
@@ -424,7 +424,7 @@ impl Doors {
         match at {
             Some(i) if i == self.near.0 || self.near.1 <= 0.0 => {
                 if self.near.1 <= 0.0 && dt > 0.0 {
-                    self.said = Some(self.kind(sim, i).bad);
+                    self.said = Some(!self.kind(sim, i).cost.is_empty());
                 }
                 self.near = (i, (self.near.1 + dt * 8.0).min(1.0));
             }
@@ -505,7 +505,8 @@ impl Doors {
             let Some((sx, sy, _)) = view.on_screen(f.at + f.out * SIGN.z + Vec3::Y * SIGN.y).filter(|_| a > 0.0 && kind != DoorKind::Onward) else { continue };
             if sx.abs() < 1.1 && sy.abs() < 1.2 {
                 let k = self.kind(sim, i);
-                let wide = hud.width(&k.name, 1).max(hud.px(44.0)) + hud.px(12.0);
+                let under = if k.cost.is_empty() { 0.0 } else { hud.width(PRICE, 1) };
+                let wide = hud.width(&k.name, 1).max(under).max(hud.px(44.0)) + hud.px(12.0);
                 tags.push((hud.w * 0.5 * (1.0 + sx), (hud.h * 0.5 * (1.0 - sy)).max(hud.px(64.0)), wide, i, a));
             }
         }
@@ -520,11 +521,16 @@ impl Doors {
         }
         for (x, y, wide, i, a) in tags {
             let k = self.kind(sim, i);
-            let (side, high) = (hud.px(44.0), hud.px(67.0));
+            let (side, strip) = (hud.px(44.0), if k.cost.is_empty() { 0.0 } else { hud.px(16.0) });
+            let high = hud.px(67.0) + strip;
             turned(x, y, [-1.6, 1.3, -0.9][i % 3], 0.8 + 0.2 * a, || {
-                sheet(hud, x - wide * 0.5, y - high * 0.5, wide, high, k.bad, a);
+                sheet(hud, x - wide * 0.5, y - high * 0.5, wide, high, a);
+                if strip > 0.0 {
+                    price(hud, x - wide * 0.5, y + high * 0.5 - strip, wide, strip, a);
+                    hud.print.write(PRICE, x - hud.width(PRICE, 1) * 0.5, y + high * 0.5 - strip + hud.px(1.0), hud.size(1), Face::Text, PALE, a);
+                }
                 k.stamp(hud, x, y - high * 0.5 + hud.px(5.0) + side * 0.5, side, a);
-                hud.print.write(&k.name, x - hud.width(&k.name, 1) * 0.5, y + high * 0.5 - hud.px(17.0), hud.size(1), Face::Text, INK, a);
+                hud.print.write(&k.name, x - hud.width(&k.name, 1) * 0.5, y + high * 0.5 - strip - hud.px(17.0), hud.size(1), Face::Text, INK, a);
             });
         }
 
@@ -534,23 +540,39 @@ impl Doors {
         }
         let k = self.kind(sim, self.near.0);
         let d = &sim.data.run;
-        let line = k.line.replace("{teeth}", &d.teeth.vault.to_string()).replace("{curse}", r.offered_curse.words().1).replace("{act}", &d.act[r.place().act].name);
+        let fill = |s: &str| {
+            let more = format!("{:.0}%", (d.doors.double_more - 1.0) * 100.0);
+            s.replace("{teeth}", &d.teeth.vault.to_string()).replace("{curse}", r.offered_curse.words().1).replace("{act}", &d.act[r.place().act].name).replace("{more}", &more)
+        };
+        let (line, cost) = (fill(&k.line), fill(&k.cost));
         let (px, small) = (hud.px(25.0), hud.px(13.5));
         let lines = if line.is_empty() { vec![] } else { wrapped(hud.print, &line, small, hud.px(190.0)) };
         let text = lines.iter().map(|l| hud.print.width(l, small, Face::Text)).fold(hud.print.width(&k.name, px, Face::Title), f32::max);
         let (side, pad) = (hud.px(66.0), hud.px(9.0));
-        let (wide, high) = (side + pad * 3.6 + text, side + pad * 2.0);
+        let most = side + pad * 1.6 + text.max(hud.px(170.0));
+        let costs = if cost.is_empty() { vec![] } else { wrapped(hud.print, &format!("{PRICE}: {cost}"), small, most) };
+        let under = costs.iter().map(|l| hud.print.width(l, small, Face::Text)).fold(0.0, f32::max);
+        let strip = if costs.is_empty() { 0.0 } else { small * 1.12 * costs.len() as f32 + pad * 1.1 };
+        let wide = (side + pad * 3.6 + text).max(under + pad * 2.0);
+        let top = side + pad * 2.0;
+        let high = top + strip;
         let (x, y) = ((hud.w - wide) * 0.5, hud.h * 0.655 + hud.px(9.0) * (1.0 - a));
         turned(hud.w * 0.5, y + high * 0.5, -0.8, 0.94 + 0.06 * a, || {
-            sheet(hud, x, y, wide, high, k.bad, a);
-            k.stamp(hud, x + pad + side * 0.5, y + high * 0.5, side, a);
+            sheet(hud, x, y, wide, high, a);
+            k.stamp(hud, x + pad + side * 0.5, y + top * 0.5, side, a);
+            if strip > 0.0 {
+                price(hud, x, y + top, wide, strip, a);
+                for (i, l) in costs.iter().enumerate() {
+                    hud.print.write(l, x + pad, y + top + pad * 0.5 + small * 1.12 * i as f32, small, Face::Text, PALE, a);
+                }
+            }
             let tx = x + pad * 2.2 + side;
             let step = small * 1.12;
-            let mut ty = y + (high - px * 1.08 - step * lines.len() as f32) * 0.5;
+            let mut ty = y + (top - px * 1.08 - step * lines.len() as f32) * 0.5;
             hud.print.write(&k.name, tx, ty, px, Face::Title, INK, a);
             ty += px * 1.08;
             for l in &lines {
-                hud.print.write(l, tx, ty, small, Face::Text, if k.bad { [120, 18, 20] } else { [74, 50, 44] }, a);
+                hud.print.write(l, tx, ty, small, Face::Text, [74, 50, 44], a);
                 ty += step;
             }
         });
@@ -566,10 +588,19 @@ fn behind(a: Vec3, b: Vec3, eye: Vec3, at: Vec3) -> bool {
     k != 0.0 && (0.0..1.0).contains(&t) && (0.0..1.0).contains(&u) && eye.y + (at.y - eye.y) * u < a.y
 }
 
+/// What the bad part of a door is called, and its writing on the red strip.
+const PRICE: &str = "The price";
+const PALE: Rgb = [250, 226, 190];
+
+/// The red strip at the bottom of a note, for what a door costs you.
+fn price(hud: &Hud, x: f32, y: f32, w: f32, h: f32, a: f32) {
+    hud.print.surface("block", x, y, w, h, hud.px(5.0), [138, 20, 24], a);
+}
+
 /// The paper of a note, and its shadow.
-fn sheet(hud: &Hud, x: f32, y: f32, w: f32, h: f32, bad: bool, a: f32) {
+fn sheet(hud: &Hud, x: f32, y: f32, w: f32, h: f32, a: f32) {
     hud.print.surface("block", x + hud.px(3.0), y + hud.px(4.0), w, h, hud.px(5.0), INK, 0.6 * a);
-    hud.print.surface("sheet", x, y, w, h, hud.px(20.0), if bad { [222, 150, 128] } else { [236, 214, 160] }, a);
+    hud.print.surface("sheet", x, y, w, h, hud.px(20.0), [236, 214, 160], a);
 }
 
 /// Draws a sign from the front, for the notes.
