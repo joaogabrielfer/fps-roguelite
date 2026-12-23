@@ -296,3 +296,16 @@ pick = "big"
 2_small = { size = 0.6, pop = 0.3, total = 0.0 }
 3_big = { size = 1.0, pop = 1.0, total = 0.0 }
 "4_add up" = { size = 1.0, pop = 0.8, total = 1.0 }
+
+[number_type]
+name = "Damage number letters"
+about = "What the numbers are written in."
+group = "Hits"
+order = 50
+pick = "sign painter"
+[number_type.options]
+"1_sign painter" = { font = "Shrikhand", size = 1.0 }
+2_poster = { font = "GravitasOne", size = 0.95 }
+3_brush = { font = "Knewave", size = 1.0 }
+4_woodcut = { font = "Piedra", size = 1.1 }
+5_pixel = { font = "VT323", size = 1.35 }

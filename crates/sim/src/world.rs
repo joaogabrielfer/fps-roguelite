@@ -45,6 +45,8 @@ pub enum Timed {
 pub enum Event {
     Jump { from_slide: bool, perfect: bool },
     LeftGround,
+    /// Kicked off a wall that faces this way.
+    WallKick { at: Vec3, n: Vec3 },
     Slam,
     /// `fall` is how hard, `gained` how much speed it gave.
     Land { fall: f32, slam: bool, gained: f32 },
@@ -54,6 +56,8 @@ pub enum Event {
     Attack { second: bool },
     Line { from: Vec3, to: Vec3, wall: Option<Vec3>, enemy: bool, second: bool },
     FloorHop,
+    /// The end of a line cracked, and hurt everyone this close to it.
+    Snap { at: Vec3, wide: f32 },
     Caught { enemy: u32 },
     Threw { enemy: u32 },
     Hit { enemy: u32, damage: f32, sweet: bool, crit: bool, at: Vec3 },

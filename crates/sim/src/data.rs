@@ -32,6 +32,7 @@ pub struct Movement {
     pub slide: Slide,
     pub slam: Slam,
     pub landing: Landing,
+    pub wall: Wall,
     pub slope: Slope,
 }
 
@@ -72,6 +73,8 @@ pub struct Air {
 pub struct Jump {
     pub speed: f32,
     pub from_slide: f32,
+    pub slide_gain: f32,
+    pub slide_first: f32,
     pub buffer: f32,
     pub coyote: f32,
 }
@@ -113,9 +116,21 @@ pub struct Landing {
     pub full: f32,
     pub max_fall: f32,
     pub again: f32,
+    pub least: f32,
     pub drop: f32,
     pub fresh_slide: f32,
     pub fresh_run: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wall {
+    pub reach: f32,
+    pub up: f32,
+    pub out: f32,
+    pub keep: f32,
+    pub gain: f32,
+    pub memory: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -180,6 +195,9 @@ pub struct Attack {
     /// Damage is multiplied by `sweet_damage` from this distance on.
     pub sweet_from: Option<f32>,
     pub sweet_damage: f32,
+    /// A hit from `sweet_from` on also hurts everyone this close to it, with this part of the damage.
+    pub snap: f32,
+    pub snap_damage: f32,
     /// Damage is multiplied by `close_damage` up to this distance.
     pub close_until: f32,
     pub close_damage: f32,

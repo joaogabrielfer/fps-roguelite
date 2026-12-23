@@ -181,6 +181,8 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             }
             let pulls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Reach));
             let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
+            let hurt: Vec<u32> = hits.iter().map(|h| h.0).collect();
+            let mut snapped = vec![];
             for (id, damage, sweet, k) in hits {
                 let force = k / def.pellets.max(1) as f32;
                 let (damage, crit) = crate::run::worth(sim, id, damage);
@@ -190,7 +192,11 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 }
                 sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false });
                 bowl(sim, id, bowls && force > 0.4);
+                if sweet && def.snap > 0.0 {
+                    snapped.extend(sim.enemy(id).map(|e| e.middle(&data.enemies[&e.kind])));
+                }
             }
+            snap(sim, data, def, &hurt, &snapped);
         }
         Shape::Cone => {
             let cos = libm::cosf((def.angle * 0.5).to_radians());
@@ -234,6 +240,30 @@ fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     }
     if def.recoil > 0.0 && !sim.player.on_ground {
         sim.player.push(-look * def.recoil, def.recoil_cap);
+    }
+}
+
+/// The end of a line cracks so hard that it also hurts everyone near those it hit there.
+fn snap(sim: &mut Sim, data: &Data, def: &Attack, already: &[u32], places: &[Vec3]) {
+    let mut done = already.to_vec();
+    for &at in places {
+        sim.events.push(Event::Snap { at, wide: def.snap });
+        let near: Vec<(u32, Vec3)> = sim
+            .enemies
+            .iter()
+            .filter(|e| e.alive() && !done.contains(&e.id))
+            .filter_map(|e| {
+                let d = &data.enemies[&e.kind];
+                let to = e.middle(d) - at;
+                (to.length() < def.snap + d.width * 0.5 && sim.solid.ray(at, to.normalize_or_zero(), to.length()).1.is_none()).then_some((e.id, to))
+            })
+            .collect();
+        for (id, to) in near {
+            done.push(id);
+            let (damage, crit) = crate::run::worth(sim, id, def.damage * def.snap_damage);
+            let push = to.normalize_or_zero() * def.push + Vec3::Y * def.lift;
+            sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false });
+        }
     }
 }
 

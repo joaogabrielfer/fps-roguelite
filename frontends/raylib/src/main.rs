@@ -53,6 +53,7 @@ For tests, without showing a window:
   --size 1280x720   --feel EFFECT=OPTION
   --tip                   with the explanation of the candle on top
   --cards damage:2,luck:0 with these level-up cards, 0 to 2 for Worn to Royal
+  --wax 0.25              with this much of the candle left
   --mouse X,Y             where the mouse is
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate";
@@ -69,6 +70,7 @@ struct Args {
     tip: bool,
     cards: Vec<Card>,
     mouse: (f32, f32),
+    wax: Option<f32>,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
     menu: Option<Page>,
@@ -102,6 +104,7 @@ fn args() -> Result<Args, String> {
                 a.feel.extend(s.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())));
             }
             "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
+            "--wax" => a.wax = v()?.parse().ok(),
             "--tip" => a.tip = true,
             "--cards" => {
                 for c in v()?.split(',') {
@@ -914,6 +917,9 @@ fn shots(
             }
             if let Some(r) = sim.run.as_mut().filter(|_| !args.cards.is_empty()) {
                 r.cards = args.cards.clone();
+            }
+            if let (Some(r), Some(w)) = (sim.run.as_mut(), args.wax) {
+                r.wax = w;
             }
             print.letters(feel);
             deck.update(sim, print, size.1, 1.0 / 60.0);

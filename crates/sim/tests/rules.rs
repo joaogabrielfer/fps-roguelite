@@ -86,7 +86,7 @@ fn a_jump_keeps_speed_and_a_slide_jump_goes_higher() {
         let b = if slide { Input::SLIDE } else { 0 };
         let mut top = 0.0f32;
         run(&mut s, 0.02, 1.0, b | Input::JUMP);
-        assert!((s.player.speed() - v).abs() < 0.3);
+        assert!(s.player.speed() > v - 0.3 && s.player.speed() < v + 2.5);
         for _ in 0..HZ {
             run(&mut s, 1.0 / HZ as f32, 1.0, b);
             top = top.max(s.player.pos.y);
@@ -271,6 +271,10 @@ fn you_really_move_as_fast_as_the_speed_says_on_slopes_and_along_walls() {
         for _ in 0..60 {
             let (from, vel) = (s.player.pos, s.player.vel);
             s.step(&Input { z: 1.0, yaw, buttons, ..Default::default() }, &[]);
+            // Coming down uses part of the step for the fall.
+            if s.events.iter().any(|e| matches!(e, Event::Land { .. })) {
+                continue;
+            }
             let moved = (s.player.pos - from).length();
             let said = vel.length().min(s.player.vel.length()) * sim::DT;
             assert!(moved > said * 0.93, "moved {moved}, speed says {said}, at {}", s.player.pos);
@@ -333,11 +337,25 @@ fn damage(e: &[Event]) -> f32 {
 #[test]
 fn the_tip_of_the_whip_hurts_most_and_up_close_it_is_weak() {
     let hit = |d: f32| damage(&run(&mut with_dummy(d), 0.2, 0.0, Input::ATTACK));
-    assert_eq!(hit(-7.8), 66.0);
-    assert_eq!(hit(-7.0), 66.0);
-    assert_eq!(hit(-5.0), 22.0);
-    assert!((hit(-1.5) - 8.8).abs() < 0.01);
-    assert_eq!(hit(-9.5), 0.0);
+    assert_eq!(hit(-8.8), 70.0);
+    assert_eq!(hit(-7.0), 70.0);
+    assert_eq!(hit(-5.0), 28.0);
+    assert!((hit(-1.5) - 16.8).abs() < 0.01);
+    assert_eq!(hit(-10.5), 0.0);
+}
+
+#[test]
+fn a_crack_with_the_tip_also_hurts_those_next_to_it() {
+    let two = |d: f32, side: f32| {
+        let mut s = game(&format!(
+            "{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, {d:.2}]\n[[enemy]]\nkind = \"dummy\"\nat = [{side:.2}, 0.0, {d:.2}]\n"
+        ));
+        damage(&run(&mut s, 0.2, 0.0, Input::ATTACK))
+    };
+    assert_eq!(two(-7.5, 1.6), 84.0);
+    assert_eq!(two(-7.5, 3.5), 70.0);
+    // Only the tip does it.
+    assert_eq!(two(-4.5, 1.6), 28.0);
 }
 
 /// Turns by this many degrees over half a second while holding somebody, then lets go.
@@ -399,8 +417,8 @@ fn hopping_on_the_spot_wears_off_and_a_real_drop_does_not() {
             run(&mut s, 1.0 / HZ as f32, 1.0, Input::SLIDE);
         }
     }
-    assert!(tops[1..].iter().all(|t| *t < 5.0) && *tops.last().unwrap() < 2.2, "{tops:?}");
-    assert!(s.player.speed() < s.data.movement.run.speed + 6.0, "{}", s.player.speed());
+    assert!(tops[1..].iter().all(|t| *t < 5.0) && *tops.last().unwrap() < 2.6, "{tops:?}");
+    assert!(s.player.speed() < s.data.movement.run.speed + 7.5, "{}", s.player.speed());
     // A slide in between makes it worth it again.
     run(&mut s, 0.6, 1.0, Input::SLIDE);
     assert_eq!(s.player.fresh, 1.0);
@@ -483,6 +501,39 @@ fn a_perfect_jump_after_a_slam_is_always_as_high() {
     assert!(early > 4.0 && (early - late).abs() < 0.2, "{early} {late}");
 }
 
+const WALLS: &str = r#"
+[[box]]
+at = [0.0, 0.0, -10.0]
+size = [40.0, 12.0, 2.0]
+[[box]]
+at = [0.0, 0.0, 8.0]
+size = [40.0, 12.0, 2.0]
+"#;
+
+#[test]
+fn jumping_against_a_wall_kicks_you_off_it_once() {
+    let mut s = game(&format!("{FLAT}{WALLS}"));
+    run(&mut s, 0.4, 1.0, 0);
+    s.player.vel.z = -16.0;
+    run(&mut s, 0.03, 1.0, Input::JUMP);
+    // Straight into it, and a moment too late.
+    while s.player.vel.z < -5.0 {
+        run(&mut s, 1.0 / HZ as f32, 1.0, 0);
+        assert!(!s.player.on_ground, "{}", s.player.pos);
+    }
+    run(&mut s, 0.05, 1.0, 0);
+    let e = run(&mut s, 0.02, 1.0, Input::JUMP);
+    assert!(e.iter().any(|e| matches!(e, Event::WallKick { n, .. } if n.z > 0.9)), "{e:?}");
+    assert!(s.player.vel.z > 12.0 && s.player.vel.y > 8.0, "{}", s.player.vel);
+    // The same wall doesn't do it twice.
+    s.player.pos.z = -8.55;
+    s.player.pos.y = 3.0;
+    s.player.vel = Vec3::ZERO;
+    run(&mut s, 0.1, 0.0, 0);
+    let e = run(&mut s, 0.02, 0.0, Input::JUMP);
+    assert!(!e.iter().any(|e| matches!(e, Event::WallKick { .. })) && !s.player.on_ground);
+}
+
 /// Slides stopped and stuck halfway up a hill.
 #[test]
 fn a_slide_that_runs_out_on_a_hill_goes_back_down() {
@@ -490,7 +541,7 @@ fn a_slide_that_runs_out_on_a_hill_goes_back_down() {
     s.player.pos = Vec3::new(0.0, 3.0, -17.0);
     run(&mut s, 0.3, 0.0, 0);
     let from = s.player.pos.y;
-    run(&mut s, 1.5, 0.0, Input::SLIDE);
+    run(&mut s, 2.2, 0.0, Input::SLIDE);
     assert!(s.player.pos.y < from - 0.5 && s.player.vel.z > 2.0, "{} {}", s.player.pos, s.player.vel);
 }
 
@@ -610,7 +661,7 @@ fn a_mod_only_writes_what_it_changes() {
     let d = Data::load(&dir).unwrap();
     assert_eq!(d.mods, ["long_whip", "new_gun"]);
     assert_eq!(d.weapons["whip"].attack.range, 12.0);
-    assert_eq!(d.weapons["whip"].attack.damage, 22.0);
+    assert_eq!(d.weapons["whip"].attack.damage, 28.0);
     assert_eq!(d.weapons["whip"].name, "Whip");
     assert!(d.weapons.contains_key("pea"));
     let roof = d.maps["grey_room"].boxes.iter().find(|b| b.id == "tunnel_roof").unwrap();

@@ -594,6 +594,28 @@ fn sheets(s: &mut Shape, a: Vec3, b: Vec3, r: &mut Rng) {
     }
 }
 
+/// What the candle stands in: two rods as tall as a whole candle, and a ring on top. The empty part is what has burned.
+/// One unit tall, like the wax. The lowest quarter is marked in red.
+fn cage() -> Mesh {
+    let mut s = Shape::default();
+    let (brass, red) = (hex("#d09a48"), hex("#e0402c"));
+    let n = 14;
+    let r = 0.105;
+    let at = |a: f32, y: f32, r: f32| v(a.cos() * r, y, a.sin() * r);
+    for i in 0..n {
+        let (a, b) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+        s.limb(at(a, 1.0, r), at(b, 1.0, r), 0.010, 0.010, brass, Paint::Plain);
+    }
+    for a in [0.35, PI - 0.35] {
+        s.limb(at(a, 0.0, r), at(a, 0.25, r), 0.011, 0.011, red, Paint::Plain);
+        s.limb(at(a, 0.25, r), at(a, 1.0, r), 0.009, 0.009, brass, Paint::Plain);
+        for (q, c, l) in [(0.25, red, 0.052), (0.5, brass, 0.034), (0.75, brass, 0.034)] {
+            s.limb(at(a, q, r), at(a, q, r - l), 0.010, 0.006, c, if q < 0.3 { Paint::Glow } else { Paint::Plain });
+        }
+    }
+    s.build()
+}
+
 /// The flame of the candle on your weapon.
 fn flame() -> Mesh {
     let mut flame = Shape::default();
@@ -714,6 +736,7 @@ pub struct Held {
     pub shotgun: Mesh,
     pub pump: Mesh,
     pub plate: Mesh,
+    pub cage: Mesh,
     /// One unit tall when it is full.
     pub wax: Mesh,
     pub flame: Mesh,
@@ -722,7 +745,7 @@ pub struct Held {
 impl Held {
     pub fn new(files: &Files) -> Result<Held, String> {
         let t = |n| thing(files, n);
-        Ok(Held { whip: t("whip")?, shotgun: t("shotgun")?, pump: t("pump")?, plate: t("plate")?, wax: t("wax")?, flame: flame() })
+        Ok(Held { whip: t("whip")?, shotgun: t("shotgun")?, pump: t("pump")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
     }
 }
 

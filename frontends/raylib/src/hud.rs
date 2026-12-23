@@ -129,20 +129,16 @@ impl<'a> Hud<'a> {
             let near = (9.0 / far.max(1.0)).clamp(0.72, 1.25);
             let (c, k): (Rgb, f32) = if n.crit { ([255, 132, 44], 1.35) } else if n.sweet { (GOLD, 1.2) } else { (PAPER, 0.85) };
             let k = k * if n.kill { 1.2 } else { 1.0 };
-            let tall = (self.px(25.0) * size * near * k).min(self.h * 0.09);
+            let tall = (self.px(31.0) * size * near * k).min(self.h * 0.11);
             let grown = 1.0 + pop * 1.1 * (1.0 - t * 9.0).max(0.0).powi(2);
             let px = self.w * 0.5 * (1.0 + x) + n.side * self.px(60.0) * t * pop.max(0.3);
             let py = self.h * 0.5 * (1.0 - y) - self.px(95.0) * t + self.px(120.0) * t * t * pop;
             let a = ((life - t) * 5.0).clamp(0.0, 1.0);
             let s = format!("{:.0}{}", n.damage.max(1.0), if n.crit { "!" } else { "" });
-            let wide = self.print.width(&s, tall, Face::Digits);
-            let d = (tall * 0.055).max(1.0);
-            turned(px, py, n.side * 9.0 * pop, grown, || {
-                let (l, top) = (px - wide * 0.5, py - tall * 0.5);
-                for (dx, dy) in [(d, d * 1.6), (-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d)] {
-                    self.print.write(&s, l + dx, top + dy, tall, Face::Digits, INK, a * a * 0.85);
-                }
-                self.print.write(&s, l, top, tall, Face::Digits, if t < 0.05 { [255, 250, 232] } else { c }, a);
+            let tall = tall * feel.get("number_type", "size");
+            turned(px, py, n.side * 7.0 * pop, grown, || {
+                // They leave by getting smaller, so the shadow never shows through.
+                self.print.number(feel.word("number_type", "font"), &s, px, py, tall * a.sqrt(), if t < 0.05 { [255, 250, 232] } else { c }, INK, 1.0);
             });
         }
     }

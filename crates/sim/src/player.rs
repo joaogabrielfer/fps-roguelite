@@ -77,6 +77,12 @@ pub struct Player {
     pub pays: f32,
     /// How high the ground was that you jumped from. None if something else put you in the air.
     from: Option<f32>,
+    /// The last wall you kicked off, until you land.
+    kicked: Option<Vec3>,
+    /// How fast you were before you flew into a wall, and how long ago that was.
+    hit_wall: (f32, f32),
+    /// Seconds of the slide you're in.
+    slid: f32,
     jump_ready: bool,
     jumped: bool,
     judged_slide: bool,
@@ -109,6 +115,9 @@ impl Player {
             fresh: 1.0,
             pays: 1.0,
             from: None,
+            kicked: None,
+            hit_wall: (0.0, LONG_AGO),
+            slid: 0.0,
             jump_ready: false,
             jumped: true,
             judged_slide: true,
@@ -166,6 +175,7 @@ impl Player {
         self.peak = self.pos.y;
         self.from = None;
         self.fresh = 1.0;
+        self.kicked = None;
     }
 
     pub fn step(&mut self, input: &Input, m: &Movement, solid: &Solid, events: &mut Vec<Event>) {
@@ -180,6 +190,7 @@ impl Player {
             &mut self.since_slide_up,
             &mut self.since_land,
             &mut self.since_ground,
+            &mut self.hit_wall.1,
         ] {
             *t = (*t + DT).min(LONG_AGO);
         }
@@ -215,6 +226,9 @@ impl Player {
             self.since_land = LONG_AGO;
             self.jump(m, events);
         } else {
+            if pressed & Input::JUMP != 0 {
+                self.kick(wish, m, solid, events);
+            }
             self.air_step(wish, slide_hit, m, events);
         }
 
@@ -270,6 +284,7 @@ impl Player {
         if !slide_held {
             self.sliding = false;
         }
+        self.slid = if self.sliding { self.slid + DT } else { 0.0 };
         if self.since_land >= if self.sliding { m.landing.fresh_slide } else { m.landing.fresh_run } {
             self.fresh = 1.0;
         }
@@ -315,6 +330,9 @@ impl Player {
         // Straight out of a landing, the extra height of a slide wears off too.
         let k = if just_landed { self.pays } else { 1.0 };
         let mut up = m.jump.speed + if from_slide { (m.jump.from_slide - m.jump.speed) * k } else { 0.0 };
+        if self.sliding && self.slid >= m.jump.slide_first {
+            self.gain(m.jump.slide_gain, m);
+        }
         let mut perfect = false;
         if self.since_land <= m.landing.window && self.fall > m.landing.jump_min_fall && self.fall_left > 0.0 {
             up += self.fall * m.landing.jump_height * self.fall_left * self.pays;
@@ -338,6 +356,46 @@ impl Player {
         self.jump_ready = false;
         self.jumped = true;
         self.since_jump = LONG_AGO;
+    }
+
+    /// Off a wall next to you, away from it and up. Flying into it doesn't cost you your speed if you're quick.
+    fn kick(&mut self, wish: Vec3, m: &Movement, solid: &Solid, events: &mut Vec<Event>) {
+        let (mid, half) = (self.middle(m), self.half(m));
+        // This close to the floor the press is for the landing.
+        let soon = (-self.vel.y * m.jump.buffer).max(0.3);
+        if solid.trace(mid, Vec3::NEG_Y * soon, half).t < 1.0 {
+            return;
+        }
+        let near = (0..8)
+            .map(|i| {
+                let (s, c) = libm::sincosf(i as f32 * std::f32::consts::FRAC_PI_4);
+                solid.trace(mid, Vec3::new(s, 0.0, c) * m.wall.reach, half)
+            })
+            .filter(|h| h.t < 1.0 && !h.stuck && h.n.y.abs() < 0.3 && self.kicked.is_none_or(|k| k.dot(h.n) < 0.7))
+            .min_by(|a, b| a.t.total_cmp(&b.t));
+        let Some(h) = near else { return };
+        let n = flat(h.n).normalize_or_zero();
+        let was = flat(self.vel);
+        let before = if self.hit_wall.1 < m.wall.memory { self.hit_wall.0 } else { 0.0 };
+        let speed = (was.length().max(before) * m.wall.keep).max(m.wall.out);
+        let into = was.dot(n);
+        let mut to = was - n * into + n * m.wall.out.max(-into);
+        // Where you hold is where you go, as long as that isn't back into the wall.
+        if wish.dot(n) > 0.0 {
+            to = to.normalize_or(n) + wish;
+        }
+        self.vel = scale_to(to, speed);
+        self.gain(m.wall.gain, m);
+        self.vel.y = m.wall.up.max(self.vel.y);
+        self.kicked = Some(n);
+        self.slamming = false;
+        self.jump_ready = false;
+        self.since_jump = LONG_AGO;
+        // Height you got from the place, so the landing pays.
+        self.from = None;
+        self.fresh = 1.0;
+        self.peak = self.pos.y;
+        events.push(Event::WallKick { at: self.pos + Vec3::Y * 0.5 - n * half.x, n });
     }
 
     fn air_step(&mut self, wish: Vec3, slide_hit: bool, m: &Movement, events: &mut Vec<Event>) {
@@ -382,7 +440,12 @@ impl Player {
         let was_on = self.on_ground;
         let start = self.pos + up;
 
+        let before = self.speed();
         let (mut mid, mut vel, floor, wall) = slide_move(solid, start, self.vel, half, DT, walkable, was_on);
+
+        if !was_on && wall && before > flat(vel).length() + 0.5 {
+            self.hit_wall = (before, 0.0);
+        }
 
         // A low step in the way: lift, go, and put back down.
         if was_on && wall {
@@ -486,9 +549,11 @@ impl Player {
         }
         self.pays = self.fresh;
         if own && (worth > 0.0 || self.slamming) {
-            self.fresh *= m.landing.again;
+            self.fresh = (self.fresh * m.landing.again).max(m.landing.least);
         }
         self.since_land = 0.0;
+        self.slid = 0.0;
+        self.kicked = None;
         self.on_ground = true;
         self.jumped = false;
         self.judged_slide = false;

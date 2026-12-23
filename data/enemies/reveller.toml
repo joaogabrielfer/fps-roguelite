@@ -2,7 +2,7 @@
 name = "Reveller"
 model = "reveller"
 mind = "chase"
-health = 26.0           # two cracks with the middle of the whip, one with the end
+health = 26.0
 width = 0.75
 height = 1.8
 weight = 1.0

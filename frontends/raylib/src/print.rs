@@ -36,6 +36,8 @@ pub struct Print {
     digits: Letters,
     text: Letters,
     fonts: RefCell<HashMap<(String, i32), ffi::Font>>,
+    /// Only digits, in one size, for numbers that change size all the time.
+    loud: RefCell<Option<(String, ffi::Font)>>,
     cuts: RefCell<HashMap<String, Option<Cut>>>,
 }
 
@@ -56,7 +58,7 @@ fn upload(w: i32, h: i32, dots: &mut [u8]) -> ffi::Texture2D {
 
 impl Print {
     pub fn new(files: &Files) -> Print {
-        Print { files: files.clone(), title: Letters::default(), digits: Letters::default(), text: Letters::default(), fonts: Default::default(), cuts: Default::default() }
+        Print { files: files.clone(), title: Letters::default(), digits: Letters::default(), text: Letters::default(), fonts: Default::default(), loud: Default::default(), cuts: Default::default() }
     }
 
     /// The fonts picked in the picture lab. True when they changed.
@@ -79,7 +81,8 @@ impl Print {
         new
     }
     fn forget_fonts(&self) {
-        for (_, f) in self.fonts.borrow_mut().drain() {
+        let loud = self.loud.borrow_mut().take().map(|l| l.1);
+        for f in self.fonts.borrow_mut().drain().map(|f| f.1).chain(loud) {
             unsafe { ffi::UnloadFont(f) }
         }
     }
@@ -241,6 +244,58 @@ impl Print {
         self.font(f, real, |font| unsafe {
             ffi::DrawTextEx(font, s.as_ptr(), ffi::Vector2 { x: x.round(), y: y.round() }, real as f32, 0.0, rgba(c, a))
         });
+    }
+}
+
+impl Print {
+    /// A number around a point, painted by hand: every digit sits a little differently, on a hard shadow.
+    #[allow(clippy::too_many_arguments)]
+    pub fn number(&self, file: &str, s: &str, x: f32, y: f32, tall: f32, c: Rgb, ink: Rgb, a: f32) {
+        let mut loud = self.loud.borrow_mut();
+        if loud.as_ref().is_none_or(|l| l.0 != file) {
+            let bytes = self.files.read(&format!("fonts/{file}.ttf")).map_err(|e| eprintln!("{e}")).unwrap_or_default();
+            let letters: Vec<i32> = "0123456789!".chars().map(|c| c as i32).collect();
+            let font = unsafe {
+                if bytes.is_empty() {
+                    ffi::GetFontDefault()
+                } else {
+                    let mut f = ffi::LoadFontFromMemory(c".ttf".as_ptr(), bytes.as_ptr(), bytes.len() as i32, 120, letters.as_ptr(), letters.len() as i32);
+                    ffi::GenTextureMipmaps(&mut f.texture);
+                    ffi::SetTextureFilter(f.texture, 2);
+                    f
+                }
+            };
+            if let Some((_, old)) = loud.replace((file.to_string(), font)) {
+                unsafe { ffi::UnloadFont(old) }
+            }
+        }
+        let font = loud.as_ref().unwrap().1;
+        let one = |ch: char| unsafe { ffi::MeasureTextEx(font, text(&ch.to_string()).as_ptr(), tall, 0.0).x };
+        // Close together, like letters painted by one hand.
+        let tight = tall * 0.03;
+        let wide: f32 = s.chars().map(|c| one(c) - tight).sum();
+        let step = (tall * 0.028).max(1.0);
+        // The whole shadow first, or it falls on the digit before.
+        for layer in 0..9 {
+            let mut at = x - wide * 0.5;
+            for (i, ch) in s.chars().enumerate() {
+                let w = one(ch);
+                let odd = [-1.0, 0.8, -0.4, 1.0][(i + s.len()) % 4];
+                let (mx, my) = (at + w * 0.5, y + odd * tall * 0.035);
+                let (dx, dy, c, a) = match layer {
+                    0..4 => {
+                        let (s, c) = (layer as f32 * std::f32::consts::FRAC_PI_2 + 0.8).sin_cos();
+                        (c * step * 1.5, s * step * 1.5, ink, a)
+                    }
+                    4..8 => (step * (layer - 3) as f32 * 0.8, step * (layer - 2) as f32, ink, a),
+                    _ => (0.0, 0.0, c, a),
+                };
+                let word = text(&ch.to_string());
+                let (pos, mid) = (ffi::Vector2 { x: mx + dx, y: my + dy }, ffi::Vector2 { x: w * 0.5, y: tall * 0.5 });
+                unsafe { ffi::DrawTextPro(font, word.as_ptr(), pos, mid, odd * 4.0, tall, 0.0, rgba(c, a)) };
+                at += w - tight;
+            }
+        }
     }
 }
 

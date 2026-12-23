@@ -5,16 +5,18 @@ draw = 0.2
 # A crack in a straight line. The tip is where it hurts.
 [attack]
 shape = "line"
-damage = 22.0
-range = 8.0
-thickness = 0.35
+damage = 28.0           # one crack for a reveller in the first rooms
+range = 9.0
+thickness = 0.5
 pierce = true
 windup = 0.07
 cooldown = 0.42
-sweet_from = 6.0        # the last two metres
-sweet_damage = 3.0
+sweet_from = 6.0        # the last three metres
+sweet_damage = 2.5
+snap = 1.6              # and a hit there cracks: everyone this close to it is hurt too
+snap_damage = 0.5       # with this part of the damage
 close_until = 2.5
-close_damage = 0.4
+close_damage = 0.6
 push = 4.0
 lift = 2.0
 floor_hop = 5.5         # cracking the floor while you fall, once until you land

@@ -14,27 +14,29 @@ ledge = 0.35            # coming down this far below an edge still puts you on t
 speed = 8.5
 accel = 95.0            # how fast you reach running speed
 brake = 60.0            # how fast you stop
-over_speed_drag = 9.0   # speed lost per second while running faster than `speed`
+over_speed_drag = 6.0   # speed lost per second while running faster than `speed`
 turn = 7.0              # radians per second you can turn while running fast
 soft_cap = 32.0         # every gain shrinks towards this speed
 
 [air]
 gravity = 26.0
 accel = 34.0            # only up to running speed
-turn = 3.6              # radians per second you can steer. Never adds speed
+turn = 4.4              # radians per second you can steer. Never adds speed
 brake = 22.0            # holding back
 
 [jump]
 speed = 9.0             # about 1.5 m high
 from_slide = 12.5       # about 3 m high
+slide_gain = 2.5        # and this much faster, after
+slide_first = 0.2       # sliding this long
 buffer = 0.12           # a jump pressed this early still happens
 coyote = 0.1            # a jump this late after an edge still happens
 
 [slide]
-boost = 2.5
-boost_below = 12.0      # no boost above this speed
+boost = 4.0
+boost_below = 14.0      # no boost above this speed
 free_speed = 8.5        # faster than this, a slide loses `drag` of the rest per second
-drag = 0.62
+drag = 0.45
 drag_min = 1.1
 turn = 2.4
 crawl = 4.0             # slowest speed while low
@@ -59,10 +61,20 @@ low = 1.5               # falling less far than this, in metres, is worth nothin
 full = 2.5              # and from here on it counts completely
 max_fall = 48.0
 # The same trick over and over wears off. Falling back down from your own jump pays less each time.
-again = 0.45            # part of the last one that the next one pays
+again = 0.7             # part of the last one that the next one pays
+least = 0.35            # but never less than this
 drop = 1.0              # ending this much lower than you jumped from is a real fall, which always pays in full
 fresh_slide = 0.45      # sliding this long makes it pay in full again,
 fresh_run = 1.0         # and so does being on the ground this long. Bouncing on enemies and awnings does it at once
+
+# Jump against a wall while you're in the air to kick off it. Once for each wall until you land.
+[wall]
+reach = 0.45            # how close the wall has to be
+up = 9.5
+out = 7.0               # speed away from it, at least
+keep = 0.95             # part of your speed that stays, even when you flew straight into it
+gain = 2.0              # and this much more
+memory = 0.2            # seconds after hitting a wall in which your speed from before still counts
 
 [slope]
 slide_pull = 0.62       # how much of gravity a slide feels on a slope

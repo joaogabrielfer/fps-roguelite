@@ -8,7 +8,7 @@ seconds = 34.0          # from full to empty, with a full street
 crowd = 6               # this many enemies alive are a full street. With half of them it burns half as fast
 faster = 0.12           # burns this much faster every room
 kill = 0.04             # part of a full candle that every kill gives back
-low = 0.3               # below this it's nearly out:
+low = 0.25              # below this it's nearly out:
 low_refill = 2.0        # kills give this many times more, the fog closes in and the light pulses
 start = 0.7             # every room starts with at least this much
 

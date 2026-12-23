@@ -447,6 +447,25 @@ impl View {
                     snd.play("bounce", 0.8, 1.0);
                     self.rumble = (0.5, 0.1);
                 }
+                Event::WallKick { at, .. } => {
+                    snd.play("kick", 0.8, 1.0);
+                    for _ in 0..8 {
+                        self.puff(*at, 3.5);
+                    }
+                    // A push you can feel.
+                    self.fov_extra += feel.get("perfect_sign", "kick") * 0.5;
+                    self.dip_speed -= feel.get("landing_dip", "metres") * feel.get("landing_dip", "stiff") * 0.5;
+                    self.rumble = (0.5, 0.08);
+                }
+                Event::Snap { at, wide } => {
+                    snd.play("snap", 0.8, 1.0);
+                    self.shake = self.shake.max(0.7);
+                    for i in 0..14 {
+                        self.puff(*at, wide * 5.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow, b.size, b.left) = (hex(["#fff2c8", "#ffd070", "#ffb040"][i % 3]), true, b.size * 1.3, b.left * 0.45);
+                    }
+                }
                 Event::FloorHop => snd.play("bounce", 0.4, 1.5),
                 Event::Line { to, wall, second, .. } => {
                     lines += 1;
@@ -798,7 +817,7 @@ impl View {
         let open = self.pic.air.far;
         let far = sim.run.as_ref().map_or(open, |r| {
             let low = sim.data.run.candle.low;
-            let k = if r.phase == Phase::Fight { (r.wax / low).clamp(0.0, 1.0) } else { 1.0 };
+            let k = if r.phase == Phase::Fight { (r.wax / low * 0.9).clamp(0.0, 1.0) } else { 1.0 };
             if k < 1.0 { 9.0 + 24.0 * k } else { open }
         });
         self.far = ease(self.far, far, if far < self.far { 1.3 } else { 0.9 }, dt);
@@ -886,7 +905,7 @@ impl View {
         self.lens_at = (eye, fwd, up, aspect);
         self.lens = half(Self::tall(self.pic.weapon_fov, aspect)) / self.half_view;
         let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
-        let lit = (0.2 + 0.8 * (self.wax * 2.0).min(1.0)) * (1.0 + self.flare * 1.4) * self.breath(feel);
+        let lit = self.level(sim) * (1.0 + self.flare * 1.4) * self.breath(feel);
         let air = Air { candle: self.pic.air.candle * flicker * lit, far: self.far, ..self.pic.air };
         let scene = &self.scenes[&self.now];
         g.begin(eye, &air);
@@ -973,6 +992,14 @@ impl View {
         }
     }
 
+    /// How much light the candle gives for what is left of it. It falls a little all the way down, and a lot when it's nearly out.
+    fn level(&self, sim: &Sim) -> f32 {
+        let low = sim.data.run.candle.low.max(0.05);
+        let near = ((self.wax - low * 0.82) / (low * 0.36)).clamp(0.0, 1.0);
+        let near = near * near * (3.0 - 2.0 * near);
+        (0.45 + 0.55 * (self.wax * 1.25).min(1.0)) * (0.30 + 0.70 * near) * (0.35 + 0.65 * (self.wax / low).min(1.0))
+    }
+
     /// One heartbeat, strong and then weaker. 0 to 1.
     fn pulse(&self) -> f32 {
         let hit = |t: f32| if t < 0.0 { 0.0 } else { (t * 14.0).min(1.0) * (-t * 5.5).exp() };
@@ -992,6 +1019,14 @@ impl View {
     pub fn finish(&self, sim: &Sim, feel: &Feel) -> Finish {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
+        let mut polish = polish(feel, self.half_view, self.time);
+        if sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) {
+            // The whole street gets darker with the candle, colder too.
+            let k = self.level(sim).min(1.0);
+            for (w, most) in polish.wash.iter_mut().zip([0.54, 0.52, 0.38]) {
+                *w *= 1.0 - most * (1.0 - k).powf(1.3);
+            }
+        }
         Finish {
             lines: fast * feel.get("speed_lines", "amount"),
             edge: {
@@ -1001,7 +1036,7 @@ impl View {
                 // The dark comes closer between two heartbeats.
                 let dark = self.dying.sqrt() * feel.get("candle_low", "edge") * (1.0 - 0.75 * self.pulse()) * 1.15;
                 if dark > bad.max(self.edge) {
-                    let mut f = polish(feel, self.half_view, self.time);
+                    let mut f = polish;
                     // The whole street dims with it, and glows again on the beat.
                     let dim = self.dying.sqrt() * feel.get("candle_low", "light");
                     let p = self.pulse();
@@ -1014,7 +1049,7 @@ impl View {
                 }
                 if bad > self.edge { [0.85, 0.06, 0.16, bad] } else { [1.0, 0.78, 0.3, self.edge] }
             },
-            ..polish(feel, self.half_view, self.time)
+            ..polish
         }
     }
 
@@ -1378,25 +1413,28 @@ impl View {
         let full = self.wax;
         let breath = self.breath(feel);
         // The candle is the clock, so it's big enough to read out of the corner of your eye.
-        const TALL: f32 = 0.15;
+        const TALL: f32 = 0.20;
         let foot = if whip { Vec3::new(0.0, 0.028, -0.18) } else { Vec3::new(0.0, 0.092, -0.14) };
-        let wide = if whip { 1.0 } else { 0.72 };
-        let high = (0.012 + full * TALL) * wide;
+        let wide = if whip { 0.95 } else { 0.76 };
+        // Fed, it swells for a moment.
+        let fat = 0.50 * wide * (1.0 + self.flare * 0.22);
+        let high = (0.010 + full * TALL) * wide * (1.0 + self.flare * 0.08);
         let flame = foot + Vec3::new(-0.03, high + 0.03, 0.0);
-        g.candle(to_world.transform_point3(flame), 0.75 * (1.0 + self.flare * 0.8) * breath.min(1.7) * if full > 0.0 { 0.4 + 0.6 * (full * 2.0).min(1.0) } else { 0.12 });
+        g.candle(to_world.transform_point3(flame), 0.75 * (1.0 + self.flare * 0.8) * breath.min(1.7) * if full > 0.0 { 0.2 + 0.8 * self.level(sim) } else { 0.10 });
         g.probe(&self.light_of(ME));
         g.in_front(if whip { 0.5 } else { 0.7 });
         g.camera(&cam, 0.004, 40.0, |g| {
             g.draw(if whip { &self.held.whip } else { &self.held.shotgun }, to_world);
             let stand = to_world * Mat4::from_translation(foot);
             g.draw(&self.held.plate, stand * Mat4::from_scale(Vec3::splat(0.34 * wide)));
-            g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(0.38 * wide, high, 0.38 * wide)));
+            g.draw(&self.held.cage, stand * Mat4::from_scale(Vec3::new(0.62 * wide, (0.010 + TALL) * wide, 0.62 * wide)));
+            g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(fat, high, fat)));
             if full > 0.0 {
                 // Fed, it leaps. Nearly out, it shrinks and grows with the light.
                 let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (0.6 + 0.4 * breath.min(3.0));
-                let grow = 0.36 * (0.65 + 0.35 * (full * 3.0).min(1.0)) * wild;
+                let grow = 0.44 * (0.42 + 0.58 * (full * 1.6).min(1.0)) * wild;
                 let lean = Quat::from_rotation_z((self.time * 7.0).sin() * 0.12 - self.sway.0 * 1.5);
-                g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.36, grow, 0.36) * wide, lean, Vec3::Y * high));
+                g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.30 + grow * 0.3, grow, 0.30 + grow * 0.3) * wide, lean, Vec3::Y * high));
             }
             if self.dying > 0.0 || full <= 0.0 {
                 // Smoke from a wick that wants to go out.
