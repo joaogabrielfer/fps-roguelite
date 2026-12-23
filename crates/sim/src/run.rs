@@ -498,6 +498,14 @@ pub(crate) fn level_up(sim: &mut Sim) {
 }
 
 /// Puts cards on the table if a level-up is waiting.
+/// The choice behind such a door without going there, to try things out.
+pub(crate) fn offer(sim: &mut Sim, door: crate::data::DoorKind) {
+    if sim.run.as_ref().is_some_and(|r| !r.practice && r.cards.is_empty()) && door != crate::data::DoorKind::Shop {
+        gifts::through(sim, door);
+        deal(sim);
+    }
+}
+
 fn deal(sim: &mut Sim) {
     let data = sim.data.clone();
     let l = &data.run.level;

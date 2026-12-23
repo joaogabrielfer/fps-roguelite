@@ -75,6 +75,10 @@ pub enum Command {
     LevelUp,
     /// What is behind the doors, once the room is over.
     Doors(Vec<crate::data::DoorKind>),
+    /// What you'd choose from behind such a door, right now.
+    Offer(crate::data::DoorKind),
+    /// The weaponsmith's table, right now.
+    Smith,
     /// Takes everything off again, in the grey room.
     Bare,
 
@@ -427,6 +431,12 @@ impl Sim {
             }
             Command::Safe(yes) => self.safe = *yes,
             Command::LevelUp => run::level_up(self),
+            Command::Offer(kind) => run::offer(self, *kind),
+            Command::Smith => {
+                if self.run.as_ref().is_some_and(|r| !r.practice && r.cards.is_empty()) {
+                    crate::gifts::lay_out(self);
+                }
+            }
             Command::Doors(all) => {
                 if let Some(r) = self.run.as_mut().filter(|r| !r.practice && !all.is_empty()) {
                     for (i, d) in r.doors.iter_mut().enumerate() {

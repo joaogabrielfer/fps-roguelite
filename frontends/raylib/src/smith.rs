@@ -1,5 +1,7 @@
 //! The weaponsmith's table: your weapon with everything on it above, your sack below, and what the part you point at does.
-//! A click moves a part to the other side, and so does dragging it there. The rules are in gifts.rs, `work`.
+//! A click moves a part to the other side, and so does dragging it there. On the right hangs a pan of the smith's
+//! scales: a part you drop in there is sold, and holding the button has the smith count the teeth into it first.
+//! The rules are in gifts.rs, `work`.
 
 use crate::cards::{drop_target, printed, wrapped};
 use crate::controls::Controls;
@@ -20,6 +22,8 @@ const FAINT: Rgb = [150, 128, 108];
 const LEAF: Rgb = [44, 104, 62];
 /// How much wider than high the picture of the weapon is.
 const WIDE: f32 = 4.6;
+/// How long you hold the button to sell something, in seconds.
+const COUNT: f32 = 0.75;
 
 /// A place on the weapon, or a pocket of the sack.
 #[derive(Clone, PartialEq)]
@@ -40,8 +44,13 @@ pub struct Smith {
     lift: f32,
     /// This one goes on, but first you say which one comes off.
     asking: Option<String>,
-    /// The next press sells it.
-    sure: Option<String>,
+    /// Being sold: the teeth are counted into the pan while you hold the button. 1 is all of them.
+    count: f32,
+    /// The button was let go since the last one was sold.
+    fresh: bool,
+    pan: Option<ffi::RenderTexture2D>,
+    /// The teeth of the last sale, on their way to you: how many, and since when.
+    paid: Option<(u32, f32)>,
     /// What the mouse holds, and where it took it.
     held: Option<(Spot, (f32, f32))>,
     last: (f32, f32),
@@ -64,6 +73,7 @@ impl Smith {
     pub fn close(&mut self) {
         if self.open {
             self.picture.take().map(drop_target);
+            self.pan.take().map(drop_target);
             std::mem::take(&mut self.pockets).into_values().for_each(drop_target);
             *self = Smith { sounds: std::mem::take(&mut self.sounds), ..Default::default() };
         }
@@ -81,8 +91,16 @@ impl Smith {
         self.age += dt;
         let now = (r.parts.clone(), r.teeth);
         if let Some((parts, teeth)) = self.had.replace(now.clone()).filter(|h| *h != now) {
+            if now.1 > teeth {
+                self.paid = Some((now.1 - teeth, self.age));
+            }
             self.sounds.push(if teeth < now.1 { ("paid", 0.9, 1.0) } else if parts.len() > now.0.len() { ("leave", 1.0, 1.0) } else { ("take_part", 1.0, 1.0) });
-            (self.asking, self.sure) = (None, None);
+            (self.asking, self.count, self.fresh) = (None, 0.0, false);
+        }
+        if self.pan.is_none() {
+            let mut t = printed(high as f32 * 0.30, high as f32 * 0.30, || {});
+            fine.draw(&mut t, "pan", Held { turn: 0.3, lean: 0.36, near: 0.98, ..Default::default() });
+            self.pan = Some(t);
         }
         let tall = high as f32 * 0.30;
         let on = self.picture.get_or_insert_with(|| printed(tall * WIDE, tall, || {}));
@@ -132,8 +150,9 @@ impl Smith {
         let all = q(880.0).min(hud.w - q(32.0));
         let x0 = (hud.w - all) * 0.5;
         let table = [x0, q(50.0), all, q(262.0)];
-        let sack = [x0, q(326.0), all * 0.56, q(170.0)];
-        let slip = [x0 + all * 0.56 + q(14.0), q(326.0), all * 0.44 - q(14.0), q(170.0)];
+        let sack = [x0, q(326.0), all * 0.485, q(170.0)];
+        let slip = [x0 + all * 0.485 + q(12.0), q(326.0), all * 0.375 - q(12.0), q(170.0)];
+        let pan = [x0 + all * 0.86 + q(4.0), q(318.0), all * 0.14 - q(4.0), q(178.0)];
         let n = self.marks.len().max(1) as f32;
         let step = ((all - q(28.0)) / n).min(q(200.0));
         let mut spots: Vec<(Spot, [f32; 4])> = self.marks.iter().enumerate().map(|(i, m)| {
@@ -179,7 +198,7 @@ impl Smith {
             };
         }
         if self.at != was {
-            self.sure = None;
+            self.count = 0.0;
             if self.at.is_some() {
                 self.sounds.push(("tick", 0.5, 1.0));
             }
@@ -193,6 +212,7 @@ impl Smith {
         }
         let mut go: Option<(Spot, Option<Spot>)> = None;
         let mut dragged = None;
+        let mut sold = None;
         if let Some((from, start)) = self.held.clone() {
             let moved = far(start, mouse) > q(9.0);
             if down {
@@ -203,7 +223,9 @@ impl Smith {
                     Spot::Place(_) => inside(mouse, sack),
                     Spot::Pocket(_) => inside(mouse, table),
                 };
-                if !moved {
+                if moved && inside(mouse, pan) {
+                    sold = id_at(sim, r, &from);
+                } else if !moved {
                     go = Some((from, None));
                 } else if there {
                     go = Some((from, under.clone()));
@@ -232,16 +254,30 @@ impl Smith {
                 _ => self.sounds.push(("tick", 0.8, 0.6)),
             }
         }
-        if ready && (right || unsafe { ffi::IsKeyPressed(261) || ffi::IsKeyPressed(259) || ffi::IsGamepadButtonPressed(0, 8) }) {
-            if self.asking.take().is_none()
-                && let Some(id) = &now
-            {
-                if self.sure.as_ref() == Some(id) {
-                    out = Some(Command::Sell(id.clone()));
-                } else {
-                    self.sure = Some(id.clone());
-                }
+        let price = |id: &str| part(sim, r, id).map_or(0, |p| d.sell[p.rank.min(2)]);
+        if right && self.asking.take().is_some() {
+            self.fresh = false;
+        }
+        let holds = unsafe { ffi::IsMouseButtonDown(1) || ffi::IsKeyDown(261) || ffi::IsKeyDown(259) || ffi::IsGamepadButtonDown(0, 8) };
+        self.fresh |= !holds;
+        let before = self.count;
+        self.count = match &now {
+            Some(_) if holds && self.fresh && ready && self.asking.is_none() && dragged.is_none() => self.count + unsafe { ffi::GetFrameTime() } / COUNT,
+            _ => (self.count - unsafe { ffi::GetFrameTime() } * 5.0).max(0.0),
+        };
+        if let Some(id) = now.as_ref().filter(|_| self.count > before) {
+            // Each tooth can be heard, a little higher than the last.
+            let n = price(id) as f32;
+            if (self.count * n) as u32 > (before * n) as u32 {
+                self.sounds.push(("tooth", 0.5, 0.9 + self.count * 0.4));
             }
+            if self.count >= 1.0 {
+                sold = Some(id.clone());
+            }
+        }
+        if let Some(id) = sold {
+            (self.count, self.fresh) = (0.0, false);
+            out = Some(Command::Sell(id));
         }
 
         // --- Your weapon ---
@@ -365,14 +401,14 @@ impl Smith {
             // And what you can do.
             let on = r.part(id);
             let full = on && r.sack.len() >= d.sack;
-            let (a, b) = if c.on_pad { ("A", "X") } else { ("Click", "Right click") };
+            let (a, b) = if c.on_pad { ("A", "X") } else { ("Click", "Hold right click") };
             let sells = d.sell[p.rank.min(2)];
             let lines = if self.asking.is_some() {
-                [("Your weapon is full. Click the one that comes off".to_string(), BLOOD), (format!("{b}   never mind"), [104, 78, 64])]
+                [("Your weapon is full. Click the one that comes off".to_string(), BLOOD), (format!("{}   never mind", if c.on_pad { "X" } else { "Right click" }), [104, 78, 64])]
             } else {
                 [
                     if full { ("Your sack is full, so it can't come off".into(), BLOOD) } else { (format!("{a}   {}", if on { "take it off, into your sack" } else { "put it on" }), INK) },
-                    if self.sure.as_ref() == Some(id) { (format!("{b} again   really sell it for {sells} teeth"), BLOOD) } else { (format!("{b}   sell it for {sells} teeth"), INK) },
+                    (format!("{b}   sell it for {sells} teeth"), INK),
                 ]
             };
             stroke(tx, y + h - q(43.0), tx + most, y + h - q(43.0), q(1.2), [150, 116, 84], 0.8);
@@ -384,11 +420,72 @@ impl Smith {
             for (i, l) in wrapped(hud.print, "Parts on your weapon work. Parts in your sack don't, until you put them on here.", q(15.0), most).iter().enumerate() {
                 write(l, tx, y + q(18.0) + i as f32 * q(16.5), q(15.0), Face::Text, [74, 50, 44]);
             }
-            write(if c.on_pad { "Choose a part" } else { "Point at a part, or drag it to the other side" }, tx, y + h - q(30.0), q(14.0), Face::Text, [104, 78, 64]);
+            write(if c.on_pad { "Choose a part" } else { "Point at a part, or drag it" }, tx, y + h - q(30.0), q(14.0), Face::Text, [104, 78, 64]);
+        }
+        // --- The pan ---
+        let holding = dragged.as_ref().and_then(|s| id_at(sim, r, s));
+        let over = holding.is_some() && inside(mouse, pan);
+        let for_it = holding.as_ref().or(id.as_ref().filter(|_| self.asking.is_none())).map(|id| price(id));
+        let px = pan[0] + pan[2] * 0.5;
+        let py = pan[1] + q(66.0) + if over { q(4.0) } else { q(5.0) * self.count.min(1.0) };
+        let side = q(150.0);
+        if over || self.count > 0.0 {
+            for i in 0..6 {
+                let k = 1.0 - i as f32 / 6.0;
+                disc(px, py + side * 0.17, q(74.0) * k, LIT, 0.05);
+            }
+        }
+        if let Some(p) = &self.pan {
+            hud.thing(p, px, py, side, side, 1.0);
+        }
+        // The teeth in it: as many as you get. Where each one lies is always the same.
+        let lies = |i: u32| {
+            let (a, far) = (i as f32 * 2.4, ((i as f32 + 0.5) / 18.0).sqrt());
+            (px + a.cos() * far * q(29.0), py + side * 0.215 + a.sin() * far * q(9.0) - (1.0 - far) * q(5.0))
+        };
+        let tooth = |x: f32, y: f32, a: f32| {
+            let s = q(14.0);
+            hud.print.picture("tooth", x - s * 0.5, y - s * 0.5, s, s, INK, Some([244, 226, 180]), a);
+        };
+        if let Some(n) = for_it {
+            let there = if over { n as f32 } else { self.count.min(1.0) * n as f32 };
+            for i in 0..(there.ceil() as u32) {
+                let k = (there - i as f32).clamp(0.0, 1.0);
+                let (x, y) = lies(i);
+                tooth(x, y - (1.0 - k * k) * q(70.0), (k * 4.0).min(1.0));
+            }
+        }
+        // Sold: they fly to the ones you have.
+        if let Some((n, since)) = self.paid {
+            let t = self.age - since;
+            for i in 0..n {
+                let k = ((t - i as f32 * 0.018) / 0.42).clamp(0.0, 1.0);
+                if k < 1.0 {
+                    let ((x, y), e) = (lies(i), k * k * (3.0 - 2.0 * k));
+                    tooth(x + (x0 + all - q(40.0) - x) * e, y + (q(28.0) - y) * e, 1.0);
+                }
+            }
+            if t > 1.0 {
+                self.paid = None;
+            }
+        }
+        let low = pan[1] + pan[3] - q(37.0);
+        match for_it {
+            Some(n) => {
+                let big = if over || self.count > 0.0 { q(38.0) } else { q(30.0) };
+                let t = format!("+{n}");
+                let w = width(&t, big, Face::Title);
+                hud.print.write(&t, px - w * 0.5 + q(1.2), low + q(1.2), big, Face::Title, INK, 1.0);
+                hud.print.write(&t, px - w * 0.5, low, big, Face::Title, if over || self.count > 0.0 { LIT } else { PAPER }, 1.0);
+            }
+            None => mid("drop a part here", px, low + q(4.0), q(12.5), Face::Text, QUIET, pan[2]),
+        }
+        if for_it.is_none() {
+            mid("to sell it", px, low + q(17.0), q(12.5), Face::Text, QUIET, pan[2]);
         }
         // What the mouse holds.
         if let Some(t) = dragged.and_then(|s| id_at(sim, r, &s)).and_then(|id| self.pockets.get(&id)) {
-            hud.thing(t, mouse.0, mouse.1, q(92.0), q(92.0), 1.0);
+            hud.thing(t, mouse.0, mouse.1 - if over { q(16.0) } else { 0.0 }, q(if over { 70.0 } else { 92.0 }), q(if over { 70.0 } else { 92.0 }), 1.0);
         }
         // The way out.
         let t = format!("{}   done", if c.on_pad { c.name("leave") } else { "Esc".into() });

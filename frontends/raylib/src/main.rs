@@ -563,7 +563,7 @@ fn play() -> Result<(), String> {
         toast.2 += dt;
         effect_age += dt;
 
-        let entered = keys.hit("photo") && !menu.open && !photo.on;
+        let entered = keys.hit("photo") && !menu.open && !console.open && !photo.on;
         if entered {
             photo.enter(&sim, &past, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
             unsafe { ffi::DisableCursor() };

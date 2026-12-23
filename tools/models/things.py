@@ -632,6 +632,22 @@ def sack():
     return m
 
 
+def pan():
+    """One half of the smith's scales, on three chains. What you sell goes in here."""
+    m = lathe([(-0.60, 0.001), (-0.60, 0.20), (-0.55, 0.36), (-0.46, 0.50), (-0.40, 0.575), (-0.375, 0.60), (-0.36, 0.585), (-0.40, 0.55), (-0.46, 0.47), (-0.53, 0.34), (-0.565, 0.18), (-0.57, 0.001)], 48, "brass", smooth=50)
+    m = m + tube([v(math.cos(a) * 0.59, -0.368, math.sin(a) * 0.59) for a in np.linspace(0, TAU, 48)], 0.020, 7, "trim", caps=False)
+    top = (0, 0.88, 0)
+    for a in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3):
+        end = v(math.cos(a) * 0.57, -0.36, math.sin(a) * 0.57)
+        for i in range(15):
+            p, q = end + (v(*top) - end) * (i / 15), end + (v(*top) - end) * ((i + 1.15) / 15)
+            side = v(math.sin(a), 0, -math.cos(a)) * 0.022 if i % 2 else v(math.cos(a), 0.3, math.sin(a)) * 0.022
+            m = m + tube([p, (p + q) / 2 + side, q, (p + q) / 2 - side, p], 0.0085, 5, "steel", caps=False)
+        m = m + sculpt([(ball(tuple(end), (0.035, 0.035, 0.035)), "trim", 0)], 0.012, 60)
+    ring = [v(math.cos(a) * 0.06, 0.93 + math.sin(a) * 0.06, 0) for a in np.linspace(0, TAU, 20)]
+    return m + tube(ring, 0.016, 7, "trim", caps=False)
+
+
 def stitch():
     m = lathe([(-0.30, 0.20), (-0.25, 0.20), (-0.24, 0.13), (0.24, 0.13), (0.25, 0.20), (0.30, 0.20), (0.30, 0.03)], 24, "wood", smooth=30) + tube([v(math.cos(a) * (0.165 + 0.01 * math.sin(a * 0.31)), -0.22 + 0.44 * a / (13 * TAU), math.sin(a) * 0.165) for a in np.linspace(0, 13 * TAU, 330)], 0.020, 5, "red")
     n = lathe([(-0.62, 0.001), (-0.40, 0.020), (0.30, 0.032), (0.42, 0.046), (0.56, 0.04), (0.60, 0.005)], 12, "bone", smooth=60) + sculpt([(box((0, 0.46, -0.04), (0.014, 0.06, 0.03), 0.006), "ink", 0)], 0.006, 90)
@@ -851,4 +867,4 @@ def laid_shotgun():
 
 
 # What fine.py makes besides the masks.
-FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, laid_whip, laid_shotgun]}
+FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan, laid_whip, laid_shotgun]}

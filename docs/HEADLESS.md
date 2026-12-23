@@ -57,7 +57,7 @@ Ready-made steps press the same buttons for you:
 | `throw` | `enemy`, `yaw`. Whip only |
 | `slam_on` | `enemy` |
 | `land` | `with` slide, jump or nothing. `error_ms` is a mistake on purpose, negative is early. `slam` |
-| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}`, `{"run":"whip"}`, `{"room":2}`, `{"pick":0}`, `{"second":{"weapon":"whip","name":"yank"}}` (the names are in the weapon's file). For testing, also in a run: `{"try":{"what":{"mask":"eel"},"rank":0}}`, `{"take_back":{"part":"needle"}}`, `{"mask_level":{"mask":"eel","level":6}}`, `{"health":0.5}`, `{"candle":0.2}`, `{"teeth":50}`, `{"add":{"kind":"reveller","count":5}}`, `"kill"`, `{"safe":true}`, `"level_up"`, `{"doors":["shop"]}` |
+| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}`, `{"run":"whip"}`, `{"room":2}`, `{"pick":0}`, `{"second":{"weapon":"whip","name":"yank"}}` (the names are in the weapon's file). For testing, also in a run: `{"try":{"what":{"mask":"eel"},"rank":0}}`, `{"take_back":{"part":"needle"}}`, `{"mask_level":{"mask":"eel","level":6}}`, `{"health":0.5}`, `{"candle":0.2}`, `{"teeth":50}`, `{"add":{"kind":"reveller","count":5}}`, `"kill"`, `{"safe":true}`, `"level_up"`, `{"doors":["shop"]}`, `{"offer":"part"}`, `"smith"` |
 
 `enemy` is an id or `"nearest"`. The `skill` of a game adds aiming and timing errors to ready-made steps, so "new" plays like somebody new.
 

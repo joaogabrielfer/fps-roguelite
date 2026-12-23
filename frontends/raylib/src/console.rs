@@ -28,6 +28,7 @@ enum Arg {
     Weapon,
     Enemy,
     Door,
+    Offer,
     Place,
     Effect,
     /// A version of the effect before it.
@@ -57,10 +58,11 @@ const fn w(name: &'static str, args: &'static [Arg], least: usize, how: &'static
     Word { name, args, least, how, about, example }
 }
 const DOORS: [&str; 6] = ["part", "mask", "vault", "double", "cursed", "shop"];
+const OFFERS: [&str; 6] = ["part", "mask", "vault", "double", "cursed", "smith"];
 const SHELVES: [&str; 9] = ["masks", "stitches", "parts", "levels", "seconds", "enemies", "places", "doors", "effects"];
 const RANKS: [&str; 3] = ["worn", "fine", "royal"];
 
-pub const WORDS: [Word; 33] = [
+pub const WORDS: [Word; 34] = [
     w("help", &[Arg::Command], 0, "help [command]", "Every command, or more about one", "help give"),
     w("list", &[Arg::Shelf], 1, "list what", "Everything of a kind there is, with what it does", "list masks"),
     w("status", &[], 0, "status", "What you have on right now", "status"),
@@ -82,6 +84,7 @@ pub const WORDS: [Word; 33] = [
     w("run", &[Arg::Weapon], 1, "run weapon", "Starts a run", "run whip"),
     w("room", &[Arg::Number(&["1", "4", "8"])], 1, "room number", "Goes to that room of the run", "room 5"),
     w("doors", &[Arg::Door, Arg::Door], 1, "doors first [second]", "What is behind the doors, once the room is over", "doors shop mask"),
+    w("offer", &[Arg::Offer], 1, "offer what", "The choice behind such a door right now, or the weaponsmith's table", "offer part"),
     w("grey", &[], 0, "grey", "Back to the grey room", "grey"),
     w("place", &[Arg::Place], 1, "place name", "Goes to a place in the grey room", "place course"),
     w("again", &[], 0, "again", "The run or the time trial from the start", "again"),
@@ -393,6 +396,16 @@ pub fn read(line: &str, now: &Now) -> Result<(Vec<Act>, String), String> {
             }
             only_run(act(Command::Doors(all)), format!("Behind the doors: {}", a.join(", ")))
         }
+        "offer" => {
+            if !OFFERS.contains(&a[0]) {
+                return Err(format!("Offers: {}", OFFERS.join(", ")));
+            }
+            if a[0] == "smith" && sim.run.as_ref().is_some_and(|r| r.parts.is_empty() && r.sack.is_empty()) {
+                return Err("You have no parts for the smith. Write give long_tom first".into());
+            }
+            let c = if a[0] == "smith" { Command::Smith } else { Command::Offer(kind(a[0]).ok_or("There is no such door")?) };
+            only_run(vec![Act::Do(c), Act::Close], "There you go".into())
+        }
         "grey" => Ok((vec![Act::Grey, Act::Close], "The grey room".into())),
         "place" => {
             let p = sim.map_def().place.iter().find(|p| p.id == a[0]).ok_or_else(|| format!("Places here: {}", sim.map_def().place.iter().map(|p| p.id.as_str()).collect::<Vec<_>>().join(", ")))?;
@@ -467,6 +480,7 @@ pub fn hints(line: &str, now: &Now) -> Vec<Hint> {
             Arg::Second => seconds(sim),
             Arg::Weapon => sim.data.weapons.iter().map(|(id, w)| pair(id, &w.name)).collect(),
             Arg::Enemy => sim.data.enemies.keys().map(|id| pair(id, "")).collect(),
+            Arg::Offer => OFFERS.iter().map(|d| pair(d, "")).collect(),
             Arg::Door => DOORS.iter().map(|d| pair(d, "")).collect(),
             Arg::Place => sim.map_def().place.iter().map(|p| pair(&p.id, &p.name)).collect(),
             Arg::Effect => now.feel.list.iter().map(|e| (e.id.clone(), format!("{}, now {}", e.name, e.options[e.pick].0))).collect(),
