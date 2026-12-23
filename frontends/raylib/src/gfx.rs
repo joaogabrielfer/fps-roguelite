@@ -79,6 +79,8 @@ pub enum Paint {
     /// Painted papier-mache.
     Mask = 13,
     Blood = 14,
+    /// Land far outside the walls: its own colour, fading into the sky with distance.
+    Far = 15,
 }
 
 impl Paint {
