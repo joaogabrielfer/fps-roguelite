@@ -285,6 +285,9 @@ impl Bag {
             all.iter_mut().zip(at).for_each(|(a, x)| a.1 = x);
             self.names = all;
         }
+        // While the camera is at the weapon, all of this stands in the middle too.
+        let ends = self.names.first().zip(self.names.last()).map_or(half, |(a, b)| a.1 + b.1);
+        let over = (hud.w - ends) * 0.5 * self.away * self.away * (3.0 - 2.0 * self.away);
         // The weapon itself, around everything on it.
         let hold = d.stage.iter().map(|(_, p)| across(p)).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
         let mut nth = [0usize; 5];
@@ -304,7 +307,7 @@ impl Bag {
                     What::Weapon if d.stage.is_empty() => [hud.w * 0.2, hud.h * 0.5, q(100.0), q(50.0)],
                     What::Weapon => [(hold[0] + hold[2]) * 0.5, (hold[1] + hold[3]) * 0.5, (hold[2] - hold[0]) * 0.5 + q(26.0), (hold[3] - hold[1]) * 0.5 + q(26.0)],
                     What::Place(p, _) => {
-                        let x = self.names.iter().find(|n| n.0 == *p).map_or(-hud.w, |n| n.1);
+                        let x = self.names.iter().find(|n| n.0 == *p).map_or(-hud.w, |n| n.1 + over);
                         [x, row + q(16.0), long(p) * 0.5 + q(3.0), q(18.0)]
                     }
                     What::Sack(_) => [sack + (i as f32 + 0.5) * q(56.0), low, side * 0.5, side * 0.5],
@@ -492,7 +495,7 @@ impl Bag {
             let long = lines.iter().map(|l| hud.print.width(l, small, Face::Text)).fold(hud.print.width(&name, px, Face::Title), f32::max) + q(26.0);
             let tall = q(28.0) + lines.len() as f32 * small * 1.02 + q(6.0);
             let place = matches!(it.what, What::Place(..));
-            let lx = if place { (x - long * 0.5).clamp(q(12.0), half - q(12.0) - long) } else { (x - long * 0.5).clamp(left - q(20.0), right - long + q(8.0)) };
+            let lx = if place { (x - long * 0.5).clamp(q(12.0), hud.w - q(12.0) - long) } else { (x - long * 0.5).clamp(left - q(20.0), right - long + q(8.0)) };
             // Below it, or above when there's no room left.
             let below = y + h + q(9.0);
             let ly = if place || below + tall > hud.h - q(26.0) { y - h - q(9.0) - tall } else { below } + (1.0 - lift) * q(6.0);
