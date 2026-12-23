@@ -25,7 +25,7 @@ letters = { title = "Sancreek", title_size = 1.05, digits = "Piedra", text = "Av
 name = "The whole look"
 about = "Changes everything below at once, except the cards. After that you can change single things and make your own."
 order = 100
-pick = "dry night"
+pick = "mine"
 [whole.options]
 "1_dry night" = { set = { water = "none", mirror = "clear", rain = "none", dirt = "heavy", grain = "light", dust = "none", glow = "light" } }
 "2_after the rain" = { set = { water = "puddles", mirror = "clear", rain = "none", dirt = "heavy", grain = "light", dust = "none", glow = "light" } }
@@ -39,7 +39,7 @@ pick = "dry night"
 name = "Water on the ground"
 about = "Wet stones are darker and show the lights. Puddles always lie in the same low places."
 order = 101
-pick = "none"
+pick = "damp"
 [water.options]
 1_none = { damp = 0.0, puddles = 0.0 }
 2_damp = { damp = 0.55, puddles = 0.0 }
@@ -51,7 +51,7 @@ pick = "none"
 name = "Reflections"
 about = "How much the water shows. Only does something on wet ground."
 order = 102
-pick = "clear"
+pick = "strong"
 [mirror.options]
 1_faint = { amount = 0.5, broken = 1.6 }
 2_clear = { amount = 1.0, broken = 1.0 }
@@ -62,7 +62,7 @@ pick = "clear"
 name = "Rain"
 about = "It falls everywhere and makes rings in the puddles."
 order = 103
-pick = "none"
+pick = "drizzle"
 [rain.options]
 1_none = { amount = 0.0 }
 2_drizzle = { amount = 0.35 }
@@ -125,3 +125,42 @@ pick = "faded"
 "3_eight colours" = { inks = "eight" }
 4_two = { inks = "two" }
 5_velvet = { inks = "velvet" }
+
+[faces]
+name = "Masks and stitches"
+about = "Altar: the mask itself in a carved frame, and stitches embroidered on cloth. Card: the mask itself on a printed card. Woodcut: how they were printed before."
+order = 109
+pick = "altar"
+[faces.options]
+1_altar = { solid = 1, altar = 1 }
+2_card = { solid = 1, altar = 0 }
+3_woodcut = { solid = 0, altar = 0 }
+
+[badge]
+name = "The mask on a stitch"
+about = "How a stitch shows which mask it's for. Only with the altar above."
+order = 110
+pick = "printed"
+[badge.options]
+1_printed = { kind = 1 }
+2_sculpted = { kind = 0 }
+3_woodcut = { kind = 2 }
+
+[parts]
+name = "Weapon parts"
+about = "On the bench: the parts themselves, next to your weapon, each with a paper tag. Cards: like everything else."
+order = 111
+pick = "on the bench"
+[parts.options]
+"1_on the bench" = { bench = 1 }
+2_cards = { bench = 0 }
+
+[behind]
+name = "What's behind the cards"
+about = "While you choose. Soft: the street goes out of focus and gets darker, so everything in front is easy to read."
+order = 112
+pick = "soft"
+[behind.options]
+1_soft = { blur = 1.0, dark = 0.52 }
+2_dark = { blur = 0.0, dark = 0.30 }
+3_clear = { blur = 0.0, dark = 0.75 }

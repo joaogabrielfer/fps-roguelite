@@ -36,6 +36,10 @@ pub struct Settings {
     pub stick: f32,
     pub fov: f32,
     pub volume: f32,
+    #[serde(default = "full")]
+    pub music: f32,
+    #[serde(default = "full")]
+    pub effects: f32,
     pub overlay: bool,
     pub ghost: bool,
     pub vsync: bool,
@@ -51,12 +55,18 @@ pub struct Settings {
     pub feel: BTreeMap<String, (String, Verdict)>,
 }
 
+fn full() -> f32 {
+    1.0
+}
+
 impl Settings {
     pub fn load(root: &Path) -> Settings {
         let fresh = Settings {
             sensitivity: 1.0,
             stick: 1.0,
             volume: 0.6,
+            music: 1.0,
+            effects: 1.0,
             overlay: true,
             ghost: true,
             ..Default::default()

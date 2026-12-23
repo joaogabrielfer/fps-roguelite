@@ -13,7 +13,7 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `parts/*.toml` | The parts of one weapon each |
 | `feel.toml` | The feel lab. Doesn't touch the rules |
 | `picture.toml` | The picture lab: texture size, dirt, colours, screens, fonts. Doesn't touch the rules |
-| `sound.toml` | How loud each sound is, and how much it varies |
+| `sound.toml` | How loud each sound is, how it changes, and what the band plays when |
 | `look.toml`, `controls.toml` | Surfaces, sky and light, level-up cards, and the buttons |
 | `models/*.obj` | People, weapons and the Neighbour |
 | `fonts/*.ttf` | Letters, each with its licence |
@@ -89,10 +89,20 @@ In a woodcut, grey is how much ink there is and transparent is outside the shape
 ## Sounds
 
 - `sounds/whip.ogg` is one sound. `whip_1.ogg`, `whip_2.ogg` and so on are takes of it: one plays at random, never the same twice in a row.
-- `sound.toml` has `loud`, `vary` (the pitch) and `rest` (seconds before it can start again) for each. It changes while you play.
+- `sound.toml` has the numbers for each, like `loud`, `vary` (the pitch) and `rest` (seconds before it can start again). They're all explained at the top of it, and change while you play.
+- `climb` makes a sound a note higher each time it comes in a row, like teeth and kills.
+- With `grid` the band plays it: it waits for the next sixteenth, beat or bar. The note is taken from the chord of that bar. Record such a sound on D.
 - Mono files work best for things that happen somewhere, because the game moves them left and right.
-- `wind`, `scrape` and `dread` never stop. They have to swell and fade like half a sine wave, because the game lays two of them over each other. `night` and `band` have to loop without a seam.
+- `wind`, `scrape` and `dread` never stop. They have to swell and fade like half a sine wave, because the game lays two of them over each other. `night` has to loop without a seam.
 - They were mixed by a script. To change one there: `bash tools/sounds/fetch.sh DIR` once, then `python3 -I tools/sounds/mix.py DIR whip`.
+
+### The band
+
+- The music is one piece in D minor, 140 beats a minute, in layers: `sounds/band_drums.ogg` and so on. All of them run together all the time, so they never get out of step. Only their loudness changes, on a beat.
+- `[band.calm]`, `[band.fight]` and the others in `sound.toml` say how loud each layer is then. A layer can follow `heat`, `flow`, `near` or `tired`.
+- Any sound can make the fight hotter (`heat`), show that you move well (`flow`), push the band back (`dip`), knock it (`knock`), or make it hold its breath and come back with everything (`hold`).
+- A layer can have any length that is a whole number of bars. `plan` has the chord of each bar, and `[band.chords]` the notes that go with it. New music needs a new plan.
+- `python3 -I tools/sounds/music.py DIR drums` makes one layer again. The notes are written in there as numbers.
 
 ## A new room
 

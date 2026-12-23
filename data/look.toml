@@ -45,13 +45,67 @@ row_blue = { color = "#6487b8", paint = "plaster", trim = "#f0e2bd" }
 # The level-up cards. `ranks` are Worn, Fine and Royal: paper, metal, and the plate their rank stands on.
 [deck]
 ranks = [
-    { paper = "#cdbd9c", metal = "#a07a4e", plate = "#2a1a20" },
-    { paper = "#dccfae", metal = "#5fb0a2", plate = "#154a4c" },
-    { paper = "#f3d98c", metal = "#f0b02c", plate = "#8c2420" },
+    # `frame` are the two colours of the border of a level-up. They only say how rare it is.
+    { paper = "#cdbd9c", metal = "#8c7a66", plate = "#3b322d", frame = ["#7c6f60", "#5e544a"] },
+    { paper = "#dccfae", metal = "#5fb0a2", plate = "#154a4c", frame = ["#2d7a74", "#9cc4b4"] },
+    { paper = "#f3d98c", metal = "#f0b02c", plate = "#8c2420", frame = ["#7a1620", "#b8322a"] },
     { paper = "#dfb7a4", metal = "#c2503c", plate = "#4a1838" },    # a mask
     { paper = "#c6c4d6", metal = "#8d78b8", plate = "#3a2658" },    # a stitch
 ]
 back = { paper = "#7e2a2c", metal = "#e8b048" }
+# What a stitch sews onto its mask's card: the first, second and third stitch of a mask, by name.
+sewn = [
+    { cloth = "#9c2f2a", thread = "#f0dfb4" },
+    { cloth = "#2c4a6e", thread = "#f2b640" },
+    { cloth = "#c98a2e", thread = "#e2714c" },
+]
+
+# Where a part goes on the weapon that lies on the bench: x to the end that hurts is negative, y is up. In metres.
+# `from` is the box around everything that belongs to it, which lights up.
+[[deck.places]]
+name = "Handle"
+at = [0.06, 0.0]
+from = [-0.255, -0.12, 0.34, 0.09]
+[[deck.places]]
+name = "Cord"
+at = [-0.56, -0.03]
+from = [-0.99, -0.25, -0.265, 0.20]
+[[deck.places]]
+name = "Tip"
+at = [-1.20, -0.08]
+from = [-1.40, -0.20, -0.99, 0.08]
+[[deck.places]]
+name = "Stock"
+at = [0.32, -0.07]
+from = [0.112, -0.25, 0.50, 0.05]
+[[deck.places]]
+name = "Trigger"
+at = [0.0, -0.05]
+from = [-0.075, -0.13, 0.112, -0.030]
+[[deck.places]]
+name = "Barrel"
+at = [-0.24, 0.05]
+from = [-0.70, 0.012, -0.075, 0.12]
+[[deck.places]]
+name = "Underside"
+at = [-0.47, -0.02]
+from = [-0.60, -0.08, -0.32, 0.012]
+[[deck.places]]
+name = "Muzzle"
+at = [-0.73, 0.045]
+from = [-0.80, -0.03, -0.70, 0.12]
+
+# The paint on a mask's carved frame, and the cloth its stitches are sewn on.
+[deck.wood]
+buzzard = { paint = "#8a4036", cloth = "#6b4038" }
+eel = { paint = "#3f7a68", cloth = "#3a6458" }
+fallen = { paint = "#43537a", cloth = "#4a5678" }
+toothless = { paint = "#a5713a", cloth = "#7d5c36" }
+cheat = { paint = "#7e2c48", cloth = "#5e2c4a" }
+bride = { paint = "#8797a4", cloth = "#71808e" }
+butcher = { paint = "#8e2e2c", cloth = "#73302f" }
+beggar = { paint = "#74734a", cloth = "#5e5f42" }
+runaway = { paint = "#9c4f2a", cloth = "#8a4c30" }
 # Level-ups are prints. A Worn one only has the first of these colours, a Fine one has both, and a Royal one gold too.
 [deck.levels]
 damage = ["red", "slate"]

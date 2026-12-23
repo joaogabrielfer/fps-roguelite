@@ -3,7 +3,8 @@
 in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform sampler2D texture0;
-uniform float layer;    // 0 paper, 1 scene, 2 picture, 3 shadow
+uniform float layer;    // 0 paper, 1 scene, 2 picture, 3 shadow, 4 something real, as it is,
+                        // 5 something real as if it was printed, 6 the back of something
 uniform float rank;     // 0 Worn, 1 Fine, 2 Royal
 uniform float time;
 uniform vec2 tilt;
@@ -35,6 +36,40 @@ void main() {
     vec4 t = texture(texture0, uv);
     if (layer == 3.0) {
         result = vec4(fragColor.rgb, 1.0) * t.a * fragColor.a;
+        return;
+    }
+    if (layer == 6.0) {
+        result = vec4(t.rgb * fragColor.rgb, t.a) * fragColor.a;
+        return;
+    }
+    if (layer == 5.0) {
+        // Three inks and a screen of dots: dark lines around it, flat colours, and dots where it gets darker.
+        vec2 one = 1.0 / vec2(textureSize(texture0, 0));
+        float inside = 1.0, wide = 0.0;
+        for (int i = 0; i < 12; i++) {
+            vec2 d = vec2(cos(float(i) * TAU / 12.0), sin(float(i) * TAU / 12.0));
+            inside = min(inside, texture(texture0, uv + d * 0.012).a);
+            wide = max(wide, texture(texture0, uv + d * 0.026).a);
+        }
+        vec3 flatC = pow(t.rgb / max(t.a, 0.001), vec3(0.8));
+        float l = dot(flatC, vec3(0.3, 0.55, 0.15));
+        vec3 hue = flatC / max(max(flatC.r, flatC.g), max(flatC.b, 0.05));
+        hue = mix(vec3(0.94, 0.88, 0.72), floor(hue * 3.0 + 0.5) / 3.0, 0.72);
+        vec2 q = mat2(0.88, 0.47, -0.47, 0.88) * uv * 30.0;
+        float dots = length(fract(q) - 0.5);
+        float dark = 1.0 - smoothstep(0.06, 0.12, dots - (0.66 - l) * 0.95);
+        float gx = texture(texture0, uv + vec2(one.x * 2.5, 0.0)).g - texture(texture0, uv - vec2(one.x * 2.5, 0.0)).g;
+        float gy = texture(texture0, uv + vec2(0.0, one.y * 2.5)).g - texture(texture0, uv - vec2(0.0, one.y * 2.5)).g;
+        float line = smoothstep(0.22, 0.42, length(vec2(gx, gy))) + step(l, 0.17);
+        vec3 ink = vec3(0.09, 0.05, 0.08);
+        vec3 p = mix(hue * mix(0.86, 1.0, step(0.5, l)), ink, clamp(max(dark * 0.85, line), 0.0, 1.0));
+        p = mix(ink, p, step(0.5, inside));
+        p = mix(vec3(0.93, 0.87, 0.72), p, step(0.5, t.a));
+        result = vec4(p, 1.0) * smoothstep(0.3, 0.7, max(wide, t.a));
+        return;
+    }
+    if (layer == 4.0) {
+        result = vec4(mix(t.rgb, vec3(1.0, 0.92, 0.72) * t.a, flash), t.a) * fragColor.a;
         return;
     }
     vec3 c = t.rgb / max(t.a, 0.001);

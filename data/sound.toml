@@ -1,10 +1,28 @@
-# How loud each sound is and how much it changes from one time to the next. Changes take effect while you play.
+# How loud each sound is, how it changes from one time to the next, and what the band plays.
+# Changes take effect while you play. A sound that isn't here plays as [usual].
 # The files are in data/sounds. With whip_1.ogg, whip_2.ogg and so on, one of them plays at random.
-# Where they come from is in data/sounds/CREDITS.txt, and tools/sounds/mix.py makes them.
+# Where they come from is in data/sounds/CREDITS.txt. tools/sounds/mix.py makes them, and music.py makes the band.
 #
-# loud   1 is as mixed
-# vary   how much higher or lower it can be each time. 0.05 is 5%
-# rest   seconds before the same sound can start again, so ten pellets are one hit and not ten
+# loud     1 is as mixed
+# vary     how much higher or lower it can be each time. 0.05 is 5%. Sounds with a note in them have 0
+# rest     seconds before the same sound can start again, so ten pellets are one hit and not ten
+# line     this many wait for their turn instead, so ten teeth are ten notes
+# climb    each one in a row is a note higher, up to this many notes
+# forget   seconds without one before it starts from the lowest note again
+# tuned    1 if it's in tune with the band. Then it gets lower and slower with the band when your candle goes
+# dip      how far the band steps back for it, 0 to 1
+#
+# The band plays some of them itself, so that they are always in time:
+# grid     it starts on the next sixteenth (1), eighth (2), beat (4) or bar (16). 0 is at once
+# chord    1 if it's a note of the chord the band is on. Sounds that climb always are
+# run      this many notes, one after another
+# turn     1 if every layer of the band changes with it at once
+# hold     the band holds its breath for this many beats, and then comes down on the next bar with everything ([drop])
+#
+# And this is how the band hears what you do. Both go from 0 to 1, and [band.fight] says what they bring in:
+# heat     how much hotter the fight gets with it. Less than 0 is cooler
+# flow     how much better you are moving with it
+# knock    how hard it hits the band, like a hand on a record: slower, lower and dull for a moment
 
 [usual]
 loud = 1.0
@@ -14,6 +32,7 @@ rest = 0.035
 # ---------- Your weapons ----------
 [shot]
 vary = 0.03
+dip = 0.15
 [whip]
 vary = 0.05
 [snap]
@@ -22,15 +41,54 @@ vary = 0.05
 [swing]
 [reload]
 vary = 0.0
+[shell]            # one shell goes in
+[fuse]
+[rocket]
+dip = 0.15
 
 # ---------- Bodies ----------
 [hit]
+heat = 0.01
 vary = 0.08
-[sweet]
+[sweet]            # a hit with the best part of the weapon
+heat = 0.02
+[crit]
+heat = 0.05
+vary = 0.02
+dip = 0.2
 [kill]
+heat = 0.06
+loud = 0.8
 vary = 0.08
+[pop]              # on top of every kill, a note higher each time
+grid = 1
+vary = 0.0
+rest = 0.045
+line = 4
+climb = 10
+forget = 2.5
+tuned = 1
+[streak]           # every fifth kill in a row
+heat = 0.1
+grid = 2
+vary = 0.0
+rest = 0.5
+climb = 4
+forget = 6.0
+tuned = 1
+dip = 0.2
+[fill]             # the drums: every fifth in a row, or three at once
+loud = 0.75
+grid = 4
+vary = 0.0
+rest = 3.0
 [hurt]
+heat = 0.06
+flow = -0.6
+knock = 0.55
+dip = 0.4
 [ram]              # you, going into somebody
+heat = 0.02
 vary = 0.06
 rest = 0.05
 [crash]            # somebody flying into somebody, or into a wall
@@ -43,69 +101,245 @@ vary = 0.07
 [land]
 [kick]
 [slam]
+heat = 0.02
+dip = 0.2
 [bounce]
-[perfect]
+[perfect]          # you did something at the right moment. This is there at once
+vary = 0.03
+heat = 0.02
+flow = 0.22
+[landed]           # and the band answers it, higher with each one in a row
+grid = 1
+run = 3
+line = 3
+climb = 9
+forget = 4.0
 vary = 0.0
-[late]
+tuned = 1
+[late]             # you weren't, and it starts from the bottom again
+flow = -0.5
 [gate]
+grid = 1
+vary = 0.0
+climb = 10
+forget = 4.0
+tuned = 1
 
 # ---------- What the others do ----------
+# The band steps back for these, because you have to hear them coming.
 [claw]
+loud = 1.35
 vary = 0.06
 rest = 0.06
+dip = 0.6
 [rush]
 rest = 0.06
+dip = 0.6
 [breath]
+loud = 1.8
 rest = 0.06
+dip = 0.7
 [spit]
+dip = 0.4
 [burst]
+dip = 0.3
 
 # ---------- The run ----------
 [flare]
 [heart]
 vary = 0.0
 [level]
+grid = 1
 vary = 0.0
-[open]
-vary = 0.0
+tuned = 1
+dip = 0.6
 [door]
+[curse]            # a door with a curse on it
+vary = 0.0
+dip = 0.4
 [tooth]            # picked up
-vary = 0.06
+grid = 1
+vary = 0.0
 rest = 0.05
+line = 8
+climb = 10
+forget = 1.1
+tuned = 1
 [paid]
+vary = 0.0
+tuned = 1
 [poor]             # not enough teeth
+vary = 0.0
 [grew]             # one of your masks
 vary = 0.0
+tuned = 1
+dip = 0.3
+[blocked]          # something you wear took the hit for you
+vary = 0.02
+dip = 0.5
 [bell]
 vary = 0.0
+dip = 0.5
 [bang]
-[known]
+dip = 0.3
+[known]            # the Neighbour is here
+knock = 0.8
 vary = 0.0
-[gone]
+dip = 0.6
+[gone]             # and gone again
 vary = 0.0
+dip = 0.5
 [pulled]
+knock = 0.9
+flow = -1.0
+vary = 0.0
+[wave]             # more of them come
+loud = 0.8
+grid = 4
+vary = 0.0
+heat = 0.1
+[cleared]          # the street is empty
+loud = 0.7
+grid = 4
+turn = 1
+vary = 0.0
+heat = -1.0
+[drop]             # the band comes back after it held its breath
+loud = 0.8
 vary = 0.0
 [won]
 vary = 0.0
 [lost]
+knock = 0.9
 vary = 0.0
 
 # ---------- Cards and menu ----------
 [deal]
 [flip]
-[hover]
-[pick]
+[flip_worn]        # what's on the other side
+[flip_fine]
 vary = 0.0
+tuned = 1
+[flip_royal]
+vary = 0.0
+tuned = 1
+dip = 0.6
+[hover]            # each card has its own note
+vary = 0.0
+tuned = 1
+[take_worn]
+vary = 0.0
+tuned = 1
+[take_fine]
+vary = 0.0
+tuned = 1
+dip = 0.2
+[take_royal]
+heat = 1.0
+hold = 2
+vary = 0.0
+tuned = 1
+dip = 0.5
+[take_mask]
+heat = 0.6
+hold = 2
+vary = 0.0
+tuned = 1
+dip = 0.4
+[take_stitch]
+vary = 0.0
+tuned = 1
+[take_part]        # for a weapon
+vary = 0.0
+tuned = 1
+[take_hook]
+vary = 0.0
+tuned = 1
+[take_drink]
+vary = 0.0
+tuned = 1
+[leave]            # you took nothing
+vary = 0.0
+tuned = 1
 [tick]
 
 # ---------- Without an end ----------
 [wind]
 [scrape]
 [dread]
-
 [night]
 loud = 0.7
+
+# ---------- The band ----------
+# One piece of music in layers, the files band_pulse.ogg, band_drums.ogg and so on. They always run together, and each
+# [band.…] below says how loud every layer is then. One that isn't named is silent. A layer can also follow something:
+# { by = "heat", from = 0.2, full = 0.5 } is silent up to 0.2, and all there from 0.5 on. It can follow
+#   heat    how hot the fight is     flow    how well you move
+#   near    how many are close       tired   1 when your candle is nearly out
 [band]
-loud = 1.0
-quiet = 0.35     # how loud it is with nobody around, compared to a full crowd
-crowd = 24.0     # this many people are a full crowd
+loud = 0.6
+beats = 140              # a minute. The files are made for this, so it only moves where the beat is
+come = 1                 # layers get louder on every beat
+go = 4                   # and quieter on every fourth
+heat_cools = 0.05        # how much of the heat is gone each second
+heat_people = 0.03       # but it never gets cooler than this for each one after you
+heat_near = 0.05         # and this for each one who is close
+heat_most = 0.5          # and that alone never makes it hotter than this
+flow_cools = 0.13
+flow_from = 14           # moving fast is flow too: from this many metres a second
+flow_full = 34           # up to this many
+flow_speed = 0.5         # that alone makes this much of it
+crowd = 24               # this many people are a full crowd
+crowd_louder = 0.15      # and the band is this much louder for it
+under_loud = 0.7         # with cards or a menu open the band is behind a door: how loud
+under_top = 500          # and everything above this many Hz is gone
+tired_loud = 0.7         # the same when your candle is nearly out
+tired_top = 2500
+tired_bottom = 300
+tired_speed = 0.84       # and it plays slower and lower
+# The chord of each bar, so that everything you earn is in tune with it.
+plan = """
+Dm Dm Dm Dm Bb Bb C C Dm Dm Dm Dm Gm Gm Eb A
+Bb C Dm Dm Bb C F A Gm A Dm Bb Eb Eb A A
+Dm Dm Eb Dm Dm Dm Eb A
+Dm Dm Dm Dm Bb C Gm A"""
+scale = [0, 3, 5, 7, 10] # when there's no plan. In piano keys above D, from the lowest
+
+[band.chords]            # the notes that go with each one, in piano keys above D
+Dm = [0, 3, 5, 7, 10]
+F = [0, 3, 5, 7, 10]
+Bb = [0, 3, 5, 8, 10]
+Gm = [0, 3, 5, 8, 10]
+C = [-2, 0, 2, 5, 7]
+Eb = [1, 3, 5, 8, 10]
+A = [-1, 2, 5, 7, 8]
+
+[band.menu]
+menu = 1.0
+plan = "Dm Dm Dm Dm Bb Bb A A Dm Dm C C Bb Bb Dm Dm Bb Bb C C Dm Dm Dm Dm Gm Gm Eb Eb A A Dm Dm"
+[band.calm]              # a street with nobody in it. What you do can still wake the band
+pulse = 1.0
+street = 1.0
+flow = { by = "flow", from = 0.15, full = 0.9 }
+drums = { by = "heat", from = 0.3, full = 0.6 }
+bass = { by = "heat", from = 0.2, full = 0.5 }
+heat = { by = "heat", from = 0.7, full = 0.9 }
+[band.stall]
+stall = 1.0
+pulse = 0.5
+plan = "Dm Dm Bb C Dm Dm Gm A Bb C Dm Dm Gm A Dm Dm"
+[band.fight]
+pulse = 0.7
+street = 0.3
+drums = 1.0
+bass = { by = "heat", from = 0.0, full = 0.08 }
+guitars = { by = "heat", from = 0.15, full = 0.4 }
+heat = { by = "heat", from = 0.5, full = 0.75 }
+flow = { by = "flow", from = 0.15, full = 0.9 }
+near = { by = "near", from = 0.6, full = 4.0 }
+[band.won]
+street = 0.5
+[band.lost]
+pulse = 0.3
+[band.photo]             # while you look around in photo mode
+street = 0.6

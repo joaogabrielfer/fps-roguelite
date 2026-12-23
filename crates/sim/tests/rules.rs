@@ -446,6 +446,23 @@ fn a_kick_sends_them_into_others_and_each_one_loads_a_shell() {
 }
 
 #[test]
+fn a_run_up_makes_the_second_attack_hurt_more() {
+    let kick = |speed: f32| {
+        let mut s = game(&people(&[[0.0, -3.0]]));
+        s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+        run(&mut s, 0.5, 0.0, 0);
+        s.enemies[0].health = 999.0;
+        s.player.vel = Vec3::new(0.0, 0.0, -speed);
+        s.player.pos.z += speed * 0.05;
+        let e = run(&mut s, 0.12, 0.0, Input::SECOND);
+        e.iter().find_map(|e| if let Event::Hit { damage, .. } = e { Some(*damage) } else { None }).unwrap()
+    };
+    let (still, fast, silly) = (kick(0.0), kick(18.0), kick(40.0));
+    assert!(fast > still * 1.7, "{still} {fast}");
+    assert!(silly <= still * 3.3, "{silly}");
+}
+
+#[test]
 fn a_firework_sticks_and_goes_off_later_or_when_they_die() {
     let shoot = |health: f32| {
         let mut s = game(&people(&[[0.0, -9.0], [2.0, -9.0]]));

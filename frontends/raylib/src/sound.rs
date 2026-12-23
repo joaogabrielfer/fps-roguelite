@@ -1,84 +1,326 @@
-//! Plays the files in data/sounds. How loud and how varied they are is in data/sound.toml.
+//! Plays the files in data/sounds. How loud and how varied they are is in data/sound.toml, and so is what the band
+//! does: one piece of music in layers that always run together. What happens in the game brings them in and out on the
+//! beat, and many rewards are notes that the band itself plays, in time and in the chord it's on.
 
 use crate::files::Files;
 use raylib::ffi;
 use sim::Rng;
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
+use std::thread::JoinHandle;
 use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 43] = [
-    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "kill", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
-    "perfect", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "open", "known", "gone", "pulled", "won", "lost",
-    "deal", "flip", "pick", "hover",
+const ONCE: [&str; 70] = [
+    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
+    "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
+    "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
+    "deal", "hover", "flip", "flip_worn", "flip_fine", "flip_royal", "take_worn", "take_fine", "take_royal", "take_mask", "take_stitch", "take_part", "take_hook", "take_drink", "leave",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
-const MUSIC: [&str; 2] = ["night", "band"];
+/// The layers of the band, `band_pulse.ogg` and so on. The night is one more, it only has no beat.
+const LAYERS: [&str; 11] = ["pulse", "street", "drums", "bass", "guitars", "heat", "flow", "near", "menu", "stall", "night"];
+const NIGHT: usize = LAYERS.len() - 1;
 
 struct Sound {
     /// Every take, with its voices.
     takes: Vec<Vec<ffi::Sound>>,
-    /// The same as numbers, for films. Left and right.
-    plain: Vec<Vec<[f32; 2]>>,
+    /// The same as numbers, for films and for the band. Left and right.
+    plain: Vec<Arc<Vec<[f32; 2]>>>,
     /// The take that played last, and the voice each take plays next.
     last: usize,
     next: Vec<usize>,
     /// When it last started.
     at: f64,
+    /// How many came one after another, and when the last of them did.
+    row: usize,
+    row_at: f64,
     /// For an endless sound: how far it is, in halves, and how long a half is.
     along: f32,
     half: f32,
 }
 
-/// Music plays beside the game and not from it. When the window is hidden the game may only draw once a second, and
+type Piece = Vec<[i16; 2]>;
+
+/// Every layer of the band, as numbers. They are read once and never change.
+static BAND: OnceLock<Vec<Piece>> = OnceLock::new();
+
+/// Something for the band to play as soon as the beat allows it.
+struct Put {
+    name: &'static str,
+    take: Arc<Vec<[f32; 2]>>,
+    loud: [f32; 2],
+    pitch: f32,
+    /// It starts on a sixteenth that this divides: 1 is the next one, 4 the next beat, 16 the next bar.
+    grid: i64,
+    /// Which note, from the lowest up, of the notes that go with each bar.
+    note: Option<(usize, Arc<Vec<Vec<f32>>>)>,
+    /// All layers change with it at once.
+    turn: bool,
+    /// The band is silent until it comes, and that takes at least this many beats.
+    hold: f32,
+    /// How many of the same name may wait. The rest is dropped.
+    line: usize,
+}
+/// What the game put there and the speakers haven't seen yet.
+static PUT: Mutex<Vec<Put>> = Mutex::new(vec![]);
+
+/// A number that the game writes and the speakers read.
+struct Dial(AtomicU32);
+impl Dial {
+    const fn new(bits: u32) -> Dial {
+        Dial(AtomicU32::new(bits))
+    }
+    fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
+    fn set(&self, v: f32) {
+        self.0.store(v.to_bits(), Ordering::Relaxed);
+    }
+}
+const ONE: u32 = 0x3f80_0000;
+
+/// What the game asks of the band. It gets there by itself, in time with the music.
+struct Asked {
+    /// How loud each layer should be, and all of them together.
+    layers: [Dial; LAYERS.len()],
+    all: Dial,
+    /// How fast. It also gets lower, like a tape.
+    speed: Dial,
+    /// Everything above this many Hz is gone, and everything below that many.
+    top: Dial,
+    bottom: Dial,
+    /// How far it steps back for a moment, 0 to 1.
+    dip: Dial,
+    /// How hard it was knocked, 0 to 1: slower, lower and dull, like a hand on the record.
+    knock: Dial,
+    /// Samples in a beat, and the beats on which layers come and go.
+    beat: Dial,
+    come: Dial,
+    go: Dial,
+}
+static ASKED: Asked = Asked {
+    layers: [const { Dial::new(0) }; LAYERS.len()],
+    all: Dial::new(0),
+    speed: Dial::new(ONE),
+    top: Dial::new(0x469c_4000), // 20000
+    bottom: Dial::new(0x41a0_0000), // 20
+    dip: Dial::new(0),
+    knock: Dial::new(0),
+    beat: Dial::new(0x4693_a800), // 18900: 140 beats a minute
+    come: Dial::new(0x4000_0000), // 2
+    go: Dial::new(0x4080_0000), // 4
+};
+
+/// Lets low sounds through, or high ones. Simper's filter, which stays calm while it is being turned.
+#[derive(Clone, Copy, Default)]
+struct Sieve {
+    a: f32,
+    b: f32,
+}
+impl Sieve {
+    /// Gives what is below and what is above. `g` says where that is.
+    fn split(&mut self, x: f32, g: f32) -> (f32, f32) {
+        let k = 1.25;
+        let high = (x - self.a * (g + k) - self.b) / (1.0 + g * (g + k));
+        let mid = self.a + g * high;
+        let low = self.b + g * mid;
+        (self.a, self.b) = (mid + g * high, low + g * mid);
+        (low, high)
+    }
+}
+
+/// Plays the band beside the game and not from it. When the window is hidden the game may only draw once a second, and
 /// anything it has to feed would stop and start.
-struct Tune {
-    /// All of it, left and right.
-    plain: OnceLock<Vec<[f32; 2]>>,
-    /// What the game asks for, as bits.
-    volume: AtomicU32,
-    pitch: AtomicU32,
-    /// What it plays now. Only `limit` touches these.
-    now: AtomicU32,
-    turn: AtomicU32,
-    at: AtomicU64,
+struct Player {
+    /// How far into the piece, in samples. All layers are read from this one place, so they can't drift apart.
+    at: f64,
+    night: f64,
+    beat: i64,
+    now: [f32; LAYERS.len()],
+    /// Where each layer is going. This only changes on a beat.
+    goal: [f32; LAYERS.len()],
+    all: f32,
+    speed: f32,
+    top: f32,
+    bottom: f32,
+    dip: f32,
+    pushed: f32,
+    knock: f32,
+    knocked: f32,
+    /// 0 while it holds its breath.
+    breath: f32,
+    sieves: [[Sieve; 2]; 2],
+    /// Which sixteenth it is, what waits for one and since when, what sounds and how far it is, and when each name last started.
+    step: i64,
+    waiting: Vec<(Put, f64)>,
+    voices: Vec<(Put, f64)>,
+    begun: Vec<(&'static str, i64)>,
 }
-impl Tune {
-    const fn new() -> Tune {
-        let one = AtomicU32::new(0x3f80_0000);
-        Tune { plain: OnceLock::new(), volume: AtomicU32::new(0), pitch: one, now: AtomicU32::new(0), turn: AtomicU32::new(0x3f80_0000), at: AtomicU64::new(0) }
-    }
-    /// Adds the next piece of it. `rate` is how many samples a second the speakers take.
-    fn add(&self, all: &mut [f32], rate: f32) {
-        let Some(plain) = self.plain.get() else { return };
-        let get = |a: &AtomicU32| f32::from_bits(a.load(Ordering::Relaxed));
-        let (volume, pitch) = (get(&self.volume), get(&self.pitch));
-        let (mut now, mut turn) = (get(&self.now), get(&self.turn));
-        let mut at = f64::from_bits(self.at.load(Ordering::Relaxed));
-        // Changes take about a second.
-        let k = 0.9 / rate;
-        let step = RATE as f32 / rate;
-        for s in all.chunks_exact_mut(2) {
-            now += (volume - now) * k;
-            turn += (pitch - turn) * k;
-            let i = at as usize;
-            let u = (at - i as f64) as f32;
-            let (a, b) = (plain[i % plain.len()], plain[(i + 1) % plain.len()]);
-            // raylib plays everything in the middle at 0.7, and the mix was made for that.
-            for k in 0..2 {
-                s[k] += (a[k] * (1.0 - u) + b[k] * u) * now * std::f32::consts::FRAC_1_SQRT_2;
-            }
-            at = (at + (turn * step) as f64) % plain.len() as f64;
+impl Player {
+    const fn new() -> Player {
+        Player {
+            at: 0.0,
+            night: 0.0,
+            beat: -1,
+            now: [0.0; LAYERS.len()],
+            goal: [0.0; LAYERS.len()],
+            all: 0.0,
+            speed: 1.0,
+            top: 20000.0,
+            bottom: 20.0,
+            dip: 0.0,
+            pushed: 0.0,
+            knock: 0.0,
+            knocked: 0.0,
+            breath: 1.0,
+            sieves: [[Sieve { a: 0.0, b: 0.0 }; 2]; 2],
+            step: -1,
+            waiting: vec![],
+            voices: vec![],
+            begun: vec![],
         }
-        self.now.store(now.to_bits(), Ordering::Relaxed);
-        self.turn.store(turn.to_bits(), Ordering::Relaxed);
-        self.at.store(at.to_bits(), Ordering::Relaxed);
+    }
+
+    /// Starts what may start on this sixteenth, one of each name. Gives whether all layers should change with it.
+    fn start(&mut self, beat: f64) -> bool {
+        let mut turn = false;
+        let mut i = 0;
+        while i < self.waiting.len() {
+            let (p, since) = &self.waiting[i];
+            let old = self.begun.iter().position(|b| b.0 == p.name);
+            let ready = self.step % p.grid == 0 && self.at >= since + p.hold as f64 * beat && old.is_none_or(|o| self.begun[o].1 != self.step);
+            if !ready {
+                i += 1;
+                continue;
+            }
+            let (mut p, _) = self.waiting.remove(i);
+            match old {
+                Some(o) => self.begun[o].1 = self.step,
+                None => self.begun.push((p.name, self.step)),
+            }
+            if let Some((n, bars)) = p.note.take()
+                && !bars.is_empty()
+            {
+                p.pitch *= step_up(&bars[(self.step / 16) as usize % bars.len()], n);
+            }
+            turn |= p.turn;
+            if self.voices.len() < 40 {
+                self.voices.push((p, 0.0));
+            }
+        }
+        turn
+    }
+
+    /// Adds the next piece of music. `rate` is how many samples a second the speakers take.
+    fn add(&mut self, band: &[Piece], asked: &Asked, all: &mut [f32], rate: f32) {
+        let per = |seconds: f32| 1.0 - (-1.0 / (seconds * rate)).exp();
+        let (soon, slow, up, down) = (per(0.09), per(0.35), per(0.006), per(0.22));
+        let (all_goal, speed_goal) = (asked.all.get(), asked.speed.get());
+        let (top_goal, bottom_goal) = (asked.top.get(), asked.bottom.get());
+        let beat = asked.beat.get().max(1000.0) as f64;
+        let (come, go) = (asked.come.get().max(1.0) as i64, asked.go.get().max(1.0) as i64);
+        let step = RATE as f64 / rate as f64;
+        self.dip = self.dip.max(f32::from_bits(asked.dip.0.swap(0, Ordering::Relaxed)));
+        self.knock = self.knock.max(f32::from_bits(asked.knock.0.swap(0, Ordering::Relaxed)));
+        // Somebody who is a few milliseconds late is still on time.
+        if self.step >= 0 && self.at - self.step as f64 * beat / 4.0 < 0.022 * RATE as f64 && !self.waiting.is_empty() && self.start(beat) {
+            self.goal = std::array::from_fn(|i| asked.layers[i].get());
+        }
+        let (mut low, mut high) = (0.0, 0.0);
+        for (n, s) in all.chunks_exact_mut(2).enumerate() {
+            let sixteenth = (self.at / beat * 4.0) as i64;
+            let mut turn = false;
+            if sixteenth != self.step {
+                self.step = sixteenth;
+                turn = self.start(beat);
+            }
+            let b = sixteenth.div_euclid(4);
+            if b != self.beat || turn {
+                self.beat = b;
+                for (i, goal) in self.goal.iter_mut().enumerate() {
+                    let want = asked.layers[i].get();
+                    // Louder sooner than quieter. And when something big falls on this beat, everything follows it at once.
+                    if turn || b % if want > *goal { come } else { go } == 0 {
+                        *goal = want;
+                    }
+                }
+            }
+            self.goal[NIGHT] = asked.layers[NIGHT].get();
+            self.all += (all_goal - self.all) * soon;
+            self.speed += (speed_goal - self.speed) * slow;
+            // The first moment of a step back is quick but not a click.
+            self.dip -= self.dip * slow;
+            self.pushed += (self.dip - self.pushed) * up;
+            self.knock -= self.knock * slow;
+            self.knocked += (self.knock - self.knocked) * up;
+            let breath = if self.waiting.iter().any(|w| w.0.hold > 0.0) { 0.0 } else { 1.0 };
+            self.breath += (breath - self.breath) * if breath > self.breath { up } else { soon };
+            if n % 16 == 0 {
+                self.top *= (top_goal / self.top).powf(1.0 - (1.0 - soon).powi(16));
+                self.bottom *= (bottom_goal / self.bottom).powf(1.0 - (1.0 - slow).powi(16));
+                let top = self.top.min(20000.0 * 0.02f32.powf(self.knocked));
+                low = (std::f32::consts::PI * (top / rate).min(0.45)).tan();
+                high = (std::f32::consts::PI * self.bottom / rate).tan();
+            }
+            let mut out = [0.0; 2];
+            for (i, piece) in band.iter().enumerate() {
+                let (now, goal) = (&mut self.now[i], self.goal[i]);
+                *now += (goal - *now) * if goal > *now { up } else { down };
+                if *now < 0.0002 || piece.is_empty() || i == NIGHT {
+                    continue;
+                }
+                let x = read(piece, self.at);
+                (out[0], out[1]) = (out[0] + x[0] * *now, out[1] + x[1] * *now);
+            }
+            for (k, x) in out.iter_mut().enumerate() {
+                *x = self.sieves[k][0].split(*x, low).0;
+                *x = self.sieves[k][1].split(*x, high).1;
+            }
+            let speed = (self.speed * (1.0 - 0.3 * self.knocked)) as f64;
+            let mut notes = [0.0; 2];
+            for (p, at) in &mut self.voices {
+                let i = *at as usize;
+                if let Some(b) = p.take.get(i + 1) {
+                    let (a, u) = (p.take[i], (*at - i as f64) as f32);
+                    for k in 0..2 {
+                        notes[k] += (a[k] * (1.0 - u) + b[k] * u) * p.loud[k];
+                    }
+                }
+                *at += step * speed * p.pitch as f64;
+            }
+            let night = if band[NIGHT].is_empty() { [0.0; 2] } else { read(&band[NIGHT], self.night) };
+            for k in 0..2 {
+                s[k] += out[k] * self.all * (1.0 - self.pushed) * self.breath + notes[k] + night[k] * self.now[NIGHT];
+            }
+            self.at += step * speed;
+            self.night += step;
+        }
+        self.voices.retain(|(p, at)| (*at as usize) + 1 < p.take.len());
     }
 }
-static TUNES: [Tune; MUSIC.len()] = [Tune::new(), Tune::new()];
+
+/// The nth note of a few that repeat in every octave, as how much faster to play something.
+fn step_up(notes: &[f32], n: usize) -> f32 {
+    if notes.is_empty() { 1.0 } else { 2f32.powf((notes[n % notes.len()] + 12.0 * (n / notes.len()) as f32) / 12.0) }
+}
+
+/// A sample between samples. Pieces are circles: after the end comes the start.
+fn read(piece: &Piece, at: f64) -> [f32; 2] {
+    let n = piece.len();
+    let i = at as usize;
+    let u = (at - i as f64) as f32;
+    let p = [(i + n - 1) % n, i % n, (i + 1) % n, (i + 2) % n].map(|i| piece[i].map(|x| x as f32 / 32768.0));
+    [0, 1].map(|k| {
+        let [a, b, c, d] = p.map(|x| x[k]);
+        b + 0.5 * u * (c - a + u * (2.0 * a - 5.0 * b + 4.0 * c - d + u * (3.0 * (b - c) + d - a)))
+    })
+}
+
+/// Only the speakers use it while the game runs.
+static PLAYER: Mutex<Player> = Mutex::new(Player::new());
 /// Samples per second of the speakers.
 static SPEAKERS: AtomicU32 = AtomicU32::new(48000);
 
@@ -87,14 +329,63 @@ struct Mixed {
     loud: f32,
     vary: f32,
     rest: f32,
+    /// How many notes it climbs when it comes again and again, and after how many seconds it starts over.
+    climb: f32,
+    forget: f32,
+    /// This many wait in line instead of being swallowed when they come at once.
+    line: f32,
+    /// It's in tune with the band, so it goes along when the band gets slower and lower.
+    tuned: bool,
+    /// How far the band steps back for it, and how hard it knocks the band.
+    dip: f32,
+    knock: f32,
+    /// The band plays it, on a sixteenth that this divides. 0 is at once.
+    grid: i64,
+    /// It's one of the notes of the bar, and this many of them follow each other.
+    chord: bool,
+    run: usize,
+    /// What it does to the heat of the fight and to your flow.
+    heat: f32,
+    flow: f32,
+    /// All layers change with it, and before it the band is silent for this many beats.
+    turn: bool,
+    hold: f32,
+}
+
+/// What the band should know, every frame.
+pub struct Scene {
+    /// A name from data/sound.toml, like `menu` or `stall`. What each layer does then is written there.
+    pub mood: &'static str,
+    /// How many are after you, and how many of them are close. Somebody at arm's length is 1.
+    pub people: usize,
+    pub near: f32,
+    /// How fast you are, in metres a second.
+    pub speed: f32,
+    /// 1, and down to 0 when the candle is nearly out.
+    pub life: f32,
+    /// There is something to read or to choose, so the band goes behind a door.
+    pub under: bool,
+    pub volume: f32,
+    pub night: f32,
 }
 
 pub struct Sounds {
     list: BTreeMap<&'static str, Sound>,
     table: Table,
     rng: Rng,
+    /// For everything, for the band, and for all the rest.
     pub volume: f32,
+    pub music: f32,
+    pub effects: f32,
     set: f32,
+    /// How hot the fight is, and how well you move, 0 to 1.
+    pub heat: f32,
+    pub flow: f32,
+    speed: f32,
+    /// The notes that go with each bar of what is playing, and for which part of the table that was worked out.
+    bars: Arc<Vec<Vec<f32>>>,
+    bars_of: &'static str,
+    reading: Option<JoinHandle<Result<(), String>>>,
     /// Slow motion also sounds slow.
     pub slow: f32,
     /// While filming, sounds go in here instead, at this many seconds.
@@ -124,8 +415,23 @@ fn calm(s: &mut [f32], down: &mut f32) {
 unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
     let all = unsafe { std::slice::from_raw_parts_mut(data as *mut f32, frames as usize * 2) };
     let rate = SPEAKERS.load(Ordering::Relaxed) as f32;
-    for t in &TUNES {
-        t.add(all, rate);
+    if let Some(band) = BAND.get()
+        && let Some(mut p) = match PLAYER.try_lock() {
+            Ok(p) => Some(p),
+            Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
+            Err(TryLockError::WouldBlock) => None,
+        }
+    {
+        // When the game is just writing something down, it's read the next time.
+        if let Ok(mut put) = PUT.try_lock() {
+            let at = p.at;
+            for x in put.drain(..) {
+                if p.waiting.iter().filter(|w| w.0.name == x.name).count() < x.line {
+                    p.waiting.push((x, at));
+                }
+            }
+        }
+        p.add(band, &ASKED, all, rate);
     }
     let mut down = f32::from_bits(DOWN.load(Ordering::Relaxed));
     for s in all.chunks_exact_mut(2) {
@@ -136,7 +442,25 @@ unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
 
 impl Sounds {
     pub fn new(on: bool, files: &Files, raw: &Table) -> Sounds {
-        let mut s = Sounds { list: BTreeMap::new(), table: Table::new(), rng: Rng::new(5), volume: 0.6, set: -1.0, slow: 1.0, film: None, at: 0.0, fault: None };
+        let mut s = Sounds {
+            list: BTreeMap::new(),
+            table: Table::new(),
+            rng: Rng::new(5),
+            volume: 0.6,
+            music: 1.0,
+            effects: 1.0,
+            set: -1.0,
+            heat: 0.0,
+            flow: 0.0,
+            speed: 1.0,
+            bars: Arc::default(),
+            bars_of: "",
+            reading: None,
+            slow: 1.0,
+            film: None,
+            at: 0.0,
+            fault: None,
+        };
         s.reload(raw);
         if !on {
             return s;
@@ -161,28 +485,72 @@ impl Sounds {
         if let Some(x) = s.list.values().next() {
             SPEAKERS.store(x.takes[0][0].stream.sampleRate.max(8000), Ordering::Relaxed);
         }
-        for (name, tune) in MUSIC.into_iter().zip(&TUNES) {
-            match files.read(&format!("sounds/{name}.ogg")).and_then(|f| wave(&f).ok_or(format!("data/sounds/{name}.ogg can't be read"))) {
-                Ok(w) => {
-                    let _ = tune.plain.set(plain(w));
-                }
-                Err(e) => s.fault = Some(e),
-            }
-        }
+        // Reading minutes of music takes a while, so it happens on the side and the band starts when it's ready.
+        let mut open = |name: String| {
+            files.read(&format!("sounds/{name}.ogg")).unwrap_or_else(|e| {
+                s.fault = Some(e);
+                vec![]
+            })
+        };
+        let layers: Vec<_> = LAYERS.iter().map(|n| open(if *n == "night" { "night".into() } else { format!("band_{n}") })).collect();
+        s.reading = Some(std::thread::spawn(move || {
+            let each: Vec<_> = layers.into_iter().map(|f| std::thread::spawn(move || piece(&f))).collect();
+            let layers: Vec<_> = each.into_iter().map(|t| t.join().ok().flatten()).collect();
+            let bad = LAYERS.iter().zip(&layers).find(|x| x.1.is_none()).map(|x| x.0);
+            let _ = BAND.set(layers.into_iter().map(Option::unwrap_or_default).collect());
+            bad.map_or(Ok(()), |n| Err(format!("The band's file for \"{n}\" in data/sounds can't be read")))
+        }));
         s
     }
 
     pub fn reload(&mut self, raw: &Table) {
         self.table = raw.get("sound").and_then(|v| v.as_table()).cloned().unwrap_or_default();
+        self.bars_of = "";
+        if self.table.get("band").and_then(|b| b.get("calm")).is_none() {
+            self.fault = Some("data/sound.toml has no [band.calm], so there's no music".into());
+        }
     }
 
     /// A number from data/sound.toml.
     pub fn get(&self, name: &str, key: &str, or: f32) -> f32 {
-        let from = |n: &str| self.table.get(n)?.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
-        from(name).or(from("usual")).map_or(or, |v| v as f32)
+        let from = |n: &str| self.table.get(n)?.get(key).and_then(number);
+        from(name).or(from("usual")).unwrap_or(or)
     }
     fn mixed(&self, name: &str) -> Mixed {
-        Mixed { loud: self.get(name, "loud", 1.0), vary: self.get(name, "vary", 0.0), rest: self.get(name, "rest", 0.0) }
+        let get = |key: &str| self.get(name, key, 0.0);
+        Mixed {
+            loud: self.get(name, "loud", 1.0),
+            vary: get("vary"),
+            rest: get("rest"),
+            climb: get("climb"),
+            forget: get("forget"),
+            line: get("line"),
+            tuned: get("tuned") > 0.0,
+            dip: get("dip"),
+            knock: get("knock"),
+            grid: get("grid") as i64,
+            chord: get("chord") > 0.0,
+            run: (get("run") as usize).max(1),
+            heat: get("heat"),
+            flow: get("flow"),
+            turn: get("turn") > 0.0,
+            hold: get("hold"),
+        }
+    }
+    fn time(&self) -> f64 {
+        if self.film.is_some() { self.at as f64 } else { unsafe { ffi::GetTime() } }
+    }
+    /// How many of these came in a row. Too long ago is none.
+    pub fn row(&self, name: &str) -> usize {
+        let forget = self.get(name, "forget", 0.0) as f64;
+        self.list.get(name).filter(|s| (self.time() - s.row_at).abs() < forget).map_or(0, |s| s.row + 1)
+    }
+
+    /// It starts from the lowest note again.
+    pub fn forget(&mut self, name: &str) {
+        if let Some(s) = self.list.get_mut(name) {
+            s.row_at = -100.0;
+        }
     }
 
     pub fn play(&mut self, name: &'static str, volume: f32, pitch: f32) {
@@ -192,22 +560,66 @@ impl Sounds {
     /// `side` is where it comes from: -1 left, 1 right.
     pub fn play_from(&mut self, name: &'static str, volume: f32, pitch: f32, side: f32) {
         let m = self.mixed(name);
-        let now = if self.film.is_some() { self.at as f64 } else { unsafe { ffi::GetTime() } };
+        let now = self.time();
+        let (filming, silent) = (self.film.is_some(), self.music <= 0.0);
+        // Without music there is no beat to wait for.
+        let by_band = m.grid > 0 && !filming && !silent && BAND.get().is_some();
         let Some(s) = self.list.get_mut(name) else { return };
-        if (now - s.at).abs() < m.rest as f64 {
-            return;
+        // In a film the ones that wait in line are put behind each other right away.
+        let mut start = now;
+        if (!by_band || m.line == 0.0) && (now - s.at).abs() < m.rest as f64 || filming && s.at > now && s.at < now + 1.0 {
+            start = s.at + m.rest as f64;
+            if !filming || start - now > (m.line * m.rest) as f64 {
+                return;
+            }
         }
-        s.at = now;
+        s.at = start;
+        let mut note = None;
+        if m.climb > 0.0 {
+            s.row = if (now - s.row_at).abs() < m.forget as f64 { s.row + 1 } else { 0 };
+            s.row_at = now;
+            // At the top it plays around the last notes, because one note again and again gets on your nerves.
+            let (n, most) = (s.row, m.climb as usize);
+            note = Some(if n <= most { n } else { most - [2, 1, 0][(n - most - 1) % 3].min(most) });
+        } else if m.chord {
+            note = Some(0);
+        }
         // Never the same take twice in a row.
         let n = s.takes.len();
         if n > 1 {
             s.last = (s.last + 1 + self.rng.next_u32() as usize % (n - 1)) % n;
         }
+        let pitch = pitch * self.slow.powf(0.6) * (1.0 + self.rng.range(-m.vary, m.vary));
+        if !filming {
+            self.heat = (self.heat + m.heat * volume).clamp(0.0, 1.0);
+            self.flow = (self.flow + m.flow * volume).clamp(0.0, 1.0);
+            for (dial, x) in [(&ASKED.dip, m.dip), (&ASKED.knock, m.knock)] {
+                // Not less for something far away: it's the quiet ones that need the room.
+                if volume > 0.0 && x > dial.get() {
+                    dial.set(x.min(0.9));
+                }
+            }
+        }
+        if m.hold > 0.0 && !filming {
+            self.drop(m.hold);
+        }
+        let Some(s) = self.list.get_mut(name) else { return };
+        if by_band {
+            let side = side.clamp(-0.8, 0.8);
+            let loud = [1.0 - side.max(0.0), 1.0 + side.min(0.0)].map(|k| k * volume * m.loud * self.effects * MIDDLE);
+            let mut put = PUT.lock().unwrap_or_else(|e| e.into_inner());
+            for i in 0..m.run {
+                put.push(Put { name, take: s.plain[s.last].clone(), loud, pitch, grid: m.grid, note: note.map(|n| (n + i, self.bars.clone())), turn: m.turn, hold: 0.0, line: m.line as usize + m.run });
+            }
+            return;
+        }
+        let chord = self.bars.first().filter(|_| !filming).cloned().unwrap_or_else(|| self.scale());
+        let pitch = note.map_or(pitch, |n| pitch * step_up(&chord, n)) * if m.tuned && !filming { self.speed } else { 1.0 };
+        let Some(s) = self.list.get_mut(name) else { return };
         let voice = s.takes[s.last][s.next[s.last] % VOICES];
         s.next[s.last] += 1;
-        let pitch = pitch * self.slow.powf(0.6) * (1.0 + self.rng.range(-m.vary, m.vary));
         if let Some(film) = &mut self.film {
-            let from = (self.at * RATE as f32) as usize;
+            let from = (start.max(0.0) * RATE as f64) as usize;
             let (take, side) = (&s.plain[s.last], side.clamp(-0.8, 0.8));
             let loud = [1.0 - side.max(0.0), 1.0 + side.min(0.0)].map(|k| k * volume * m.loud);
             let long = (take.len() as f32 / pitch) as usize;
@@ -223,17 +635,30 @@ impl Sounds {
             return;
         }
         unsafe {
-            ffi::SetSoundVolume(voice, (volume * m.loud).clamp(0.0, 2.0));
-            ffi::SetSoundPitch(voice, pitch.clamp(0.3, 3.0));
+            ffi::SetSoundVolume(voice, (volume * m.loud * self.effects).clamp(0.0, 2.0));
+            ffi::SetSoundPitch(voice, pitch.clamp(0.3, 6.0));
             ffi::SetSoundPan(voice, side.clamp(-0.8, 0.8));
             ffi::PlaySound(voice);
         }
     }
 
+    /// The band holds its breath for this many beats, and then comes down with everything on the next bar.
+    fn drop(&mut self, beats: f32) {
+        let m = self.mixed("drop");
+        let Some(s) = self.list.get("drop").filter(|_| self.music > 0.0 && BAND.get().is_some()) else { return };
+        let put = Put { name: "drop", take: s.plain[0].clone(), loud: [m.loud * self.music * MIDDLE; 2], pitch: 1.0, grid: 16, note: None, turn: true, hold: beats, line: 1 };
+        PUT.lock().unwrap_or_else(|e| e.into_inner()).push(put);
+    }
+
+    /// The notes that climbing sounds use when no chord is known.
+    fn scale(&self) -> Vec<f32> {
+        self.table.get("band").and_then(|b| numbers(b.get("scale")?)).unwrap_or_default()
+    }
+
     /// Call every frame for a sound that never stops. The file swells and fades, and two of them half a turn apart
     /// always add up to the same loudness.
     pub fn hum(&mut self, name: &'static str, volume: f32, pitch: f32, dt: f32) {
-        let loud = self.mixed(name).loud;
+        let loud = self.mixed(name).loud * self.effects;
         let Some(s) = self.list.get_mut(name) else { return };
         let pitch = pitch.clamp(0.3, 3.0);
         let before = s.along as usize;
@@ -251,11 +676,65 @@ impl Sounds {
         }
     }
 
-    /// How the music should sound from now on. It gets there by itself.
-    pub fn music(&self, name: &str, volume: f32, pitch: f32) {
-        let Some(i) = MUSIC.iter().position(|m| *m == name) else { return };
-        TUNES[i].volume.store((volume * self.mixed(name).loud).max(0.0).to_bits(), Ordering::Relaxed);
-        TUNES[i].pitch.store(pitch.clamp(0.3, 2.0).to_bits(), Ordering::Relaxed);
+    /// Call every frame: what the band should follow. What it makes of it is under [band] in data/sound.toml.
+    pub fn band(&mut self, scene: &Scene, dt: f32) {
+        let get = |key: &str, or: f32| self.get("band", key, or);
+        // Nothing cools down while you read cards.
+        let (mut heat, mut flow) = (self.heat, self.flow);
+        if !scene.under {
+            heat -= get("heat_cools", 0.06) * dt;
+            flow -= get("flow_cools", 0.15) * dt;
+        }
+        if scene.mood == "fight" {
+            heat = heat.max((scene.people as f32 * get("heat_people", 0.03) + scene.near * get("heat_near", 0.05)).min(get("heat_most", 0.6)));
+        }
+        let (from, full) = (get("flow_from", 14.0), get("flow_full", 34.0));
+        flow = flow.max(((scene.speed - from) / (full - from).max(0.1)).clamp(0.0, 1.0) * get("flow_speed", 0.5));
+        let (heat, flow) = (heat.clamp(0.0, 1.0), flow.clamp(0.0, 1.0));
+        let gone = 1.0 - scene.life.clamp(0.0, 1.0);
+        let near = scene.near;
+
+        let table = self.table.get("band").and_then(|b| b.as_table());
+        let mood = table.and_then(|b| b.get(scene.mood)?.as_table());
+        for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 != NIGHT) {
+            let loud = mood.and_then(|l| l.get(*name)).map_or(0.0, |v| match v.as_table() {
+                None => number(v).unwrap_or(0.0),
+                // Louder with something: nothing at `from`, all of it at `full`.
+                Some(t) => {
+                    let get = |key: &str, or: f32| t.get(key).and_then(number).unwrap_or(or);
+                    let x = match t.get("by").and_then(|b| b.as_str()) {
+                        Some("heat") => heat,
+                        Some("flow") => flow,
+                        Some("near") => near,
+                        Some("tired") => gone,
+                        _ => 1.0,
+                    };
+                    let (from, full) = (get("from", 0.0), get("full", 1.0));
+                    get("loud", 1.0) * ((x - from) / (full - from).max(0.001)).clamp(0.0, 1.0)
+                }
+            });
+            ASKED.layers[i].set(loud);
+        }
+        let crowd = (scene.people as f32 / get("crowd", 24.0)).min(1.0);
+        let all = get("loud", 1.0) * (1.0 + get("crowd_louder", 0.0) * crowd) * (1.0 - (1.0 - get("tired_loud", 0.7)) * gone);
+        ASKED.all.set(all * scene.volume * self.music * MIDDLE * if scene.under { get("under_loud", 0.7) } else { 1.0 });
+        ASKED.layers[NIGHT].set(scene.night * self.get("night", "loud", 1.0) * self.effects * MIDDLE);
+        let open = if scene.under { get("under_top", 500.0) } else { 20000.0 };
+        ASKED.top.set(open.min(20000.0 * (get("tired_top", 2500.0) / 20000.0).powf(gone)).max(50.0));
+        ASKED.bottom.set(20.0 * (get("tired_bottom", 300.0) / 20.0).max(1.0).powf(gone));
+        let speed = (1.0 - (1.0 - get("tired_speed", 0.84)) * gone).clamp(0.3, 2.0);
+        ASKED.speed.set(speed);
+        ASKED.beat.set(RATE as f32 * 60.0 / get("beats", 140.0).max(20.0));
+        ASKED.come.set(get("come", 1.0));
+        ASKED.go.set(get("go", 4.0));
+        if self.bars_of != scene.mood {
+            // Which notes fit is written once for each chord, and which chord each bar has for each piece.
+            let plan = mood.and_then(|m| m.get("plan")).or(table.and_then(|b| b.get("plan"))).and_then(|p| p.as_str()).unwrap_or("");
+            let notes = |c: &str| table.and_then(|b| numbers(b.get("chords")?.get(c)?)).unwrap_or_else(|| self.scale());
+            self.bars = Arc::new(plan.split_whitespace().map(notes).collect());
+            self.bars_of = scene.mood;
+        }
+        (self.speed, self.heat, self.flow) = (speed, heat, flow);
     }
 
     /// Everything that was heard in the film, calmed down like the game's own sound.
@@ -272,11 +751,26 @@ impl Sounds {
 
     /// Once a frame.
     pub fn update(&mut self) {
+        if self.reading.as_ref().is_some_and(|r| r.is_finished())
+            && let Some(Err(e)) = self.reading.take().map(|r| r.join().unwrap_or(Ok(())))
+        {
+            self.fault = Some(e);
+        }
         if self.set != self.volume {
             self.set = self.volume;
             unsafe { ffi::SetMasterVolume(self.volume) };
         }
     }
+}
+
+/// raylib plays everything in the middle at 0.7, and the mix was made for that.
+const MIDDLE: f32 = std::f32::consts::FRAC_1_SQRT_2;
+
+fn number(v: &toml::Value) -> Option<f32> {
+    v.as_float().or(v.as_integer().map(|i| i as f64)).map(|v| v as f32)
+}
+fn numbers(v: &toml::Value) -> Option<Vec<f32>> {
+    v.as_array()?.iter().map(number).collect()
 }
 
 fn wave(file: &[u8]) -> Option<ffi::Wave> {
@@ -293,6 +787,21 @@ fn plain(mut w: ffi::Wave) -> Vec<[f32; 2]> {
     }
 }
 
+/// Smaller numbers for music, because it's minutes long.
+fn piece(file: &[u8]) -> Option<Piece> {
+    if file.is_empty() {
+        // It's missing, and that was already said.
+        return Some(vec![]);
+    }
+    let mut w = wave(file)?;
+    unsafe {
+        ffi::WaveFormat(&mut w, RATE as i32, 16, 2);
+        let v = std::slice::from_raw_parts(w.data as *const [i16; 2], w.frameCount as usize).to_vec();
+        ffi::UnloadWave(w);
+        Some(v)
+    }
+}
+
 /// NAME.ogg, or NAME_1.ogg, NAME_2.ogg and so on.
 fn load(files: &Files, name: &str) -> Result<Sound, String> {
     let (mut takes, mut plains) = (vec![], vec![]);
@@ -301,7 +810,7 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
         let Some(w) = wave(&file) else { return Err(format!("data/sounds/{name}: one of its files can't be read")) };
         long = w.frameCount as f32 / w.sampleRate as f32;
         let s = ffi::LoadSoundFromWave(w);
-        plains.push(plain(w));
+        plains.push(Arc::new(plain(w)));
         let mut voices = vec![s];
         voices.extend((1..VOICES).map(|_| ffi::LoadSoundAlias(s)));
         takes.push(voices);
@@ -321,5 +830,123 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
         }
     }
     let n = takes.len();
-    Ok(Sound { takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, along: 0.0, half: long / 2.0 })
+    Ok(Sound { takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, row: 0, row_at: -100.0, along: 0.0, half: long / 2.0 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two layers that count their own samples, one of them half as long as the other.
+    fn counting() -> Vec<Piece> {
+        let count = |n: usize| (0..n).map(|i| [(i % 1000) as i16 * 8, 0]).collect::<Piece>();
+        let mut layers = vec![vec![]; LAYERS.len()];
+        (layers[0], layers[1]) = (count(8000), count(4000));
+        layers
+    }
+    fn put(name: &'static str, grid: i64) -> Put {
+        Put { name, take: Arc::new(vec![[0.1; 2]; 100_000]), loud: [1.0; 2], pitch: 1.0, grid, note: None, turn: false, hold: 0.0, line: 9 }
+    }
+    fn asked(first: f32, second: f32) -> Asked {
+        let a = Asked {
+            layers: [const { Dial::new(0) }; LAYERS.len()],
+            all: Dial::new(ONE),
+            speed: Dial::new(ONE),
+            top: Dial::new(20000f32.to_bits()),
+            bottom: Dial::new(20f32.to_bits()),
+            dip: Dial::new(0),
+            knock: Dial::new(0),
+            beat: Dial::new(1000f32.to_bits()),
+            come: Dial::new(2f32.to_bits()),
+            go: Dial::new(4f32.to_bits()),
+        };
+        a.layers[0].set(first);
+        a.layers[1].set(second);
+        a
+    }
+    /// Plays this many samples in uneven pieces, like speakers ask for them.
+    fn run(p: &mut Player, band: &[Piece], asked: &Asked, n: usize) {
+        let mut left = n;
+        for size in [64, 441, 1000, 7, 512].into_iter().cycle() {
+            let mut out = vec![0.0; size.min(left) * 2];
+            p.add(band, asked, &mut out, RATE as f32);
+            left -= size.min(left);
+            if left == 0 {
+                break;
+            }
+        }
+    }
+
+    #[test]
+    fn layers_come_on_the_beat_and_go_on_the_bar() {
+        let (band, a) = (counting(), asked(1.0, 0.0));
+        let mut p = Player::new();
+        run(&mut p, &band, &a, 2500);
+        a.layers[1].set(1.0);
+        run(&mut p, &band, &a, 1400);
+        assert_eq!(p.goal[1], 0.0, "it came before the second beat");
+        run(&mut p, &band, &a, 200);
+        assert_eq!(p.goal[1], 1.0);
+        a.layers[0].set(0.0);
+        run(&mut p, &band, &a, 3800);
+        assert_eq!(p.goal[0], 1.0, "it left before the bar was over");
+        run(&mut p, &band, &a, 200);
+        assert_eq!(p.goal[0], 0.0);
+        // Speed changes move all of them together, because there is only one place in the piece.
+        assert!((p.at - 8100.0).abs() < 0.01, "{}", p.at);
+    }
+
+    #[test]
+    fn what_waits_for_a_beat_takes_the_band_with_it() {
+        let (band, a) = (counting(), asked(1.0, 1.0));
+        let mut p = Player::new();
+        run(&mut p, &band, &a, 4500);
+        a.layers[0].set(0.0);
+        p.waiting.push((Put { turn: true, ..put("cleared", 4) }, p.at));
+        run(&mut p, &band, &a, 400);
+        assert!(p.voices.is_empty() && p.goal[0] == 1.0);
+        run(&mut p, &band, &a, 200);
+        assert!(p.voices.len() == 1 && p.goal[0] == 0.0);
+    }
+
+    #[test]
+    fn notes_follow_each_other_on_sixteenths_in_the_chord_of_the_bar() {
+        let (band, a) = (counting(), asked(1.0, 0.0));
+        let bars = Arc::new(vec![vec![0.0, 3.0], vec![2.0, 5.0]]);
+        let mut p = Player::new();
+        run(&mut p, &band, &a, 3600);
+        for n in 0..3 {
+            p.waiting.push((Put { note: Some((n, bars.clone())), ..put("tooth", 1) }, p.at));
+        }
+        run(&mut p, &band, &a, 700);
+        // The first one was hardly late, so it came at once. The next is in the same bar, the last in the second one.
+        let halves: Vec<_> = p.voices.iter().map(|v| (v.0.pitch.log2() * 12.0).round()).collect();
+        assert_eq!(halves, [0.0, 3.0, 14.0]);
+        assert!((p.voices[2].1 - 300.0 * p.voices[2].0.pitch as f64).abs() < 2.0, "{}", p.voices[2].1);
+    }
+
+    #[test]
+    fn it_holds_its_breath_until_a_bar_begins() {
+        let (band, a) = (counting(), asked(1.0, 0.0));
+        let mut p = Player::new();
+        run(&mut p, &band, &a, 2500);
+        p.waiting.push((Put { hold: 2.0, turn: true, ..put("drop", 16) }, p.at));
+        a.layers[1].set(1.0);
+        run(&mut p, &band, &a, 5400);
+        // The next bar was too soon.
+        assert!(p.voices.is_empty() && p.breath < 0.4, "{}", p.breath);
+        run(&mut p, &band, &a, 1200);
+        assert!(p.voices.len() == 1 && p.breath > 0.9 && p.goal[1] == 1.0);
+    }
+
+    #[test]
+    fn a_circle_has_no_seam() {
+        let whole: Piece = (0..4410).map(|i| [((i as f32 / 4410.0 * 20.0 * std::f32::consts::TAU).sin() * 20000.0) as i16; 2]).collect();
+        let mut last = read(&whole, 4300.0)[0];
+        for i in 1..800 {
+            let x = read(&whole, 4300.0 + i as f64 * 0.37)[0];
+            assert!((x - last).abs() < 0.01);
+            last = x;
+        }
+    }
 }

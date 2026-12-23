@@ -1,229 +1,96 @@
-"""Mixes every sound of the game out of free recordings, and writes them to data/sounds.
+"""Mixes every single sound of the game out of free recordings, and writes them to data/sounds.
 
-    bash tools/sounds/fetch.sh DIR          # once: downloads the recordings (about 200 MB)
-    python3 -I tools/sounds/mix.py DIR      # needs numpy, ffmpeg and fluidsynth
+    bash tools/sounds/fetch.sh DIR          # once: downloads the recordings
+    python3 -I tools/sounds/mix.py DIR      # needs numpy and ffmpeg
+    python3 -I tools/sounds/mix.py DIR whip # only what starts with this
 
-A sound with several files (hit_1, hit_2, ...) plays one of them at random. Where they come from is in
-data/sounds/CREDITS.txt.
+A sound with several files (hit_1, hit_2, ...) plays one of them at random. The band is made by music.py.
+Where everything comes from is in data/sounds/CREDITS.txt.
+
+Everything that rewards you is in D minor like the band, and is made of the same few things: thumb piano, bone
+(a xylophone), a little bell, and the brass of the band for the big moments. Under them there's always something you
+could touch: paper, wood, cloth, metal.
 """
-import glob
-import math
 import os
-import struct
-import subprocess
 import sys
-import tempfile
-import zlib
 
-import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from base import *  # noqa: E402,F403
 
-R = 44100
-SRC = sys.argv[1] if len(sys.argv) > 1 else "."
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../data/sounds")
-ONLY = sys.argv[2:]
-TAU = math.tau
+# ---------- what everything in tune is made of ----------
 
-
-# ---------- tools ----------
-
-def rng(name):
-    return np.random.default_rng(zlib.crc32(name.encode()))
-
-
-USED = set()
-
-
-def find(name):
-    hits = [p for p in glob.glob(os.path.join(SRC, "**", name), recursive=True) if "/._" not in p and "__MACOSX" not in p]
-    if not hits:
-        raise SystemExit("not found: " + name)
-    USED.add(os.path.relpath(sorted(hits)[0], SRC).split(os.sep)[0])
-    return sorted(hits)[0]
+SETS = {
+    "tines": ("vcsl/Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G", r".", 0),
+    "bone": ("vcsl/Idiophones/Struck Idiophones/Xylophone/Hard Mallets", r".", 0),
+    "wood": ("vcsl/Idiophones/Struck Idiophones/Balafon/Hard Mallet", r".", 0),
+    "glass": ("vcsl/Idiophones/Struck Idiophones/Glockenspiel", r"loud", 0),
+    "chime": ("vcsl/Idiophones/Struck Idiophones/Hand Chimes", r"^sus", 0),
+    "bell": ("vcsl/Idiophones/Struck Idiophones/Tubular Bells 1", r"_f+_", 0),
+    "stick": ("vcsl/Chordophones/Composite Chordophones/Strumstick/Finger", r"rr1", 0),
+    "steel": ("shinyguitar/Samples/acoustic", r"^[a-g]b?\d_vl4_", 0),
+    "trumpet": ("vsco/Brass/Trumpet/sus", r"_v3_", 12),
+    "stab": ("vsco/Brass/Trumpet/stac", r"_v3_", 12),
+    "bone_low": ("vsco/Brass/OldTrombone/Short", r"_v3_", 12),
+    "trombone": ("vsco/Brass/OldTrombone/Sustain", r"_v4_1", 12),
+    "tuba": ("tuba/Samples", r"_s_vl4_rr\d_dyn", 12),
+    "bow": ("vsco/Strings/Solo Contrabass/SusNV", r"_v3_", 12),
+}
+PLAYERS = {}
 
 
-CACHE = {}
+def note(name, key, long=None, off=0.08):
+    if name not in PLAYERS:
+        PLAYERS[name] = Player(*SETS[name])
+    return PLAYERS[name].note(key, long, off)
 
 
-def rec(name, start=0.0, long=None, trim=True):
-    """A recording, from its first real sound on, as loud as it goes."""
-    if name not in CACHE:
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", find(name), "-ac", "1", "-ar", str(R), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-        CACHE[name] = np.frombuffer(raw, np.float32).astype(float)
-    a = CACHE[name]
-    if trim:
-        on = np.argmax(np.abs(a) > np.abs(a).max() * 0.06)
-        a = a[max(0, on - 60):]
-    a = a[int(start * R):]
-    if long:
-        a = a[:int(long * R)]
-    a = a - a.mean()
-    return ends(a / (np.abs(a).max() + 1e-9))
+def of(path, start=0.0, long=None):
+    """One recording from one of the big collections."""
+    USED.add(path.split("/")[0])
+    return rec(os.path.join(SRC, path), start, long)
 
 
-def ends(a, first=0.001, last=0.012):
-    """No clicks where it starts and stops."""
-    a = a.copy()
-    n, m = min(len(a) // 2, int(first * R)), min(len(a) // 2, int(last * R))
-    a[:n] *= np.linspace(0, 1, n)
-    a[len(a) - m:] *= np.linspace(1, 0, m)
-    return a
+def kick(v=14):
+    return of("rusty/Samples/kick_24/kick/kick/k_vl%d_rr1.flac" % v, 0, 0.6)
 
 
-def pitch(a, k):
-    """Faster and higher, or slower and lower, like a tape."""
-    return np.interp(np.arange(0, len(a) - 1, k), np.arange(len(a)), a)
+def tom(size):
+    """The big drums of the band, tuned to A, F and D."""
+    return pitch(of("rusty/Samples/tom_%d/center/cl/t%d_vl%d_rr1.flac" % (size, size, {14: 6, 15: 7, 18: 8}[size]), 0, 1.2), {14: 1.104, 15: 0.95, 18: 1.163}[size])
 
 
-def band(a, lo=None, hi=None, soft=0.25):
-    """Keeps what is between two pitches."""
-    n = len(a) + 4096
-    f = np.fft.rfft(a, n)
-    w = np.maximum(np.fft.rfftfreq(n, 1 / R), 1e-3)
-    g = np.ones(len(w))
-    if lo:
-        g *= 1 / (1 + (lo / w) ** (1 / soft))
-    if hi:
-        g *= 1 / (1 + (w / hi) ** (1 / soft))
-    return np.fft.irfft(f * g, n)[:len(a)]
+def agogo(which, hz, v=2):
+    """An agogô, bent until its loudest tone is this high."""
+    a = of("virtuosity/Samples/perc/close/agogo/Agogo_%s_v%d_rr1_Close.wav" % (which, v), 0, 0.9)
+    f = np.abs(np.fft.rfft(a, 1 << 18))
+    top = 200 + int(f[1189:].argmax() * R / (1 << 18))
+    return pitch(a, hz / top)
 
 
-def fall(a, k, hold=0.0):
-    t = np.arange(len(a)) / R
-    return a * np.exp(-np.maximum(t - hold, 0) * k)
+def brass(keys, long, hard=1.0):
+    """The whole section on one chord, never quite together, pushed until it growls."""
+    parts = []
+    r = rng("brass%s%f" % (keys, long))
+    for i, k in enumerate(keys):
+        low = k < 62
+        name = ("bone_low" if low else "stab") if long < 0.24 else ("trombone" if low else "trumpet")
+        a = note(name, k + r.uniform(-0.07, 0.07), long, 0.06)
+        t = np.linspace(0, 1, len(a))
+        if long >= 0.24:
+            a = a * (0.7 + 0.3 * np.exp(-t * 8) + 0.25 * t ** 2)
+        parts.append((a, -2 if low else 0, 0.002 + r.uniform(0, 0.012)))
+    a = band(mix(*parts), 90, 9000)
+    return grit(a / np.abs(a).max(), 1.0 + 1.6 * hard)
 
 
-def swell(a, up, down=0.0):
-    n = len(a)
-    e = np.ones(n)
-    u, d = int(up * R), int(down * R)
-    if u:
-        e[:u] *= np.linspace(0, 1, u)[:n] ** 1.5
-    if d:
-        e[n - d:] *= np.linspace(1, 0, d) ** 1.5
-    return a * e
+def run_up(name, keys, gap, k=9.0, grow=0.0):
+    """Notes one after another."""
+    n = len(keys)
+    return mix(*((fall(note(name, x, 1.4), k), -grow * (n - 1 - i) / max(n - 1, 1), i * gap) for i, x in enumerate(keys)))
 
 
-def grit(a, k):
-    """Overdriven: denser and louder."""
-    return np.tanh(a * k) / np.tanh(k)
-
-
-def tone(long, f0, f1=None, bend=8.0, k=6.0, more=()):
-    """A sine that falls from one pitch to another while it dies away."""
-    t = np.arange(int(long * R)) / R
-    f1 = f0 if f1 is None else f1
-    f = f1 + (f0 - f1) * np.exp(-t * bend)
-    p = np.cumsum(f) / R * TAU
-    s = np.sin(p) * np.exp(-t * k)
-    for ratio, loud, kk in more:
-        s += np.sin(p * ratio) * loud * np.exp(-t * kk)
-    return ends(s, 0.0015)
-
-
-def noise(name, long):
-    return rng(name).uniform(-1, 1, int(long * R))
-
-
-def mix(*parts):
-    """(sound, loudness in dB, when) put on top of each other."""
-    n = max(int(p[2] * R) + len(p[0]) for p in parts)
-    out = np.zeros(n)
-    for a, db, at in parts:
-        i = int(at * R)
-        out[i:i + len(a)] += a * 10 ** (db / 20)
-    return out
-
-
-def room(a, name, long=0.5, dark=3500, wet=-14, first=0.018, stereo=True):
-    """The echo of a square between houses."""
-    out = []
-    for side in range(2 if stereo else 1):
-        r = rng(name + str(side))
-        n = int(long * R)
-        t = np.arange(n) / R
-        ir = r.normal(0, 1, n) * np.exp(-t * 6.9 / long)
-        ir[:int(first * R)] = 0
-        # A few walls answer clearly.
-        for i in range(5):
-            at = int((first + r.uniform(0.0, 0.13)) * R)
-            ir[at:at + 30] += r.uniform(4, 9) * (1 - i * 0.12)
-        ir = band(ir, 180, dark)
-        ir /= np.sqrt((ir ** 2).sum())
-        m = len(a) + n
-        w = np.fft.irfft(np.fft.rfft(a, m) * np.fft.rfft(ir, m), m)
-        dry = np.concatenate([a, np.zeros(n)])
-        out.append(dry + w * 10 ** (wet / 20) * 3)
-    return np.stack(out) if stereo else out[0]
-
-
-def loud(a):
-    """How loud the loudest 60 ms are to an ear, in dB."""
-    m = a if a.ndim == 1 else a.mean(0)
-    f = np.fft.rfft(m)
-    w = np.fft.rfftfreq(len(m), 1 / R)
-    # Ears hear little below 100 Hz and most around 3000.
-    g = 1 / (1 + (110 / np.maximum(w, 1)) ** 2) * (1 + 0.5 * np.exp(-((np.log(np.maximum(w, 1) / 3000)) ** 2)))
-    e = np.fft.irfft(f * g, len(m)) ** 2
-    k = int(0.06 * R)
-    if len(e) < k:
-        e = np.pad(e, (0, k))
-    c = np.cumsum(e)
-    return 10 * np.log10(max((c[k:] - c[:-k]).max() / k, 1e-12))
-
-
-def save(name, a, db, quality=5):
-    """As loud as asked, but never over the top: what sticks out is pressed down."""
-    if ONLY and not any(name.startswith(o) for o in ONLY):
-        return
-    a = a * 10 ** ((db - loud(a)) / 20)
-    top = np.abs(a).max()
-    if top > 0.7:
-        a = np.where(np.abs(a) > 0.7, np.sign(a) * (0.7 + 0.27 * np.tanh((np.abs(a) - 0.7) / 0.27)), a)
-    a = a if a.ndim == 2 else a[None]
-    tail = np.nonzero(np.abs(a).max(0) > 0.0007)[0]
-    a = np.stack([ends(c[:tail[-1] + 200]) for c in a]) if len(tail) else a
-    p = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(R), "-ac", str(len(a)), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", str(quality), p], input=a.T.astype(np.float32).tobytes(), check=True)
-    print("%-12s %5.2f s  %6.1f dB, top %5.1f  %4d KB" % (name, a.shape[1] / R, loud(a), 20 * np.log10(np.abs(a).max()), os.path.getsize(p) // 1024))
-
-
-# ---------- a small orchestra ----------
-
-def midi(notes, tempo=120, programs=None, tail=1.5, gain=0.6):
-    """notes: (beat, length, channel, key, loudness). Channel 9 is percussion. Gives left and right."""
-    ev = [(0.0, 0, bytes([0xC0 | c, p])) for c, p in (programs or {}).items()]
-    for b, l, c, k, v in notes:
-        ev += [(b, 2, bytes([0x90 | c, k, max(1, min(127, int(v)))])), (b + l, 1, bytes([0x80 | c, k, 0]))]
-    ev.sort(key=lambda e: (e[0], e[1]))
-
-    def var(n):
-        out = [n & 127]
-        while n > 127:
-            n >>= 7
-            out.insert(0, n & 127 | 128)
-        return bytes(out)
-    data, last = b"\x00\xff\x51\x03" + int(60e6 / tempo).to_bytes(3, "big"), 0
-    for b, _, m in ev:
-        tick = round(b * 480)
-        data, last = data + var(tick - last) + m, tick
-    data += b"\x00\xff\x2f\x00"
-    with tempfile.TemporaryDirectory() as d:
-        open(d + "/a.mid", "wb").write(b"MThd" + struct.pack(">IHHH", 6, 0, 1, 480) + b"MTrk" + struct.pack(">I", len(data)) + data)
-        subprocess.run(["fluidsynth", "-niq", "-g", str(gain), "-r", str(R), "-o", "synth.chorus.active=0", "-F", d + "/a.wav", find("FluidR3_GM.sf2"), d + "/a.mid"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", d + "/a.wav", "-ac", "2", "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    a = np.frombuffer(raw, np.float32).astype(float).reshape(-1, 2).T
-    long = (max(b + l for b, l, *_ in notes) * 60 / tempo + tail)
-    return a[:, :int(long * R)]
-
-
-def drum(key, v=110, long=1.0):
-    a = midi([(0, 0.5, 9, key, v)], tail=long).mean(0)
-    on = np.argmax(np.abs(a) > np.abs(a).max() * 0.03)
-    a = a[max(0, on - 40):][:int(long * R)]
-    return ends(a / np.abs(a).max())
-
-
-BASS, KICK, SNARE, LOW_TOM, FLOOR, HI_AGOGO, LO_AGOGO, SHAKER, TAMB, WHISTLE, LONG_WHISTLE = 35, 36, 38, 43, 41, 67, 68, 70, 54, 71, 72
+def crash(long=1.8, v=4):
+    return swell(of("rusty/Samples/crash_17/cr/oh/cr_vl%d_rr1.flac" % v, 0, long), 0, long * 0.7)
 
 
 # ---------- your weapons ----------
@@ -270,7 +137,7 @@ def weapons():
     rack = rec("Rack.mp3")
     wood = fall(rec("wood_03.ogg"), 20)
     save("reload", mix((shells[0], -6, 0.02), (wood, -16, 0.03), (shells[1], -5, 0.27), (wood, -16, 0.29), (shells[2], -5, 0.50), (rack, 0, 0.72), (tone(0.12, 190, 90, 30, 28), -8, 1.0)), -19)
-    save("shell", mix((pitch(shells[1], 1.12), -4, 0), (wood, -14, 0.02), (tone(0.10, 660, 520, 26, 8), -16, 0.0)), -17)
+    save("shell", mix((pitch(shells[1], 1.12), -4, 0), (wood, -14, 0.02), (tone(0.10, 659, 587, 26, 8), -16, 0.0)), -17)
     # Something that burns down: a match, then hissing that rises.
     t = np.arange(int(1.0 * R)) / R
     hiss = band(noise("fuse", 1.0), 1800, 11000) * (0.25 + 0.75 * t) * (0.75 + 0.25 * np.sign(np.sin(TAU * (9 + 14 * t) * t)))
@@ -292,7 +159,7 @@ def bodies():
     # The same with the strong part of a weapon: a crack in it, and something bright.
     for i in range(3):
         a = mix((fall(rec(thuds[(i * 2) % 5]), 13), 0, 0), (tone(0.26, 240, 58, 26, 15), 0, 0), (fall(pitch(rec(wet[(i + 2) % 5]), 0.82), 10), -4, 0.005),
-                (fall(band(rec(["M_21P.wav", "E_18P.wav", "T_17P.wav"][i], 0, 0.3), 1300), 48), -5, 0), (tone(0.3, 1480 + i * 60, None, 1, 15, [(2.76, 0.35, 24)]), -21, 0.004))
+                (fall(band(rec(["M_21P.wav", "E_18P.wav", "T_17P.wav"][i], 0, 0.3), 1300), 48), -5, 0), (tone(0.3, [1174.7, 1396.9, 1760.0][i], None, 1, 15, [(2.0, 0.2, 24)]), -21, 0.004))
         save("sweet_%d" % (i + 1), grit(a, 1.9), -12.5)
     # A death: a deep push, cloth, bones, and what comes out.
     splat = ["slime_10.ogg", "slime_04.ogg", "slime_09.ogg", "mud_03.ogg", "mud_04.ogg", "slime_13.ogg"]
@@ -303,6 +170,23 @@ def bodies():
                 (fall(rec(bones[i][0], bones[i][1], 0.35), 12), -6, 0.0), (fall(pitch(rec(wet[i % 5]), 0.7), 8), -5, 0.06), (fall(rec("rustle1%d.flac" % (4 + i % 4)), 6), -14, 0.03),
                 (fall(rec(splat[(i + 3) % 6]), 9), -13, 0.2))
         save("kill_%d" % (i + 1), room(grit(a, 1.8), "kill%d" % i, 0.35, 2500, -20), -11.5)
+    # On top of every death: a knuckle that cracks, and a note. The game plays it higher with every one in a row.
+    for i in range(4):
+        snap = fall(rec(bones[i][0], bones[i][1] + 0.02, 0.12), 34)
+        knock = fall(rec(["wood_02.ogg", "bfh1_wood_hit_02.ogg", "wood_03.ogg", "bfh1_wood_hit_03.ogg"][i]), 32)
+        a = mix((band(snap, 300, 7000), -3, 0), (knock, -2, 0), (tone(0.10, 210, 95, 40, 36), 0, 0), (fall(note("wood", 62, 0.4), 13), -1, 0.004), (fall(note("tines", 74, 0.5), 9), -6, 0.004), (fall(note("glass", 74, 0.4), 14), -17, 0.004))
+        save("pop_%d" % (i + 1), grit(a, 1.5), -16.5)
+    # Every fifth in a row: the band shouts.
+    a = mix((brass((50, 57, 62, 69, 74), 0.15), 0, 0.0), (fall(kick(), 6), -1, 0), (fall(tom(18), 5), -6, 0), (fall(crash(0.9), 5), -16, 0), (fall(note("bone", 86, 0.4), 9), -14, 0.0), (fall(note("glass", 86, 0.8), 6), -18, 0.0))
+    save("streak", room(a, "streak", 0.6, 4200, -16), -13.5)
+    # A critical hit: something breaks that was made of glass and steel. Its ring is A and D, high up.
+    for i in range(3):
+        crack = fall(band(rec(["M_21P.wav", "U_14P.wav", "W_24P.wav"][i], 0, 0.25), 5200), 46)
+        slap = fall(band(rec(["E_18P.wav", "T_17P.wav", "R_30P.wav"][i], 0, 0.2), 500, 2100), 40)
+        steel = fall(band(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit%d_v2_rr1_Mid.wav" % (1 + i % 2), 0, 0.5), 900, 2300), 14)
+        a = mix((crack, 1, 0), (slap, 0, 0), (steel, -9, 0), (tone(0.24, 210, 52, 26, 14), 1, 0), (fall(rec(thuds[(i * 2) % 5]), 16), -3, 0),
+                (fall(note("glass", [81, 86, 81][i], 0.7), 8), -8, 0.003), (fall(note("glass", [86, 93, 93][i], 0.7), 10), -11, 0.028))
+        save("crit_%d" % (i + 1), grit(a, 1.7), -11.5)
     for i in range(3):
         a = mix((fall(rec(["slam_02.ogg", "bfh1_hit_07.ogg", "slam_03.ogg"][i]), 10), 0, 0), (tone(0.3, 120, 48, 16, 11), 1, 0), (fall(rec(["wooden_01.ogg", "wooded_box_open.ogg", "bfh1_wood_hit_01.ogg"][i]), 16), -4, 0),
                 (tone(0.7, 2300 + i * 140, None, 1, 7), -27, 0.01), (fall(rec("rustle15.flac"), 9), -15, 0))
@@ -338,18 +222,20 @@ def moving():
         a = mix((fall(rec(["slam_06.ogg", "bfh1_hit_08.ogg", "bfh1_wood_hit_03.ogg"][i]), 18), 0, 0), (fall(rec("stones_0%d.ogg" % (i + 1)), 8), -10, 0.02), (rec("swosh-1%d.flac" % (i + 1)), -9, 0.03), (tone(0.14, 150, 80, 22, 24), -1, 0))
         save("kick_%d" % (i + 1), a, -18)
     for i in range(2):
-        a = mix((fall(rec(["impactwood07.mp3.flac", "impactwood14.mp3.flac"][i], 0, 0.9), 6), -3, 0), (rec("stomp_01.ogg"), 0, 0), (tone(0.7, 92, 32, 9, 6), 2, 0), (fall(rec(["bfh1_rock_falling_02.ogg", "bfh1_rock_falling_05.ogg"][i], 0, 0.8), 5), -9, 0.03), (drum(BASS, 120), -1, 0))
+        a = mix((fall(rec(["impactwood07.mp3.flac", "impactwood14.mp3.flac"][i], 0, 0.9), 6), -3, 0), (rec("stomp_01.ogg"), 0, 0), (tone(0.7, 92, 32, 9, 6), 2, 0), (fall(rec(["bfh1_rock_falling_02.ogg", "bfh1_rock_falling_05.ogg"][i], 0, 0.8), 5), -9, 0.03), (kick(), -1, 0))
         save("slam_%d" % (i + 1), room(grit(a, 1.7), "slam%d" % i, 0.6, 1800, -17), -11)
     # Something to bounce on: a drum skin that gives way.
     for i in range(3):
-        a = mix((drum([FLOOR, LOW_TOM, 45][i], 120, 0.6), 0, 0), (tone(0.3, 95, 260, 11, 10), -3, 0.01), (fall(rec("squish_0%d.mp3" % (i + 2)), 14), -12, 0))
+        a = mix((fall(tom([18, 15, 14][i]), 3)[:int(0.6 * R)], 0, 0), (tone(0.3, 95, 260, 11, 10), -3, 0.01), (fall(rec("squish_0%d.mp3" % (i + 2)), 14), -12, 0))
         save("bounce_%d" % (i + 1), a, -16)
-    # Two notes on an agogô.
-    for i, v in enumerate([(LO_AGOGO, HI_AGOGO), (HI_AGOGO, HI_AGOGO), (HI_AGOGO, LO_AGOGO)][:1]):
-        a = mix((drum(v[0], 115, 0.7), -2, 0), (drum(v[1], 120, 0.9), 0, 0.078), (drum(SHAKER, 90, 0.2), -10, 0.0))
-        save("perfect", room(a, "agogo", 0.5, 6000, -19), -18)
+    # The right moment has two halves. This one is there at once, and has no note: a skin, a clap of wood, and air.
+    a = mix((tone(0.16, 260, 90, 34, 22), 0, 0), (fall(tom(14), 16), -4, 0), (fall(rec("wood_02.ogg"), 34), -5, 0), (fall(band(rec("swosh-22.flac"), 500, 6000), 9), -13, 0.0))
+    save("perfect", grit(a, 1.4), -19)
+    # And this one is played by the band, on its next sixteenth and in its chord. D here.
+    a = mix((fall(agogo("High", 1174.7), 9), -5, 0), (fall(note("wood", 74, 0.5), 7), 0, 0), (fall(note("stick", 74, 0.7), 5), -4, 0.002), (fall(note("tines", 62, 0.7), 5), -6, 0))
+    save("landed", room(a, "agogo", 0.6, 5000, -17), -18)
     save("late", fall(band(rec("bfh1_wood_hit_01.ogg"), 100, 900), 25), -24)
-    a = mix((drum(HI_AGOGO, 110, 0.8), 0, 0), (drum(TAMB, 100, 0.5), -8, 0))
+    a = mix((fall(agogo("High", 1174.7), 5), 0, 0), (fall(of("vcsl/Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav", 0, 0.5), 9), -8, 0))
     save("gate", room(a, "gate", 0.6, 6000, -18), -20)
 
 
@@ -399,41 +285,73 @@ def run():
         save("flare_%d" % (i + 1), a, -17)
     b = rec("heartbeat.mp3_.flac", 0, 0.36)
     save("heart", mix((fall(b, 7), 0, 0), (tone(0.3, 74, 42, 16, 13), -1, 0), (fall(band(rec("bfh1_wood_hit_02.ogg"), 90, 500), 20), -9, 0)), -13)
-    # A band that plays one bar and stops: snare, trumpets, trombones.
-    brass = {0: 56, 1: 57, 2: 61}
-
-    def chord(b, l, keys, v):
-        return [(b, l, 0, k + 12, v) for k in keys[1:]] + [(b, l, 1, keys[0], v), (b, l, 1, keys[0] - 12, v), (b, l, 2, keys[2] + 12, v * 0.8)]
-    roll = [(i * 0.125, 0.1, 9, SNARE, 45 + i * 9) for i in range(4)]
-    hit = roll + chord(0.5, 0.2, [58, 62, 65, 70], 96) + chord(1.0, 0.18, [58, 62, 65, 70], 88) + chord(1.25, 0.18, [60, 63, 67, 72], 92) + chord(1.5, 0.7, [62, 65, 70, 74], 112)
-    hit += [(1.5, 0.5, 9, 49, 84), (0.5, 0.2, 9, KICK, 110), (1.5, 0.3, 9, KICK, 120), (1.0, 0.1, 9, SNARE, 80), (1.25, 0.1, 9, SNARE, 90), (1.5, 0.1, 9, SNARE, 115)]
-    save("level", midi(hit, 164, brass, 0.9), -15.5)
-    won = []
-    for i, (ks, l) in enumerate([([58, 62, 65, 70], 0.4), ([58, 62, 65, 70], 0.4), ([60, 63, 67, 72], 0.4), ([62, 65, 70, 74], 0.8), ([60, 63, 69, 72], 0.4), ([62, 65, 70, 74], 0.4), ([65, 70, 74, 77], 2.2)]):
-        won += chord([0.5, 1.0, 1.5, 2.0, 3.0, 3.5, 4.0][i], l, ks, 96 + i * 3)
-    won += [(i * 0.25, 0.1, 9, SNARE, 60 + (i % 4 == 0) * 45 + (i % 4 == 3) * 20) for i in range(24)] + [(i * 0.5, 0.2, 9, KICK if i % 2 == 0 else FLOOR, 112) for i in range(12)] + [(4.0, 1, 9, 49, 110), (2.0, 1, 9, 57, 80)]
-    save("won", midi(won, 152, brass, 1.6), -14)
-    # The way on is open: church bells, far off.
-    bells = [(0, 2, 0, 62, 88), (0.45, 2, 0, 69, 80), (0.9, 3, 0, 74, 92)]
-    save("open", room(band(midi(bells, 110, {0: 14}, 1.6).mean(0), 200, 5000), "church", 1.2, 3200, -14), -18)
-    # Gold teeth, picked up.
+    # What the band says when something went well: B flat, C, and home to D without a third, in threes. The level-up
+    # says it quickly, an empty street says it loudly, and the end of the night takes its time.
+    six = 60 / 140 / 4
+    flat, up, home = (46, 53, 58, 62, 65, 70), (48, 55, 60, 64, 67, 72), (50, 57, 62, 69, 74, 76)
+    roll = [(of("frankensnare/Samples/14p_basic/top/sn_vl%d_rr%d.flac" % (3 + i, 1 + i % 4), 0, 0.25), -16 + i * 1.3, i * six / 2) for i in range(6)]
+    t0 = 0.0
+    climb = run_up("tines", (62, 65, 67, 69, 72, 74), six / 2, 7, 8)
+    bones_up = run_up("bone", (74, 77, 79, 81, 84, 86), six / 2, 12, 8)
+    glitter = run_up("glass", (86, 93, 98, 91, 96, 89, 93, 86, 98), six / 2, 5, -6)
+    first = [(climb, -7, t0), (bones_up, -15, t0)] + [(a, db - 2, at) for a, db, at in roll]
+    on = six * 3
+    a = mix(*first, (brass(flat, 0.13), -3, on - six), (kick(), -4, on - six), (brass(up, 0.13), -2, on + six), (brass(home, 0.75), 0, on + 3 * six), (kick(), 0, on + 3 * six), (tom(18), -5, on + 3 * six), (crash(1.6), -13, on + 3 * six),
+            (glitter, -17, on + 4 * six), (fall(note("chime", 74, 1.6), 2.5), -11, on + 3 * six), (fall(note("chime", 81, 1.6), 2.5), -13, on + 3 * six))
+    save("level", room(a, "level", 0.9, 4200, -15), -13.5)
+    # This one falls on the beat by itself, see `ON_BEAT` in sound.rs, and the band stops fighting on the same beat.
+    strum = mix(*((note("steel", k, 2.2, 0.5), -i * 0.6, i * 0.014) for i, k in enumerate((50, 57, 62, 69, 74))))
+    a = mix((brass(flat, 0.24), -1, 0), (kick(), 0, 0), (crash(1.2), -14, 0), (brass(up, 0.24), 0, 3 * six), (kick(), -1, 3 * six), (tom(15), -4, 3 * six), (brass(home, 0.9), 1, 6 * six), (kick(), 1, 6 * six), (tom(18), -2, 6 * six), (crash(2.6), -9, 6 * six),
+            (strum, -8, 6 * six), (fall(note("bell", 62, 3.0, 0.5), 1.1), -9, 6 * six), (glitter, -21, 8 * six), *((tom(z), -5 - (i % 2) * 2, at * six) for i, (z, at) in enumerate(((14, 1), (14, 2), (15, 4), (18, 5)))))
+    save("cleared", room(a, "square", 1.3, 3600, -13), -13)
+    # What the drums say when you do well: one beat, and home on the next.
+    six_ = [((14, 0), (14, 1), (15, 2), (18, 3)), ((14, 0), (15, 1), (14, 1.5), (15, 2), (18, 3)), ((15, 0), (14, 0.5), (14, 1), (15, 2), (18, 2.5), (18, 3))]
+    for i, hits in enumerate(six_):
+        a = mix(*((fall(tom(z), 7), -1 - (n % 2) * 2, at * six) for n, (z, at) in enumerate(hits)), *((fall(of("frankensnare/Samples/14p_basic/top/sn_vl%d_rr%d.flac" % (6 + n, 1 + n), 0, 0.2), 14), -7, n * six) for n in range(4)),
+                (kick(), 1, 4 * six), (fall(crash(1.6, 3 + i % 2), 2), -9, 4 * six))
+        save("fill_%d" % (i + 1), room(a, "fill%d" % i, 0.4, 4000, -18), -14)
+    # More of them come: low brass calls once, and the biggest drum answers.
+    a = mix((brass((38, 45, 50), 0.62, 1.2), 0, 0), (fall(tom(18), 4), -3, 0), (kick(), -4, 0), (fall(tom(18), 4), -2, 6 * six), (fall(tom(15), 5), -5, 7 * six), (brass((39, 46, 51), 0.2, 1.2), -4, 6 * six))
+    save("wave", room(band(a, 40, 2600), "wave", 1.1, 1800, -13), -15)
+    # The band was silent, and now everybody comes down on the same beat.
+    a = mix((kick(), 1, 0), (tom(18), 0, 0), (tom(15), -4, 0), (tone(1.3, 73.42, 36.7, 3.5, 2.6), 0, 0), (crash(3.0), -5, 0), (crash(2.6, 3), -8, 0.012), (fall(rec("cannon_02.ogg", 0, 0.8), 6), -7, 0))
+    save("drop", room(grit(a, 1.5), "drop", 1.0, 3000, -15), -11.5)
+    # The end of the night: the tune of the band once more, all of it in the open.
+    tune = [(0, 69, 1), (1, 74, 3), (4, 77, 3), (7, 76, 1), (8, 74, 2), (10, 76, 2), (12, 77, 2), (14, 79, 2), (16, 81, 5)]
+    parts = []
+    for s, k, l in tune:
+        parts += [(brass((k - 24, k - 12, k - 5 if k in (74, 81) else k - 4 if k in (77, 72, 79) else k - 7, k), l * six * 0.95, 0.7), -3, s * six)]
+        parts += [(fall(note("bone", k + 12, 0.4), 9), -17, s * six)]
+    for s, z in ((0, 18), (3, 18), (6, 15), (10, 18), (12, 15), (14, 14), (15, 14), (16, 18), (22, 18), (24, 15), (26, 14), (27, 14)):
+        parts += [(tom(z), -5, s * six)] + ([(kick(), -3, s * six)] if z == 18 else [])
+    parts += [(brass(flat, 0.3), -1, 22 * six), (brass(up, 0.3), 0, 25 * six), (brass(home, 2.6), 1, 28 * six), (kick(), 1, 28 * six), (tom(18), -2, 28 * six), (crash(4.0), -8, 28 * six), (crash(2.0), -13, 16 * six), (strum, -6, 28 * six),
+              (note("bell", 62, 4.5, 1.0), -8, 28 * six), (note("bell", 50, 4.5, 1.0), -8, 28 * six), (glitter, -20, 30 * six)]
+    save("won", room(mix(*parts), "won", 1.6, 3600, -13), -13)
+    # Gold teeth, picked up: a click of bone, and a note that the game plays higher each time.
     for i, n in enumerate(["chips-stack-1.ogg", "chips-stack-3.ogg", "chips-stack-5.ogg"]):
-        t = 2300 + i * 170
-        save("tooth_%d" % (i + 1), mix((fall(pitch(rec(n), 1.3), 30), -4, 0), (tone(0.16, t, None, 1, 26, ((2.76, 0.4, 34),)), -7, 0.004)), -25)
-    # Paid for.
-    save("paid", mix((fall(rec("item_coins_02.ogg"), 5), 0, 0), (fall(rec("wood_02.ogg"), 26), -4, 0.02), (drum(HI_AGOGO, 104, 0.7), -9, 0.1)), -18)
-    save("poor", mix((fall(pitch(rec("wood_02.ogg"), 0.6), 18), 0, 0), (fall(pitch(rec("wood_02.ogg"), 0.52), 18), -1, 0.13), (tone(0.2, 130, 80, 14, 16), -3, 0)), -19)
+        a = mix((fall(pitch(rec(n), 1.2), 34), -5, 0), (fall(note("bone", 74, 0.35), 15), 0, 0.002), (fall(note("tines", 74, 0.5), 10), -7, 0.002), (fall(note("glass", 86, 0.5), 11), -13, 0.004))
+        save("tooth_%d" % (i + 1), a, -23)
+    # Paid for: coins on wood, and two notes that agree.
+    save("paid", mix((fall(rec("item_coins_02.ogg"), 6), 0, 0), (fall(rec("wood_02.ogg"), 26), -3, 0.02), (fall(note("tines", 69, 0.9), 5), -5, 0.05), (fall(note("tines", 74, 1.2), 4), -4, 0.05 + six), (fall(note("glass", 86, 0.8), 6), -16, 0.05 + six)), -18)
+    # Not enough: two knocks on an empty box, half a tone down.
+    save("poor", mix((fall(pitch(rec("wood_02.ogg"), 0.6), 18), 0, 0), (fall(pitch(rec("wood_02.ogg"), 0.52), 18), -1, 0.13), (fall(note("tines", 51, 0.3), 14), -3, 0), (fall(note("tines", 50, 0.4), 11), -2, 0.13)), -19)
     # Through a door into the next street.
     save("door", room(mix((fall(rec("door_open.ogg"), 5), 0, 0), (swell(band(noise("street", 0.6), 200, 2600), 0.12, 0.4), -10, 0.05), (tone(0.35, 90, 48, 10, 11), -3, 0.02)), "door", 0.6, 3000, -14), -18)
-    # A mask grows: wood that stretches, then a small bell.
-    save("grew", room(mix((swell(pitch(rec("wooden_01.ogg"), 0.7), 0.1, 0.2), -2, 0), (midi([(0, 1.2, 0, 70, 90), (0.18, 1.2, 0, 77, 96), (0.36, 1.6, 0, 82, 104)], 120, {0: 11}, 0.9).mean(0), -3, 0.1)), "grew", 0.7, 4500, -15), -19)
+    # A mask grows: wood that stretches, and four notes that go up.
+    save("grew", room(mix((swell(pitch(rec("wooden_01.ogg"), 0.7), 0.1, 0.2), -2, 0), (run_up("tines", (62, 65, 69, 74), 0.09, 4), -1, 0.1), (fall(note("chime", 74, 1.2), 3), -9, 0.37), (fall(rec("rustle15.flac"), 7), -14, 0.0)), "grew", 0.7, 4500, -15), -18)
+    # Something else took the hit: old wood, iron, and a low D.
+    a = mix((fall(rec("bfh1_wood_hit_01.ogg"), 16), 0, 0), (fall(band(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v1_rr1_Mid.wav", 0, 0.8), 300, 2400), 7), -7, 0), (fall(tom(18), 6), -1, 0), (fall(note("chime", 62, 0.9), 5), -7, 0.004))
+    save("blocked", room(a, "blocked", 0.5, 4000, -17), -15)
     # A church bell, right in front of you.
-    big = midi([(0, 5, 0, 45, 124), (0, 5, 0, 57, 96)], 60, {0: 14}, 0.6).mean(0)
-    save("bell", room(mix((fall(big / np.abs(big).max(), 1.3)[:int(3.2 * R)], 0, 0), (fall(rec("bfh1_metal_hit_03.ogg"), 12), -5, 0)), "tower", 1.4, 3600, -13), -12)
+    big = mix((note("bell", 50, 3.6, 0.8), 0, 0), (note("bell", 38, 3.6, 0.8), -1, 0), (note("bell", 62, 2.5, 0.8), -9, 0))
+    save("bell", room(mix((fall(big / np.abs(big).max(), 0.9), 0, 0), (fall(rec("bfh1_metal_hit_03.ogg"), 12), -8, 0), (fall(kick(), 6), -6, 0)), "tower", 1.4, 3600, -13), -12)
+    # What you agreed to: the same bell with a note beside it that doesn't belong, and somebody breathing in.
+    low = mix((note("bell", 50, 3.0, 0.8), 0, 0), (note("bell", 51, 3.0, 0.8), -3, 0.02), (swell(note("bow", 38, 2.2, 0.4), 0.3, 0.8), -5, 0), (swell(note("bow", 39, 2.2, 0.4), 0.7, 0.8), -6, 0.1))
+    save("curse", room(mix((low, 0, 0.05), (swell(rec("qubodup-GhostMoan02.wav", 0, 1.8), 0.6, 0.9), -9, 0.1), (tone(1.2, 73.4, 38, 3, 3), -4, 0.05)), "curse", 1.2, 2400, -14), -16)
     # Faster than sound.
     save("bang", room(mix((fall(band(noise("boom", 0.5), 60, 5200), 14), 0, 0), (tone(0.5, 120, 34, 14, 8), 1, 0)), "bang", 0.9, 3600, -11), -11)
     # The candle is out and somebody knows you: a cracked bell, and a voice that is hardly there.
-    b = midi([(0, 4, 0, 38, 120), (0, 4, 0, 39, 88), (0.1, 4, 1, 26, 90)], 60, {0: 14, 1: 14}, 0.2).mean(0)[:int(3.4 * R)]
+    b = mix((note("bell", 50, 3.3, 0.8), 0, 0), (note("bell", 51, 3.3, 0.8), -4, 0), (note("bell", 38, 3.3, 0.8), -1, 0.08))
     b = b / np.abs(b).max()
     ghost = rec("qubodup-GhostMoan03.wav", 0, 3.0)
     save("known", room(mix((fall(b, 0.8), 0, 0), (swell(ghost, 0.8, 1.6), -7, 0.3), (fall(band(noise("blown", 0.5), 200, 2200), 9), -9, 0), (tone(1.6, 62, 38, 2, 2), -3, 0)), "known", 1.2, 2200, -15), -14)
@@ -442,22 +360,63 @@ def run():
     # They pulled at it: cloth tears, wood knocks.
     tear = pitch(rec("rustle07.flac", 0.9, 0.7), 0.9)
     save("pulled", mix((tear, 0, 0), (fall(rec("wooden_01.ogg"), 9), -1, 0.03), (tone(0.7, 88, 36, 6, 5), 2, 0.03), (fall(b, 2.2)[:int(1.4 * R)], -5, 0.03), (fall(rec("wooded_box_open.ogg"), 10), -5, 0.16)), -12)
-    lost = [(0, 1.0, 1, 50, 80), (1.0, 1.0, 1, 49, 74), (2.0, 1.0, 1, 48, 70), (3.0, 3.0, 1, 43, 82), (3.0, 3.0, 1, 46, 70), (3.0, 3.0, 1, 31, 88), (0, 0.3, 9, BASS, 90), (1, 0.3, 9, BASS, 84), (2, 0.3, 9, BASS, 84), (3, 0.3, 9, BASS, 110)]
-    save("lost", midi(lost, 88, {1: 57}, 1.6), -16)
+    # Low brass walks down four steps and sits down.
+    parts = []
+    for i, (k, l) in enumerate(((62, 0.6), (60, 0.6), (58, 0.6), (57, 0.7), (50, 2.6))):
+        at = i * 0.64 + (0.12 if i == 4 else 0)
+        parts += [(brass((k - 12, k - 5, k) if i < 4 else (38, 45, 50, 53), l, 0.4), -i * 0.5, at), (tom(18), -5, at), (note("tuba", k - 24 if k > 57 else 33 if k == 57 else 38, min(l, 1.0)), -4, at)]
+    parts += [(kick(), 0, 2.68), (note("bell", 38, 3.2, 1.0), -7, 2.68), (swell(rec("qubodup-GhostMoan03.wav", 0, 2.4), 0.8, 1.2), -16, 2.7)]
+    save("lost", room(band(mix(*parts), 40, 3800), "lost", 1.5, 2400, -13), -15.5)
 
 
 # ---------- cards and menu ----------
 
 def paper():
+    r"""The cards. Paper first, and the note only colours it. The better the card, the more there is."""
     for i, n in enumerate(["card-place-2.ogg", "card-place-3.ogg", "card-place-4.ogg", "card-shove-4.ogg"]):
-        a = mix((fall(rec(n), 9), 0, 0), (tone(0.09, 170, 90, 30, 34), -5, 0.01))
-        save("deal_%d" % (i + 1), a, -22)
-    for i, n in enumerate(["card-slide-7.ogg", "card-slide-8.ogg", "card-slide-4.ogg", "card-slide-6.ogg"]):
-        save("flip_%d" % (i + 1), mix((fall(rec(n), 10), 0, 0), (fall(band(rec("paper_01.ogg"), 800), 14), -9, 0)), -22)
-    a = mix((fall(rec("card-shove-2.ogg"), 6), 0, 0), (drum(HI_AGOGO, 118, 0.8), -3, 0.02), (drum(TAMB, 110, 0.6), -6, 0.02), (tone(0.3, 110, 50, 16, 12), 0, 0), (swell(band(noise("fly", 0.45), 700, 5000), 0.2, 0.22), -13, 0.12))
-    save("pick", room(a, "pick", 0.5, 5000, -18), -17)
-    save("hover", fall(band(rec("contact1.wav"), 300), 30), -30)
-    save("tick", mix((fall(rec("wood_02.ogg"), 45), 0, 0), (tone(0.05, 900, None, 1, 70), -8, 0)), -27)
+        a = mix((fall(rec(n), 9), 0, 0), (tone(0.09, 170, 90, 30, 34), -5, 0.01), (fall(note("tines", 50, 0.4), 13), -9, 0.01))
+        save("deal_%d" % (i + 1), a, -25)
+    turn = [mix((fall(rec(n), 10), 0, 0), (fall(band(rec("paper_01.ogg"), 800), 14), -9, 0)) for n in ["card-slide-7.ogg", "card-slide-8.ogg", "card-slide-4.ogg", "card-slide-6.ogg"]]
+    for i, p in enumerate(turn):
+        save("flip_%d" % (i + 1), p, -23)
+    # Worn: paper and a dry knock.
+    save("flip_worn", mix((turn[0], 0, 0), (fall(note("wood", 62, 0.3), 16), -5, 0.03)), -24)
+    # Fine: it rings, two notes.
+    a = mix((turn[1], -1, 0), (fall(note("wood", 62, 0.3), 14), -5, 0.03), (fall(note("chime", 69, 1.0), 4.5), -5, 0.03), (fall(note("chime", 74, 1.2), 4), -4, 0.03 + 0.054), (fall(note("glass", 86, 0.7), 7), -15, 0.03 + 0.054))
+    save("flip_fine", room(a, "fine", 0.6, 5000, -19), -20.5)
+    # Royal: the table shakes, it runs up two octaves, and the band breathes in.
+    shine = run_up("glass", (74, 77, 81, 86, 89, 93, 98), 0.036, 5, 5)
+    air = swell(np.concatenate([crash(1.0, 3)[::-1][-int(0.26 * R):], np.zeros(200)]), 0.05)
+    a = mix((turn[2], 0, 0), (fall(kick(), 5), 0, 0.02), (fall(tom(18), 3), -3, 0.02), (air, -13, 0), (run_up("tines", (62, 65, 69, 74, 77), 0.045, 4, 5), -3, 0.03), (shine, -11, 0.03),
+            (swell(brass((50, 57, 62, 69, 74), 0.95, 0.3), 0.16, 0.5), -4, 0.16), (fall(note("bell", 62, 2.0, 0.6), 1.6), -7, 0.26), (fall(note("chime", 81, 1.8), 2.2), -9, 0.28), (crash(1.8, 3), -15, 0.26))
+    save("flip_royal", room(a, "royal", 1.2, 4600, -14), -15)
+    save("hover", mix((fall(band(rec("contact1.wav"), 300), 30), 0, 0), (fall(note("tines", 62, 0.2), 20), -4, 0)), -32)
+    save("leave", mix((fall(rec("card-shove-2.ogg"), 6), 0, 0), (fall(note("tines", 57, 0.4), 9), -7, 0.02), (fall(note("tines", 50, 0.5), 8), -7, 0.12)), -23)
+
+    # Taking one: snatched off the string, and a hand on the table.
+    grab = mix((fall(rec("card-shove-2.ogg"), 7), 0, 0), (tone(0.25, 110, 55, 16, 14), -1, 0), (fall(rec("bfh1_wood_hit_02.ogg"), 24), -7, 0.004), (swell(band(noise("fly", 0.4), 700, 3000), 0.2, 0.18), -15, 0.08))
+    save("take_worn", room(mix((grab, 0, 0), (fall(note("tines", 62, 0.7), 6), -4, 0.01), (fall(note("wood", 69, 0.4), 11), -8, 0.01)), "worn", 0.4, 4500, -19), -18.5)
+    save("take_fine", room(mix((grab, 0, 0), (run_up("tines", (62, 69, 74), 0.054, 5), -3, 0.01), (fall(note("chime", 74, 1.2), 3.5), -7, 0.118), (fall(note("glass", 93, 0.8), 6), -18, 0.118)), "take", 0.6, 5000, -18), -16.5)
+    a = mix((grab, 0, 0), (kick(), 0, 0), (brass((50, 57, 62, 69, 74), 0.14), 0, 0.0), (brass((50, 57, 62, 69, 74, 81), 0.55, 0.8), 0, 0.161), (tom(18), -3, 0.161), (run_up("glass", (86, 89, 93, 98, 101), 0.054, 5), -14, 0.161), (fall(note("bell", 62, 2.0, 0.6), 1.8), -8, 0.161), (crash(1.6), -14, 0.161))
+    save("take_royal", room(a, "crown", 1.0, 4600, -15), -13.5)
+    # A mask: hollow wood against a face, a cord pulled tight, and a breath from inside.
+    a = mix((fall(pitch(rec("wooden_01.ogg"), 0.85), 14), 0, 0), (fall(pitch(rec("wooded_box_open.ogg"), 0.9), 12), -3, 0.11), (fall(rec("rustle09.flac"), 6), -8, 0.16), (swell(pitch(rec("breath_02.ogg"), 0.7), 0.1, 0.2), -12, 0.25), (fall(note("tines", 50, 1.4), 3), -3, 0.11), (fall(note("tines", 57, 1.4), 3), -5, 0.165), (fall(note("tines", 65, 1.6), 3), -4, 0.22), (tone(0.4, 73.4, None, 1, 8), -2, 0.11))
+    save("take_mask", room(a, "face", 0.7, 3200, -14), -16.5)
+    # A stitch: the needle goes in, the thread runs through, and a string is plucked.
+    a = mix((fall(rec("contact1.wav"), 40), -4, 0), (swell(pitch(rec("rustle07.flac", 0.9, 0.35), 1.5), 0.08, 0.1), -3, 0.03), (fall(rec("contact1.wav"), 40), -7, 0.21), (fall(note("stick", 69, 0.8), 5), -2, 0.10), (fall(note("stick", 74, 1.2), 4), 0, 0.21), (fall(note("glass", 86, 0.6), 8), -17, 0.21))
+    save("take_stitch", room(a, "thread", 0.5, 4500, -18), -18)
+    # A part: it slides in, locks, and the metal answers.
+    lock = rec("Rack.mp3")
+    a = mix((fall(band(lock, 200, 7000), 5), 0, 0), (fall(rec("bfh1_metal_hit_03.ogg"), 16), -5, 0.16), (fall(band(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v1_rr1_Mid.wav", 0, 0.8), 400, 2400), 6), -10, 0.16), (tone(0.25, 146.8, 73.4, 20, 14), -1, 0.16), (fall(note("chime", 62, 1.2), 4), -7, 0.16), (fall(note("chime", 69, 1.2), 4), -9, 0.16))
+    save("take_part", room(a, "bench", 0.4, 4200, -18), -17)
+    # A hook: hammered into the wall, three strokes, each a little higher.
+    a = mix(*((mix((fall(rec("bfh1_metal_hit_03.ogg"), 26), -4, 0), (fall(rec("wood_03.ogg"), 24), -2, 0), (fall(note("chime", k, 0.9), 6), -4, 0)), i * 1.2, i * 0.107) for i, k in enumerate((62, 69, 74))))
+    save("take_hook", room(a, "wall", 0.5, 4200, -17), -17)
+    # A drink: the cork, three gulps, and warmth.
+    gulps = [(swell(tone(0.085, 190 + i * 25, 420 + i * 40, 26, 9), 0.012, 0.03), -2 - i, 0.13 + i * 0.125) for i in range(3)]
+    a = mix((tone(0.05, 380, 900, 60, 45), 0, 0), (fall(band(noise("cork", 0.05), 600, 3000), 80), -8, 0), *gulps, (swell(band(noise("ah", 0.5), 400, 1600), 0.1, 0.35), -17, 0.5), (run_up("tines", (57, 62, 65, 69), 0.05, 4), -7, 0.48))
+    save("take_drink", room(a, "glass", 0.4, 3800, -19), -18)
+    save("tick", mix((fall(rec("wood_02.ogg"), 45), 0, 0), (tone(0.05, 880, None, 1, 70), -8, 0)), -27)
 
 
 # ---------- without an end ----------
@@ -480,44 +439,6 @@ def loops():
     ghost = np.resize(pitch(rec("qubodup-GhostMoan02.wav"), 0.7), len(t))
     save("dread", (drone + ghost * 0.6 + band(noise("dr", long), 60, 300) * 0.5) * fade, -17)
 
-    # The party that never stops, some streets away. Eight bars of maracatu that run into each other without a seam.
-    bpm, bars = 92, 8
-    beats = bars * 4
-    n = int(round(beats * 60 / bpm * R))
-    r = rng("band")
-    notes = []
-    for bar in range(bars):
-        o = bar * 4
-        big = [0, 0.75, 1.5, 2.0, 2.75, 3.5] if bar % 4 != 3 else [0, 0.75, 1.5, 2.25, 2.5, 3.0, 3.25, 3.5, 3.75]
-        for i, b in enumerate(big):
-            notes.append((o + b, 0.3, 9, BASS if i % 2 == 0 else FLOOR, 118 if i in (0, 2, 5) else 92))
-            notes.append((o + b, 0.3, 9, LOW_TOM, 70))
-        for i in range(16):
-            notes.append((o + i * 0.25 + r.uniform(0, 0.012), 0.1, 9, SNARE, (74 if i % 4 in (0, 3) else 42) + r.uniform(-7, 7)))
-            notes.append((o + i * 0.25, 0.1, 9, SHAKER, 66 if i % 2 == 0 else 44))
-        for b, k in [(0, LO_AGOGO), (0.5, HI_AGOGO), (1.25, HI_AGOGO), (1.75, LO_AGOGO), (2.25, HI_AGOGO), (2.75, HI_AGOGO), (3.5, LO_AGOGO)]:
-            notes.append((o + b, 0.2, 9, k, 84))
-    # The tune: in minor, played by people who have been at it for years.
-    tune = [(0, 1.5, 62), (1.5, 0.5, 65), (2, 1, 69), (3, 1, 67), (4, 1.5, 65), (5.5, 0.5, 64), (6, 2, 62), (8, 1.5, 65), (9.5, 0.5, 69), (10, 1, 72), (11, 1, 70), (12, 1, 69), (13, 1, 67), (14, 2, 69),
-            (16, 1.5, 70), (17.5, 0.5, 69), (18, 1, 67), (19, 1, 65), (20, 1.5, 69), (21.5, 0.5, 67), (22, 2, 65), (24, 1, 67), (25, 1, 65), (26, 1, 64), (27, 1, 61), (28, 3, 62)]
-    for b, l, k in tune:
-        notes += [(b, l * 0.92, 0, k, 78), (b + 0.02, l * 0.92, 1, k - 12, 82), (b + 0.035, l * 0.9, 2, k + 12, 40)]
-    a = midi(notes, bpm, {0: 56, 1: 57, 2: 71}, 3.0)
-    # Far away: no edges, a lot of houses in between, and it leans a little out of tune with the wind.
-    out = []
-    for side in range(2):
-        far = band(a[side], 55, 1100, 0.3)
-        far = room(far, "far%d" % side, 1.8, 900, -4, 0.06, stereo=False)
-        far = np.pad(far, (0, max(0, 2 * n - len(far))))[:2 * n]
-        far = far[:n] + far[n:]
-        out.append(far)
-    tt = np.arange(n) / n
-    wave = 0.75 + 0.25 * np.sin(TAU * tt * 3) * np.sin(TAU * tt * 2 + 1)
-    crowd = np.resize(band(rec("crowd_shouting_0.ogg", 2, None, False), 200, 1500), n + R)
-    crowd = np.concatenate([crowd[:R] * np.linspace(0, 1, R) + crowd[n:n + R] * np.linspace(1, 0, R), crowd[R:n]])
-    far = np.stack(out)
-    far = far / np.abs(far).max() * wave + crowd / np.abs(crowd).max() * 0.16
-    save_loop("band", far, -20)
     # And the night around you.
     c = rec("crickets_1.mp3", 0, None, False)
     c = np.concatenate([c[:R // 2] * np.linspace(0, 1, R // 2) + c[len(c) - R // 2:] * np.linspace(1, 0, R // 2), c[R // 2:len(c) - R // 2]])
@@ -525,17 +446,13 @@ def loops():
     air = [band(noise("night%d" % s, m / R + 1.1), 60, 420)[:m + R] for s in range(2)]
     fade = np.linspace(0, 1, R)
     air = [np.concatenate([x[:R] * fade + x[m:m + R] * (1 - fade), x[R:m]]) for x in air]
-    save_loop("night", np.stack([c * 0.25 + x * 0.5 for x in air]), -30)
+    level("night", np.stack([c * 0.25 + x * 0.5 for x in air]), -30)
 
 
-def save_loop(name, a, db):
+def level(name, a, db):
     """Exactly as long as it should be, with nothing faded at the ends."""
-    if ONLY and not any(name.startswith(o) for o in ONLY):
-        return
-    a = a * 10 ** ((db - loud(a)) / 20)
-    p = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(R), "-ac", "2", "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "3", p], input=a.T.astype(np.float32).tobytes(), check=True)
-    print("%-12s %5.2f s  %6.1f dB, top %5.1f  %4d KB" % (name, a.shape[1] / R, loud(a), 20 * np.log10(np.abs(a).max()), os.path.getsize(p) // 1024))
+    if wanted(name):
+        ogg(name, a * 10 ** ((db - loud(a)) / 20), 3, True)
 
 
 if __name__ == "__main__":

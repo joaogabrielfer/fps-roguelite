@@ -1,4 +1,5 @@
-Every sound here was mixed for this game by tools/sounds/mix.py out of the recordings below.
+Every sound here was mixed for this game by tools/sounds/mix.py out of the recordings below. The music (band_*.ogg)
+was written for this game too, and tools/sounds/music.py plays it with the same recordings.
 
 From OpenGameArt.org, all CC0 (public domain, no credit needed, but thank you):
 
@@ -51,29 +52,20 @@ From OpenGameArt.org, all CC0 (public domain, no credit needed, but thank you):
   The Free Firearm Sound Library by bart
     https://opengameart.org/content/the-free-firearm-sound-library
 
-The brass, bells and drums were played with the FluidR3 GM soundfont by Frank Wen, under the MIT licence:
+The instruments are recordings of single notes, all CC0 as well:
 
- Permission is hereby granted, free of charge, to any person
- obtaining a copy of this software and associated documentation
- files (the "Software"), to deal in the Software without
- restriction, including without limitation the rights to use,
- copy, modify, merge, publish, distribute, sublicense, and/or sell
- copies of the Software, and to permit persons to whom the
- Software is furnished to do so, subject to the following
- conditions:
-
- The above copyright notice and this permission notice shall be
- included in all copies or substantial portions of the Software.
-
- THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
- EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
- HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
- WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
- FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- OTHER DEALINGS IN THE SOFTWARE.
-
-The Debian packaging is Copyright © 2008 Toby Smithe <tsmithe@ubuntu.com> and
-is licensed under the GPL; either version 2 of the License, or (at your
-option) any later version, see `/usr/share/common-licenses/GPL-2'.
+  Big Rusty Drums, Frankensnare, Growlybass, Black And Green Guitars, Shinyguitar, War Tuba and Bear Sax
+  by Karoryfer Samples
+    https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+    https://github.com/sfzinstruments/karoryfer.frankensnare
+    https://github.com/sfzinstruments/karoryfer.growlybass
+    https://github.com/sfzinstruments/karoryfer.black-and-green-guitars
+    https://github.com/sfzinstruments/karoryfer.shinyguitar
+    https://github.com/sfzinstruments/karoryfer.war-tuba
+    https://github.com/sfzinstruments/karoryfer.bear-sax
+  Virtuosity Drums by Versilian Studios and Karoryfer Samples
+    https://github.com/sfzinstruments/virtuosity_drums
+  VSCO 2 Community Edition by Versilian Studios
+    https://github.com/sgossner/VSCO-2-CE
+  Versilian Community Sample Library by Versilian Studios
+    https://github.com/sgossner/VCSL

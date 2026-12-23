@@ -45,7 +45,7 @@ pub fn save_png(img: ffi::Image, file: &std::path::Path) -> Result<(), String> {
         done.map_err(|e| format!("{}: {e}", file.display()))
     }
 }
-fn matrix(m: Mat4) -> ffi::Matrix {
+pub fn matrix(m: Mat4) -> ffi::Matrix {
     let c = m.to_cols_array();
     ffi::Matrix {
         m0: c[0], m1: c[1], m2: c[2], m3: c[3], m4: c[4], m5: c[5], m6: c[6], m7: c[7],
@@ -258,7 +258,19 @@ fn copy<T: Copy>(v: &[T]) -> *mut T {
 }
 
 pub struct Mesh {
-    raw: ffi::Mesh,
+    pub raw: ffi::Mesh,
+}
+
+impl Mesh {
+    /// Corners that several triangles share. `kind` has two numbers for each.
+    pub fn indexed(pos: &[f32], normal: &[f32], color: &[u8], kind: &[f32], index: &[u16]) -> Mesh {
+        let mut raw: ffi::Mesh = unsafe { std::mem::zeroed() };
+        raw.vertexCount = pos.len() as i32 / 3;
+        raw.triangleCount = index.len() as i32 / 3;
+        (raw.vertices, raw.normals, raw.colors, raw.texcoords, raw.indices) = (copy(pos), copy(normal), copy(color), copy(kind), copy(index));
+        unsafe { ffi::UploadMesh(&mut raw, false) };
+        Mesh { raw }
+    }
 }
 
 impl Drop for Mesh {
@@ -343,6 +355,8 @@ pub struct Finish {
     pub rain: f32,
     /// Dust and scratches on the picture itself.
     pub dust: f32,
+    /// How far it's out of focus, and how much darker it is, because something else is in front.
+    pub hush: [f32; 2],
     /// Where the picture was taken from: the place, then ahead, right and up.
     pub from: [Vec3; 4],
     /// What is mirrored where nothing stands.
@@ -739,6 +753,12 @@ impl Gfx {
             p.set("lines", &[f.lines]);
             p.set("edge", &f.edge);
             p.set("time", &[f.time]);
+            p.set("hush", &[f.hush[0], 1.0 - f.hush[1]]);
+            if f.hush[0] > 0.0 {
+                let mut t = self.target.texture;
+                ffi::GenTextureMipmaps(&mut t);
+                ffi::SetTextureFilter(t, 2);
+            }
             let loc = ffi::GetShaderLocation(p.raw, c"palette".as_ptr());
             ffi::SetShaderValueV(p.raw, loc, self.palette.as_ptr().cast(), 2, 32);
             ffi::BeginTextureMode(self.small);
@@ -748,6 +768,9 @@ impl Gfx {
             }
             pass(&self.target, w, h);
             ffi::EndTextureMode();
+            if f.hush[0] > 0.0 {
+                ffi::SetTextureFilter(self.target.texture, 1);
+            }
         }
     }
 

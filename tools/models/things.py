@@ -7,6 +7,7 @@ import math
 import random
 
 import numpy as np
+import build
 from build import TAU
 from shapes import *
 
@@ -20,6 +21,14 @@ def feather(at, way, long, wide, mat, lift=0.0):
     side = v(-way[1], way[0], 0) * wide
     up = v(0, 0, -lift)
     return hull([at, at + way * long * 0.45 + side + up, at + way * long * 0.45 - side + up, at + way * long, at + way * long * 0.4 + v(0, 0, -wide * 0.5) + up], mat)
+
+
+# Lines that show how something moves. A woodcut needs them, a real thing doesn't.
+MARKS = True
+
+
+def mark(make):
+    return make() if MARKS else Mesh()
 
 
 # ---------- masks ----------
@@ -288,7 +297,7 @@ def spinning_top():
     m = m + tube(curve([p[-1] * 1.03, (0.55, -0.02, -0.2), (0.72, 0.28, -0.1), (0.52, 0.50, 0)], 6), 0.013, 5, "white")
     for i in range(3):
         a0 = i * 2.1
-        m = m + tube([v(math.cos(a) * (0.52 + 0.05 * i), -0.44 + 0.01 * i, math.sin(a) * (0.40 + 0.05 * i)) for a in np.linspace(a0, a0 + 1.5, 10)], 0.010, 5, "ink")
+        m = m + mark(lambda: tube([v(math.cos(a) * (0.52 + 0.05 * i), -0.44 + 0.01 * i, math.sin(a) * (0.40 + 0.05 * i)) for a in np.linspace(a0, a0 + 1.5, 10)], 0.010, 5, "ink"))
     return m
 
 
@@ -304,8 +313,7 @@ def skipping_rope():
     m = m + plait(p, 0.034, 9, ("white", "bone", "rope"))
     # What it does.
     for x, h in ((-0.10, 0.22), (0.10, 0.22), (0.0, 0.38)):
-        m = m + tube([(x, -0.30, -0.05), (x, -0.30 + h, -0.05)], 0.018, 6, "trim")
-        m = m + hull([v(x - 0.055, -0.30 + h, -0.05), v(x + 0.055, -0.30 + h, -0.05), v(x, -0.30 + h + 0.11, -0.05), v(x, -0.29 + h, -0.075)], "trim")
+        m = m + mark(lambda: tube([(x, -0.30, -0.05), (x, -0.30 + h, -0.05)], 0.018, 6, "trim") + hull([v(x - 0.055, -0.30 + h, -0.05), v(x + 0.055, -0.30 + h, -0.05), v(x, -0.30 + h + 0.11, -0.05), v(x, -0.29 + h, -0.075)], "trim"))
     return m
 
 
@@ -345,7 +353,7 @@ def tailwhip():
         o = v(d[1], -d[0], 0)
         m = m + hull([p[i] + o * r[i] * 0.85 - d * r[i] * 0.42, p[i] + o * r[i] * 0.85 + d * r[i] * 0.42, p[i] + o * (r[i] * 1.75) + d * r[i] * 0.5, p[i] + o * r[i] * 0.7 - v(0, 0, 0.03), p[i] + o * r[i] * 0.7 + v(0, 0, 0.03)], "trim")
     for i in range(3):
-        m = m + tube([v(math.cos(a), math.sin(a), 0) * (0.62 + i * 0.09) + v(0.02, -0.08, 0.1) for a in np.linspace(0.25 - 0.10 * i, 1.35 - 0.1 * i, 9)], [0.004, 0.012, 0.016, 0.018, 0.018, 0.016, 0.012, 0.008, 0.003], 5, "ink")
+        m = m + mark(lambda: tube([v(math.cos(a), math.sin(a), 0) * (0.62 + i * 0.09) + v(0.02, -0.08, 0.1) for a in np.linspace(0.25 - 0.10 * i, 1.35 - 0.1 * i, 9)], [0.004, 0.012, 0.016, 0.018, 0.018, 0.016, 0.012, 0.008, 0.003], 5, "ink"))
     return m
 
 
@@ -417,13 +425,13 @@ def reverse_choke():
         m = m + tube([(-0.60, y, 0), (-0.86, y * 0.97, 0)], 0.130, 16, "bone", flat=0.8)
     for y in (0.40, 0.0, -0.40):
         o = v(-1.02 - (0.14 if y == 0 else 0), y * 0.45, 0)
-        m = m + tube([o - v(0.22, 0, 0), o], 0.018, 6, "ink") + hull([o + v(0, 0.055, 0), o - v(0, 0.055, 0), o + v(0.11, 0, 0), o + v(0, 0, -0.03)], "ink")
+        m = m + mark(lambda: tube([o - v(0.22, 0, 0), o], 0.018, 6, "ink") + hull([o + v(0, 0.055, 0), o - v(0, 0.055, 0), o + v(0.11, 0, 0), o + v(0, 0, -0.03)], "ink"))
     return m + tube([(0.30, 0, 0), (0.70, 0, 0)], [0.10, 0.13], 18, "steel") + tube([(0.66, 0, 0), (0.74, 0, 0)], 0.15, 18, "brass")
 
 
 def brass_horn():
     prof = [(0.0, 0.055), (0.35, 0.060), (0.62, 0.085), (0.82, 0.14), (0.96, 0.24), (1.04, 0.38), (1.06, 0.44), (1.045, 0.43), (0.94, 0.215), (0.78, 0.10), (0.60, 0.05)]
-    m = lathe(prof, 30, ["brass"] * 6 + ["trim"] + ["ink"] * 3, smooth=50)
+    m = lathe(prof, 30, ["brass"] * 6 + ["trim"] + ["brass"] * 2 + ["ink"], smooth=50)
     for y in (0.10, 0.30, 0.55):
         m = m + tube([(0, y, 0), (0, y + 0.05, 0)], 0.085, 20, "trim")
     m = m.moved((0, -0.5, 0), turn(x=0)) 
@@ -438,7 +446,7 @@ def long_tom():
         m = m + tube([(x, 0, 0), (x + 0.055, 0, 0)], 0.105, 20, "brass")
     m = m + tube([(-1.0, -0.15, 0), (0.55, -0.135, 0)], 0.052, 14, "steel2") + block((-0.62, -0.17, 0), (0.52, 0.12, 0.13), "wood", None, 0.03) + sculpt([(ball((0.95, 0.085, 0), 0.024), "white", 0)], 0.007, 60)
     for i, (y, l) in enumerate(((0.21, 0.52), (0.30, 0.34))):
-        m = m + tube([(0.30 - l, y, 0), (0.30 + l, y, 0)], 0.012, 5, "ink") + hull([v(0.30 + l, y - 0.04, 0), v(0.30 + l, y + 0.04, 0), v(0.40 + l, y, 0), v(0.31 + l, y, -0.02)], "ink")
+        m = m + mark(lambda: tube([(0.30 - l, y, 0), (0.30 + l, y, 0)], 0.012, 5, "ink") + hull([v(0.30 + l, y - 0.04, 0), v(0.30 + l, y + 0.04, 0), v(0.40 + l, y, 0), v(0.31 + l, y, -0.02)], "ink"))
     return m.moved((0, 0, 0), turn(z=34) @ turn(y=-24))
 
 
@@ -474,7 +482,7 @@ def loose_screw():
     head = lathe([(0.34, 0.12), (0.40, 0.27), (0.47, 0.30), (0.53, 0.24), (0.55, 0.0)], 26, "steel", smooth=40) + block((0, 0.548, 0), (0.50, 0.05, 0.075), "ink", turn(y=32))
     m = m + head
     for i in range(3):
-        m = m + tube([v(math.cos(a) * (0.42 + 0.0 * i), 0.44 + 0.10 * i - 0.10, math.sin(a) * 0.36) for a in np.linspace(-2.6 + 0.3 * i, -0.4 + 0.3 * i, 12)], [0.003] + [0.013] * 10 + [0.003], 5, "ink")
+        m = m + mark(lambda: tube([v(math.cos(a) * (0.42 + 0.0 * i), 0.44 + 0.10 * i - 0.10, math.sin(a) * 0.36) for a in np.linspace(-2.6 + 0.3 * i, -0.4 + 0.3 * i, 12)], [0.003] + [0.013] * 10 + [0.003], 5, "ink"))
     return m.moved((0, 0, 0), turn(x=-26) @ turn(z=18))
 
 
@@ -517,7 +525,7 @@ def ejector_seat():
         for y in (0.46, 0.66):
             m = m + sculpt([(ball((x, y, 0.205), 0.026), "brass", 0)], 0.008, 50)
     for x, h in ((-0.56, 0.30), (0.56, 0.30)):
-        m = m + tube([(x, -0.35, 0), (x, -0.35 + h, 0)], 0.022, 6, "ink") + hull([v(x - 0.07, -0.35 + h, 0), v(x + 0.07, -0.35 + h, 0), v(x, -0.35 + h + 0.15, 0), v(x, -0.34 + h, -0.03)], "ink")
+        m = m + mark(lambda: tube([(x, -0.35, 0), (x, -0.35 + h, 0)], 0.022, 6, "ink") + hull([v(x - 0.07, -0.35 + h, 0), v(x + 0.07, -0.35 + h, 0), v(x, -0.35 + h + 0.15, 0), v(x, -0.34 + h, -0.03)], "ink"))
     return m
 
 
@@ -642,3 +650,198 @@ def door_workbench():
 
 PARTS = [riding_crop, spinning_top, drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip, fish_hooks, needle, faster_than_sound,
          kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, spur, skid_plate]
+
+
+# ---------- your weapons, lying on the bench ----------
+# On their side, with the end that hurts towards -x.
+
+def braid(line, r, mats, sides=6, step=0.5, thin=0.62):
+    """Strands around a line. `r` is how thick all of it is at each point."""
+    k = len(line)
+    out = Mesh()
+    way = np.gradient(line, axis=0)
+    way = way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+    side = np.cross(way, v(0.1, 0.2, 1.0))
+    side = side / np.linalg.norm(side, axis=1, keepdims=True)
+    up = np.cross(way, side)
+    n = len(mats)
+    for j, m in enumerate(mats):
+        a = np.arange(k) * step + j * TAU / n
+        off = (side * np.cos(a)[:, None] + up * np.sin(a)[:, None]) * (np.asarray(r) * thin)[:, None]
+        out = out + tube([tuple(q) for q in line + off], [q * 0.66 for q in r], sides, m, smooth=70)
+    return out
+
+
+def pip(c, r, mat, rot=None):
+    """A small round thing, cheap enough to have many."""
+    r = v(*([r] * 3 if np.isscalar(r) else r))
+    pos, tri, n, k = [], [], 12, 8
+    for i in range(k + 1):
+        for j in range(n):
+            a, b = math.pi * i / k, TAU * j / n
+            q = v(math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), math.cos(a)) * r
+            pos.append(v(*c) + (rot @ q if rot is not None else q))
+    for i in range(k):
+        for j in range(n):
+            a, b = i * n + j, i * n + (j + 1) % n
+            tri += [(a, a + n, b + n), (a, b + n, b)]
+    return Mesh(pos, tri, mat, 80)
+
+
+def ribbon(points, wide, mat):
+    """Cloth that hangs from somewhere: a flat strip, with a swallow's tail."""
+    p = curve(points, 6)
+    way = np.gradient(p, axis=0)
+    side = np.cross(way, v(0, 0, 1.0))
+    side = side / np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-9)
+    k = len(p)
+    pos, tri = [], []
+    for i in range(k):
+        t = i / (k - 1)
+        w = wide * (0.7 + 0.3 * t)
+        for e in (-1, 0, 1):
+            pos.append(p[i] + side[i] * e * w + v(0, 0, 0.004 * math.sin(t * 9) * e) + (way[i] / np.linalg.norm(way[i]) * -wide * 1.2 if i == k - 1 and e == 0 else 0))
+    for i in range(k - 1):
+        for e in (0, 1):
+            a = i * 3 + e
+            tri += [(a, a + 3, a + 4), (a, a + 4, a + 1)]
+    return Mesh(pos, tri, mat, 50)
+
+
+def laid_whip():
+    """The whip for looking at. The handle is on the left, and the cord goes around and ends on the right."""
+    on = lambda t: v(0.24 - t * 0.50, 0.012 + 0.020 * math.sin(t * 3.0), 0)
+    ts = np.linspace(0, 1, 40)
+    r = 0.0235 + 0.0045 * np.cos(ts * 5.2) - 0.004 * ts
+    m = tube([tuple(on(t)) for t in ts], list(r * 0.92), 24, "wood", smooth=60)
+    # Three strips plaited over the grip, and a lighter one that crosses them.
+    for d, n, mat, wide in ((1, 3, "leather2", 0.0068), (-1, 3, "leather", 0.0068), (1, 1, "trim", 0.0022)):
+        for k in range(n):
+            line = []
+            for i in range(110):
+                t = 0.20 + 0.66 * i / 109
+                a = (k + (0.5 if mat == "trim" else 0)) / max(n, 1) * TAU + d * t * TAU * 4.5
+                q = np.interp(t, ts, r) * (1.02 + (0.10 if math.sin(a * 3 + d) > 0 else 0.0)) + (0.002 if mat == "trim" else 0)
+                line.append(tuple(on(t) + v(0, math.cos(a) * q, math.sin(a) * q)))
+            m = m + tube(line, wide, 7, mat, flat=0.5, caps=False, smooth=70)
+    for t, l, big in ((0.17, 0.016, 1.42), (0.87, 0.020, 1.45), (0.985, 0.012, 1.25), (0.03, 0.010, 1.30)):
+        c, q = on(t), float(np.interp(t, ts, r)) * big
+        m = m + tube([(c[0] - l, c[1], 0), (c[0] - l * 0.6, c[1], 0), (c[0], c[1], 0), (c[0] + l * 0.6, c[1], 0), (c[0] + l, c[1], 0)], [q * 0.90, q, q * 0.95, q, q * 0.90], 30, "brass", smooth=60)
+    # A laughing skull at the end, that looks at you.
+    c = on(0) + v(0.052, 0.004, 0)
+    face = [(ball(c, (0.044, 0.046, 0.044)), "bone", 0), (box(c + v(-0.012, -0.034, -0.012), (0.026, 0.020, 0.024), 0.010), "bone", 0.014),
+            (ball(c + v(-0.030, -0.006, -0.026), (0.014, 0.010, 0.014)), "bone", 0.008), (ball(c + v(0.024, -0.008, -0.028), (0.014, 0.010, 0.014)), "bone", 0.008)]
+    for d in (-1, 1):
+        face.append((ball(c + v(-0.004 + d * 0.0175, 0.004, -0.042), (0.0125, 0.0135, 0.016)), "ink", 0.002, "cut"))
+    face += [(ball(c + v(-0.004, -0.015, -0.044), (0.0045, 0.0075, 0.010)), "ink", 0.001, "cut")]
+    m = m + sculpt(face, 0.0032, 900, smooth=60)
+    for i in range(6):
+        m = m + pip(c + v(-0.026 + i * 0.0085, -0.034 + 0.0018 * abs(i - 2.5), -0.036), (0.0038, 0.0085, 0.0045), "white")
+    # The cord: thick where it leaves the handle, around three times, and thin at the end.
+    e = on(1.0)
+    c = v(-0.58, -0.022, 0.0)
+    q = [tuple(e), (-0.30, 0.040, 0), (-0.36, 0.085, -0.004)]
+    for a in np.linspace(math.radians(66), math.radians(66) + 3.08 * TAU, 60):
+        k = (a - 1.15) / TAU
+        q.append(tuple(c + v(math.cos(a) * (0.200 - 0.030 * k), math.sin(a) * (0.158 - 0.024 * k), -0.030 + 0.020 * k)))
+    q += [(-0.80, -0.150, -0.01), (-0.93, -0.120, 0), (-1.03, -0.035, 0), (-1.13, -0.020, 0), (-1.21, -0.070, 0)]
+    p = np.array(curve([v(*o) for o in q], 5))
+    t = np.linspace(0, 1, len(p))
+    m = m + braid(p, 0.0185 * (1 - 0.68 * t ** 0.9), ["leather2", "leather", "leather2", "leather"], 6, 0.42)
+    # Tied once with red thread where the rings meet.
+    for d in (-0.008, 0.0, 0.008):
+        a = 2.6 + d * 9
+        for f in (0.150,):
+            o = c + v(math.cos(a) * f * 1.10, math.sin(a) * f * 0.92, -0.012)
+            w = v(math.cos(a), math.sin(a) * 0.8, 0)
+            ring = [tuple(o + w * math.cos(b) * 0.056 + v(0, 0, math.sin(b) * 0.034)) for b in np.linspace(0, TAU, 25)]
+            m = m + tube(ring, 0.0052, 7, "red", caps=False, smooth=70)
+    # The knot, and the tuft that cracks.
+    e = p[-1]
+    m = m + pip(e, 0.017, "brass")
+    for a in (-0.9, -0.45, 0.0, 0.45, 0.9):
+        m = m + tube([tuple(o) for o in curve([e, e + v(-0.055, -0.016 + a * 0.030, 0.004 * a), e + v(-0.120, -0.010 + a * 0.075, -0.006 * a)], 7)], list(np.linspace(0.0060, 0.0010, 15)), 6, "red", smooth=70)
+    for i, (mat, x, l) in enumerate((("cloth1", 0.0, 0.110), ("trim", -0.010, 0.085), ("red", 0.012, 0.130))):
+        o = on(0.90) + v(x, -0.020, -0.018 - i * 0.004)
+        m = m + ribbon([o, o + v(0.016 - i * 0.016, -l * 0.35, -0.010), o + v(-0.010 + i * 0.012, -l * 0.7, 0.004), o + v(0.012 - i * 0.02, -l, -0.006)], 0.0090, mat)
+    return m
+
+
+def laid_shotgun():
+    """The shotgun for looking at, from its side: the stock on the left, both muzzles on the right."""
+    m = Mesh()
+    X = lambda rings, n, mat, y, z: tube([(x, y, z) for x, _ in rings], [q for _, q in rings], n, mat, smooth=50)
+    for z in (0.034, -0.034):
+        m = m + X([(-0.03, 0.0375), (-0.055, 0.0375), (-0.10, 0.0352), (-0.30, 0.0338), (-0.60, 0.0318), (-0.735, 0.0312)], 40, "steel", 0.046, z)
+        for a, b, q in ((-0.300, -0.326, 0.0392), (-0.333, -0.339, 0.0372), (-0.716, -0.750, 0.0372), (-0.704, -0.709, 0.0348), (-0.060, -0.072, 0.0392)):
+            m = m + X([(a, q * 0.965), (a - 0.003, q), (b + 0.003, q), (b, q * 0.965)], 40, "brass", 0.046, z)
+        m = m + X([(-0.7502, 0.0270), (-0.7512, 0.0265)], 30, "ink", 0.046, z)
+        # A line of gold down the barrel, and a few leaves.
+        for y in (0.012, -0.012):
+            m = m + tube([(x, 0.046 + y, z - math.sqrt(0.0330 ** 2 - y * y) - 0.0008 + (x + 0.30) * -0.0035) for x in np.linspace(-0.36, -0.69, 14)], 0.0011, 5, "trim", smooth=70)
+        for i in range(9):
+            x = -0.385 - i * 0.036
+            m = m + pip((x, 0.046 + 0.0042 * (-1) ** i, z - 0.0325 - (x + 0.30) * 0.0035), (0.0125, 0.0036, 0.0028), "trim", turn(z=28 * (-1) ** i))
+    m = m + block((-0.385, 0.0775, 0), (0.70, 0.010, 0.020), "steel2", bevel=0.003) + pip((-0.725, 0.092, 0), (0.010, 0.013, 0.0065), "tooth")
+    # The body: steel, with a brass plate let into it.
+    m = m + sculpt([(box((0.020, 0.010, 0), (0.088, 0.050, 0.052), 0.016), "steel", 0), (box((0.034, 0.050, 0), (0.056, 0.026, 0.040), 0.016), "steel", 0.012), (box((0.064, -0.034, 0), (0.054, 0.016, 0.022), 0.010), "steel", 0.012),
+                    (box((0.020, 0.006, -0.056), (0.070, 0.033, 0.006), 0.004), "ink", 0.001, "cut")], 0.0036, 1500, smooth=50)
+    c = v(0.020, 0.006, -0.0520)
+    m = m + block(c, (0.132, 0.058, 0.007), "brass", bevel=0.0035)
+    for k in range(16):
+        a, l = k / 16 * TAU, 0.0265 if k % 2 == 0 else 0.0205
+        s, t = math.cos(a), math.sin(a)
+        n = v(-t, s, 0)
+        m = m + hull([c + v(s * 0.0135, t * 0.0135, -0.0035) + n * 0.0026, c + v(s * 0.0135, t * 0.0135, -0.0035) - n * 0.0026, c + v(s * l, t * l, -0.0035), c + v(s * 0.0145, t * 0.0145, -0.0072)], "trim")
+    m = m + sculpt([(ball(c + v(0, 0, -0.0035), (0.0120, 0.0120, 0.0060)), "trim", 0), (ball(c + v(0.0042, 0.0025, -0.0105), (0.0018, 0.0026, 0.004)), "ink", 0.0004, "cut"), (ball(c + v(-0.0042, 0.0025, -0.0105), (0.0018, 0.0026, 0.004)), "ink", 0.0004, "cut"), (box(c + v(0, -0.0042, -0.0100), (0.0048, 0.0009, 0.004)), "ink", 0, "cut")], 0.0009, 500, smooth=50)
+    for x in (-0.055, 0.055):
+        for y in (-0.019, 0.019):
+            o = c + v(x, y, -0.0035)
+            m = m + tube([tuple(o), tuple(o + v(0, 0, -0.0022))], [0.0046, 0.0040], 14, "steel2") + block(o + v(0, 0, -0.0024), (0.0066, 0.0010, 0.0008), "ink", turn(z=40 * x * 50))
+        m = m + tube(curve([c + v(x * 0.90, -0.020, -0.0036), c + v(x * 0.62, 0.0, -0.0042), c + v(x * 0.90, 0.020, -0.0036)], 6), 0.0011, 5, "ink")
+    # The hammers are birds that peck.
+    for z in (0.030, -0.036):
+        neck = curve([(0.052, 0.048, z), (0.080, 0.085, z), (0.078, 0.122, z), (0.052, 0.136, z)], 5)
+        m = m + sculpt([(path(neck, list(np.linspace(0.0150, 0.0105, len(neck)))), "steel", 0), (ball((0.050, 0.137, z), (0.0165, 0.0140, 0.0125)), "steel", 0.006), (path([(0.038, 0.135, z), (0.018, 0.126, z), (0.010, 0.112, z)], [0.0085, 0.0055, 0.0018]), "brass", 0.002),
+                        (path([(0.062, 0.146, z), (0.086, 0.160, z), (0.104, 0.156, z)], [0.0070, 0.0055, 0.0028]), "steel", 0.004), (ball((0.047, 0.141, z - 0.0125), 0.0038), "ink", 0.0004, "cut")], 0.0017, 700, smooth=55)
+    # The guard and two triggers.
+    m = m + tube(curve([(-0.036, -0.034, 0), (-0.046, -0.066, 0), (-0.022, -0.096, 0), (0.022, -0.100, 0), (0.054, -0.078, 0), (0.078, -0.052, 0), (0.108, -0.056, 0)], 8), 0.0062, 10, "brass", flat=1.35, smooth=70)
+    for x in (-0.010, 0.020):
+        m = m + tube(curve([(x, -0.040, 0), (x - 0.007, -0.060, 0), (x + 0.004, -0.078, 0)], 6), list(np.linspace(0.0052, 0.0034, 13)), 9, "steel2", smooth=70)
+    # The stock, one piece of dark wood with a worn cheek.
+    line = curve([(0.082, 0.014, 0), (0.135, 0.000, 0), (0.200, -0.030, 0), (0.290, -0.066, 0), (0.400, -0.098, 0)], 6)
+    k = len(line)
+    m = m + sculpt([(path(line[: k // 2 + 2], [0.0410 - 0.0085 * math.sin(min(i / 8, 1) * math.pi) for i in range(k // 2 + 2)]), "wood", 0),
+                    (path([(0.215, -0.040, 0), (0.300, -0.072, 0), (0.396, -0.092, 0)], [0.034, 0.046, 0.056]), "wood", 0.030), (path([(0.300, -0.092, 0), (0.400, -0.142, 0)], [0.034, 0.042]), "wood", 0.035), (box((0.472, -0.12, 0), (0.030, 0.12, 0.07), 0, turn(z=8)), "wood", 0.002, "cut")], 0.0052, 2200, smooth=60)
+    m = m + sculpt([(box((0.447, -0.114, 0), (0.0065, 0.094, 0.046), 0.006, turn(z=8)), "brass", 0)], 0.0036, 700, smooth=50)
+    for y in (-0.050, -0.176):
+        m = m + sculpt([(ball((0.455 + (y + 0.114) * -0.13, y, 0), (0.0055, 0.010, 0.010)), "brass", 0)], 0.0022, 90)
+    # Wire around the old crack, a carved flower, and a notch for every parade.
+    for i in range(9):
+        t = 0.142 + i * 0.0072
+        o = v(t, np.interp(t, line[:, 0], line[:, 1]) if hasattr(line, "shape") else -0.004 - (t - 0.142) * 0.45, 0)
+        ring = [tuple(o + v(math.sin(a) * 0.012, math.cos(a) * 0.0368, math.sin(a) * 0.0350)) for a in np.linspace(0, TAU, 33)]
+        m = m + tube(ring, 0.0031, 7, "brass" if i % 3 else "steel2", caps=False, smooth=70)
+    o = v(0.330, -0.094, -0.0475)
+    for i in range(8):
+        a = i / 8 * TAU
+        m = m + pip(o + v(math.cos(a) * 0.0155, math.sin(a) * 0.0155, 0.0015 * math.cos(a) - 0.0005), (0.0110, 0.0052, 0.0036), ["bone", "red"][i % 2], turn(z=math.degrees(a)))
+    m = m + pip(o + v(0, 0, -0.0025), 0.0066, "trim")
+    for i in range(7):
+        m = m + block((0.262 + i * 0.0085, -0.034 - i * 0.0032, -0.0385 - i * 0.0008), (0.0024, 0.020, 0.0040), "ink", turn(z=12), 0.0008)
+    # The wood that slides, cut across so it doesn't slip, between two rings.
+    f = lambda x: 0.0400 + 0.0050 * math.sin((x + 0.35) * -14) + 0.0022 * (1 if math.sin(x * 520) > 0 else -1) * (abs(x + 0.455) < 0.085)
+    xs = np.linspace(-0.342, -0.572, 100)
+    m = m + tube([(x, -0.004, 0) for x in xs], [f(x) for x in xs], 34, "wood", smooth=30)
+    for x in (-0.338, -0.576):
+        m = m + tube([(x + 0.008, -0.004, 0), (x + 0.006, -0.004, 0), (x - 0.006, -0.004, 0), (x - 0.008, -0.004, 0)], [0.043, 0.0465, 0.0465, 0.043], 36, "brass", smooth=50)
+    m = m + tube([(-0.576, 0.004, 0), (-0.700, 0.010, 0)], 0.0165, 20, "steel2") + tube([(-0.700, 0.010, 0), (-0.712, 0.010, 0)], 0.0200, 20, "brass")
+    # Ribbons from the last carnival.
+    for i, (mat, l) in enumerate((("cloth1", 0.120), ("trim", 0.095), ("red", 0.140))):
+        o = v(0.150 + i * 0.012, -0.030, -0.030 - i * 0.004)
+        m = m + ribbon([o, o + v(0.012 - i * 0.012, -l * 0.35, -0.012), o + v(-0.012 + i * 0.012, -l * 0.7, 0.0), o + v(0.010 - i * 0.014, -l, -0.008)], 0.0095, mat)
+    return m
+
+
+# What fine.py makes besides the masks.
+FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, laid_whip, laid_shotgun]}

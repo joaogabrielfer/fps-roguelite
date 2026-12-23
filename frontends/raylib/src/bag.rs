@@ -3,6 +3,7 @@
 
 use crate::cards::{Deck, Printed};
 use crate::controls::Controls;
+use crate::fine::Fine;
 use crate::gfx::{Rgb, rect, stroke};
 use crate::hud::{GOLD, Hud, INK, PAPER, RED, rooms};
 use crate::print::{Print, turned};
@@ -105,11 +106,11 @@ impl Bag {
     }
 
     /// Prints one card a frame. Call it before anything is drawn on the window.
-    pub fn update(&mut self, deck: &mut Deck, sim: &Sim, print: &Print, high: i32) {
-        let fine = (high as f32 * 0.34) as i32;
+    pub fn update(&mut self, deck: &mut Deck, sim: &Sim, print: &Print, fine: &Fine, high: i32) {
+        let tall = (high as f32 * 0.34) as i32;
         let next = self.items.iter().filter(|i| i.row < 2).filter_map(|i| i.card.as_ref()).nth(self.printed.len());
         if let Some(c) = next {
-            self.printed.push(deck.print_small(sim, print, c, fine.max(300)));
+            self.printed.push(deck.print_small(sim, print, fine, c, tall.max(300)));
         }
     }
 

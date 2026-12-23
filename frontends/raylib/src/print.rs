@@ -41,7 +41,7 @@ pub struct Print {
     cuts: RefCell<HashMap<String, Option<Cut>>>,
 }
 
-/// These have their own colour. In all others grey means ink.
+/// These have their own colour, and so has everything in data/art/real. In all others grey means ink.
 const PAPERS: [&str; 4] = ["sheet", "booklet", "block", "frame"];
 
 fn upload(w: i32, h: i32, dots: &mut [u8]) -> ffi::Texture2D {
@@ -116,7 +116,7 @@ impl Print {
             ffi::ImageFormat(&mut img, 7);
             let (w, h) = (img.width, img.height);
             let dots = std::slice::from_raw_parts_mut(img.data.cast::<u8>(), (w * h * 4) as usize);
-            let cut = if PAPERS.contains(&name) {
+            let cut = if PAPERS.contains(&name) || name.starts_with("real/") {
                 Cut { ink: upload(w, h, dots), under: std::mem::zeroed() }
             } else {
                 let mut ink: Vec<u8> = dots.chunks(4).flat_map(|d| [255, 255, 255, d[0]]).collect();

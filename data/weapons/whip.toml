@@ -38,6 +38,8 @@ damage = 6.0            # to the one you throw, when you let go
 push = 19.0
 lift = 3.5
 own_speed = 0.8         # part of your own speed that goes into the throw
+run_up = 0.11           # every m/s of yours above 8 adds this part of the damage
+run_up_most = 2.2       # but never more than this many parts
 
 # You pull at each other and meet in the middle, where they bounce off you and fly on the way you look.
 [others.yank]
@@ -51,6 +53,8 @@ damage = 12.0
 push = 14.0
 lift = 4.0
 own_speed = 0.8
+run_up = 0.07
+run_up_most = 1.5
 
 # The first version: catch, aim, let go. No swinging.
 [others.throw]
@@ -66,3 +70,5 @@ damage = 6.0
 push = 16.0
 lift = 3.5
 own_speed = 0.8
+run_up = 0.11
+run_up_most = 2.2

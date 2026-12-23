@@ -239,9 +239,16 @@ fn moved(sim: &mut Sim, data: &Data, def: &Attack) -> Attack {
     d
 }
 
+/// How many times harder something hits because you're fast. Falling counts too.
+pub fn run_up(sim: &Sim, def: &Attack) -> f32 {
+    1.0 + (def.run_up * (sim.player.vel.length() - 8.0)).clamp(0.0, def.run_up_most)
+}
+
 fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     if second {
-        return hit(sim, data, def, second);
+        let k = run_up(sim, def);
+        let def = Attack { damage: def.damage * k, blast_damage: def.blast_damage * k, range: def.range * (1.0 + (k - 1.0) * 0.2), ..def.clone() };
+        return hit(sim, data, &def, second);
     }
     let part = |sim: &Sim, id: &str| sim.run.as_ref().is_some_and(|r| r.part(id));
     if part(sim, "loose_screw") && sim.rng.unit() < 1.0 / 12.0 {
@@ -499,6 +506,7 @@ fn meet(sim: &mut Sim, data: &Data) {
     }
     done(sim);
     let mine = sim.player.vel;
+    let harder = run_up(sim, &def);
     let e = sim.enemy_mut(id).unwrap();
     e.grabbed = false;
     e.down = 1.4;
@@ -516,7 +524,7 @@ fn meet(sim: &mut Sim, data: &Data) {
     let on = crate::player::flat(mine) * 0.8;
     sim.player.vel = Vec3::new(on.x, sim.player.vel.y.max(5.0), on.z);
     sim.events.push(Event::Met { enemy: id, at: middle });
-    let (damage, crit) = crate::run::worth(sim, id, def.damage);
+    let (damage, crit) = crate::run::worth(sim, id, def.damage * harder);
     sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true });
 }
 
@@ -566,6 +574,7 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
     let mine = sim.player.vel;
+    let harder = run_up(sim, &def);
     let done = !button || sim.arms.held_for > def.hold;
     let Some(e) = sim.enemy_mut(id).filter(|e| e.alive()) else {
         sim.arms.holding = None;
@@ -592,7 +601,7 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         sim.arms.holding = None;
         sim.arms.cooldown = def.cooldown;
         sim.events.push(Event::Threw { enemy: id });
-        let (damage, crit) = crate::run::worth(sim, id, def.damage);
+        let (damage, crit) = crate::run::worth(sim, id, def.damage * harder);
         sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: false });
     } else {
         // Pulled along instead of put there, so walls stop them and a quick turn swings them around.

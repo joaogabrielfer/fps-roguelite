@@ -551,13 +551,16 @@ impl View {
                     if *good {
                         // The same hop again and again sounds duller each time, because it pays less.
                         let worth = sim.player.pays;
-                        let tune = if *what == Timed::Jump { 1.12 } else { 1.0 } * (0.62 + 0.38 * worth);
-                        snd.play("perfect", 0.9 * feel.get("perfect_sign", "sound") * (0.45 + 0.55 * worth), tune);
+                        let loud = 0.9 * feel.get("perfect_sign", "sound") * (0.45 + 0.55 * worth);
+                        snd.play("perfect", loud, if *what == Timed::Jump { 1.12 } else { 1.0 });
+                        // The band answers with a few notes, and with more and more hands.
+                        snd.play("landed", loud, 1.0);
                         self.edge = feel.get("perfect_sign", "edge") * worth;
                         self.fov_extra += feel.get("perfect_sign", "kick") * worth;
                         self.rumble = (1.0, 0.1);
                     } else {
                         snd.play("late", 1.0, 1.0);
+                        snd.forget("landed");
                     }
                 }
                 Event::Bounce { .. } => {
@@ -647,7 +650,7 @@ impl View {
                         }
                     }
                     let (loud, side) = heard(*at);
-                    snd.play_from(if *sweet { "sweet" } else { "hit" }, 0.6 + 0.4 * loud, 1.0, side * 0.5);
+                    snd.play_from(if *crit { "crit" } else if *sweet { "sweet" } else { "hit" }, 0.6 + 0.4 * loud, 1.0, side * 0.5);
                     self.markers.push(Marker { age: 0.0, kill: false, sweet: *sweet, damage: *damage });
                     let ms = feel.get("hit_stop", if *sweet { "sweet" } else { "hit" });
                     self.freeze = self.freeze.max(ms / 1000.0);
@@ -700,6 +703,15 @@ impl View {
                     }
                     let (loud, side) = heard(*at);
                     snd.play_from("kill", 0.6 + 0.4 * loud, 1.0, side * 0.5);
+                    // This one climbs while you go on, and every fifth in a row gets an extra.
+                    snd.play_from("pop", 0.75 + 0.25 * loud, 1.0, side * 0.4);
+                    if snd.row("pop") >= 5 && snd.row("pop") % 5 == 0 {
+                        snd.play("streak", 1.0, 1.0);
+                    }
+                    // Many in a row, or at once, and the drums say so.
+                    if snd.row("pop") >= 5 && snd.row("pop") % 5 == 0 || sim.events.iter().filter(|e| matches!(e, Event::Kill { .. })).count() >= 3 {
+                        snd.play("fill", 1.0, 1.0);
+                    }
                     if let Some(m) = self.markers.last_mut() {
                         m.kill = true;
                     }
@@ -759,15 +771,27 @@ impl View {
                     Some(sim::gifts::Ask::LevelUp) => snd.play("level", 1.0, 1.0),
                     _ => snd.play("flip", 1.0, 0.9),
                 },
-                Event::Door { .. } => snd.play("door", 1.0, 1.0),
-                Event::Teeth { got } => snd.play(if *got > 5 { "paid" } else { "tooth" }, 1.0, 1.0),
+                Event::Door { kind } => {
+                    snd.play("door", 1.0, 1.0);
+                    if *kind == sim::data::DoorKind::Cursed {
+                        snd.play("curse", 1.0, 1.0);
+                    }
+                }
+                Event::Teeth { got } => {
+                    if *got > 5 {
+                        snd.play("paid", 1.0, 1.0);
+                    }
+                    for _ in 0..(*got).min(8) {
+                        snd.play("tooth", 1.0, 1.0);
+                    }
+                }
                 Event::Poor => snd.play("poor", 1.0, 1.0),
                 Event::Grew { mask, .. } => {
                     snd.play("grew", 1.0, 1.0);
                     self.grew = Some((mask.clone(), 0.0));
                 }
                 Event::Blocked { .. } => {
-                    snd.play("gate", 0.9, 0.7);
+                    snd.play("blocked", 1.0, 1.0);
                     self.edge = self.edge.max(0.5);
                 }
                 Event::Spin { at } => {
@@ -796,12 +820,13 @@ impl View {
                 }
                 Event::Cleared => {
                     self.opened = 0.0;
-                    snd.play("open", 1.0, 1.0);
+                    snd.play("cleared", 1.0, 1.0);
                 }
                 Event::Over { end } => {
                     snd.play(if *end == sim::run::End::Won { "won" } else { "lost" }, 1.0, 1.0);
                 }
-                Event::Lap { best, .. } => snd.play("perfect", 1.0, if *best { 1.4 } else { 0.8 }),
+                Event::Lap { best, .. } => snd.play(if *best { "streak" } else { "landed" }, 1.0, 1.0),
+                Event::Wave => snd.play("wave", 1.0, 1.0),
                 _ => {}
             }
         }

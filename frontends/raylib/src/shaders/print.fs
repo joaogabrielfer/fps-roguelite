@@ -24,6 +24,7 @@ uniform float dither;
 uniform float lines;
 uniform vec4 edge;
 uniform float time;
+uniform vec2 hush;            // out of focus, and how bright it still is
 out vec4 result;
 
 const float B[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -54,7 +55,15 @@ void main() {
     vec2 one = 1.0 / size;
     float spread = bayer(dot_);
 
-    if (corners > 0.0 || ink.x > 0.0) {
+    if (hush.x > 0.0) {
+        // Smaller copies of the picture, looked at from around each dot.
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < 16; i++) {
+            float a = float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 16.0) * 15.0 * size.y / 540.0;
+            sum += min(textureLod(texture0, uv + vec2(cos(a), sin(a)) * r * one, 3.0).rgb, 2.0);
+        }
+        c = mix(c, sum / 16.0, hush.x);
+    } else if (corners > 0.0 || ink.x > 0.0) {
         bool hand, h;
         float w = nearness(uv, hand);
         float far = 1.0 / w;
@@ -91,7 +100,7 @@ void main() {
     }
     if (wet > 0.5) {
         vec4 p = texture(pool, uv);
-        c = c * p.a + p.rgb;
+        c = mix(c * p.a + p.rgb, c, hush.x);
     }
     if (glow > 0.0) {
         vec3 g = texture(halo, uv).rgb * glow;
@@ -144,6 +153,7 @@ void main() {
         }
     }
     c = mix(c, edge.rgb, edge.a * smoothstep(0.55, 1.35, r));
+    if (hush.y < 1.0) c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.0, 0.86, 1.02), c, 0.45 + 0.55 * hush.y) * hush.y;
     c = clamp(c, 0.0, 1.0);
 
     float d = 0.0;

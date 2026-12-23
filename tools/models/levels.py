@@ -4,6 +4,7 @@ two, a Royal one with all three, the last of them gold. The game gives them thei
 
     python tools/models/levels.py CUTS [--look FILE] [NAME...]
 
+"edges" instead of all that only makes the outlines of the three ranks.
 CUTS is a folder with the carved things, made by levels_cut.py in Blender. --look writes a picture to judge them by.
 """
 import math, os, random, sys, tomllib
@@ -322,6 +323,32 @@ def frame(rank):
     c.ix[m] = -1
     return c
 
+def edges():
+    """The outline of each rank, so you know it before you read anything: torn, a ticket with bitten corners, and
+    scallops all around. The alpha is the paper that is left, and the ink is what's drawn on its rim."""
+    w, h = int(640 * Q), int(900 * Q)
+    y, x = np.mgrid[0:h, 0:w] / Q
+    box = lambda a, b, c, d: np.maximum(np.maximum(a - x, x - c), np.maximum(b - y, y - d))
+    rough = (soft(h, w, 40, 1) - .5) * 22 + (soft(h, w, 13, 2) - .5) * 12 + (soft(h, w, 5, 3) - .5) * 6
+    torn = np.maximum(box(10, 10, 630, 890), 0 * x - 1e3) + rough * .8
+    for cx, cy, r in ((632, 4, 74), (4, 900, 58), (644, 560, 34), (-6, 330, 26)):
+        torn = np.maximum(torn, r - np.hypot(x - cx, y - cy) + rough)
+    ticket = box(7, 7, 633, 893)
+    for cx in (7, 633):
+        for cy in (7, 893):
+            ticket = np.maximum(ticket, 30 - np.hypot(x - cx, y - cy))
+    scallop = box(15, 15, 625, 885); n, m = 21, 30
+    beads = [(15 + 610 * i / n, v) for i in range(n + 1) for v in (15, 885)] + [(v, 15 + 870 * i / m) for i in range(m + 1) for v in (15, 625)]
+    for bx, by in beads:
+        scallop = np.minimum(scallop, np.hypot(x - bx, y - by) - 14.5)
+    for i, d in enumerate((torn, ticket, scallop)):
+        shape = np.clip(.5 - d * Q, 0, 1)
+        ink = np.exp(-((d + 2.2) / 1.7) ** 2) if i else np.clip((d + 9) / 5, 0, 1) * .85
+        if i == 2:
+            for bx, by in beads:
+                ink = np.maximum(ink, np.clip(4.2 - np.hypot(x - bx, y - by), 0, 1))
+        Image.fromarray((np.dstack([ink * shape, shape]) * 255).astype("uint8"), "LA").save(f"{ROOT}data/art/edge_{i}.png", optimize=True)
+
 # ---------- the things ----------
 
 BLOCKS = {
@@ -387,6 +414,9 @@ def save(name, b, art, shape=False):
 
 def main():
     args = sys.argv[1:]
+    edges()
+    if args == ["edges"]:
+        return
     cuts = args.pop(0)
     look = args.pop(args.index("--look") + 1) if "--look" in args else None
     if look:
@@ -407,14 +437,15 @@ def main():
 def sheet(file, frames, cards):
     """What the game does with them, for judging."""
     deck = tomllib.load(open(ROOT + "data/look.toml", "rb"))["deck"]
+    inks = deck["inks"]["fair"]
     rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
     w, h = int(640 * Q), int(900 * Q)
     im = Image.new("RGB", (len(cards) * (w + 40) + 40, 3 * (h + 40) + 40), "#1b1020")
     F = lambda n, s: ImageFont.truetype(f"{ROOT}data/fonts/{n}.ttf", s)
     for x, (n, (sc, fi)) in enumerate(cards.items()):
-        two = [rgb(k) for k in deck["levels"][n]] + [rgb(deck["gold"])]
+        two = [rgb(inks[k]) for k in deck["levels"][n]] + [rgb(inks["gold"])]
         for r in range(3):
-            paper = rgb(deck["level_papers"][r])
+            paper = rgb(inks["papers"][r])
             def lay(b, img=None):
                 hh, ww = b[0].shape
                 p = np.ones((hh, ww, 3)) * paper

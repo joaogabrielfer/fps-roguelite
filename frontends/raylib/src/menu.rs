@@ -67,6 +67,8 @@ pub enum Ask {
     /// A run with this weapon.
     Run(&'static str),
     Practice,
+    /// How fast it runs here.
+    Bench,
 }
 
 #[derive(Clone, Copy)]
@@ -102,7 +104,9 @@ const REST: [Booklet; 7] = [
     Booklet("Leave", "leave", BLUE, "Close the game. It's still Tuesday.", Goes::Asks(Ask::Quit)),
 ];
 
-const SETTINGS: usize = 9;
+const SETTINGS: usize = 12;
+/// The last of them starts something.
+const BENCH: usize = SETTINGS - 1;
 
 const KEYS: [(&str, &str); 15] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
@@ -376,6 +380,9 @@ impl Menu {
                 }
                 (e.name.clone(), e.options[e.pick].0.clone(), e.verdict)
             } else {
+                if i == BENCH && by != 0 {
+                    return Ask::Bench;
+                }
                 let (n, v) = setting(i, set, base_fov, by);
                 (n, v, Verdict::None)
             };
@@ -497,14 +504,22 @@ fn plain(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str,
             ("Volume", format!("{:.0}%", set.volume * 100.0))
         }
         5 => {
+            step(&mut set.music, 0.05, 0.0, 1.0);
+            ("Volume of the music", format!("{:.0}%", set.music * 100.0))
+        }
+        6 => {
+            step(&mut set.effects, 0.05, 0.0, 1.0);
+            ("Volume of everything else", format!("{:.0}%", set.effects * 100.0))
+        }
+        7 => {
             flip(&mut set.overlay);
             ("Speed, timing and frame rate", yes(set.overlay))
         }
-        6 => {
+        8 => {
             flip(&mut set.ghost);
             ("Show my best lap", yes(set.ghost))
         }
-        7 => {
+        9 => {
             let mut on = !set.no_tips;
             flip(&mut on);
             if on && set.no_tips {
@@ -514,6 +529,7 @@ fn plain(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str,
             set.no_tips = !on;
             ("Explain things the first time", yes(on))
         }
+        BENCH => ("Benchmark: how fast it runs here", "start, 50 seconds".into()),
         _ => {
             flip(&mut set.vsync);
             ("Match the monitor", if set.vsync { "on" } else { "off, no limit" }.into())

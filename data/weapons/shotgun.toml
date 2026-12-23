@@ -32,6 +32,8 @@ cooldown = 0.42
 push = 21.0
 lift = 5.0
 own_speed = 0.7         # part of your own speed that goes into it
+run_up = 0.11           # every m/s of yours above 8 adds this part of the damage, and a little reach
+run_up_most = 2.2       # but never more than this many parts
 flings = true
 loads = 1
 returns = 26.0
@@ -50,6 +52,8 @@ push = 3.0
 fuse = 1.0
 blast = 3.8
 blast_damage = 34.0
+run_up = 0.05
+run_up_most = 1.0
 
 # The first version: a shove with the stock.
 [others.stock]
@@ -61,3 +65,6 @@ windup = 0.05
 cooldown = 0.6
 push = 13.0
 lift = 5.0
+own_speed = 0.8
+run_up = 0.11
+run_up_most = 2.2

@@ -61,6 +61,10 @@ impl Meter {
             self.frames.pop_front();
         }
     }
+    /// All of these at once, however many.
+    pub fn all(&mut self, frames: &[f32]) {
+        self.frames = frames.iter().copied().collect();
+    }
     pub fn clear(&mut self) {
         self.frames.clear();
     }
@@ -465,7 +469,9 @@ impl<'a> Hud<'a> {
         if r.phase == Phase::Fight && left <= 5 && left > 0 && r.wave_is_last(sim) {
             t += &format!("   {left} left");
         }
-        self.say_mid(&t, mid, self.px(12.0), 1, DIM);
+        if !r.waits() {
+            self.say_mid(&t, mid, self.px(12.0), 1, DIM);
+        }
         if view.arrived < 2.4 && !r.waits() {
             self.say_mid(&sim.map_def().name, mid, self.h * 0.22, 4, PAPER);
             if r.plan.get((r.room as usize).wrapping_sub(1)).is_none_or(|p| p.act != place.act) {

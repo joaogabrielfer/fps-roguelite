@@ -16,6 +16,8 @@ It opens on a menu: pick a run with the whip or the shotgun, or the grey room. T
 
 **Photo mode** is P, or the camera in the menu. It goes back through the last minute, and you fly a camera through it: slow motion, a path for the camera, your own character in the picture. F films it to `save/` as a smooth 60 fps video with sound, if `ffmpeg` is installed.
 
+**How fast it runs** is measured by the benchmark: Settings, last line. It takes 50 seconds, says where it's below 150 fps and what each effect costs, copies all of that and keeps it in `save/benchmark.txt`. From a terminal: `game --benchmark`.
+
 To change numbers, edit any file in `data/` while the game runs. Start with `data/run.toml` and `data/movement.toml`.
 
 ## Windows

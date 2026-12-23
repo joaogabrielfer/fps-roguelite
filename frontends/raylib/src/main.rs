@@ -4,11 +4,13 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod bag;
+mod bench;
 mod cards;
 mod controls;
 mod feel;
 mod files;
 mod film;
+mod fine;
 mod gfx;
 mod hud;
 mod light;
@@ -23,10 +25,11 @@ mod view;
 mod windows;
 
 use bag::Bag;
-use cards::{Choice, Deck};
+use cards::{Choice, Deck, Picks};
 use controls::Controls;
 use feel::{Feel, Settings, Verdict};
 use files::Files;
+use fine::Fine;
 use gfx::Gfx;
 use hud::{Hud, Meter};
 use menu::{Ask, Did, Menu, Page};
@@ -68,7 +71,8 @@ For tests, without showing a window:
   --bag 0                 what you carry, pointing at the first thing. Or --bag none
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
-  --speed-test N          draw N runners as fast as possible and print the frame rate";
+  --speed-test N          draw N runners as fast as possible and print the frame rate
+  --benchmark             all of the benchmark, like in the menu under Settings, and print the results";
 
 #[derive(Default)]
 struct Args {
@@ -95,6 +99,7 @@ struct Args {
     menu: Option<Page>,
     model: Option<String>,
     speed_test: Option<u32>,
+    benchmark: bool,
 }
 
 /// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
@@ -158,6 +163,7 @@ fn args() -> Result<Args, String> {
             "--teeth" => a.teeth = v()?.parse().ok(),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
+            "--benchmark" => a.benchmark = true,
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
         }
@@ -273,7 +279,7 @@ fn play() -> Result<(), String> {
     let args = args()?;
     let root = args.root.clone().unwrap_or_else(find_root);
     let data = Arc::new(Data::load(&root)?);
-    let test = !args.shots.is_empty() || args.speed_test.is_some();
+    let test = !args.shots.is_empty() || args.speed_test.is_some() || args.benchmark;
     let mut set = Settings::load(&root);
     if test {
         // Pictures must not depend on somebody's settings.
@@ -325,7 +331,8 @@ fn play() -> Result<(), String> {
     }
     let mut print = Print::new(&files);
     let mut deck = Deck::new(&data.raw);
-    deck.inks(feel.word("prints", "inks"));
+    let mut fine = Fine::new(&files);
+    deck.pick(Picks::of(&feel));
     deck.reload(&data.raw);
     let mut snd = Sounds::new(!test, &files, &data.raw);
     let mut view = View::new(&sim, &mut g, &files)?;
@@ -341,10 +348,25 @@ fn play() -> Result<(), String> {
         todo.extend(args.run.clone().map(Command::Run));
         todo.extend(args.room.map(|r| Command::Room(r.saturating_sub(1))));
         todo.extend(args.give.iter().map(|c| Command::Give(c.what.clone())));
+        if args.benchmark {
+            let mut stage = bench::Stage { data, view: &mut view, g: &mut g, feel: &mut feel, set: &set, keys: &keys, snd: &mut snd, print: &mut print, deck: &mut deck, fine: &fine };
+            let r = bench::run(&mut stage, !args.shots.is_empty()).ok_or("the benchmark was stopped")?;
+            println!("{}", r.report());
+            for (_, file) in &args.shots {
+                unsafe { ffi::BeginDrawing() };
+                bench::show(&Hud::new(size.0, size.1, &print), &r, true);
+                unsafe {
+                    ffi::rlDrawRenderBatchActive();
+                    gfx::save_png(ffi::LoadImageFromScreen(), Path::new(file))?;
+                    ffi::EndDrawing();
+                }
+            }
+            return Ok(());
+        }
         if let Some(n) = args.speed_test {
             return speed_test(n, todo, &mut sim, &mut view, &mut g, &feel, &set, &mut snd, &mut print, size);
         }
-        return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, &mut deck, size);
+        return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, &mut deck, &fine, size);
     }
 
     view.look_ahead(&sim);
@@ -391,6 +413,8 @@ fn play() -> Result<(), String> {
     let mut watching = watch.map(|w| w.runs.into_iter().flat_map(|r| {
         (0..r.ticks).map(move |i| (r.input, if i == 0 { r.commands.clone() } else { vec![] }))
     }).collect::<Vec<_>>().into_iter());
+    // What the benchmark found, while it's on the screen.
+    let mut measured: Option<bench::Results> = None;
     let mut last = Instant::now();
     if args.run.is_none() && args.place.is_none() && args.weapon.is_none() && watching.is_none() {
         menu.show();
@@ -411,7 +435,20 @@ fn play() -> Result<(), String> {
         meter.add(dt);
         let window = unsafe { (ffi::GetScreenWidth().max(1), ffi::GetScreenHeight().max(1)) };
         keys.poll();
-        snd.volume = set.volume;
+        if let Some(r) = &measured {
+            unsafe { ffi::BeginDrawing() };
+            bench::show(&Hud::new(window.0, window.1, &print), r, true);
+            let gone = unsafe {
+                ffi::EndDrawing();
+                ffi::GetKeyPressed() != 0 || ffi::IsMouseButtonPressed(0) || ffi::IsGamepadButtonPressed(0, 7)
+            };
+            if gone {
+                measured = None;
+                keys.forget();
+            }
+            continue;
+        }
+        (snd.volume, snd.music, snd.effects) = (set.volume, set.music, set.effects);
         toast.2 += dt;
         effect_age += dt;
 
@@ -429,8 +466,7 @@ fn play() -> Result<(), String> {
             for name in ["wind", "scrape", "dread"] {
                 snd.hum(name, 0.0, 1.0, dt);
             }
-            snd.music("band", feel.get("band", "volume") * 0.6, 1.0);
-            snd.music("night", feel.get("band", "night"), 1.0);
+            snd.band(&sound::Scene { mood: "photo", ..scene(&sim, &feel) }, dt);
             snd.update();
             let world = photo.sim.as_ref().unwrap_or(&sim);
             view.follow(world, &mut g);
@@ -494,10 +530,9 @@ fn play() -> Result<(), String> {
             for name in ["wind", "scrape", "dread"] {
                 snd.hum(name, 0.0, 1.0, dt);
             }
-            snd.music("band", feel.get("band", "volume") * 0.3, 1.0);
-            snd.music("night", feel.get("band", "night"), 1.0);
+            snd.band(&sound::Scene { under: true, ..scene(&sim, &feel) }, dt);
             snd.update();
-            bag.update(&mut deck, &sim, &print, window.1);
+            bag.update(&mut deck, &sim, &print, &fine, window.1);
             let finish = view.on_stage(&mut g, &sim, &feel, window, bag.focus(), bag.turn, fresh, dt);
             g.finish(&finish);
             print.letters(&feel);
@@ -547,6 +582,7 @@ fn play() -> Result<(), String> {
                     Ok((f, k)) => {
                         (feel, keys) = (f, k);
                         set.choices = choices(&sim);
+                        fine.reload(&Files::new(&root, &sim.data.mods));
                         deck.reload(&sim.data.raw);
                         snd.reload(&sim.data.raw);
                         // The old minute wouldn't go the same way with new numbers.
@@ -803,14 +839,13 @@ fn play() -> Result<(), String> {
             snd.hum("scrape", 0.0, 1.0, dt);
             snd.hum("dread", 0.0, 1.0, dt);
         }
-        // The party goes on somewhere else. It gets louder with the crowd, and drags when your candle goes.
-        let near = snd.get("band", "quiet", 0.35);
-        let crowd = (sim.enemies.len() as f32 / snd.get("band", "crowd", 24.0)).min(1.0);
-        let wax = sim.run.as_ref().map_or(1.0, |r| r.wax);
-        let life = (wax / sim.data.run.candle.low).clamp(0.0, 1.0);
-        let hush = if menu.open || choosing || over { 0.6 } else { 1.0 };
-        snd.music("band", feel.get("band", "volume") * (near + (1.0 - near) * crowd) * (0.35 + 0.65 * life) * hush, 0.78 + 0.22 * life);
-        snd.music("night", feel.get("band", "night"), 1.0);
+        // The band comes closer when you fight, and goes behind a door while there's something to choose.
+        let mut heard = scene(&sim, &feel);
+        if menu.open && !menu.playing {
+            heard.mood = "menu";
+        }
+        heard.under = menu.open && menu.playing || choosing;
+        snd.band(&heard, dt);
         snd.update();
         if let Some(e) = snd.fault.take() {
             toast = (e, true, -4.0);
@@ -846,12 +881,15 @@ fn play() -> Result<(), String> {
             finish.edge[3] *= 0.25;
             finish.lines = 0.0;
         }
+        if !menu.open {
+            finish.hush = deck.hush(&feel);
+        }
         g.finish(&finish);
-        if print.letters(&feel) || deck.inks(feel.word("prints", "inks")) {
+        if print.letters(&feel) || deck.pick(Picks::of(&feel)) {
             deck.reload(&sim.data.raw);
         }
         if !menu.open {
-            deck.update(&sim, &print, window.1, dt);
+            deck.update(&sim, &print, &fine, window.1, dt);
         }
         for (name, volume, pitch) in deck.sounds.drain(..) {
             snd.play(name, volume, pitch);
@@ -907,7 +945,7 @@ fn play() -> Result<(), String> {
                     let _ = std::fs::write(root.join("save/feel-report.txt"), &text);
                     unsafe { ffi::SetClipboardText(gfx::text(&text).as_ptr()) };
                     toast = ("Report copied. It's also in save/feel-report.txt".into(), false, -2.0);
-                    snd.play("perfect", 0.5, 1.0);
+                    snd.play("landed", 0.5, 1.0);
                 }
                 Ask::Photo => {
                     menu.open = false;
@@ -922,6 +960,23 @@ fn play() -> Result<(), String> {
                     bag.show(&sim, true);
                     bag_new = true;
                     keys.forget();
+                }
+                Ask::Bench => {
+                    // The frame that asked for it is still open.
+                    unsafe { ffi::EndDrawing() };
+                    feel.keep(&mut set);
+                    let mut stage = bench::Stage { data: sim.data.clone(), view: &mut view, g: &mut g, feel: &mut feel, set: &set, keys: &keys, snd: &mut snd, print: &mut print, deck: &mut deck, fine: &fine };
+                    measured = bench::run(&mut stage, false);
+                    if let Some(r) = &measured {
+                        let text = r.report();
+                        let _ = std::fs::create_dir_all(root.join("save"));
+                        let _ = std::fs::write(root.join("save/benchmark.txt"), &text);
+                        unsafe { ffi::SetClipboardText(gfx::text(&text).as_ptr()) };
+                    }
+                    view.follow(&sim, &mut g);
+                    meter.clear();
+                    last = Instant::now();
+                    continue;
                 }
                 Ask::Quit => quit = true,
                 Ask::Sound => {
@@ -1140,6 +1195,29 @@ fn portraits(args: &Args, name: &str, files: &Files, pic: &view::Picture, g: &mu
     Ok(())
 }
 
+/// What the band should know about this moment.
+fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
+    let run = sim.run.as_ref();
+    let mood = match run.map(|r| &r.phase) {
+        Some(Phase::Over(sim::run::End::Won)) => "won",
+        Some(Phase::Over(_)) => "lost",
+        Some(Phase::Fight) => "fight",
+        _ if sim.map_def().room.as_ref().is_some_and(|r| r.stall.is_some()) => "stall",
+        _ => "calm",
+    };
+    sound::Scene {
+        mood,
+        people: sim.enemies.iter().filter(|e| e.alive()).count(),
+        near: sim.enemies.iter().filter(|e| e.alive()).map(|e| (1.15 - e.pos.distance(sim.player.pos) / 13.0).clamp(0.0, 1.0)).sum(),
+        speed: sim.player.vel.length(),
+        life: run.filter(|r| r.phase == Phase::Fight).map_or(1.0, |r| (r.wax / sim.data.run.candle.low).clamp(0.0, 1.0)),
+        under: false,
+        // "far" is as it was mixed.
+        volume: (feel.get("band", "volume") / 0.7).min(1.4),
+        night: feel.get("band", "night"),
+    }
+}
+
 /// Plays without a window at a steady 60 pictures a second and saves some of them.
 #[allow(clippy::too_many_arguments)]
 fn shots(
@@ -1155,6 +1233,7 @@ fn shots(
     snd: &mut Sounds,
     print: &mut Print,
     deck: &mut Deck,
+    fine: &Fine,
     size: (i32, i32),
 ) -> Result<(), String> {
     let mut inputs: Vec<(Input, Vec<Command>)> = vec![];
@@ -1223,7 +1302,7 @@ fn shots(
                 r.wax = w;
             }
             print.letters(feel);
-            deck.update(sim, print, size.1, 1.0 / 60.0);
+            deck.update(sim, print, fine, size.1, 1.0 / 60.0);
             meter.add(1.0 / 60.0);
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
@@ -1233,7 +1312,7 @@ fn shots(
             bag.show(sim, false);
             bag.point(at);
             for _ in 0..20 {
-                bag.update(deck, sim, print, size.1);
+                bag.update(deck, sim, print, fine, size.1);
             }
             let finish = view.on_stage(g, sim, feel, size, bag.focus(), 0.0, true, 0.0);
             g.finish(&finish);
@@ -1253,7 +1332,8 @@ fn shots(
         view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
         print.letters(feel);
         let hud = Hud::new(size.0, size.1, print);
-        let finish = view.finish(sim, feel);
+        let mut finish = view.finish(sim, feel);
+        finish.hush = deck.hush(feel);
         g.finish(&finish);
         if let Some(p) = args.menu {
             menu.go(p);

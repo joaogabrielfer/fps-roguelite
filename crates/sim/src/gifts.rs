@@ -713,11 +713,92 @@ pub fn stage(level: u32) -> usize {
     }
 }
 
+/// One thing worth knowing about a card before you take it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Detail {
+    /// What this line is about, like "Now" or "Comes off".
+    pub head: String,
+    pub text: String,
+    /// Better or worse than what you have, or neither.
+    pub good: Option<bool>,
+}
+fn much(v: f32, whole: bool) -> String {
+    if whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) }
+}
+/// Everything about a card that isn't written on it.
+pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &Card) -> Vec<Detail> {
+    let line = |head: &str, text: String| Detail { head: head.into(), text, good: None };
+    let mut out = vec![];
+    match &c.what {
+        Thing::Stat(s) => {
+            let d = &data.run.cards[s];
+            let have = run.get(*s);
+            out.push(line("You have", if have > 0.0 { format!("{} {}", much(have, d.whole), d.text) } else { "none of it yet".into() }));
+            out.push(Detail { head: "You get".into(), text: format!("{} in all", much(have + d.amounts[c.rank], d.whole)), good: Some(true) });
+        }
+        Thing::Mask(id) => {
+            let Some(m) = data.masks.get(id) else { return out };
+            let level = run.mask(id).map_or(1, |w| w.level);
+            out.push(line(&format!("Level {level}"), format!("{} {}", much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole), m.text)));
+            out.push(Detail { head: format!("Level {}", data.run.masks.levels), text: format!("{} {}", much(m.amounts[1], m.whole), m.text), good: Some(true) });
+            out.extend(m.stitch.values().map(|s| line(&s.name, s.text.clone())));
+        }
+        Thing::Stitch { mask, .. } => {
+            let Some(m) = data.masks.get(mask) else { return out };
+            let worn = run.mask(mask);
+            let now = worn.map_or(m.amounts[0], |_| run.power(mask));
+            out.push(line(&m.name, format!("{} {}", much(now, m.whole), m.text)));
+            out.push(line("Level", format!("{}. {}", worn.map_or(1, |w| w.level), m.grows)));
+            let on: Vec<&str> = worn.iter().flat_map(|w| &w.stitches).filter_map(|s| Some(m.stitch.get(s)?.name.as_str())).collect();
+            out.push(line("Sewn on it", if on.is_empty() { "nothing yet".into() } else { on.join(", ") }));
+        }
+        Thing::Part(id) => {
+            let Some(all) = data.parts.get(&run.weapon) else { return out };
+            let Some(p) = all.get(id) else { return out };
+            let old = run.in_the_way(all, id).map(|i| run.parts[i].clone()).filter(|o| o != id);
+            let mut parts: Vec<String> = run.parts.iter().filter(|o| Some(*o) != old.as_ref() && *o != id).cloned().collect();
+            let before = fit(data, seconds, &run.weapon, &run.parts);
+            parts.push(id.clone());
+            let after = fit(data, seconds, &run.weapon, &parts);
+            if let (Ok(a), Ok(b)) = (before, after) {
+                let (x, y) = (&a.attack, &b.attack);
+                // What it's called, before and after, and whether more is better.
+                for (head, from, to, more) in [
+                    ("Damage", x.damage, y.damage, true),
+                    ("Pellets", x.pellets as f32, y.pellets as f32, true),
+                    ("Reach", x.range, y.range, true),
+                    ("Seconds between attacks", x.cooldown, y.cooldown, false),
+                    ("Spread", x.spread, y.spread, false),
+                    ("Pushes them", x.push, y.push, true),
+                    ("Pushes you", x.recoil, y.recoil, true),
+                    ("Shells", a.magazine as f32, b.magazine as f32, true),
+                    ("Seconds to reload", a.reload, b.reload, false),
+                ] {
+                    if (from - to).abs() > 0.004 * from.abs().max(0.1) {
+                        let n = |v: f32| if v.abs() >= 20.0 || v.fract().abs() < 0.01 { format!("{v:.0}") } else if v.abs() >= 3.0 { format!("{v:.1}") } else { format!("{v:.2}") };
+                        out.push(Detail { head: head.into(), text: format!("{} to {}", n(from), n(to)), good: Some((to > from) == more) });
+                    }
+                }
+            }
+            match old.and_then(|o| all.get(&o)) {
+                Some(o) => out.push(Detail { head: "Comes off".into(), text: format!("{}. {}", o.name, o.text), good: Some(false) }),
+                None if run.part(id) => {}
+                None => out.push(line(&p.place, "nothing there yet".into())),
+            }
+        }
+        Thing::Hook => out.push(line("Your belt", format!("{} of {} hooks have a mask", run.masks.len(), run.hooks))),
+        Thing::Drink => {
+            let to = (run.health + data.run.teeth.drink_heals).min(run.most_health);
+            out.push(Detail { head: "Health".into(), text: format!("{:.0} to {:.0}, of {:.0}", run.health.ceil(), to, run.most_health), good: Some(true) });
+        }
+    }
+    out
+}
+
 const RANKS: [&str; 3] = ["Worn", "Fine", "Royal"];
 
 /// A card in words.
 pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
-    let much = |v: f32, whole: bool| if whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
     match &c.what {
         Thing::Stat(s) => {
             let d = &data.run.cards[s];
@@ -759,14 +840,14 @@ pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
                 rank: RANKS[p.rank.min(2)],
             }
         }),
-        Thing::Hook => Words { art: "hook".into(), name: "Another Hook".into(), text: "Room for one more mask on your belt".into(), rank: "Royal", ..Default::default() },
+        Thing::Hook => Words { art: "hook".into(), name: "Another Hook".into(), much: String::new(), text: "Room for one more mask on your belt".into(), more: "For your belt".into(), rank: "Royal" },
         Thing::Drink => Words {
             art: "drink".into(),
             name: "Caldo de Cana".into(),
             much: format!("+{:.0}", data.run.teeth.drink_heals),
-            text: "health, right now".into(),
+            text: "health".into(),
+            more: "You drink it right here".into(),
             rank: "Worn",
-            ..Default::default()
         },
     }
 }

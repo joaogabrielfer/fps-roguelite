@@ -459,9 +459,9 @@ def grip(at, left=False, wide=0.024):
     return (m.mirrored() if left else m).moved(at)
 
 
-def whip():
+def whip(held=True):
     on = lambda z: v(0.0, 0.004 - (z - 0.16) * 0.07, z)
-    m = grip((0, 0, 0))
+    m = grip((0, 0, 0)) if held else Mesh()
     zs = np.linspace(0.19, -0.27, 24)
     m = m + tube([on(z) for z in zs], [0.0215 - 0.004 * (i / 23) + 0.0022 * math.sin(i / 23 * math.pi) for i in range(24)], 12, "wood")
     # Leather strips plaited over the front half.
@@ -500,8 +500,8 @@ def whip():
     return m
 
 
-def shotgun():
-    m = grip((0, -0.052, 0.030))
+def shotgun(held=True):
+    m = grip((0, -0.052, 0.030)) if held else Mesh()
     for d in (-1, 1):
         x = d * 0.0335
         rings = [(-0.02, 0.0365), (-0.05, 0.0365), (-0.09, 0.0345), (-0.30, 0.0330), (-0.301, 0.0365), (-0.325, 0.0365), (-0.326, 0.0325),
@@ -550,13 +550,15 @@ def shotgun():
     return m
 
 
-def pump():
+def pump(held=True):
     """The left hand, and the wood it slides."""
     def f(z):
         return 0.043 + 0.006 * math.sin((z + 0.35) * 14)
     zs = np.linspace(-0.34, -0.57, 16)
     m = tube([(0, 0.002, z) for z in zs], [f(z) + (0.0032 if i % 2 else 0) for i, z in enumerate(zs)], 14, "wood", flat=0.94)
     m = m + tube([(0, 0.002, -0.335), (0, 0.002, -0.348)], 0.047, 14, "brass") + tube([(0, 0.002, -0.562), (0, 0.002, -0.576)], 0.044, 14, "brass")
+    if not held:
+        return m
     # The same hand from below: turned, and closed around something thicker.
     h = grip((0, 0, 0), True)
     h.pos = h.pos * v(1.28, 1.28, 1.12)

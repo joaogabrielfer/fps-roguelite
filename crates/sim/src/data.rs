@@ -270,6 +270,9 @@ pub struct Attack {
     pub drag: f32,
     /// Part of your own speed that goes into a throw.
     pub own_speed: f32,
+    /// Every m/s of yours above 8 adds this part of the damage, up to `run_up_most` parts. It also reaches a little further.
+    pub run_up: f32,
+    pub run_up_most: f32,
     /// Whoever you hold hurts those you swing them into, by how fast they swing.
     pub flail: bool,
     /// The one you catch and you fly at each other this fast, and they bounce off you in the middle.
