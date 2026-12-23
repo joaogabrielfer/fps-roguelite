@@ -295,6 +295,8 @@ pub enum Mind {
     Stand,
     Chase,
     Hover,
+    /// Sits there. Nothing moves it.
+    Sit,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -332,6 +334,16 @@ pub struct Enemy {
     /// Without one it's a dummy.
     #[serde(default)]
     pub attack: Option<Blow>,
+}
+impl Enemy {
+    /// Nothing pushes, throws or catches it.
+    pub fn fixed(&self) -> bool {
+        self.mind == Mind::Sit
+    }
+    /// Something you can break, not somebody.
+    pub fn thing(&self) -> bool {
+        self.fixed() && self.attack.is_none()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
@@ -637,6 +649,58 @@ pub struct Room {
     pub wave: Vec<Wave>,
     /// Where somebody sells things.
     pub stall: Option<Spot>,
+    pub boss: Option<BossDef>,
+}
+/// Judges on a stand. Each of them forbids something, and all of them throw fire when you do it anyway.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BossDef {
+    pub name: String,
+    /// Who sits there, and what holds the stand up.
+    pub judge: String,
+    pub leg: String,
+    pub seat: Vec<Seat>,
+    pub legs: Vec<Vec3>,
+    /// The `id` of the box they sit on, and where that is once the legs are broken.
+    pub stand: String,
+    pub down_at: Vec3,
+    pub down_size: Vec3,
+    /// Seconds from the last leg to the fall.
+    pub creak: f32,
+    /// Seconds on the ground, seconds slower than `slow`, and misses in a row that are too much.
+    pub ground: f32,
+    pub still: f32,
+    pub slow: f32,
+    pub misses: f32,
+    /// How many balls they throw together, seconds between two of them, and seconds of peace after that.
+    pub balls: u32,
+    pub apart: f32,
+    pub peace: f32,
+    /// Hurting all of them to death gives back this many full candles.
+    pub wax: f32,
+    /// Once the waves are over there are always about this many others. One more every `every` seconds.
+    pub keep: usize,
+    pub every: f32,
+    pub who: BTreeMap<String, u32>,
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Seat {
+    pub at: Vec3,
+    pub rule: Rule,
+}
+/// What a judge forbids.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rule {
+    /// Staying on the ground.
+    Ground,
+    /// Standing still.
+    Still,
+    /// Reloading. With a weapon that doesn't, it's `Miss`.
+    Reload,
+    /// Hitting nobody.
+    Miss,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -829,6 +893,17 @@ impl Data {
             for w in map.room.iter().flat_map(|r| &r.wave) {
                 if let Some(k) = w.who.keys().find(|k| !self.enemies.contains_key(*k)) {
                     return Err(format!("maps/{id}: a wave has \"{k}\", which is no enemy"));
+                }
+            }
+            if let Some(b) = map.room.as_ref().and_then(|r| r.boss.as_ref()) {
+                if let Some(k) = [&b.judge, &b.leg].into_iter().chain(b.who.keys()).find(|k| !self.enemies.contains_key(*k)) {
+                    return Err(format!("maps/{id}: the boss needs \"{k}\", which is no enemy"));
+                }
+                if self.enemies[&b.judge].attack.is_none() || !self.enemies[&b.judge].fixed() || !self.enemies[&b.leg].thing() {
+                    return Err(format!("maps/{id}: \"{}\" and \"{}\" need mind = \"sit\", and only the first one an attack", b.judge, b.leg));
+                }
+                if b.seat.is_empty() || b.who.is_empty() || !map.boxes.iter().any(|x| x.id == b.stand) {
+                    return Err(format!("maps/{id}: the boss needs seats, others who come, and a box with the id \"{}\"", b.stand));
                 }
             }
             if map.course.as_ref().is_some_and(|c| c.gate.len() < 2) {

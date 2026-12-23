@@ -156,6 +156,9 @@ pub fn step_all(
         e.since_bounce = (e.since_bounce + DT).min(9.0);
         e.since_ram = (e.since_ram + DT).min(9.0);
         e.crash = 0.0;
+        if def.fixed() {
+            (e.vel, e.down, e.thrown) = (Vec3::Y * e.vel.y.min(0.0), 0.0, false);
+        }
         if !e.alive() {
             e.dead_for += DT;
             if def.respawn > 0.0 && !e.crowd && e.dead_for >= def.respawn {
@@ -292,6 +295,10 @@ pub fn step_all(
                 let want = if back.length() > 0.3 { back.clamp_length_max(1.0) * 3.0 } else { Vec3::ZERO } + push;
                 e.vel += (want - flat(e.vel)) * (10.0 * DT);
             }
+            Mind::Sit if awake => {
+                let turn = crate::angle_diff(angles_to(to).0, e.yaw);
+                e.yaw += turn.clamp(-5.0 * DT, 5.0 * DT);
+            }
             _ => {
                 if e.on_ground {
                     e.vel -= flat(e.vel) * (4.0 * DT).min(1.0);
@@ -390,8 +397,10 @@ pub fn fight(sim: &mut Sim) {
         let d = |i: usize| sim.enemies[i].pos.distance_squared(feet);
         d(*a).total_cmp(&d(*b)).then(a.cmp(b))
     });
-    let alive = sim.enemies.iter().filter(|e| e.alive()).count();
-    let last = alive <= data.run.room.last && sim.run.as_ref().is_some_and(|r| r.coming() == 0);
+    let last = sim.last_ones();
+    let no = |k: BlowKind| sim.run.as_ref().is_some_and(|r| r.signs.contains(&k));
+    let (no_rush, no_spit) = (no(BlowKind::Rush), no(BlowKind::Spit));
+    let soft = if no(BlowKind::Claw) { 0.5 } else { 1.0 };
     let mut harm: Vec<(f32, Vec3)> = vec![];
     let mut knocked: Vec<(u32, Hurt)> = vec![];
     for i in order {
@@ -411,7 +420,8 @@ pub fn fight(sim: &mut Sim) {
         let near = |reach: f32| far < reach && rise < def.height * 0.85 && rise > -1.7;
         let next = match e.act {
             Act::None => {
-                let start = busy < limit && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
+                let never = def.fixed() || no_rush && a.kind == BlowKind::Rush || no_spit && a.kind == BlowKind::Spit;
+                let start = !never && busy < limit && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
                     BlowKind::Claw => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),
@@ -445,7 +455,7 @@ pub fn fight(sim: &mut Sim) {
                     let hit = near(a.reach);
                     sim.events.push(Event::Swing { enemy: e.id, hit });
                     if hit {
-                        harm.push((a.damage, e.pos));
+                        harm.push((a.damage * soft, e.pos));
                     }
                     Act::Rest(a.rest)
                 }
@@ -471,7 +481,7 @@ pub fn fight(sim: &mut Sim) {
                     harm.push((a.damage, e.pos));
                 }
                 // No brakes: whoever else is in the way gets run over.
-                for o in sim.enemies.iter().filter(|o| o.id != e.id && o.alive() && o.down <= 0.0) {
+                for o in sim.enemies.iter().filter(|o| o.id != e.id && o.alive() && o.down <= 0.0 && !data.enemies[&o.kind].fixed()) {
                     let d = flat(o.pos - e.pos);
                     let wide = (def.width + data.enemies[&o.kind].width) * 0.5 + 0.1;
                     let beside = matches!(o.act, Act::Rush { dir: q, .. } if q.dot(dir) > 0.7);

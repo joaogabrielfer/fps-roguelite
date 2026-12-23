@@ -1,0 +1,8 @@
+# Holds up the judges' stand. Break both.
+name = "Leg of the stand"
+model = "stand_leg"
+mind = "sit"
+health = 260.0
+width = 1.0
+height = 5.8
+weight = 9.0

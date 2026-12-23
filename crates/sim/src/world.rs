@@ -107,6 +107,14 @@ pub enum Event {
     Cards,
     Took { card: Card },
     Left,
+    /// You did what a judge forbids.
+    Broke { rule: crate::data::Rule },
+    /// The last leg of the stand is gone,
+    Creak { at: Vec3 },
+    /// and now it's down.
+    Collapsed { at: Vec3 },
+    /// You pulled yourself to somebody who doesn't move.
+    Hauled { enemy: u32, at: Vec3 },
     /// Not enough teeth for that.
     Poor,
     Door { kind: crate::data::DoorKind },
@@ -216,7 +224,8 @@ impl Sim {
     /// Swaps in edited data while playing. Everything keeps its place unless the map itself changed.
     pub fn set_data(&mut self, data: Arc<Data>) -> Result<(), String> {
         let def = data.maps.get(&self.map).ok_or("the current map was removed")?;
-        let solid = Arc::new(map::build(def)?);
+        let fallen = self.run.as_ref().and_then(|r| r.boss.as_ref()).is_some_and(|b| b.fallen.is_some());
+        let solid = Arc::new(map::built(def, fallen)?);
         self.enemies.retain(|e| data.enemies.contains_key(&e.kind));
         if !data.weapons.contains_key(&self.arms.weapon) {
             self.arms = Arms::new(data.weapons.keys().next().unwrap(), &data);
@@ -261,6 +270,15 @@ impl Sim {
         self.enemies.iter_mut().find(|e| e.id == id)
     }
 
+    /// Everyone who is up and about, without those who only sit there.
+    pub fn crowd(&self) -> usize {
+        self.enemies.iter().filter(|e| e.alive() && !self.data.enemies[&e.kind].fixed()).count()
+    }
+    /// Only a few are left and nobody else comes.
+    pub(crate) fn last_ones(&self) -> bool {
+        self.run.as_ref().is_some_and(|r| r.coming() == 0 && r.boss.is_none()) && self.crowd() <= self.data.run.room.last
+    }
+
     /// Advances the game by one tick.
     pub fn step(&mut self, input: &Input, commands: &[Command]) {
         let mut input = input.clean();
@@ -294,15 +312,16 @@ impl Sim {
         self.ram();
         self.bell();
         weapon::step(self, &input, pressed);
+        crate::boss::step(self);
         let floor = self.map_def().floor;
         if self.run.is_some() {
             enemy::fight(self);
         }
+        let last = self.last_ones();
         let hunt = self.run.as_ref().map(|r| {
             let (nav, field) = r.nav();
             let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
-            let alive = self.enemies.iter().filter(|e| e.alive()).count();
-            Hunt { nav, field, full: busy >= data.run.room.attackers, last: alive <= data.run.room.last && r.coming() == 0, you: &self.player }
+            Hunt { nav, field, full: busy >= data.run.room.attackers, last, you: &self.player }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor, hunt);
         self.thrown();
@@ -708,6 +727,7 @@ impl Sim {
     fn make_room(&mut self) {
         let p = &self.player;
         let r = self.data.movement.body.width * 0.5;
+        let mut out = Vec3::ZERO;
         for e in self.enemies.iter_mut().filter(|e| e.alive() && !e.grabbed) {
             let d = &self.data.enemies[&e.kind];
             let away = flat(e.pos - p.pos);
@@ -715,12 +735,24 @@ impl Sim {
             let l = away.length();
             if l < min && p.pos.y < e.pos.y + d.height && p.pos.y + 1.0 > e.pos.y {
                 let dir = if l > 0.01 { away / l } else { Vec3::X };
+                if d.fixed() {
+                    // These don't, so you do.
+                    out -= dir * (min - l);
+                    continue;
+                }
                 let push = ((min - l) * 30.0 + flat(p.vel).dot(dir).max(0.0) * 0.6).min(14.0);
                 let now = e.vel.dot(dir);
                 if now < push {
                     e.vel += dir * (push - now);
                 }
             }
+        }
+        if out != Vec3::ZERO {
+            let m = &self.data.movement;
+            let free = self.solid.trace(p.middle(m), out, p.half(m)).t;
+            let n = out.normalize();
+            self.player.pos += out * (free - 0.01).max(0.0);
+            self.player.vel -= n * self.player.vel.dot(n).min(0.0);
         }
     }
 

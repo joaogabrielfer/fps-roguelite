@@ -1,6 +1,7 @@
 //! A run: acts and rooms, the candle, level-ups and the Neighbour. What the doors give is in `gifts`. Without one, a game is only practice.
 
-use crate::data::{Movement, Stat, Weapon};
+use crate::boss::{self, Boss};
+use crate::data::{BlowKind, Movement, Stat, Weapon};
 use crate::enemy::Ball;
 use crate::gifts::{self, Ask, Curse, Gift, Thing, Worn};
 use crate::nav::{Field, Nav};
@@ -101,6 +102,9 @@ pub struct Run {
     pub parts: Vec<String>,
     /// Parts that aren't on the weapon.
     pub sack: Vec<String>,
+    /// Attacks that are forbidden to them.
+    pub signs: Vec<BlowKind>,
+    pub boss: Option<Boss>,
     pub teeth: u32,
     /// What the ways out of this room offer, in the order of the map.
     pub doors: Vec<crate::data::DoorKind>,
@@ -125,9 +129,9 @@ pub struct Run {
     pub since_perfect: f32,
     pub since_kill: f32,
     sure_crit: bool,
-    wave: usize,
+    pub(crate) wave: usize,
     /// Who still has to come out.
-    queue: Vec<(String, u32)>,
+    pub(crate) queue: Vec<(String, u32)>,
     next_out: f32,
     /// The weapon and the body with every card counted in.
     pub gear: Arc<Weapon>,
@@ -215,6 +219,8 @@ pub fn start(sim: &mut Sim, weapon: &str) {
         powers: BTreeMap::new(),
         parts: vec![],
         sack: vec![],
+        signs: vec![],
+        boss: None,
         teeth: 0,
         doors: vec![],
         offered_curse: Curse::ThinSkin,
@@ -303,7 +309,9 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.queue.clear();
     r.nav = Arc::new(nav);
     r.field = Arc::default();
+    r.boss = None;
     sim.events.push(Event::Room { number });
+    boss::enter(sim);
     if calm {
         gifts::doors(sim);
     }
@@ -559,6 +567,8 @@ pub fn step(sim: &mut Sim) {
     let (mut kills, mut places) = (vec![], vec![]);
     for e in &sim.events {
         match e {
+            // The leg of a stand is nobody.
+            Event::Kill { enemy, .. } if sim.enemies.iter().any(|e| e.id == *enemy && data.enemies[&e.kind].thing()) => {}
             Event::Kill { crash, at, .. } => {
                 kills.push(*crash);
                 places.push(*at);
@@ -589,8 +599,9 @@ pub fn step(sim: &mut Sim) {
     gifts::clocks(sim);
     gifts::teeth(sim, &places);
 
+    let alive = sim.crowd();
+    let judged = boss::left(sim);
     let Some(r) = &mut sim.run else { return };
-    let alive = sim.enemies.iter().filter(|e| e.alive()).count();
     let room = data.maps[&sim.map].room.as_ref();
     match r.phase {
         Phase::Arriving(t) if t > DT => r.phase = Phase::Arriving(t - DT),
@@ -606,9 +617,12 @@ pub fn step(sim: &mut Sim) {
                     r.queue = room.wave[r.wave].who.iter().map(|(k, n)| (k.clone(), (*n as f32 * more).round() as u32)).collect();
                     r.wave += 1;
                     sim.events.push(Event::Wave);
-                } else if alive == 0 && r.queue.is_empty() && r.wave >= room.wave.len() {
+                } else if judged.is_some_and(|n| n > 0) {
+                    boss::others(r, room, alive);
+                } else if judged.is_some() || alive == 0 && r.queue.is_empty() && r.wave >= room.wave.len() {
                     r.phase = Phase::Clear;
                     r.neighbour = None;
+                    r.queue.clear();
                     sim.balls.clear();
                     if r.room as usize + 1 >= r.plan.len() {
                         r.phase = Phase::Over(End::Won);
@@ -617,6 +631,7 @@ pub fn step(sim: &mut Sim) {
                         sim.events.push(Event::Cleared);
                         gifts::doors(sim);
                     }
+                    boss::over(sim);
                 }
             }
         }
@@ -752,6 +767,10 @@ pub fn print(sim: &Sim, mut add: impl FnMut(Vec3)) {
     add(Vec3::new(r.teeth as f32, r.parts.len() as f32, r.masks.iter().map(|m| m.got + m.level as f32 * 1000.0).sum()));
     for t in &sim.teeth {
         add(t.at);
+    }
+    if let Some(b) = &r.boss {
+        add(Vec3::from_slice(&b.fill[..3]));
+        add(Vec3::new(b.fill[3], b.peace, b.next));
     }
     add(r.neighbour.map_or(Vec3::ZERO, |n| n.at));
     for Ball { at, vel, .. } in &sim.balls {

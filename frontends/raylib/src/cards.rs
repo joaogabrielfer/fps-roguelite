@@ -558,6 +558,7 @@ impl Deck {
                 format!("What comes off for the {name}?")
             }
             Ask::Stall => "What do you need?".into(),
+            Ask::Boss => "Take one of their signs".into(),
         };
         hud.say_mid(&title, hud.w * 0.5, line - hud.px(if self.ask == Ask::Stall { 114.0 } else { 86.0 }), if title.len() > 24 { 3 } else { 4 }, PAPER);
         let teeth = run.map_or(0, |r| r.teeth);

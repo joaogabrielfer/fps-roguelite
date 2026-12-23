@@ -330,7 +330,8 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 let damage = damage * air(sim, def, id);
                 let (mut damage, crit) = crate::run::worth(sim, id, damage);
                 if widow && let Some(e) = sim.enemy(id) {
-                    damage = damage.max(e.health);
+                    // It breaks whoever can be broken.
+                    damage = if data.enemies[&e.kind].fixed() { damage * 2.0 } else { damage.max(e.health) };
                 }
                 if hooks && let Some(e) = sim.enemy_mut(id) {
                     e.hooked = Some((0.55, damage * 0.45));
@@ -410,7 +411,16 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             let found = targets_on_line(&sim.enemies, data, eye, look, reach, def.thickness);
             let end = found.first().map_or(reach, |f| f.1);
             sim.events.push(Event::Line { from: eye, to: eye + look * end, wall: None, enemy: !found.is_empty(), second });
-            if let Some(&(id, _)) = found.first() {
+            let fixed = |id: u32| sim.enemy(id).is_some_and(|e| data.enemies[&e.kind].fixed());
+            if let Some(&(id, far)) = found.first().filter(|f| fixed(f.0)) {
+                // They don't come to you, so you go to them.
+                let speed = (far * 2.6).clamp(12.0, 24.0);
+                let lift = 1.5 + far * 0.55;
+                sim.player.vel = look * speed + Vec3::Y * lift;
+                sim.player.on_ground = false;
+                (sim.player.sliding, sim.player.slamming) = (false, false);
+                sim.events.push(Event::Hauled { enemy: id, at: eye + look * far });
+            } else if let Some(&(id, _)) = found.first() {
                 sim.arms.holding = Some(id);
                 sim.arms.held_for = 0.0;
                 if let Some(e) = sim.enemy_mut(id) {

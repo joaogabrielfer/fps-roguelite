@@ -1,0 +1,17 @@
+# Sits on the stand and never leaves it. Throws a ball of fire whenever somebody breaks a rule.
+name = "Judge"
+model = "judge"
+mind = "sit"
+health = 620.0
+width = 1.3
+height = 2.0
+weight = 9.0
+
+[attack]
+kind = "spit"
+windup = 0.8            # the sign goes up, then comes down
+rest = 0.25
+damage = 13.0
+speed = 17.0
+lead = 0.75             # aims where you'll be, if you keep going like that
+burst = 2.2

@@ -1,6 +1,6 @@
 //! What makes you stronger on a run besides level-ups: masks, weapon parts, teeth, doors and the stall.
 
-use crate::data::{Data, DoorKind, PartDef, Stat, Weapon};
+use crate::data::{BlowKind, Data, DoorKind, PartDef, Stat, Weapon};
 use crate::enemy::Enemy;
 use crate::player::flat;
 use crate::run::{Phase, Run, Stop, blast, refresh};
@@ -21,6 +21,8 @@ pub enum Thing {
     /// Room for one more mask.
     Hook,
     Drink,
+    /// A judge's sign. It forbids them this attack until the run is over.
+    Sign(BlowKind),
 }
 
 /// Something to choose. `rank` is 0 for Worn, 1 for Fine, 2 for Royal.
@@ -43,6 +45,8 @@ pub enum Ask {
     /// This part needs a place. The one you choose comes off.
     Swap(String),
     Stall,
+    /// The boss is dead.
+    Boss,
 }
 
 /// Something waiting to be chosen.
@@ -53,6 +57,7 @@ pub enum Gift {
     Workbench,
     Royal,
     Swap(String),
+    Sign,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -534,6 +539,11 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
             }
             (Ask::Door(DoorKind::Cursed), out)
         }
+        Gift::Sign => {
+            let r = sim.run.as_ref()?;
+            let all = [BlowKind::Claw, BlowKind::Rush, BlowKind::Spit].into_iter().filter(|k| !r.signs.contains(k));
+            (Ask::Boss, all.map(|k| Card { what: Thing::Sign(k), rank: 2, price: 0 }).collect())
+        }
         Gift::Swap(id) => {
             let r = sim.run.as_ref()?;
             let cards = r.parts.iter().map(|p| part(p, r)).collect();
@@ -576,6 +586,11 @@ pub fn give(sim: &mut Sim, what: &Thing) {
             }
         }
         Thing::Hook => r.hooks += 1,
+        Thing::Sign(k) => {
+            if !r.signs.contains(k) {
+                r.signs.push(*k);
+            }
+        }
         Thing::Drink => r.heal(data.run.teeth.drink_heals),
     }
     r.weigh(&data);
@@ -597,7 +612,7 @@ pub fn leave(sim: &mut Sim) {
     let most = sim.data.run.parts.sack;
     let Some(r) = &mut sim.run else { return };
     match std::mem::take(&mut r.ask) {
-        Ask::LevelUp => return,
+        Ask::LevelUp | Ask::Boss => return,
         // It isn't lost.
         Ask::Swap(new) => r.stow(new, most),
         _ => {}
@@ -670,7 +685,7 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
     }
     if r.stitched("clean_cut") {
         let full = |e: &Enemy| sim.data.enemies[&e.kind].health;
-        if let Some(e) = sim.enemies.iter().find(|e| e.id == id).filter(|e| e.pos.distance(me) < 4.0 && e.health < full(e) / 3.0) {
+        if let Some(e) = sim.enemies.iter().find(|e| e.id == id).filter(|e| e.pos.distance(me) < 4.0 && e.health < full(e) / 3.0 && !sim.data.enemies[&e.kind].fixed()) {
             d = d.max(e.health);
         }
     }
@@ -760,6 +775,14 @@ pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
             }
         }),
         Thing::Hook => Words { art: "hook".into(), name: "Another Hook".into(), text: "Room for one more mask on your belt".into(), rank: "Royal", ..Default::default() },
+        Thing::Sign(k) => {
+            let (art, name, text) = match k {
+                BlowKind::Claw => ("sign_claw", "No Scratching", "Their claws hurt you half as much"),
+                BlowKind::Rush => ("sign_rush", "No Running", "Nobody runs at you any more"),
+                BlowKind::Spit => ("sign_spit", "No Fire", "Nobody spits fire at you any more"),
+            };
+            Words { art: art.into(), name: name.into(), text: text.into(), more: "Until the run is over".into(), rank: "Sign", ..Default::default() }
+        }
         Thing::Drink => Words {
             art: "drink".into(),
             name: "Caldo de Cana".into(),
