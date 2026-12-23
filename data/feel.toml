@@ -227,17 +227,6 @@ pick = "light"
 2_light = { amount = 0.35, from = 18.0 }
 3_strong = { amount = 1.0, from = 14.0 }
 
-[wind]
-name = "Wind sound"
-about = "Louder and higher the faster you go."
-group = "Speed"
-order = 61
-pick = "light"
-[wind.options]
-1_off = { volume = 0.0 }
-2_light = { volume = 0.4 }
-3_strong = { volume = 1.0 }
-
 [slide_dust]
 name = "Dust while sliding"
 about = "Behind and beside you."
@@ -309,3 +298,38 @@ pick = "sign painter"
 3_brush = { font = "Knewave", size = 1.0 }
 4_woodcut = { font = "Piedra", size = 1.1 }
 5_pixel = { font = "VT323", size = 1.35 }
+
+# ---------- Sound ----------
+[wind]
+name = "Wind sound"
+about = "Louder and higher the faster you go."
+group = "Sound"
+order = 90
+pick = "light"
+[wind.options]
+1_off = { volume = 0.0 }
+2_light = { volume = 0.4 }
+3_strong = { volume = 1.0 }
+
+[steps]
+name = "Your steps"
+about = "Boots on stone while you run."
+group = "Sound"
+order = 91
+pick = "quiet"
+[steps.options]
+1_off = { volume = 0.0 }
+2_quiet = { volume = 0.8 }
+3_loud = { volume = 1.8 }
+
+[band]
+name = "The party far away"
+about = "Drums and a tune from some streets away. Louder with more people around you, slower when your candle runs out."
+group = "Sound"
+order = 92
+pick = "far"
+[band.options]
+1_off = { volume = 0.0, night = 0.0 }
+"2_only the night" = { volume = 0.0, night = 1.0 }
+3_far = { volume = 0.7, night = 1.0 }
+4_near = { volume = 1.5, night = 0.8 }

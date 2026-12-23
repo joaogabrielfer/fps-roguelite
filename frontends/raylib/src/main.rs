@@ -279,7 +279,7 @@ fn play() -> Result<(), String> {
     }
     let mut print = Print::new(&files);
     let mut deck = Deck::new(&data.raw);
-    let mut snd = Sounds::new(!test);
+    let mut snd = Sounds::new(!test, &files, &data.raw);
     let mut view = View::new(&sim, &mut g, &files)?;
 
     if test {
@@ -371,6 +371,7 @@ fn play() -> Result<(), String> {
                     Ok((f, k)) => {
                         (feel, keys) = (f, k);
                         deck.reload(&sim.data.raw);
+                        snd.reload(&sim.data.raw);
                         effect = effect.min(feel.list.len() - 1);
                         data_changed = true;
                         toast = ("Numbers changed".into(), false, 0.0);
@@ -590,12 +591,15 @@ fn play() -> Result<(), String> {
             let k = ((v - 9.0) / 28.0).clamp(0.0, 1.0);
             snd.hum("wind", k * k.sqrt() * feel.get("wind", "volume"), 0.7 + k * 0.9, dt);
             let s = if sim.player.sliding && sim.player.on_ground { (sim.player.speed() / 24.0).min(1.0) } else { 0.0 };
-            snd.hum("scrape", s * 0.4, 0.7 + s * 0.6, dt);
+            snd.hum("scrape", s * 0.7, 0.7 + s * 0.6, dt);
             let dread = sim.run.as_ref().filter(|_| !over).and_then(|r| r.neighbour).map_or(0.0, |n| 1.0 / (1.0 + n.at.distance(sim.player.pos) / 10.0));
             snd.hum("dread", dread, 0.8 + dread * 0.5, dt);
             if view.thump > 0.0 {
                 snd.play("heart", view.thump, 1.0);
                 view.thump = 0.0;
+            }
+            if std::mem::take(&mut view.tread) {
+                snd.play("step", feel.get("steps", "volume"), 1.0);
             }
             if view.rumble.1 > 0.0 && keys.on_pad {
                 unsafe { ffi::SetGamepadVibration(0, view.rumble.0, view.rumble.0, view.rumble.1) };
@@ -605,6 +609,18 @@ fn play() -> Result<(), String> {
             snd.hum("wind", 0.0, 1.0, dt);
             snd.hum("scrape", 0.0, 1.0, dt);
             snd.hum("dread", 0.0, 1.0, dt);
+        }
+        // The party goes on somewhere else. It gets louder with the crowd, and drags when your candle goes.
+        let near = snd.get("band", "quiet", 0.35);
+        let crowd = (sim.enemies.len() as f32 / snd.get("band", "crowd", 24.0)).min(1.0);
+        let wax = sim.run.as_ref().map_or(1.0, |r| r.wax);
+        let life = (wax / sim.data.run.candle.low).clamp(0.0, 1.0);
+        let hush = if menu.open || choosing || over { 0.6 } else { 1.0 };
+        snd.music("band", feel.get("band", "volume") * (near + (1.0 - near) * crowd) * (0.35 + 0.65 * life) * hush, 0.78 + 0.22 * life, dt);
+        snd.music("night", feel.get("band", "night"), 1.0, dt);
+        snd.update();
+        if let Some(e) = snd.fault.take() {
+            toast = (e, true, -4.0);
         }
         if let Some(w) = again.take() {
             tip = None;

@@ -258,6 +258,8 @@ pub struct View {
     flare: f32,
     /// How loud a heartbeat is that should sound now.
     pub thump: f32,
+    /// A foot came down.
+    pub tread: bool,
     /// Seconds the game should hold still.
     pub freeze: f32,
     pub rumble: (f32, f32),
@@ -284,6 +286,7 @@ impl View {
             wax: 0.85,
             flare: 0.0,
             thump: 0.0,
+            tread: false,
             neighbour: models::thing(files, "neighbour")?,
             scenes: HashMap::from([(sim.map.clone(), scene)]),
             now: sim.map.clone(),
@@ -408,12 +411,12 @@ impl View {
         };
         for e in &sim.events {
             match e {
-                Event::Jump { perfect, .. } => snd.play("jump", 0.7, if *perfect { 1.3 } else { 1.0 }),
-                Event::Slam => snd.play("jump", 0.5, 0.6),
+                Event::Jump { perfect, .. } => snd.play("jump", 1.0, if *perfect { 1.15 } else { 1.0 }),
+                Event::Slam => snd.play("swing", 1.2, 0.7),
                 Event::Land { fall, slam, .. } => {
                     let k = (fall / 30.0).min(1.3);
                     if *fall > 3.0 {
-                        snd.play(if *slam { "slam" } else { "land" }, 0.35 + k * 0.6, 1.15 - k * 0.25);
+                        snd.play(if *slam { "slam" } else { "land" }, (0.5 + k * 0.6).min(1.1), 1.12 - k * 0.2);
                     }
                     let m = feel.get("landing_dip", "metres");
                     self.dip_speed -= m * (0.25 + k) * feel.get("landing_dip", "stiff") * 1.8;
@@ -435,20 +438,20 @@ impl View {
                         // The same hop again and again sounds duller each time, because it pays less.
                         let worth = sim.player.pays;
                         let tune = if *what == Timed::Jump { 1.12 } else { 1.0 } * (0.62 + 0.38 * worth);
-                        snd.play("perfect", 0.55 * feel.get("perfect_sign", "sound") * (0.45 + 0.55 * worth), tune);
+                        snd.play("perfect", 0.9 * feel.get("perfect_sign", "sound") * (0.45 + 0.55 * worth), tune);
                         self.edge = feel.get("perfect_sign", "edge") * worth;
                         self.fov_extra += feel.get("perfect_sign", "kick") * worth;
                         self.rumble = (1.0, 0.1);
                     } else {
-                        snd.play("late", 0.4, 1.0);
+                        snd.play("late", 1.0, 1.0);
                     }
                 }
                 Event::Bounce { .. } => {
-                    snd.play("bounce", 0.8, 1.0);
+                    snd.play("bounce", 1.0, 1.0);
                     self.rumble = (0.5, 0.1);
                 }
                 Event::WallKick { at, .. } => {
-                    snd.play("kick", 0.8, 1.0);
+                    snd.play("kick", 1.0, 1.0);
                     for _ in 0..8 {
                         self.puff(*at, 3.5);
                     }
@@ -458,7 +461,7 @@ impl View {
                     self.rumble = (0.5, 0.08);
                 }
                 Event::Snap { at, wide } => {
-                    snd.play("snap", 0.8, 1.0);
+                    snd.play("snap", 1.0, 1.0);
                     self.shake = self.shake.max(0.7);
                     for i in 0..14 {
                         self.puff(*at, wide * 5.0);
@@ -466,14 +469,14 @@ impl View {
                         (b.color, b.glow, b.size, b.left) = (hex(["#fff2c8", "#ffd070", "#ffb040"][i % 3]), true, b.size * 1.3, b.left * 0.45);
                     }
                 }
-                Event::FloorHop => snd.play("bounce", 0.4, 1.5),
+                Event::FloorHop => snd.play("bounce", 0.45, 1.5),
                 Event::Line { to, wall, second, .. } => {
                     lines += 1;
                     if whip {
                         let side = if self.rng.unit() < 0.5 { -1.0 } else { 1.0 };
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: true, side });
                         if lines == 1 {
-                            snd.play("whip", if *second { 0.5 } else { 0.8 }, if *second { 0.8 } else { 1.0 });
+                            snd.play(if *second { "swing" } else { "whip" }, 1.0, 1.0);
                         }
                     } else {
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: false, side: 0.0 });
@@ -491,9 +494,9 @@ impl View {
                         }
                     }
                 }
-                Event::Attack { second: true } if !whip => snd.play("jump", 0.7, 0.7),
-                Event::Caught { .. } => snd.play("hit", 0.6, 1.5),
-                Event::Threw { .. } => snd.play("whip", 0.4, 0.6),
+                Event::Attack { second: true } if !whip => snd.play("swing", 1.2, 0.85),
+                Event::Caught { .. } => snd.play("caught", 1.0, 1.0),
+                Event::Threw { .. } => snd.play("throw", 1.0, 1.0),
                 Event::Hit { damage, sweet, at, crit, enemy } => {
                     let sum = feel.get("numbers", "total") > 0.0;
                     match self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy && (n.age < 0.05 || sum && n.age < 1.1 && !n.kill)) {
@@ -507,7 +510,8 @@ impl View {
                             self.numbers.push(Number { enemy: *enemy, at: *at, damage: *damage, sweet: *sweet, crit: *crit, kill: false, age: 0.0, side });
                         }
                     }
-                    snd.play(if *sweet { "sweet" } else { "hit" }, 0.8, 1.0);
+                    let (loud, side) = heard(*at);
+                    snd.play_from(if *sweet { "sweet" } else { "hit" }, 0.6 + 0.4 * loud, 1.0, side * 0.5);
                     self.markers.push(Marker { age: 0.0, kill: false, sweet: *sweet, damage: *damage });
                     let ms = feel.get("hit_stop", if *sweet { "sweet" } else { "hit" });
                     self.freeze = self.freeze.max(ms / 1000.0);
@@ -515,7 +519,7 @@ impl View {
                     self.gore(*at, Vec3::ZERO, 0.25, feel);
                 }
                 Event::Pulled => {
-                    snd.play("out", 1.0, 1.3);
+                    snd.play("pulled", 1.0, 1.0);
                     self.shake = 1.6;
                     self.opened = 0.0;
                     self.pulled = 0.0;
@@ -529,9 +533,10 @@ impl View {
                         // Louder the more it was needed.
                         let need = (1.0 - r.wax).clamp(0.0, 1.0);
                         self.flare = self.flare.max(0.35 + 0.65 * need);
-                        snd.play("flare", 0.15 + 0.5 * need * need, 1.0 + r.wax * 0.5);
+                        snd.play("flare", 0.2 + 0.7 * need * need, 1.0 + r.wax * 0.4);
                     }
-                    snd.play("kill", 0.9, self.rng.range(0.9, 1.1));
+                    let (loud, side) = heard(*at);
+                    snd.play_from("kill", 0.6 + 0.4 * loud, 1.0, side * 0.5);
                     if let Some(m) = self.markers.last_mut() {
                         m.kill = true;
                     }
@@ -539,10 +544,10 @@ impl View {
                     self.shake = self.shake.max(0.8);
                     self.gore(*at, *push, 1.0, feel);
                 }
-                Event::Reloading => snd.play("reload", 0.6, 1.0),
-                Event::Gate { .. } => snd.play("gate", 0.7, 1.0),
+                Event::Reloading => snd.play("reload", 1.0, 1.0),
+                Event::Gate { .. } => snd.play("gate", 1.0, 1.0),
                 Event::Spring => {
-                    snd.play("bounce", 0.8, 0.8);
+                    snd.play("bounce", 1.0, 0.8);
                     self.rumble = (0.4, 0.1);
                 }
                 Event::Room { .. } => {
@@ -563,14 +568,14 @@ impl View {
                     };
                     snd.play_from(name, 0.35 + loud * 0.6, 1.0, side);
                 }
-                Event::Swing { .. } => snd.play("jump", 0.4, 1.4),
+                Event::Swing { .. } => snd.play("swing", 0.8, 1.2),
                 Event::Spat { at, .. } => {
                     let (loud, side) = heard(*at);
-                    snd.play_from("burst", loud * 0.6, 1.7, side);
+                    snd.play_from("spit", 0.2 + loud * 0.8, 1.0, side);
                 }
                 Event::Burst { at, wide, yours } => {
                     let (loud, side) = heard(*at);
-                    snd.play_from("burst", 0.3 + loud * 0.7, if *yours { 0.8 } else { 1.1 }, side);
+                    snd.play_from("burst", 0.3 + loud * 0.7, if *yours { 0.85 } else { 1.1 }, side);
                     for i in 0..26 {
                         self.puff(*at, wide * 2.6);
                         let c = if *yours { ["#ffd070", "#ffb040", "#fff0c0"] } else { ["#ff4a6a", "#ff7a8a", "#d02850"] };
@@ -582,25 +587,24 @@ impl View {
                     }
                 }
                 Event::Harmed { damage, from } => {
-                    snd.play("hurt", 0.9, 1.0);
+                    snd.play("hurt", 1.0, 1.0);
                     self.hurts.push((*from, 0.0));
                     self.shake = self.shake.max(0.5 + damage / 40.0);
                     self.rumble = (0.9, 0.15);
                 }
-                Event::Cards => snd.play("level", 0.7, 1.0),
-                Event::Took { .. } => snd.play("gate", 0.7, 1.3),
+                Event::Cards => snd.play("level", 1.0, 1.0),
                 Event::Neighbour { here } => {
                     self.opened = 0.0;
-                    snd.play(if *here { "out" } else { "open" }, 0.9, if *here { 1.0 } else { 1.4 });
+                    snd.play(if *here { "known" } else { "gone" }, 1.0, 1.0);
                 }
                 Event::Cleared => {
                     self.opened = 0.0;
-                    snd.play("open", 0.8, 1.0);
+                    snd.play("open", 1.0, 1.0);
                 }
                 Event::Over { end } => {
-                    snd.play(if *end == sim::run::End::Won { "level" } else { "out" }, 0.9, 0.8);
+                    snd.play(if *end == sim::run::End::Won { "won" } else { "lost" }, 1.0, 1.0);
                 }
-                Event::Lap { best, .. } => snd.play("perfect", 0.8, if *best { 1.5 } else { 0.8 }),
+                Event::Lap { best, .. } => snd.play("perfect", 1.0, if *best { 1.4 } else { 0.8 }),
                 _ => {}
             }
         }
@@ -711,7 +715,11 @@ impl View {
         let walking = p.on_ground && !p.sliding && speed > 1.0;
         self.moving = ease(self.moving, walking as u8 as f32, 9.0, dt);
         if walking {
+            // A foot comes down each time the view is at its lowest.
+            let foot = |s: f32| (s * feel.get("walk_bob", "rate") / std::f32::consts::PI + 0.25).floor();
+            let before = foot(self.stride);
             self.stride += dt * (speed / m.run.speed).min(1.3);
+            self.tread |= foot(self.stride) != before;
         }
 
         let amount = feel.get("weapon_sway", "amount");

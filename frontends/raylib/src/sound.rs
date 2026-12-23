@@ -1,166 +1,135 @@
-//! Every sound is made from numbers when the game starts, so there are no files to load yet.
+//! Plays the files in data/sounds. How loud and how varied they are is in data/sound.toml.
 
+use crate::files::Files;
 use raylib::ffi;
 use sim::Rng;
 use std::collections::BTreeMap;
-use std::f32::consts::TAU;
+use std::sync::atomic::{AtomicU32, Ordering};
+use toml::Table;
 
-const RATE: f32 = 22050.0;
+/// How many times each file can sound at once.
+const VOICES: usize = 3;
+const ONCE: [&str; 38] = [
+    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "kill", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
+    "perfect", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "open", "known", "gone", "pulled", "won", "lost",
+    "deal", "flip", "pick", "hover",
+];
+const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
+const MUSIC: [&str; 2] = ["night", "band"];
+
+struct Sound {
+    /// Every take, with its voices.
+    takes: Vec<Vec<ffi::Sound>>,
+    /// The take that played last, and the voice each take plays next.
+    last: usize,
+    next: Vec<usize>,
+    /// When it last started.
+    at: f64,
+    /// For an endless sound: how far it is, in halves, and how long a half is.
+    along: f32,
+    half: f32,
+}
+
+struct Music {
+    music: ffi::Music,
+    /// raylib reads from this while it plays.
+    _file: Vec<u8>,
+    volume: f32,
+    pitch: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Mixed {
+    loud: f32,
+    vary: f32,
+    rest: f32,
+}
 
 pub struct Sounds {
-    list: BTreeMap<&'static str, Vec<ffi::Sound>>,
-    next: BTreeMap<&'static str, usize>,
-    /// How far each endless sound is, in halves.
-    loops: BTreeMap<&'static str, f32>,
+    list: BTreeMap<&'static str, Sound>,
+    music: BTreeMap<&'static str, Music>,
+    table: Table,
+    rng: Rng,
     pub volume: f32,
-    on: bool,
+    set: f32,
+    /// What couldn't be read, to show once.
+    pub fault: Option<String>,
 }
 
-fn make(seconds: f32, f: impl FnMut(f32) -> f32) -> ffi::Sound {
-    let n = (seconds * RATE) as usize;
-    let mut f = f;
-    // Fades the last bit so nothing clicks.
-    let mut data: Vec<i16> = (0..n)
-        .map(|i| (f(i as f32 / RATE) * ((n - i) as f32 / 200.0).min(1.0)).clamp(-1.0, 1.0))
-        .map(|v| (v * 30000.0) as i16)
-        .collect();
-    // Copied by raylib, so ours can go away afterwards.
-    unsafe {
-        ffi::LoadSoundFromWave(ffi::Wave {
-            frameCount: n as u32,
-            sampleRate: RATE as u32,
-            sampleSize: 16,
-            channels: 1,
-            data: data.as_mut_ptr() as *mut _,
-        })
-    }
-}
+/// The loudness that `limit` has turned everything down to, as bits, because it runs beside the game.
+static DOWN: AtomicU32 = AtomicU32::new(0x3f80_0000);
 
-/// Noise that only keeps what is below (low) or above (high) a pitch.
-struct Hiss {
-    r: Rng,
-    low: f32,
-}
-impl Hiss {
-    fn new(seed: u64) -> Self {
-        Hiss { r: Rng::new(seed), low: 0.0 }
+/// When a lot happens at once it gets turned down for a moment instead of crackling.
+unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
+    let all = unsafe { std::slice::from_raw_parts_mut(data as *mut f32, frames as usize * 2) };
+    let mut down = f32::from_bits(DOWN.load(Ordering::Relaxed));
+    for s in all.chunks_exact_mut(2) {
+        let top = s[0].abs().max(s[1].abs());
+        let want = if top > 0.92 { 0.92 / top } else { 1.0 };
+        // At once down, slowly back up: about a sixth of a second.
+        down = if want < down { want } else { down + (want - down) * 0.00013 };
+        s[0] *= down;
+        s[1] *= down;
     }
-    fn low(&mut self, cut: f32) -> f32 {
-        let x = self.r.range(-1.0, 1.0);
-        self.low += (x - self.low) * (cut * TAU / RATE).min(1.0);
-        self.low
-    }
-    fn high(&mut self, cut: f32) -> f32 {
-        let x = self.r.range(-1.0, 1.0);
-        self.low += (x - self.low) * (cut * TAU / RATE).min(1.0);
-        x - self.low
-    }
+    DOWN.store(down.to_bits(), Ordering::Relaxed);
 }
 
 impl Sounds {
-    pub fn new(on: bool) -> Sounds {
-        let mut s = Sounds { list: BTreeMap::new(), next: BTreeMap::new(), loops: BTreeMap::new(), volume: 0.6, on };
+    pub fn new(on: bool, files: &Files, raw: &Table) -> Sounds {
+        let mut s = Sounds { list: BTreeMap::new(), music: BTreeMap::new(), table: Table::new(), rng: Rng::new(5), volume: 0.6, set: -1.0, fault: None };
+        s.reload(raw);
         if !on {
             return s;
         }
-        unsafe { ffi::InitAudioDevice() };
-        let fall = |t: f32, k: f32| (-t * k).exp();
-        let sine = |t: f32, f: f32| (t * f * TAU).sin();
-        let mut add = |name, copies: usize, snd: ffi::Sound| {
-            let mut v = vec![snd];
-            v.extend((1..copies).map(|_| unsafe { ffi::LoadSoundAlias(snd) }));
-            s.list.insert(name, v);
-        };
-        let (mut a, mut b) = (Hiss::new(1), Hiss::new(2));
-        add("whip", 3, make(0.35, move |t| {
-            // A rising swish, then the crack.
-            if t < 0.07 { a.low(600.0 + t * 30000.0) * t * 9.0 } else {
-                let u = t - 0.07;
-                b.high(2500.0) * fall(u, 55.0) * 1.3 + b.low(900.0) * fall(u, 16.0) * 0.5
+        unsafe {
+            ffi::InitAudioDevice();
+            if !ffi::IsAudioDeviceReady() {
+                s.fault = Some("No sound: there is nothing to play it on".into());
+                return s;
             }
-        }));
-        let (mut a, mut b) = (Hiss::new(3), Hiss::new(4));
-        add("shot", 3, make(0.7, move |t| {
-            let boom = sine(t, 95.0 * fall(t, 9.0) + 38.0) * fall(t, 9.0);
-            (a.low(5200.0) * fall(t, 22.0) * 1.5 + b.low(700.0) * fall(t, 7.0) * 1.4 + boom * 0.9) * 0.9
-        }));
-        let mut a = Hiss::new(5);
-        add("hit", 4, make(0.16, move |t| a.low(1500.0) * fall(t, 32.0) * 1.7 + sine(t, 150.0) * fall(t, 36.0) * 0.5));
-        let mut a = Hiss::new(6);
-        add("sweet", 3, make(0.3, move |t| {
-            a.high(1800.0) * fall(t, 60.0) + sine(t, 210.0 - t * 300.0) * fall(t, 17.0) * 0.8 + sine(t, 1320.0) * fall(t, 20.0) * 0.18
-        }));
-        let mut a = Hiss::new(7);
-        add("kill", 4, make(0.42, move |t| {
-            let wet = (sine(t, 23.0) * 0.5 + 0.6).max(0.0);
-            a.low(900.0 + 900.0 * fall(t, 6.0)) * wet * fall(t, 9.0) * 2.0 + sine(t, 90.0 - t * 90.0) * fall(t, 13.0) * 0.8
-        }));
-        let mut a = Hiss::new(8);
-        add("jump", 2, make(0.14, move |t| a.low(700.0) * fall(t, 26.0) * 0.9 + sine(t, 170.0 + t * 500.0) * fall(t, 26.0) * 0.16));
-        let mut a = Hiss::new(9);
-        add("land", 3, make(0.22, move |t| a.low(420.0) * fall(t, 20.0) * 2.0 + sine(t, 62.0) * fall(t, 20.0) * 0.9));
-        let mut a = Hiss::new(10);
-        add("slam", 2, make(0.6, move |t| {
-            a.low(500.0) * fall(t, 9.0) * 2.0 + sine(t, 52.0 - t * 30.0) * fall(t, 7.0) * 1.1
-        }));
-        add("bounce", 3, make(0.32, move |t| sine(t, 160.0 + 420.0 * (t * 3.2).min(1.0)) * fall(t, 9.0) * 0.55 + sine(t, 81.0) * fall(t, 24.0) * 0.6));
-        // An agogô: two short bells.
-        add("perfect", 3, make(0.5, move |t| {
-            let bell = |t: f32, f: f32| if t < 0.0 { 0.0 } else {
-                (sine(t, f) + sine(t, f * 2.71) * 0.45 + sine(t, f * 4.2) * 0.2) * fall(t, 13.0) * 0.36
-            };
-            bell(t, 830.0) + bell(t - 0.075, 1245.0)
-        }));
-        add("late", 2, make(0.14, move |t| sine(t, 240.0 - t * 500.0) * fall(t, 22.0) * 0.25));
-        add("tick", 2, make(0.05, move |t| sine(t, 620.0) * fall(t, 80.0) * 0.4));
-        add("gate", 2, make(0.4, move |t| (sine(t, 660.0) + sine(t, 990.0) * 0.5) * fall(t, 9.0) * 0.3));
-        // One sound for each attack, always the same, at least half a second before it.
-        let mut a = Hiss::new(31);
-        add("claw", 3, make(0.5, move |t| {
-            let growl = (sine(t, 74.0 + t * 90.0) + sine(t, 111.0 + t * 130.0) * 0.6) * (0.6 + 0.4 * sine(t, 31.0));
-            (growl * 0.5 + a.low(700.0) * 0.6) * (t * 5.0).min(1.0) * fall((t - 0.35).max(0.0), 14.0)
-        }));
-        add("rush", 3, make(0.55, move |t| {
-            // Two notes on a whistle.
-            let f = if t < 0.22 { 1180.0 } else { 1570.0 };
-            sine(t, f + 24.0 * sine(t, 27.0)) * 0.3 * (t * 40.0).min(1.0) * fall((t - 0.42).max(0.0), 20.0) * if (t - 0.22).abs() < 0.015 { 0.0 } else { 1.0 }
-        }));
-        let mut a = Hiss::new(32);
-        add("breath", 3, make(1.0, move |t| a.high(700.0 + t * 1500.0) * (t * 1.1).powf(1.5) * 0.75 * if t > 0.95 { 0.2 } else { 1.0 }));
-        let (mut a, mut b) = (Hiss::new(33), Hiss::new(34));
-        add("burst", 3, make(0.6, move |t| (a.low(1500.0) * fall(t, 9.0) * 1.9 + b.low(260.0) * fall(t, 5.0) * 2.2) * (t * 90.0).min(1.0)));
-        let mut a = Hiss::new(35);
-        add("hurt", 2, make(0.3, move |t| sine(t, 130.0 - t * 160.0) * fall(t, 12.0) * 0.8 + a.low(900.0) * fall(t, 20.0) * 1.2));
-        add("level", 1, make(0.9, move |t| {
-            let n = |t: f32, f: f32| if t < 0.0 { 0.0 } else { (sine(t, f) + sine(t, f * 2.0) * 0.4) * fall(t, 6.0) * 0.26 };
-            n(t, 523.0) + n(t - 0.08, 659.0) + n(t - 0.16, 784.0) + n(t - 0.24, 1046.0)
-        }));
-        add("open", 1, make(1.4, move |t| (sine(t, 392.0) + sine(t, 588.0) * 0.6 + sine(t, 1063.0) * 0.3) * fall(t, 3.2) * 0.34));
-        // The candle going out: a low bell and a breath of air.
-        let mut a = Hiss::new(36);
-        add("out", 1, make(2.4, move |t| {
-            (sine(t, 98.0) + sine(t, 103.8) * 0.8 + sine(t, 233.0) * 0.3) * fall(t, 1.6) * 0.42 + a.low(1200.0) * fall(t, 7.0) * 0.8
-        }));
-        // The candle: a kill feeds it, and a heart when it's nearly out.
-        let mut a = Hiss::new(37);
-        add("flare", 3, make(0.4, move |t| a.low(900.0 + 2600.0 * fall(t, 7.0)) * (t * 30.0).min(1.0) * fall(t, 8.0) * 1.5));
-        let mut a = Hiss::new(38);
-        add("heart", 3, make(0.28, move |t| (sine(t, 64.0 - t * 70.0) * 1.1 + a.low(240.0) * 0.8) * (t * 120.0).min(1.0) * fall(t, 15.0)));
-        let mut a = Hiss::new(11);
-        add("reload", 1, make(1.0, move |t| {
-            let click = |t: f32, a: &mut Hiss| if t < 0.0 { 0.0 } else { a.high(1500.0) * fall(t, 75.0) };
-            click(t - 0.12, &mut a) * 0.6 + click(t - 0.5, &mut a) * 0.6 + click(t - 0.86, &mut a) * 1.1
-        }));
-        // Loops: two copies of a swell, half a turn apart, always add up to the same loudness.
-        for (name, seed, cut) in [("wind", 21, 900.0), ("scrape", 22, 2600.0), ("dread", 23, 160.0)] {
-            let mut a = Hiss::new(seed);
-            let long = 2.0;
-            add(name, 2, make(long, move |t| {
-                let swell = (t / long * std::f32::consts::PI).sin();
-                (if name == "dread" { a.low(cut) * 1.6 + (sine(t, 55.0) + sine(t, 58.5)) * 0.3 } else if name == "wind" { a.low(cut) * 1.8 } else { a.high(cut) * 0.35 + a.low(cut) * 0.3 }) * swell
-            }));
+            // Enough for the music to go on while something loads.
+            ffi::SetAudioStreamBufferSizeDefault(8192);
+            ffi::AttachAudioMixedProcessor(Some(limit));
+        }
+        for name in ONCE.into_iter().chain(MORE) {
+            match load(files, name) {
+                Ok(x) => {
+                    s.list.insert(name, x);
+                }
+                Err(e) => s.fault = Some(e),
+            }
+        }
+        for name in MUSIC {
+            let read = files.read(&format!("sounds/{name}.ogg"));
+            let music = read.and_then(|file| {
+                let music = unsafe { ffi::LoadMusicStreamFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32) };
+                if music.frameCount == 0 { Err(format!("data/sounds/{name}.ogg can't be read")) } else { Ok(Music { music, _file: file, volume: 0.0, pitch: 1.0 }) }
+            });
+            match music {
+                Ok(m) => {
+                    unsafe {
+                        ffi::SetMusicVolume(m.music, 0.0);
+                        ffi::PlayMusicStream(m.music);
+                    }
+                    s.music.insert(name, m);
+                }
+                Err(e) => s.fault = Some(e),
+            }
         }
         s
+    }
+
+    pub fn reload(&mut self, raw: &Table) {
+        self.table = raw.get("sound").and_then(|v| v.as_table()).cloned().unwrap_or_default();
+    }
+
+    /// A number from data/sound.toml.
+    pub fn get(&self, name: &str, key: &str, or: f32) -> f32 {
+        let from = |n: &str| self.table.get(n)?.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
+        from(name).or(from("usual")).map_or(or, |v| v as f32)
+    }
+    fn mixed(&self, name: &str) -> Mixed {
+        Mixed { loud: self.get(name, "loud", 1.0), vary: self.get(name, "vary", 0.0), rest: self.get(name, "rest", 0.0) }
     }
 
     pub fn play(&mut self, name: &'static str, volume: f32, pitch: f32) {
@@ -169,35 +138,103 @@ impl Sounds {
 
     /// `side` is where it comes from: -1 left, 1 right.
     pub fn play_from(&mut self, name: &'static str, volume: f32, pitch: f32, side: f32) {
-        let Some(l) = self.list.get(name).filter(|_| self.on) else { return };
-        let i = self.next.entry(name).or_insert(0);
-        let s = l[*i % l.len()];
-        *i += 1;
+        let m = self.mixed(name);
+        let now = unsafe { ffi::GetTime() };
+        let Some(s) = self.list.get_mut(name) else { return };
+        if now - s.at < m.rest as f64 {
+            return;
+        }
+        s.at = now;
+        // Never the same take twice in a row.
+        let n = s.takes.len();
+        if n > 1 {
+            s.last = (s.last + 1 + self.rng.next_u32() as usize % (n - 1)) % n;
+        }
+        let voice = s.takes[s.last][s.next[s.last] % VOICES];
+        s.next[s.last] += 1;
+        let pitch = pitch * (1.0 + self.rng.range(-m.vary, m.vary));
         unsafe {
-            ffi::SetSoundVolume(s, (volume * self.volume).clamp(0.0, 1.0));
-            ffi::SetSoundPitch(s, pitch.clamp(0.3, 3.0));
-            ffi::SetSoundPan(s, side.clamp(-0.8, 0.8));
-            ffi::PlaySound(s);
+            ffi::SetSoundVolume(voice, (volume * m.loud).clamp(0.0, 2.0));
+            ffi::SetSoundPitch(voice, pitch.clamp(0.3, 3.0));
+            ffi::SetSoundPan(voice, side.clamp(-0.8, 0.8));
+            ffi::PlaySound(voice);
         }
     }
 
-    /// Call every frame for a sound that never stops.
+    /// Call every frame for a sound that never stops. The file swells and fades, and two of them half a turn apart
+    /// always add up to the same loudness.
     pub fn hum(&mut self, name: &'static str, volume: f32, pitch: f32, dt: f32) {
-        let Some(l) = self.list.get(name).filter(|_| self.on) else { return };
+        let loud = self.mixed(name).loud;
+        let Some(s) = self.list.get_mut(name) else { return };
         let pitch = pitch.clamp(0.3, 3.0);
-        let at = self.loops.entry(name).or_insert(0.0);
-        let before = *at as usize;
-        *at += dt * pitch;
-        let v = (volume * self.volume).clamp(0.0, 1.0);
+        let before = s.along as usize;
+        s.along += dt * pitch / s.half;
+        let l = &s.takes[0][..2];
         unsafe {
-            for s in l {
-                ffi::SetSoundVolume(*s, v);
-                ffi::SetSoundPitch(*s, pitch);
+            for v in l {
+                ffi::SetSoundVolume(*v, (volume * loud).clamp(0.0, 2.0));
+                ffi::SetSoundPitch(*v, pitch);
             }
-            // The next copy starts when this one is loudest.
-            if *at as usize != before {
-                ffi::PlaySound(l[*at as usize % l.len()]);
+            // The next one starts when this one is loudest.
+            if s.along as usize != before {
+                ffi::PlaySound(l[s.along as usize % 2]);
             }
         }
     }
+
+    /// Call every frame. Changes of the music take a while.
+    pub fn music(&mut self, name: &'static str, volume: f32, pitch: f32, dt: f32) {
+        let loud = self.mixed(name).loud;
+        let Some(m) = self.music.get_mut(name) else { return };
+        let k = 1.0 - (-dt * 0.9).exp();
+        m.volume += (volume * loud - m.volume) * k;
+        m.pitch += (pitch - m.pitch) * k;
+        unsafe {
+            ffi::SetMusicVolume(m.music, m.volume.max(0.0));
+            ffi::SetMusicPitch(m.music, m.pitch.clamp(0.3, 2.0));
+            ffi::UpdateMusicStream(m.music);
+        }
+    }
+
+    /// Once a frame.
+    pub fn update(&mut self) {
+        if self.set != self.volume {
+            self.set = self.volume;
+            unsafe { ffi::SetMasterVolume(self.volume) };
+        }
+    }
+}
+
+/// NAME.ogg, or NAME_1.ogg, NAME_2.ogg and so on.
+fn load(files: &Files, name: &str) -> Result<Sound, String> {
+    let mut takes = vec![];
+    let mut long = 1.0;
+    let mut add = |file: Vec<u8>| unsafe {
+        let w = ffi::LoadWaveFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32);
+        if w.frameCount == 0 {
+            return Err(format!("data/sounds/{name}: one of its files can't be read"));
+        }
+        long = w.frameCount as f32 / w.sampleRate as f32;
+        let s = ffi::LoadSoundFromWave(w);
+        ffi::UnloadWave(w);
+        let mut voices = vec![s];
+        voices.extend((1..VOICES).map(|_| ffi::LoadSoundAlias(s)));
+        takes.push(voices);
+        Ok(())
+    };
+    match files.read(&format!("sounds/{name}.ogg")) {
+        Ok(f) => add(f)?,
+        Err(_) => {
+            let mut i = 1;
+            while let Ok(f) = files.read(&format!("sounds/{name}_{i}.ogg")) {
+                add(f)?;
+                i += 1;
+            }
+            if i == 1 {
+                return Err(format!("data/sounds/{name}.ogg is missing"));
+            }
+        }
+    }
+    let n = takes.len();
+    Ok(Sound { takes, last: 0, next: vec![0; n], at: -1.0, along: 0.0, half: long / 2.0 })
 }
