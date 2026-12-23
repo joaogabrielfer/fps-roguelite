@@ -16,6 +16,7 @@ mod hud;
 mod light;
 mod menu;
 mod models;
+mod panel;
 mod patterns;
 mod photo;
 mod print;
@@ -87,6 +88,8 @@ struct Args {
     cards: Vec<Card>,
     give: Vec<Card>,
     teeth: Option<u32>,
+    /// A mask that just reached this level, like eel:4.
+    grew: Option<(String, u32)>,
     mouse: (f32, f32),
     wax: Option<f32>,
     from: Option<[f32; 5]>,
@@ -161,6 +164,7 @@ fn args() -> Result<Args, String> {
             }
             "--give" => a.give = cards_named(&v()?)?,
             "--teeth" => a.teeth = v()?.parse().ok(),
+            "--grew" => a.grew = v()?.split_once(':').and_then(|(m, l)| Some((m.into(), l.parse().ok()?))),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
             "--benchmark" => a.benchmark = true,
@@ -406,6 +410,7 @@ fn play() -> Result<(), String> {
     let mut data_changed = false;
     let mut seen = stamp(&root);
     let mut looked = Instant::now();
+    let mut panels = panel::Panels::default();
     let mut toast: (String, bool, f32) = (String::new(), false, 9.0);
     let (mut effect, mut effect_age) = (0usize, 9.0f32);
     let mut played = 0.0f32;
@@ -790,6 +795,7 @@ fn play() -> Result<(), String> {
                     pitch = 0.0;
                 }
                 view.after_tick(&sim, &feel, &mut snd);
+                panels.note(&sim);
                 if let Some(t) = news(&sim) {
                     toast = (t.0, t.1, -0.6);
                 }
@@ -890,6 +896,7 @@ fn play() -> Result<(), String> {
         }
         if !menu.open {
             deck.update(&sim, &print, &fine, window.1, dt);
+            panels.update(&sim, &deck, &print, &fine, window.1, sim.run.as_ref().is_some_and(|r| r.waits()), dt);
         }
         for (name, volume, pitch) in deck.sounds.drain(..) {
             snd.play(name, volume, pitch);
@@ -997,6 +1004,9 @@ fn play() -> Result<(), String> {
                 // The same button also jumps.
                 keys.forget();
             }
+            if !sim.run.as_ref().is_some_and(|r| r.waits()) {
+                panels.draw(&hud);
+            }
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
             if let Some(age) = tip {
                 hud.tip(&keys, age);
@@ -1030,14 +1040,8 @@ fn play() -> Result<(), String> {
 
 /// Something that happened in a run and needs a few words. The second part is whether it's bad.
 fn news(sim: &Sim) -> Option<(String, bool)> {
-    let r = sim.run.as_ref()?;
+    sim.run.as_ref()?;
     sim.events.iter().rev().find_map(|e| match e {
-        Event::Grew { mask, level } => {
-            let d = sim.data.masks.get(mask)?;
-            let v = r.power(mask);
-            let v = if d.whole { format!("{v:.0}") } else { format!("{:.0}%", v * 100.0) };
-            Some((format!("{} is level {level} now: {v} {}", d.name, d.text), false))
-        }
         Event::Poor => Some(("You don't have enough teeth for that".into(), true)),
         Event::Neighbour { .. } => None,
         _ => None,
@@ -1344,6 +1348,11 @@ fn shots(
                 menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
             }
         }
+        let mut panels = panel::Panels::default();
+        if let Some((mask, level)) = &args.grew {
+            panels.add(mask, *level);
+            (0..3).for_each(|i| panels.update(sim, deck, print, fine, size.1, false, i as f32 * 0.3));
+        }
         if args.menu.is_none() {
             // What the mouse is on takes a moment to light up. This goes to the hidden window.
             for _ in 0..2 {
@@ -1361,6 +1370,7 @@ fn shots(
         } else {
             view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set, Some(keys));
             deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
+            panels.draw(&hud);
             hud.over(sim, keys, 5, 9.0);
             if args.tip {
                 hud.tip(keys, 9.0);

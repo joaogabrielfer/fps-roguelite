@@ -298,7 +298,7 @@ pub struct Deck {
     pub sounds: Vec<(&'static str, f32, f32)>,
 }
 
-fn drop_target(t: ffi::RenderTexture2D) {
+pub fn drop_target(t: ffi::RenderTexture2D) {
     unsafe { ffi::UnloadRenderTexture(t) }
 }
 impl Printed {
@@ -317,7 +317,7 @@ impl Printed {
 }
 
 /// Draws on a new, empty picture. What comes out has its colours already multiplied by how solid they are.
-fn printed(w: f32, h: f32, draw: impl FnOnce()) -> ffi::RenderTexture2D {
+pub fn printed(w: f32, h: f32, draw: impl FnOnce()) -> ffi::RenderTexture2D {
     unsafe {
         let mut t = ffi::LoadRenderTexture(w.round() as i32, h.round() as i32);
         ffi::BeginTextureMode(t);
@@ -776,6 +776,23 @@ impl Deck {
         let (w, h) = (t.texture.width as f32, t.texture.height as f32);
         let (from, to) = (ffi::Rectangle { x: 0.0, y: 0.0, width: w, height: -h }, ffi::Rectangle { x, y, width: side, height: side });
         unsafe { ffi::DrawTexturePro(t.texture, from, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) }
+    }
+    /// The colour of a mask's frame.
+    pub fn paint(&self, mask: &str) -> Rgb {
+        self.style.wood.get(mask).map_or([140, 60, 46], |w| w[0])
+    }
+    /// A square picture of something real, in the inks of a comic. Or only its shape, in black.
+    pub fn stick(&self, t: &ffi::RenderTexture2D, x: f32, y: f32, side: f32, black: bool) {
+        let s = &self.program;
+        s.set("layer", &[if black { 3.0 } else { 7.0 }]);
+        s.set("flash", &[0.0]);
+        unsafe { ffi::BeginShaderMode(s.raw) };
+        let (w, h) = (t.texture.width as f32, t.texture.height as f32);
+        let to = ffi::Rectangle { x, y, width: side, height: side };
+        unsafe {
+            ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: w, height: -h }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba(if black { INK } else { [255; 3] }, 1.0));
+            ffi::EndShaderMode();
+        }
     }
     /// Sews a border on: around the card for the first stitch, around the picture for the second.
     #[allow(clippy::too_many_arguments)]
@@ -1242,7 +1259,16 @@ impl Deck {
         let seconds = &sim.seconds;
         if let Some(c) = over.and_then(|i| self.cards.get(i)) {
             let mut all = gifts::details(&sim.data, run, seconds, c);
+            if let Thing::Stat(s) = &c.what
+                && let Some(d) = sim.data.run.cards.get(s)
+            {
+                let have = run.get(*s);
+                let n = |v: f32| if d.whole { format!("{v:.0}") } else { format!("{:.0}%", v * 100.0) };
+                return vec![Detail { head: format!("Your {} in all", d.name.to_lowercase()), text: format!("{} to {}", n(have), n(have + d.amounts[c.rank])), good: Some(true) }];
+            }
             if let Thing::Mask(id) = &c.what {
+                // The words are on the card already, so only how much.
+                all.iter_mut().take(2).for_each(|d| d.text = d.text.split(' ').next().unwrap_or_default().into());
                 // Only their names. What each one does is in the inventory.
                 let n = sim.data.masks.get(id).map_or(0, |m| m.stitch.len());
                 let names: Vec<String> = all.drain(all.len().saturating_sub(n)..).map(|d| d.head).collect();
@@ -1257,8 +1283,8 @@ impl Deck {
                 let place = parts.get(id).map_or("", |p| &p.place);
                 let old = run.parts.iter().filter_map(|p| parts.get(p)).find(|p| p.place == place);
                 *d = match old {
-                    Some(o) => Detail { head: format!("Goes on the {place}. Into your sack:"), text: format!("{} ({})", o.name, o.text), good: Some(false) },
-                    None => Detail { head: format!("Goes on the {place},"), text: "nothing is there yet".into(), good: None },
+                    Some(o) => Detail { head: format!("{place}: off, into your sack"), text: o.name.clone(), good: Some(false) },
+                    None => Detail { head: format!("Goes on the {place}"), text: "Nothing there yet".into(), good: None },
                 };
                 all.rotate_right(1);
             }
@@ -1270,7 +1296,7 @@ impl Deck {
             Spare::Sack(i) => (b.sack.get(i).map(|p| &p.0), "In your sack"),
         };
         let Some(p) = id.and_then(|id| sim.data.parts.get(&run.weapon)?.get(id)) else { return vec![] };
-        vec![Detail { head: format!("{note}:"), text: format!("{}. {}", p.name, p.text), good: None }]
+        vec![Detail { head: format!("{note}, {}", p.place), text: p.name.clone(), good: Some(true) }, Detail { head: "What it does".into(), text: p.text.clone(), good: None }]
     }
 
     fn choose(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), sim: &Sim, click: bool, dt: f32) -> Option<Choice> {
@@ -1280,8 +1306,8 @@ impl Deck {
         let table = !bench && (self.ask == Ask::Stall || self.picks.parts && self.cards.iter().any(|c| matches!(c.what, Thing::Part(_) | Thing::Hook | Thing::Drink)));
         let lies = bench || table;
         // It goes from one side of the screen to the other.
-        let deep = (hud.w * 1.6 / 3.6).min(hud.h * if table { 0.735 } else { 0.76 });
-        let floor = hud.h * if table { 0.100 } else { 0.095 };
+        let deep = (hud.w * 1.6 / 3.6).min(hud.h * if table { 0.715 } else { 0.725 });
+        let floor = hud.h * if table { 0.092 } else { 0.088 };
         let room = hud.px(200.0 * H / W);
         let k = if bench {
             (deep * 0.655 / room).min(hud.w * 0.92 / (n as f32 * hud.px(200.0)))
@@ -1297,10 +1323,10 @@ impl Deck {
         } else if table {
             floor + deep * 0.44 - high * 0.5
         } else {
-            hud.h * 0.462 - high * 0.5
+            hud.h * 0.452 - high * 0.5
         };
         // Below that is room for what there is to know about it.
-        let below = if lies { floor + deep * if table { 0.965 } else { 0.985 } } else { line + high + hud.px(50.0) };
+        let below = if lies { floor + deep * if table { 0.965 } else { 1.0 } } else { line + high + hud.px(43.0) };
         let run = sim.run.as_ref();
         let title = match &self.ask {
             Ask::LevelUp => "Choose one".to_string(),
@@ -1452,10 +1478,10 @@ impl Deck {
         // What there is to know about the one you point at.
         if age > READY {
             let all = self.facts(sim, self.at.or(self.over), self.spare);
-            let wide = hud.w - hud.px(330.0);
-            let (y, most) = (below + hud.px(4.0), ((hud.h - hud.px(24.0) - below) / hud.px(15.0)).floor().max(1.0) as usize);
+            let room = hud.h - hud.px(21.0) - below;
             if !all.is_empty() {
-                hud.facts(&all, hud.w * 0.5, y, wide, most.min(3));
+                let high = room.min(hud.px(74.0));
+                hud.slate(&all, hud.w * 0.5, below + (room - high) * 0.5, high, hud.w * 0.96);
             }
         }
         // Everything but a level-up can stay where it is.

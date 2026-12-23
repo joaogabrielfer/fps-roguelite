@@ -193,6 +193,22 @@ impl Print {
         });
     }
 
+    /// Something long at any width. This part of each end keeps its shape and only the middle gets longer or shorter.
+    #[allow(clippy::too_many_arguments)]
+    pub fn strip(&self, name: &str, x: f32, y: f32, w: f32, h: f32, end: f32, c: Rgb, a: f32) {
+        self.cut(name, |cut| {
+            let t = cut.ink;
+            let (tw, th) = (t.width as f32, t.height as f32);
+            let (e, to) = (tw * end, (tw * end * h / th).min(w * 0.5));
+            let (sx, dx) = ([0.0, e, tw - e, tw], [x, x + to, x + w - to, x + w]);
+            for i in 0..3 {
+                unsafe {
+                    ffi::DrawTexturePro(t, ffi::Rectangle { x: sx[i], y: 0.0, width: sx[i + 1] - sx[i], height: th }, ffi::Rectangle { x: dx[i], y, width: dx[i + 1] - dx[i], height: h }, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba(c, a))
+                }
+            }
+        });
+    }
+
     fn face(&self, f: Face) -> &Letters {
         match f {
             Face::Title => &self.title,

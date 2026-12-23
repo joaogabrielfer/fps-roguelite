@@ -4,7 +4,7 @@ in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform sampler2D texture0;
 uniform float layer;    // 0 paper, 1 scene, 2 picture, 3 shadow, 4 something real, as it is,
-                        // 5 something real as if it was printed, 6 the back of something
+                        // 5 something real as if it was printed, 6 the back of something, 7 a sticker
 uniform float rank;     // 0 Worn, 1 Fine, 2 Royal
 uniform float time;
 uniform vec2 tilt;
@@ -40,6 +40,27 @@ void main() {
     }
     if (layer == 6.0) {
         result = vec4(t.rgb * fragColor.rgb, t.a) * fragColor.a;
+        return;
+    }
+    if (layer == 7.0) {
+        // Flat colours in four steps with a pale rim, like a sticker cut out of a comic.
+        float wide = 0.0, inside = 1.0;
+        for (int i = 0; i < 12; i++) {
+            vec2 d = vec2(cos(float(i) * TAU / 12.0), sin(float(i) * TAU / 12.0));
+            inside = min(inside, texture(texture0, uv + d * 0.008).a);
+            wide = max(wide, texture(texture0, uv + d * 0.024).a);
+        }
+        vec3 c = pow(t.rgb / max(t.a, 0.001), vec3(1.05));
+        float l = max(max(c.r, c.g), max(c.b, 0.04));
+        // Steps with soft edges, so that small eyes and teeth are still there.
+        float q = l * 6.0;
+        float steps = (floor(q) + smoothstep(0.35, 0.65, fract(q))) / 6.0;
+        vec3 hue = mix(vec3(dot(c / l, vec3(0.33))), c / l, 1.15);
+        vec3 ink = vec3(0.10, 0.05, 0.09);
+        vec3 p = mix(ink, clamp(hue, 0.0, 1.0) * steps * 1.05, smoothstep(0.06, 0.16, l));
+        p = mix(ink, p, step(0.5, inside));
+        p = mix(vec3(0.96, 0.92, 0.80), p, step(0.5, t.a));
+        result = vec4(min(p, 1.0), 1.0) * smoothstep(0.3, 0.7, max(wide, t.a));
         return;
     }
     if (layer == 5.0) {

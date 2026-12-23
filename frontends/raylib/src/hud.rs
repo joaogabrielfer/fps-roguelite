@@ -2,7 +2,7 @@
 
 use crate::controls::Controls;
 use crate::feel::Feel;
-use crate::gfx::{Rgb, arc, rect, ring, stroke};
+use crate::gfx::{Rgb, arc, rect, ring, stroke, triangle};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
 use sim::data::DoorKind;
@@ -22,9 +22,6 @@ pub const DIM: Rgb = [176, 160, 160];
 pub const BLOOD: Rgb = [168, 40, 34];
 /// In range, but not where it hits hardest.
 const NEAR: Rgb = [235, 130, 110];
-
-/// For what stands next to the thing itself.
-pub const QUIET: Rgb = [178, 158, 134];
 
 pub struct Hud<'a> {
     pub w: f32,
@@ -140,45 +137,98 @@ impl<'a> Hud<'a> {
         }
     }
 
-    /// What there is to know about something, one after another and around the middle. Gives how high it is.
-    pub fn facts(&self, all: &[Detail], mid: f32, y: f32, wide: f32, most: usize) -> f32 {
-        let gap = self.width(" ", 1);
-        let mut lines: Vec<(f32, Vec<(f32, &str, Rgb)>)> = vec![(0.0, vec![])];
+    /// A slate this high around the middle, with everything there is to know in columns: what it is above, how much
+    /// below, and an arrow when it changes. Gold is better, red is worse.
+    pub fn slate(&self, all: &[Detail], mid: f32, y: f32, high: f32, most: f32) {
+        struct Column {
+            head: String,
+            lines: Vec<String>,
+            /// From what to what.
+            change: Option<(String, String)>,
+            color: Rgb,
+            wide: f32,
+        }
+        let k = high / self.px(78.0);
+        let (small, words, large) = (self.px(12.0) * k, self.px(14.5) * k, self.px(21.0) * k);
+        let gap = self.px(17.0) * k;
+        let arrow = self.px(20.0) * k;
+        let mut columns: Vec<Column> = vec![];
         for d in all {
-            let good = match d.good {
+            let color = match d.good {
                 Some(true) => GOLD,
-                Some(false) => RED,
-                None => PAPER,
+                Some(false) => [240, 108, 84],
+                None => [244, 238, 220],
             };
-            let words: Vec<(&str, Rgb)> = d.head.split(' ').map(|w| (w, QUIET)).chain(d.text.split(' ').map(|w| (w, good))).filter(|w| !w.0.is_empty()).collect();
-            let long: f32 = words.iter().map(|w| self.width(w.0, 1) + gap).sum();
-            // Kept together when it fits on a line.
-            let last = lines.last().map_or(0.0, |l| l.0);
-            if last > 0.0 && last + gap * 5.0 + long > wide {
-                lines.push((0.0, vec![]));
-            }
-            for (i, (w, c)) in words.into_iter().enumerate() {
-                let n = self.width(w, 1);
-                let at = lines.last().map_or(0.0, |l| l.0);
-                let mut from = at + if at == 0.0 { 0.0 } else if i == 0 { gap * 5.0 } else { gap };
-                if from + n > wide {
-                    lines.push((0.0, vec![]));
-                    from = 0.0;
+            let head = d.head.trim_end_matches([':', ',']).to_string();
+            let change = d.text.split_once(" to ").filter(|(a, b)| [a, b].iter().all(|t| t.chars().next().is_some_and(|c| c.is_ascii_digit()))).map(|(a, b)| (a.to_string(), b.to_string()));
+            let (mut lines, mut wide): (Vec<String>, f32) = (vec![], self.print.width(&head, small, Face::Text));
+            if let Some((a, b)) = &change {
+                wide = wide.max(self.print.width(a, words, Face::Text) + arrow + self.print.width(b, large, Face::Digits));
+            } else {
+                // Two lines, about as wide as each other.
+                if d.text.starts_with('+') && !d.text.contains(' ') {
+                    wide = wide.max(self.print.width(&d.text, large, Face::Digits));
+                    columns.push(Column { head, lines: vec![d.text.clone()], change: None, color, wide });
+                    continue;
                 }
-                if let Some(l) = lines.last_mut() {
-                    l.1.push((from, w, c));
-                    l.0 = from + n;
+                let whole = self.print.width(&d.text, words, Face::Text);
+                let fit = if whole < self.px(150.0) * k { whole + 1.0 } else { (whole * 0.56).max(self.px(150.0) * k) };
+                for w in d.text.split(' ') {
+                    match lines.last_mut() {
+                        Some(l) if lines_fit(self, l, w, words, fit) => *l = format!("{l} {w}"),
+                        _ => lines.push(w.to_string()),
+                    }
+                }
+                wide = lines.iter().map(|l| self.print.width(l, words, Face::Text)).fold(wide, f32::max);
+            }
+            columns.push(Column { head, lines, change, color, wide });
+        }
+        // Everything there is room for.
+        let edge = self.px(26.0) * k;
+        let long = |c: &[Column]| c.iter().map(|c| c.wide + gap * 2.0).sum::<f32>() + edge * 2.0;
+        while columns.len() > 1 && long(&columns) > most {
+            columns.pop();
+        }
+        let long = long(&columns);
+        let (sw, x0) = (long.max(self.px(250.0) * k), mid - long * 0.5);
+        self.board("real/slate", mid - sw * 0.5, y, sw, high);
+        let mut x = x0 + edge;
+        let n = columns.len();
+        for (i, c) in columns.iter().enumerate() {
+            let m = x + gap + c.wide * 0.5;
+            let at = |s: &str, px: f32, f: Face| m - self.print.width(s, px, f) * 0.5;
+            self.print.write(&c.head, at(&c.head, small, Face::Text), y + high * 0.205, small, Face::Text, [168, 176, 170], 1.0);
+            let row = y + high * 0.585;
+            if let Some((a, b)) = &c.change {
+                let (wa, wb) = (self.print.width(a, words, Face::Text), self.print.width(b, large, Face::Digits));
+                let from = m - (wa + arrow + wb) * 0.5;
+                self.print.write(a, from, row - words * 0.5, words, Face::Text, [168, 176, 170], 1.0);
+                let (ax, s) = (from + wa + arrow * 0.5, high * 0.065);
+                triangle([(ax - s, row - s * 1.1), (ax - s, row + s * 1.1), (ax + s, row)], c.color, 1.0);
+                self.print.write(b, from + wa + arrow, row - large * 0.52, large, Face::Digits, c.color, 1.0);
+            } else if c.lines.len() == 1 && c.lines[0].starts_with('+') {
+                self.print.write(&c.lines[0], at(&c.lines[0], large, Face::Digits), row - large * 0.52, large, Face::Digits, c.color, 1.0);
+            } else {
+                for (j, l) in c.lines.iter().take(2).enumerate() {
+                    let y = row + (j as f32 - (c.lines.len().min(2) - 1) as f32 * 0.5) * words * 0.98;
+                    self.print.write(l, at(l, words, Face::Text), y - words * 0.52, words, Face::Text, c.color, 1.0);
+                }
+            }
+            x += c.wide + gap * 2.0;
+            if i + 1 < n {
+                // Drawn with the side of the chalk.
+                for j in 0..5 {
+                    let h = high * 0.115;
+                    stroke(x + (j % 2) as f32 * self.px(0.4), y + high * 0.22 + j as f32 * h, x, y + high * 0.22 + (j as f32 + 0.8) * h, self.px(1.1), [196, 202, 196], 0.30);
                 }
             }
         }
-        lines.truncate(most);
-        let step = self.px(15.0);
-        for (i, (long, words)) in lines.iter().enumerate() {
-            for (x, w, c) in words {
-                self.say(w, mid - long * 0.5 + x, y + i as f32 * step, 1, *c);
-            }
+    }
+    /// A framed board of any width: its ends stay as they are, only the middle gets longer.
+    fn board(&self, name: &str, x: f32, y: f32, w: f32, h: f32) {
+        for (d, c, a) in [(self.px(4.0), INK, 0.6), (0.0, [255; 3], 1.0)] {
+            self.print.strip(name, x + d * 0.6, y + d, w, h, 0.075, c, a);
         }
-        lines.len() as f32 * step
     }
 
     /// A gold tooth and how many, around the middle.
@@ -481,6 +531,10 @@ impl<'a> Hud<'a> {
         if matches!(r.phase, Phase::Over(_)) {
             return;
         }
+        if r.waits() {
+            // Nothing else to look at while you choose.
+            return;
+        }
         self.signs(sim, view);
         let keys = c;
         let u = self.u as f32;
@@ -694,7 +748,7 @@ impl<'a> Hud<'a> {
 
     /// Shells, standing in a row.
     pub fn ammo(&self, sim: &Sim) {
-        let Some(w) = sim.weapon().filter(|w| w.magazine > 0) else { return };
+        let Some(w) = sim.weapon().filter(|w| w.magazine > 0 && !sim.run.as_ref().is_some_and(|r| r.waits())) else { return };
         let (wide, high) = (self.px(9.0), self.px(24.0));
         for i in 0..w.magazine {
             let x = self.w - self.px(28.0) - i as f32 * self.px(13.0);
@@ -771,4 +825,8 @@ pub fn rooms(r: &sim::run::Run) -> u32 {
 /// Seconds of play, as text for the report.
 pub fn minutes(ticks: u64) -> String {
     format!("{:.0} minutes", ticks as f32 / HZ as f32 / 60.0)
+}
+
+fn lines_fit(hud: &Hud, line: &str, word: &str, px: f32, wide: f32) -> bool {
+    hud.print.width(&format!("{line} {word}"), px, Face::Text) <= wide
 }
