@@ -4,3 +4,5 @@
 /dist
 __pycache__
 /try/
+/tools/concepts/out/
+/tools/concepts/log_*

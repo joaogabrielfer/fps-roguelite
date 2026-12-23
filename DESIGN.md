@@ -2,7 +2,7 @@
 
 Only things João has decided go in this file. Proposals live in [IDEAS.md](IDEAS.md) and on the board (`board/index.html`), and move here once agreed.
 
-Last updated: 2026-12-23, while building the first full run
+Last updated: 2026-12-23, after João saw the first full run
 
 ## The game in one paragraph
 
@@ -285,7 +285,9 @@ The screen is called **The Fitting**.
 - **Weapon mastery:** some items unlock by doing specific things.
 - **The book** is yours from the start and fills itself in: blanks you can see, reactions written down, pages you can pin, one useful line after each death. Its mutation chapter is an unlock. Found items can be tested in the workshop.
 - **Ex-votos** (relics): rare finds that only count if you get out alive. They open maps and story. Their hint is a verse, and the workshop sells a plainer one. Near one, one drum plays off beat. First two: The Unwashed Bowl, The Dumb Bell. Maybe: The Spare Face.
-- **Hub as a movement playground,** with time trials.
+- **The hub is the menu, not a place you walk around in.** It's a real 3D room, the workshop, seen by fixed cameras. You only control the menu, and each part of it has its own camera and puts your character somewhere else, like at the bench for the weapon. The menu is what matters, the room shows off around it.
+- **The first time you open the game you run to the workshop.** That run is the tutorial. When you arrive, the hub begins.
+- **Time trials.** They were going to be in the hub. Where they go now is open.
 - Chosen difficulty after a win, and a daily run. Maybe: recurring characters.
 
 ## Enemies and bosses
@@ -384,6 +386,8 @@ Two on the way, then the King.
 
 ## Not decided yet
 
+- **How everything you can get looks.** João on the first full run: the doors with pictures are far from the quality this needs, and you can't tell a mask from a part from a level-up. It has to be as cohesive as Hades and as polished as Black Jacket, where cards, sound and menus feel like one thing. The first proposals are in `board/concepts/`
+- **Builds that move less.** João's idea, for later: things that pay you for staying put, like a lot of damage up front that shrinks the more you move
 - The name and the line under it. Leading: Figure of Death or Cinzas, with "Somebody has to bring Wednesday." or "Nobody dies tonight."
 - **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
 - All numbers of a run. The candle, health, level-ups and damage are second guesses, fitted to João's own runs. Teeth, prices, how often each door comes up, and what masks and parts do in numbers are first guesses
@@ -414,3 +418,4 @@ Two on the way, then the King.
 | 2026-12-23 | João played the candle test. In: the picture and feel as they left them, a candle that burns with the crowd and can be read at a glance, explanations that stop the game, less slam and jump spam but more speed from other places, a whip that grabs and throws, damage numbers, cards with polish, real sounds, photo mode. Planned: a map editor, and an inventory with your character when you pause |
 | 2026-12-23 | Movement in fights: ram people into each other, and enemies who cut you off. Damage from speed and flames on roofs go to the backlog. The whip's throw hurts by how fast they fly. The feel and picture settings in the game are the ones João likes most |
 | 2026-12-23 | On a controller, cards are chosen by moving to one and pressing A. New second attacks for the whip and the shotgun are being tried. Next is the full run |
+| 2026-12-23 | João saw the full run. Doors and item cards are rejected as they are: too little cohesion. The hub becomes a 3D showcase with fixed cameras behind the menu, and the tutorial is the first run to it. Backlog: builds that move less |
