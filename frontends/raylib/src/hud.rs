@@ -71,7 +71,7 @@ impl<'a> Hud<'a> {
         Hud { w: w as f32, h: h as f32, u: (h as f32 / 540.0).round().max(1.0) as i32, print }
     }
     /// Everything is laid out for a screen 540 high.
-    fn px(&self, v: f32) -> f32 {
+    pub fn px(&self, v: f32) -> f32 {
         v * self.h / 540.0
     }
     fn face(k: i32, s: &str) -> Face {
@@ -99,7 +99,7 @@ impl<'a> Hud<'a> {
         }
         self.write(s, x, y, k, c);
     }
-    fn say_mid(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
+    pub fn say_mid(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
         self.say(s, x - self.width(s, k) * 0.5, y, k, c);
     }
     /// A strip of ink with rough edges.
@@ -369,75 +369,6 @@ impl<'a> Hud<'a> {
         if overlay {
             self.timing(sim, view);
         }
-    }
-
-    /// The level-up: booklets dropped on a string. Gives the one that was clicked. `age` is how long they have been there.
-    pub fn cards(&self, sim: &Sim, c: &Controls, mouse: (f32, f32), click: bool, age: f32) -> Option<usize> {
-        let r = sim.run.as_ref()?;
-        let n = r.cards.len();
-        if n == 0 {
-            return None;
-        }
-        rect(0.0, 0.0, self.w, self.h, INK, 0.62 * (age * 8.0).min(1.0));
-        let k = (self.w / (self.px(200.0) * n as f32 + self.px(40.0))).min(1.0);
-        let (wide, high, gap) = (self.px(172.0) * k, self.px(258.0) * k, self.px(26.0) * k);
-        let line = self.h * 0.5 - high * 0.5;
-        self.say_mid("Choose one", self.w * 0.5, line - self.px(92.0), 4, PAPER);
-        let sag = |x: f32| line - self.px(16.0) + (1.0 - (x / self.w * 2.0 - 1.0).powi(2)) * self.px(16.0);
-        self.string(&sag);
-        let x0 = self.w * 0.5 - (wide * n as f32 + gap * (n - 1) as f32) * 0.5;
-        let mut clicked = None;
-        for (i, card) in r.cards.iter().enumerate() {
-            let def = &sim.data.run.cards[&card.stat];
-            let x = x0 + i as f32 * (wide + gap);
-            let over = mouse.0 >= x && mouse.0 < x + wide && mouse.1 >= line - self.px(16.0) && mouse.1 < line + high;
-            // They fall one after another and swing until they hang still.
-            let t = (age - i as f32 * 0.05).max(0.0);
-            let fall = (1.0 - t * 7.0).max(0.0).powi(2) * self.h * 0.7;
-            let swing = (t * 13.0).sin() * (-t * 5.0).exp() * 7.0 + [-1.3, 0.9, -0.6, 1.4, -1.0][i % 5];
-            let top = sag(x + wide * 0.5);
-            let y = top + self.px(4.0) - fall;
-            turned(x + wide * 0.5, top - fall, if over { 0.0 } else { swing }, if over { 1.05 } else { 1.0 }, || {
-                let royal = card.rank == 2;
-                let paper: Rgb = [[202, 190, 162], [134, 182, 172], [238, 190, 72]][card.rank];
-                self.print.surface("block", x + self.px(5.0), y + self.px(6.0), wide, high, self.px(6.0), INK, 0.55);
-                self.print.picture("booklet", x, y, wide, high, if over { paper.map(|c| c.saturating_add(14)) } else { paper }, None, 1.0);
-                let in_ = |v: f32| self.px(v) * k;
-                let (left, across) = (x + in_(17.0), wide - in_(30.0));
-                self.write(sim::run::RANKS[card.rank], left, y + in_(17.0), 1, INK);
-                let key = c.name(&format!("card{}", i + 1));
-                let kw = self.width(&key, 1).max(in_(8.0)) + in_(10.0);
-                self.block(left + across - kw, y + in_(15.0), kw, in_(17.0), INK, 1.0);
-                self.write(&key, left + across - kw * 0.5 - self.width(&key, 1) * 0.5, y + in_(17.0), 1, paper);
-                self.fit(&def.name, left, y + in_(31.0), across, in_(29.0), INK);
-                // The picture, inside a frame. Royal ones get a second colour.
-                let side = in_(116.0);
-                let px = left + (across - side) * 0.5;
-                let stat = serde_json::to_value(card.stat).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
-                self.print.picture(&stat, px, y + in_(60.0), side, side, INK, royal.then_some([224, 92, 58]), 1.0);
-                let v = def.amounts[card.rank];
-                let much = if def.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
-                let mut ty = y + in_(174.0);
-                self.write(&much, left, ty, 3, if royal { BLOOD } else { INK });
-                let after = left + self.width(&much, 3) + in_(8.0);
-                let used = self.lines(&def.text, after, ty + in_(6.0), left + across - after, INK) - ty;
-                ty += used.max(in_(32.0));
-                if royal {
-                    self.lines(&def.royal, left, ty, across, BLOOD);
-                } else {
-                    let have = r.get(card.stat);
-                    if have > 0.0 {
-                        let now = if def.whole { format!("You have +{have:.0}") } else { format!("You have +{:.0}%", have * 100.0) };
-                        self.write(&now, left, y + high - in_(33.0), 1, INK);
-                    }
-                }
-                self.pin(x + wide * 0.5, top - fall, k);
-            });
-            if over && click {
-                clicked = Some(i);
-            }
-        }
-        clicked
     }
 
     /// The string everything hangs on. `at` gives its height.

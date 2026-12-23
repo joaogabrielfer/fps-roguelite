@@ -59,8 +59,8 @@ impl Print {
         Print { files: files.clone(), title: Letters::default(), digits: Letters::default(), text: Letters::default(), fonts: Default::default(), cuts: Default::default() }
     }
 
-    /// The fonts picked in the picture lab.
-    pub fn letters(&mut self, feel: &Feel) {
+    /// The fonts picked in the picture lab. True when they changed.
+    pub fn letters(&mut self, feel: &Feel) -> bool {
         let of = |k: &str| Letters {
             file: feel.word("letters", k).to_string(),
             size: match feel.get("letters", &format!("{k}_size")) {
@@ -71,10 +71,12 @@ impl Print {
         };
         let (title, text) = (of("title"), of("text"));
         let digits = if feel.word("letters", "digits").is_empty() { title.clone() } else { of("digits") };
-        if (&title, &text, &digits) != (&self.title, &self.text, &self.digits) {
+        let new = (&title, &text, &digits) != (&self.title, &self.text, &self.digits);
+        if new {
             (self.title, self.text, self.digits) = (title, text, digits);
             self.forget_fonts();
         }
+        new
     }
     fn forget_fonts(&self) {
         for (_, f) in self.fonts.borrow_mut().drain() {
@@ -141,6 +143,22 @@ impl Print {
                 put(c.under, w * 0.012, w * 0.009, u, a);
             }
             put(c.ink, 0.0, 0.0, ink, a);
+        });
+    }
+
+    /// One of the two blocks of a picture, exactly where you say.
+    #[allow(clippy::too_many_arguments)]
+    pub fn layer(&self, name: &str, under: bool, x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32) {
+        self.cut(name, |cut| unsafe {
+            let t = if under { cut.under } else { cut.ink };
+            ffi::DrawTexturePro(
+                t,
+                ffi::Rectangle { x: 0.0, y: 0.0, width: t.width as f32, height: t.height as f32 },
+                ffi::Rectangle { x, y, width: w, height: h },
+                ffi::Vector2 { x: 0.0, y: 0.0 },
+                0.0,
+                rgba(c, a),
+            )
         });
     }
 

@@ -3,6 +3,7 @@
 // Finished builds don't open a black console behind the game. See windows.rs for where messages go instead.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod cards;
 mod controls;
 mod feel;
 mod files;
@@ -18,6 +19,7 @@ mod view;
 #[cfg(windows)]
 mod windows;
 
+use cards::Deck;
 use controls::Controls;
 use feel::{Feel, Settings, Verdict};
 use files::Files;
@@ -28,7 +30,7 @@ use print::Print;
 use glam::{EulerRot, Quat};
 use raylib::ffi;
 use sim::replay::{Ghost, Replay};
-use sim::run::Phase;
+use sim::run::{Card, Phase};
 use sim::{Command, DT, Data, Event, Input, Sim};
 use sound::Sounds;
 use std::path::{Path, PathBuf};
@@ -50,6 +52,8 @@ For tests, without showing a window:
                           Then SECONDS is how far it's turned, in degrees, and --room its colours
   --size 1280x720   --feel EFFECT=OPTION
   --tip                   with the explanation of the candle on top
+  --cards damage:2,luck:0 with these level-up cards, 0 to 2 for Worn to Royal
+  --mouse X,Y             where the mouse is
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate";
 
@@ -63,6 +67,8 @@ struct Args {
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
     tip: bool,
+    cards: Vec<Card>,
+    mouse: (f32, f32),
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
     menu: Option<Page>,
@@ -97,6 +103,14 @@ fn args() -> Result<Args, String> {
             }
             "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
             "--tip" => a.tip = true,
+            "--cards" => {
+                for c in v()?.split(',') {
+                    let (stat, rank) = c.split_once(':').unwrap_or((c, "0"));
+                    let stat = serde_json::from_value(stat.into()).map_err(|_| format!("no card \"{stat}\""))?;
+                    a.cards.push(Card { stat, rank: rank.parse().unwrap_or(0).min(2) });
+                }
+            }
+            "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
@@ -261,6 +275,7 @@ fn play() -> Result<(), String> {
         return portraits(&args, name, &files, &pic, &mut g, &feel, size);
     }
     let mut print = Print::new(&files);
+    let mut deck = Deck::new(&data.raw);
     let mut snd = Sounds::new(!test);
     let mut view = View::new(&sim, &mut g, &files)?;
 
@@ -277,7 +292,7 @@ fn play() -> Result<(), String> {
         if let Some(n) = args.speed_test {
             return speed_test(n, todo, &mut sim, &mut view, &mut g, &feel, &set, &mut snd, &mut print, size);
         }
-        return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, size);
+        return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, &mut deck, size);
     }
 
     let ghost_file = root.join("save/ghost_grey_room.json");
@@ -352,6 +367,7 @@ fn play() -> Result<(), String> {
                 match reload(&root, &mut sim, &mut view, &mut g, &mut print, &set) {
                     Ok((f, k)) => {
                         (feel, keys) = (f, k);
+                        deck.reload(&sim.data.raw);
                         effect = effect.min(feel.list.len() - 1);
                         data_changed = true;
                         toast = ("Numbers changed".into(), false, 0.0);
@@ -441,7 +457,7 @@ fn play() -> Result<(), String> {
             yaw %= std::f32::consts::TAU;
 
             // A moment first, so a key you were already pressing doesn't choose for you.
-            if choosing && tip.is_none() && shown > 0.2 {
+            if choosing && tip.is_none() && deck.age > cards::READY {
                 for i in 0..5 {
                     if keys.hit(["card1", "card2", "card3", "card4", "card5"][i]) {
                         todo.push(Command::Pick(i));
@@ -617,12 +633,20 @@ fn play() -> Result<(), String> {
             finish.lines = 0.0;
         }
         g.finish(&finish);
+        if print.letters(&feel) {
+            deck.reload(&sim.data.raw);
+        }
+        if !menu.open {
+            deck.update(&sim, &print, window.1, dt);
+        }
+        for (name, volume, pitch) in deck.sounds.drain(..) {
+            snd.play(name, volume, pitch);
+        }
         unsafe {
             ffi::BeginDrawing();
             ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
         }
         g.show(window, &finish);
-        print.letters(&feel);
         let hud = Hud::new(window.0, window.1, &print);
         let mut quit = false;
         if menu.open {
@@ -680,7 +704,7 @@ fn play() -> Result<(), String> {
         } else if sim.run.is_some() {
             view_hud(&hud, &sim, &feel, &view, None, &meter, &set);
             let (m, click) = unsafe { (ffi::GetMousePosition(), ffi::IsMouseButtonPressed(0)) };
-            if choosing && let Some(i) = hud.cards(&sim, &keys, (m.x, m.y), click && shown > 0.35, shown) {
+            if let Some(i) = deck.draw(&hud, &keys, (m.x, m.y), click && tip.is_none(), dt) {
                 todo.push(Command::Pick(i));
             }
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
@@ -853,6 +877,7 @@ fn shots(
     keys: &Controls,
     snd: &mut Sounds,
     print: &mut Print,
+    deck: &mut Deck,
     size: (i32, i32),
 ) -> Result<(), String> {
     let mut inputs: Vec<(Input, Vec<Command>)> = vec![];
@@ -887,6 +912,11 @@ fn shots(
                 laps.after_tick(sim);
                 tick += 1;
             }
+            if let Some(r) = sim.run.as_mut().filter(|_| !args.cards.is_empty()) {
+                r.cards = args.cards.clone();
+            }
+            print.letters(feel);
+            deck.update(sim, print, size.1, 1.0 / 60.0);
             meter.add(1.0 / 60.0);
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
@@ -913,7 +943,7 @@ fn shots(
             menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
         } else {
             view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set);
-            hud.cards(sim, keys, (0.0, 0.0), false, 9.0);
+            deck.draw(&hud, keys, args.mouse, false, 1.0);
             hud.over(sim, keys, 5, 9.0);
             if args.tip {
                 hud.tip(keys, 9.0);

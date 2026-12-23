@@ -269,20 +269,20 @@ impl Drop for Mesh {
     }
 }
 
-struct Program {
-    raw: ffi::Shader,
+pub struct Program {
+    pub raw: ffi::Shader,
     places: RefCell<HashMap<&'static str, i32>>,
 }
 
 impl Program {
-    fn new(vs: Option<&str>, fs: &str) -> Program {
+    pub fn new(vs: Option<&str>, fs: &str) -> Program {
         let (v, f) = (vs.map(text), text(fs));
         let raw = unsafe {
             ffi::LoadShaderFromMemory(v.as_ref().map_or(std::ptr::null(), |v| v.as_ptr()), f.as_ptr())
         };
         Program { raw, places: Default::default() }
     }
-    fn set(&self, name: &'static str, v: &[f32]) {
+    pub fn set(&self, name: &'static str, v: &[f32]) {
         let loc = *self
             .places
             .borrow_mut()

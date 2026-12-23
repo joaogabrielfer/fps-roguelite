@@ -37,3 +37,28 @@ row_teal = { color = "#3f8f86", paint = "plaster", trim = "#f0e2bd" }
 row_ochre = { color = "#d99a3a", paint = "plaster", trim = "#f0e2bd" }
 row_rose = { color = "#c07f98", paint = "plaster", trim = "#f0e2bd" }
 row_blue = { color = "#6487b8", paint = "plaster", trim = "#f0e2bd" }
+
+# The level-up cards. `ranks` are Worn, Fine and Royal: paper, metal, and the plate their rank stands on.
+[deck]
+ranks = [
+    { paper = "#cdbd9c", metal = "#a07a4e", plate = "#2a1a20" },
+    { paper = "#dccfae", metal = "#5fb0a2", plate = "#154a4c" },
+    { paper = "#f3d98c", metal = "#f0b02c", plate = "#8c2420" },
+]
+back = { paper = "#7e2a2c", metal = "#e8b048" }
+
+# What is behind the picture on each card. scene is a file in art/ without the scene_. Two colours, then how it moves:
+# turn rocks it from side to side, in degrees, and wave ripples it.
+[deck.cards]
+damage = { scene = "rays", colors = ["#b23228", "#e88038"], turn = 5 }
+rate = { scene = "rings", colors = ["#5c3a78", "#d66e82"], wave = 0.5 }
+handling = { scene = "diamonds", colors = ["#38786a", "#e0b850"], turn = 2 }
+crit_chance = { scene = "stars", colors = ["#22306a", "#f0c45a"], turn = 3 }
+crit_damage = { scene = "flames", colors = ["#6a1822", "#f0802c"], wave = 1 }
+reach = { scene = "spiral", colors = ["#c08a34", "#3f8480"], turn = 9 }
+capacity = { scene = "party", colors = ["#a03a2c", "#f0c45a"], wave = 0.4 }
+shove = { scene = "wind", colors = ["#4a5a8c", "#b8c4d0"], wave = 1 }
+speed = { scene = "streaks", colors = ["#2f6496", "#d0e0dc"], wave = 0.3 }
+health = { scene = "leaves", colors = ["#c45a6c", "#4a8458"], turn = 3 }
+wax = { scene = "rays", colors = ["#40285c", "#e0a03c"], turn = 5 }
+luck = { scene = "party", colors = ["#246a50", "#f0c45a"], turn = 2 }
