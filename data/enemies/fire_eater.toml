@@ -3,6 +3,7 @@
 name = "Fire-Eater"
 model = "fire_eater"
 mind = "chase"
+special = true
 health = 30.0
 width = 0.9
 height = 1.9

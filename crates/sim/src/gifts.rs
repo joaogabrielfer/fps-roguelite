@@ -1,6 +1,6 @@
 //! What makes you stronger on a run besides level-ups: masks, weapon parts, teeth, doors and the stall.
 
-use crate::data::{Data, DoorKind, PartDef, Stat, Weapon};
+use crate::data::{Data, DoorKind, ItemDef, ItemKind, PartDef, Stat, Weapon};
 use crate::enemy::Enemy;
 use crate::player::flat;
 use crate::run::{Phase, Place, Run, Stop, blast, refresh};
@@ -18,17 +18,21 @@ pub enum Thing {
     Mask(String),
     Stitch { mask: String, name: String },
     Part(String),
+    /// Something from `data/items.toml`.
+    Item(String),
     /// Room for one more mask.
     Hook,
     Drink,
 }
 
 /// Something to choose. `rank` is 0 for Worn, 1 for Fine, 2 for Royal.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
 pub struct Card {
     pub what: Thing,
+    #[serde(default)]
     pub rank: usize,
     /// In teeth, at the stall.
+    #[serde(default)]
     pub price: u32,
 }
 
@@ -42,6 +46,8 @@ pub enum Ask {
     Door(DoorKind),
     /// This part needs a place. The one you choose comes off.
     Swap(String),
+    /// Something rare that lay behind the door. There is only one.
+    Found,
     Stall,
     /// Your weapon on the smith's table. The cards are the parts on it, then those in your sack.
     /// Choosing one takes it off or puts it on. [`bench`] has all of it by place.
@@ -55,6 +61,7 @@ pub enum Gift {
     Mask,
     Royal,
     Swap(String),
+    Found(Card),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -108,7 +115,7 @@ pub struct Words {
     pub text: String,
     /// What a Royal one does on top, how a mask grows, or where a part goes.
     pub more: String,
-    /// Worn, Fine, Royal, Mask or Stitch.
+    /// Worn, Fine, Royal, Mask, Stitch, Item, Relic or One of a kind.
     pub rank: &'static str,
 }
 
@@ -178,7 +185,13 @@ impl Run {
     /// Which part is in the same place as this one.
     fn in_the_way(&self, all: &BTreeMap<String, PartDef>, id: &str) -> Option<usize> {
         let place = &all.get(id)?.place;
-        self.parts.iter().position(|p| all.get(p).is_some_and(|d| d.place == *place))
+        let of = |p: &String| all.get(p).map(|d| &d.place);
+        // A third arm holds one more, wherever that is.
+        let doubled = (1..self.parts.len()).any(|i| self.parts[..i].iter().any(|p| of(p) == of(&self.parts[i])));
+        if self.item("third_arm") && !doubled && !self.part(id) {
+            return None;
+        }
+        self.parts.iter().position(|p| of(p) == Some(place))
     }
     /// Into the sack. When that is full, the one that was in there longest falls out.
     fn stow(&mut self, part: String, most: usize, events: &mut Vec<Event>) {
@@ -445,6 +458,7 @@ pub fn doors(sim: &mut Sim) {
 /// You went out through this one.
 pub fn through(sim: &mut Sim, door: DoorKind) {
     let data = sim.data.clone();
+    crate::items::to_main(sim);
     let Some(r) = &mut sim.run else { return };
     let mut paid = 0;
     if r.stitched("interest") {
@@ -471,6 +485,7 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         DoorKind::Onward => {}
     }
     sim.events.push(Event::Door { kind: door });
+    crate::items::behind(sim, door);
     if paid > 0 {
         take_teeth(sim, paid);
     }
@@ -572,6 +587,7 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
             let cards = r.parts.iter().map(|p| part(p, r)).collect();
             (Ask::Swap(id), cards)
         }
+        Gift::Found(card) => crate::items::found(card),
     };
     (!cards.is_empty()).then_some((ask, cards))
 }
@@ -579,9 +595,13 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
 /// Gives you what is on a card, except for normal upgrades.
 pub fn give(sim: &mut Sim, what: &Thing) {
     let data = sim.data.clone();
+    if let Thing::Item(id) = what {
+        crate::items::take(sim, id);
+        return;
+    }
     let Sim { run: Some(r), events, .. } = sim else { return };
     match what {
-        Thing::Stat(_) => {}
+        Thing::Stat(_) | Thing::Item(_) => {}
         Thing::Mask(id) => {
             if r.masks.len() < r.hooks && r.mask(id).is_none() {
                 r.masks.push(Worn { id: id.clone(), level: 1, got: 0.0, stitches: vec![] });
@@ -600,7 +620,7 @@ pub fn give(sim: &mut Sim, what: &Thing) {
             let Some((all, p)) = data.parts.get(&r.weapon).and_then(|a| Some((a, a.get(id)?))).filter(|_| !r.part(id)) else { return };
             // A new one only goes straight on where nothing is. Changing parts is a weaponsmith's work.
             let known = r.sack.contains(id);
-            if !known && (r.in_the_way(all, id).is_some() || r.parts.len() >= data.run.parts.most) {
+            if !known && (r.in_the_way(all, id).is_some() || r.parts.len() >= r.most_parts(&data)) {
                 r.stow(id.clone(), data.run.parts.sack, events);
                 return;
             }
@@ -611,7 +631,7 @@ pub fn give(sim: &mut Sim, what: &Thing) {
                 events.push(Event::Fitted { part: id.clone(), place: place.clone() });
                 events.push(Event::CameOff { part: old.clone(), place });
                 r.stow(old, data.run.parts.sack, events);
-            } else if r.parts.len() < data.run.parts.most {
+            } else if r.parts.len() < r.most_parts(&data) {
                 r.parts.push(id.clone());
                 events.push(Event::Fitted { part: id.clone(), place });
             } else {
@@ -664,6 +684,7 @@ pub fn leave(sim: &mut Sim) {
 /// Puts all your parts on the smith's table. With none left, you're done here.
 pub(crate) fn lay_out(sim: &mut Sim) {
     let data = sim.data.clone();
+    crate::items::to_main(sim);
     let Some(r) = &mut sim.run else { return };
     let all = data.parts.get(&r.weapon);
     let card = |p: &String| Card { what: Thing::Part(p.clone()), rank: all.and_then(|a| a.get(p)).map_or(0, |p| p.rank), price: 0 };
@@ -699,7 +720,7 @@ pub fn work(sim: &mut Sim, what: Work) {
         Work::PutOn { part, instead } => {
             let Some(from) = r.sack.iter().position(|p| p == part) else { return };
             let other = instead.and_then(|o| r.parts.iter().position(|p| p == o));
-            let full = r.parts.len() >= d.most;
+            let full = r.parts.len() >= r.most_parts(&data);
             if let Some(i) = r.in_the_way(all, part).or(other.filter(|_| full)) {
                 // They change places, so the sack never overflows.
                 std::mem::swap(&mut r.parts[i], &mut r.sack[from]);
@@ -789,7 +810,10 @@ pub fn bench(data: &Data, r: &Run) -> Bench {
     };
     let on: Vec<Piece> = r.parts.iter().filter_map(piece).collect();
     let slot = |place: String| Slot { part: on.iter().find(|p| p.place == place).cloned(), place };
-    Bench { slots: places(data, &r.weapon).into_iter().map(slot).collect(), sack: r.sack.iter().filter_map(piece).collect(), most: d.most, room: d.sack }
+    let mut slots: Vec<Slot> = places(data, &r.weapon).into_iter().map(slot).collect();
+    // The one a third arm holds.
+    slots.extend(on.iter().enumerate().filter(|(i, p)| on[..*i].iter().any(|o| o.place == p.place)).map(|(_, p)| Slot { place: p.place.clone(), part: Some(p.clone()) }));
+    Bench { slots, sack: r.sack.iter().filter_map(piece).collect(), most: r.most_parts(data), room: d.sack }
 }
 
 /// What happens to your weapon if you take a part.
@@ -812,7 +836,7 @@ pub fn goes(data: &Data, r: &Run, id: &str) -> Option<Goes> {
     let all = data.parts.get(&r.weapon)?;
     let place = all.get(id)?.place.clone();
     let off = r.in_the_way(all, id).map(|i| r.parts[i].clone()).filter(|o| o != id);
-    let full = off.is_none() && !r.part(id) && r.parts.len() >= data.run.parts.most;
+    let full = off.is_none() && !r.part(id) && r.parts.len() >= r.most_parts(data);
     let waits = (off.is_some() || full) && !r.sack.iter().any(|p| p == id);
     let (taken, off, asks) = if waits { (off, None, false) } else { (None, off, full) };
     let mut sack = r.sack.iter().filter(|p| *p != id);
@@ -830,6 +854,10 @@ pub fn stock(sim: &mut Sim) {
         c.price = if matches!(c.what, Thing::Mask(_)) { t.mask } else { t.stitch };
         out.push(c);
     }
+    if let Some(mut c) = crate::items::for_sale(sim) {
+        c.price = data.run.items.price;
+        out.push(c);
+    }
     let Some(r) = &mut sim.run else { return };
     if r.hooks < t.hooks {
         out.push(Card { what: Thing::Hook, rank: 2, price: t.hook });
@@ -838,7 +866,7 @@ pub fn stock(sim: &mut Sim) {
         out.remove(sim.rng.next_u32() as usize % out.len());
     }
     out.push(Card { what: Thing::Drink, rank: 0, price: t.drink });
-    let dearer = 1.0 + t.dearer * r.fights as f32;
+    let dearer = (1.0 + t.dearer * r.fights as f32) * crate::items::cheaper(r, &data);
     out.iter_mut().for_each(|c| c.price = (c.price as f32 * dearer).round() as u32);
     (r.stock, r.buys) = (out, shop.buys.max(1));
 }
@@ -1017,16 +1045,18 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
 /// Everything that describes you right now, and how it changed since the run began.
 pub fn numbers(sim: &Sim) -> Vec<Line> {
     let data = &sim.data;
+    let none = BTreeMap::new();
     let Some(r) = &sim.run else { return vec![] };
-    let Some(start) = crate::run::blank(sim, &r.weapon) else { return vec![] };
-    let second = crate::weapon::second_name(data, &sim.seconds, &r.weapon);
+    let Some(start) = crate::run::blank(sim, &r.weapon, if r.practice { &sim.seconds } else { &none }) else { return vec![] };
+    let second = sim.second_name();
+    let second = second.as_deref();
     let before = measure(data, &start, second);
     measure(data, r, second)
         .into_iter()
         .map(|m| {
             let old = before.iter().find(|b| b.group == m.group && b.name == m.name);
             // Health changes by what fits into you, not by what you lost.
-            let (now, was) = if m.name == "Health" { (r.most_health, start.most_health) } else { (m.value, old.map_or(0.0, |b| b.value)) };
+            let (now, was) = if m.name == "Health" { (r.most_health, start.most_health) } else { (m.value, old.map_or(m.value, |b| b.value)) };
             // What is left of the candle goes up and down all the time.
             let by = if m.name == "Wax left" { 0.0 } else { now - was };
             let small = |v: f32| (v - v.round()).abs() >= 0.05;
@@ -1063,8 +1093,9 @@ pub struct Entry {
 /// Everything there is for the weapon in your hand: every card in its three ranks, masks with their stitches, parts by their place, a hook and a drink.
 pub fn everything(sim: &Sim) -> Vec<Entry> {
     let data = &sim.data;
-    let new = crate::run::blank(sim, &sim.arms.weapon);
+    let new = crate::run::blank(sim, &sim.arms.weapon, &sim.seconds);
     let Some(r) = sim.run.as_ref().or(new.as_ref()) else { return vec![] };
+    let with_second = r.gear.second.is_some();
     let loads = data.weapons.get(&r.weapon).is_some_and(|w| w.magazine > 0);
     let mut all = vec![];
     let mut add = |what: Thing, rank: usize| all.push(Card { what, rank, price: 0 });
@@ -1083,6 +1114,12 @@ pub fn everything(sim: &Sim) -> Vec<Entry> {
             add(Thing::Part(id.clone()), p.rank);
         }
     }
+    for kind in [ItemKind::Item, ItemKind::Relic, ItemKind::Single] {
+        let fits = |d: &ItemDef| d.kind == kind && (d.weapon.is_empty() || d.weapon == r.weapon) && (loads || !d.loads) && (with_second || !d.fighting);
+        for id in data.items.iter().filter(|(_, d)| fits(d)).map(|i| i.0) {
+            add(Thing::Item(id.clone()), kind as usize);
+        }
+    }
     add(Thing::Hook, 2);
     add(Thing::Drink, 0);
     all.into_iter().map(|card| Entry { words: words(data, r, &card), have: have(r, &card), card }).collect()
@@ -1095,6 +1132,7 @@ pub fn have(r: &Run, c: &Card) -> u32 {
         Thing::Mask(id) => r.mask(id).is_some() as u32,
         Thing::Stitch { mask, name } => r.mask(mask).is_some_and(|m| m.stitches.contains(name)) as u32,
         Thing::Part(id) => (r.part(id) || r.sack.contains(id)) as u32,
+        Thing::Item(id) => r.item(id) as u32,
         Thing::Hook => r.hooks as u32,
         Thing::Drink => 0,
     }
@@ -1108,13 +1146,14 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
         Thing::Mask(id) => data.masks.contains_key(id),
         Thing::Stitch { mask, name } => data.masks.get(mask).is_some_and(|m| m.stitch.contains_key(name)),
         Thing::Part(id) => data.parts.get(&sim.arms.weapon).is_some_and(|p| p.contains_key(id)),
+        Thing::Item(id) => data.items.contains_key(id),
         Thing::Hook | Thing::Drink => true,
     };
     if !there {
         return;
     }
     if sim.run.is_none() {
-        sim.run = crate::run::blank(sim, &sim.arms.weapon).map(|mut r| {
+        sim.run = crate::run::blank(sim, &sim.arms.weapon, &sim.seconds).map(|mut r| {
             (r.practice, r.phase) = (true, Phase::Practice);
             r
         });
@@ -1141,7 +1180,7 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
         }
         Thing::Part(id) => {
             let all = &data.parts[&r.weapon];
-            if !r.part(id) && r.in_the_way(all, id).is_none() && r.parts.len() >= data.run.parts.most {
+            if !r.part(id) && r.in_the_way(all, id).is_none() && r.parts.len() >= r.most_parts(&data) {
                 let old = r.parts.remove(0);
                 sim.events.push(Event::CameOff { place: all.get(&old).map_or(String::new(), |p| p.place.clone()), part: old.clone() });
                 r.stow(old, data.run.parts.sack, &mut sim.events);
@@ -1152,7 +1191,7 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
             }
             give(sim, what);
         }
-        Thing::Hook | Thing::Drink => give(sim, what),
+        Thing::Item(_) | Thing::Hook | Thing::Drink => give(sim, what),
     }
     if let Some(r) = &mut sim.run {
         if matches!(what, Thing::Stat(_)) {
@@ -1168,8 +1207,12 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
 /// Takes one thing off again, for trying things out. For a card that is all of its kind.
 pub fn take_back(sim: &mut Sim, what: &Thing) {
     let data = sim.data.clone();
+    if let Thing::Item(id) = what {
+        crate::items::drop(sim, id);
+    }
     let Some(r) = &mut sim.run else { return };
     match what {
+        Thing::Item(_) => {}
         Thing::Stat(s) => {
             r.taken.retain(|c| c.what != *what);
             crate::run::lower(r, *s);
@@ -1200,7 +1243,7 @@ pub fn set_level(sim: &mut Sim, mask: &str, level: u32) {
 
 /// Another weapon in the grey room. Its parts are kept until you hold it again.
 pub(crate) fn change_weapon(sim: &mut Sim) {
-    let Some(r) = sim.run.as_mut().filter(|r| r.practice && r.weapon != sim.arms.weapon) else { return };
+    let Some(r) = sim.run.as_mut().filter(|r| r.weapon != sim.arms.weapon) else { return };
     let old = std::mem::replace(&mut r.weapon, sim.arms.weapon.clone());
     let new = r.others.remove(&r.weapon).unwrap_or_default();
     let (parts, sack) = (std::mem::replace(&mut r.parts, new.0), std::mem::replace(&mut r.sack, new.1));
@@ -1287,7 +1330,7 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
             let goes = goes(data, run, id).unwrap_or_default();
             match old.and_then(|o| all.get(&o)) {
                 Some(o) if goes.waits => out.push(line("Into your sack", format!("{} is on your {}. A weaponsmith can swap them", o.name, p.place))),
-                None if goes.waits => out.push(line("Into your sack", format!("your weapon already has {} parts. A weaponsmith can swap one", data.run.parts.most))),
+                None if goes.waits => out.push(line("Into your sack", format!("your weapon already has {} parts. A weaponsmith can swap one", run.most_parts(data)))),
                 Some(o) => out.push(Detail { head: "Comes off".into(), text: format!("{}, into your sack. {}", o.name, o.text), good: Some(false) }),
                 None if run.part(id) => {}
                 None if goes.asks => out.push(line(&p.place, "free, but your weapon is full. You choose what comes off".into())),
@@ -1295,6 +1338,18 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
             }
             if let Some(o) = goes.lost.and_then(|o| all.get(&o)) {
                 out.push(Detail { head: "Your sack is full".into(), text: format!("{} falls out", o.name), good: Some(false) });
+            }
+        }
+        Thing::Item(id) => {
+            let Some(d) = data.items.get(id) else { return out };
+            let w = data.weapons.get(&run.weapon);
+            if !d.second.is_empty() {
+                out.push(line("Second attack", format!("this one instead of {}", crate::weapon::second_name(data, &crate::items::seconds(data, seconds, run), &run.weapon).unwrap_or("none").replace('_', " "))));
+            } else if d.fighting && let Some(n) = crate::weapon::second_name(data, &crate::items::seconds(data, seconds, run), &run.weapon) {
+                out.push(line(&format!("Your {}", w.map_or("weapon".into(), |w| w.name.to_lowercase())), format!("second attack: {}", n.replace('_', " "))));
+            }
+            if run.items.is_empty() {
+                out.push(line("Items", "stay with you for the whole run".into()));
             }
         }
         Thing::Hook => out.push(line("Your belt", format!("{} of {} hooks have a mask", run.masks.len(), run.hooks))),
@@ -1355,14 +1410,26 @@ pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
                 rank: RANKS[p.rank.min(2)],
             }
         }),
-        Thing::Hook => Words { art: "hook".into(), name: "Another Hook".into(), much: String::new(), text: "Room for one more mask on your belt".into(), more: "For your belt".into(), rank: "Royal" },
+        Thing::Item(id) => data.items.get(id).map_or_else(Words::default, |d| Words {
+            art: id.clone(),
+            name: d.name.clone(),
+            much: String::new(),
+            text: d.text.clone(),
+            more: String::new(),
+            rank: match d.kind {
+                ItemKind::Item => "Item",
+                ItemKind::Relic => "Relic",
+                ItemKind::Single => "One of a kind",
+            },
+        }),
+        Thing::Hook => Words { art: "hook".into(), name: "Another Hook".into(), much: String::new(), text: "Room for one more mask on your belt".into(), more: "For your belt".into(), rank: "Item" },
         Thing::Drink => Words {
             art: "drink".into(),
             name: "Caldo de Cana".into(),
             much: format!("+{:.0}", data.run.teeth.drink_heals),
             text: "health".into(),
             more: "You drink it right here".into(),
-            rank: "Worn",
+            rank: "Item",
         },
     }
 }

@@ -1,0 +1,146 @@
+# Items: things you carry for the whole run. What each one does is in the rules, by its name.
+# kind: "item" comes up among the level-ups and at the stall. "relic" is rare, on a metal card, and lies behind a door.
+#       "single" is one of a kind: at most one in a run, and only behind a double door or a red one.
+# much: the numbers it works with. second: the second attack it brings, from `others` in the weapon's file.
+# weapon: only for this one. loads: only for weapons that reload. fighting: only for weapons with a second attack.
+
+# --- On its own -----------------------------------------------------------------
+
+[firecracker_string]
+kind = "item"
+name = "Firecracker String"
+text = "Every tenth kill goes off with a bang"
+much = [10, 4.5, 45]            # every so many kills, this wide, this much damage
+[church_key]
+kind = "item"
+name = "Church Key"
+text = "The first hit after you enter a room counts twice"
+much = [2]
+[paper_umbrella]
+kind = "item"
+name = "Paper Umbrella"
+text = "Hold jump to fall slower"
+much = [0.3, 5.0]               # part of the normal pull, and never faster than this
+[loose_tooth]
+kind = "item"
+name = "Loose Tooth"
+text = "Everyone you send into a wall drops a tooth"
+[candle_stub]
+kind = "item"
+name = "Candle Stub"
+text = "Once in every room, a candle that goes out burns 5 more seconds"
+much = [5]
+[marching_drum]
+kind = "item"
+name = "Marching Drum"
+text = "Every fourth hit in time with the music pushes everyone back"
+much = [4, 0.1, 8.0, 15.0, 140] # every so many, how far off is still in time, how wide, how hard, and beats in a minute
+[rooster]
+kind = "item"
+name = "Rooster"
+text = "Crows from where the last three are"
+much = [3, 2.4]                 # how many are left, and seconds between two
+[rum_cake]
+kind = "item"
+name = "Rum Cake"
+text = "The next stall costs half, and then everything sways for a room"
+much = [0.5]
+
+# --- For any second attack --------------------------------------------------------
+
+[rope_belt]
+kind = "item"
+name = "Rope Belt"
+text = "Jump right after you throw or kick somebody and you fly along"
+fighting = true
+much = [0.45, 0.85, 6.0]        # seconds you have for it, part of their speed, and how high
+[left_glove]
+kind = "item"
+name = "Left Glove"
+text = "Kills with your second attack feed the candle twice"
+fighting = true
+much = [2]
+[loose_button]
+kind = "item"
+name = "Loose Button"
+text = "The first normal hit after your second attack is critical"
+fighting = true
+[spare_spring]
+kind = "item"
+name = "Spare Spring"
+text = "Use your second attack twice before you have to wait"
+fighting = true
+much = [0.1, 1.2]               # the wait between the two, and how long it takes to wind up again
+[dancing_shoe]
+kind = "item"
+name = "Dancing Shoe"
+text = "Your second attack in the air holds you up for a moment"
+fighting = true
+much = [0.4]
+
+# --- Another second attack. The better ones are parts -------------------------------
+
+[censer]
+kind = "item"
+name = "Censer"
+text = "Second attack: hold to swing the one you caught through the others"
+weapon = "whip"
+second = "swing"
+[yo_yo]
+kind = "item"
+name = "Yo-Yo"
+text = "Second attack: you fly at each other, and they bounce to where you look"
+weapon = "whip"
+second = "yank"
+
+# --- Relics -------------------------------------------------------------------------
+
+[lead_sash]
+kind = "relic"
+name = "Lead Sash"
+text = "You hit twice as hard. Every metre faster than running takes some of it away. Walk, and it comes back"
+much = [1.0, 60, 4.0]           # how much more, gone after so many metres, back after so many seconds
+[good_hand]
+kind = "relic"
+name = "The Good Hand"
+text = "When your second attack kills somebody, you can use it again at once"
+fighting = true
+[wedding_rings]
+kind = "relic"
+name = "Wedding Rings"
+text = "The two people closest to each other share every wound"
+[letter_to_yourself]
+kind = "relic"
+name = "Letter to Yourself"
+text = "Where you died last time lies one of the things you had on you"
+[drowned_rosary]
+kind = "relic"
+name = "Drowned Rosary"
+text = "Every tenth kill, the whole room kneels for a second"
+much = [10, 1.3]
+
+# --- One of a kind --------------------------------------------------------------------
+
+[third_arm]
+kind = "single"
+name = "Third Arm"
+text = "Your weapon takes a fourth part, in any place, even one that is taken"
+[understudy]
+kind = "single"
+name = "The Understudy"
+text = "A second weapon hangs on your back. You didn't choose it"
+[cut_strings]
+kind = "single"
+name = "Cut Strings"
+text = "Jump in the air as often as you like. The candle burns 50% faster"
+much = [1.5]
+[stage_fright]
+kind = "single"
+name = "Stage Fright"
+text = "Special ones become normal people. Every tenth normal one becomes special"
+much = [10]
+[rewound]
+kind = "single"
+name = "Rewound"
+text = "What was behind your last three doors is yours once more, all at once"
+much = [3]

@@ -10,7 +10,6 @@ use raylib::ffi;
 use sim::data::DoorKind;
 use sim::gifts::{self, Thing};
 use sim::run::Card;
-use sim::weapon::second_name;
 use sim::{Command, Sim};
 use std::collections::BTreeMap;
 use toml::{Table, Value};
@@ -138,7 +137,7 @@ pub struct Hint {
 pub fn id_of(what: &Thing) -> String {
     match what {
         Thing::Stat(s) => serde_json::to_value(s).ok().and_then(|v| Some(v.as_str()?.to_string())).unwrap_or_default(),
-        Thing::Mask(id) | Thing::Part(id) => id.clone(),
+        Thing::Mask(id) | Thing::Part(id) | Thing::Item(id) => id.clone(),
         Thing::Stitch { mask, name } => format!("{mask}/{name}"),
         Thing::Hook => "hook".into(),
         Thing::Drink => "drink".into(),
@@ -155,6 +154,11 @@ fn all_things(sim: &Sim) -> Vec<(String, Card, String)> {
                 Thing::Mask(_) => "mask",
                 Thing::Stitch { .. } => "stitch",
                 Thing::Part(_) => "part",
+                Thing::Item(_) => match e.words.rank {
+                    "Relic" => "relic",
+                    "Item" => "item",
+                    _ => "one of a kind",
+                },
                 Thing::Hook => "room for a mask",
                 Thing::Drink => "health",
             };
@@ -281,7 +285,7 @@ pub fn read(line: &str, now: &Now) -> Result<(Vec<Act>, String), String> {
         }
         "status" => {
             let mut t = vec![format!("weapon\t{}", sim.arms.weapon)];
-            if let Some(n) = second_name(&sim.data, &sim.seconds, &sim.arms.weapon) {
+            if let Some(n) = sim.second_name() {
                 t.push(format!("second attack\t{n}"));
             }
             if let Some(r) = &sim.run {

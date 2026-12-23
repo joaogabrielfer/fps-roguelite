@@ -103,6 +103,11 @@ pub struct Run {
     pub parts: Vec<String>,
     /// Parts that aren't on the weapon.
     pub sack: Vec<String>,
+    /// Items, relics and what is one of a kind, in the order you got them.
+    pub items: Vec<String>,
+    pub quirks: crate::items::Quirks,
+    /// A second attack chosen by hand, for trying things out.
+    pub(crate) forced: Option<String>,
     pub teeth: u32,
     /// What the ways out of this room offer, in the order of the map.
     pub doors: Vec<crate::data::DoorKind>,
@@ -191,6 +196,10 @@ impl Run {
     pub fn wave_is_last(&self, sim: &Sim) -> bool {
         sim.map_def().room.as_ref().is_some_and(|r| self.wave >= r.wave.len())
     }
+    /// Everyone who was going to come has come.
+    pub(crate) fn wave_done(&self, waves: usize) -> bool {
+        self.wave >= waves && self.queue.is_empty()
+    }
     pub fn nav(&self) -> (&Nav, &Field) {
         (&self.nav, &self.field)
     }
@@ -199,7 +208,8 @@ impl Run {
 /// Starts a new run with a weapon.
 pub fn start(sim: &mut Sim, weapon: &str) {
     let data = sim.data.clone();
-    let Some(new) = blank(sim, weapon) else { return };
+    // Every run starts with the second attack the weapon comes with.
+    let Some(new) = blank(sim, weapon, &BTreeMap::new()) else { return };
     sim.arms = crate::weapon::Arms::new(weapon, &data);
     sim.bag.clear();
     sim.run = Some(Run { plan: plan(sim), ..new });
@@ -207,9 +217,9 @@ pub fn start(sim: &mut Sim, weapon: &str) {
 }
 
 /// You at the start of a run, with nothing yet.
-pub(crate) fn blank(sim: &Sim, weapon: &str) -> Option<Run> {
+pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>) -> Option<Run> {
     let data = &sim.data;
-    let gear = crate::weapon::chosen(data, &sim.seconds, weapon)?;
+    let gear = crate::weapon::chosen(data, seconds, weapon)?;
     let d = &data.run;
     Some(Run {
         weapon: weapon.into(),
@@ -242,6 +252,9 @@ pub(crate) fn blank(sim: &Sim, weapon: &str) -> Option<Run> {
         powers: BTreeMap::new(),
         parts: vec![],
         sack: vec![],
+        items: vec![],
+        quirks: Default::default(),
+        forced: None,
         teeth: 0,
         doors: vec![],
         offered_curse: Curse::ThinSkin,
@@ -367,6 +380,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.nav = Arc::new(nav);
     r.field = Arc::default();
     sim.events.push(Event::Room { number });
+    crate::items::enter(sim);
     if calm {
         gifts::doors(sim);
     }
@@ -390,7 +404,8 @@ pub fn refresh(sim: &mut Sim) {
     let data = sim.data.clone();
     let Some(r) = &mut sim.run else { return };
     // Checked when the files were read.
-    let Ok(mut w) = gifts::fit(&data, &sim.seconds, &r.weapon, &r.parts) else { return };
+    let seconds = crate::items::seconds(&data, &sim.seconds, r);
+    let Ok(mut w) = gifts::fit(&data, &seconds, &r.weapon, &r.parts) else { return };
     let reach = 1.0 + r.get(Stat::Reach);
     for a in std::iter::once(&mut w.attack).chain(&mut w.second) {
         a.range *= reach;
@@ -543,13 +558,17 @@ fn deal(sim: &mut Sim) {
         let rank = if roll < royal { 2 } else if roll < royal + fine { 1 } else { 0 };
         r.cards.push(Card { what: Thing::Stat(stat), rank, price: 0 });
     }
-    // Now and then somebody left a mask between the cards.
-    if sim.rng.unit() < data.run.masks.at_level_up
-        && let Some(mask) = gifts::any_mask(sim)
-        && let Some(r) = &mut sim.run
-    {
+    // Now and then somebody left a mask between the cards, or something else.
+    let other = if sim.rng.unit() < data.run.masks.at_level_up {
+        gifts::any_mask(sim)
+    } else if sim.rng.unit() < data.run.items.at_level_up {
+        crate::items::any_item(sim)
+    } else {
+        None
+    };
+    if let (Some(card), Some(r)) = (other, &mut sim.run) {
         r.cards.pop();
-        r.cards.push(mask);
+        r.cards.push(card);
     }
     sim.events.push(Event::Cards);
 }
@@ -563,11 +582,12 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32) -> (f32, bool) {
     }
     let Some(r) = &mut sim.run else { return (damage, false) };
     let l = &data.run.level;
-    let mut d = damage * (1.0 + r.get(Stat::Damage));
+    let (k, button) = crate::items::worth(&data, r, sim.arms.now_second);
+    let mut d = damage * k * (1.0 + r.get(Stat::Damage));
     if fresh && r.has(Stat::Damage) {
         d *= 2.0;
     }
-    let crit = std::mem::take(&mut r.sure_crit) || sim.rng.unit() < l.crit_chance + r.get(Stat::CritChance) + r.power("cheat");
+    let crit = button | std::mem::take(&mut r.sure_crit) || sim.rng.unit() < l.crit_chance + r.get(Stat::CritChance) + r.power("cheat");
     if crit {
         d *= l.crit_damage + r.get(Stat::CritDamage);
     }
@@ -612,6 +632,16 @@ pub fn blast(sim: &mut Sim, at: Vec3, wide: f32, damage: f32) {
 }
 
 impl Sim {
+    /// Somebody you carry in front of you takes this one.
+    fn held_in_front(&mut self, from: Vec3, damage: f32) -> bool {
+        let Some(id) = self.arms.holding.filter(|_| self.weapon().and_then(|w| w.second.as_ref()).is_some_and(|s| s.shield)) else { return false };
+        let to = flat(from - self.player.pos).normalize_or_zero();
+        if to.dot(flat(self.player.look()).normalize_or_zero()) < 0.25 {
+            return false;
+        }
+        self.hurt(id, Hurt { damage, ..Default::default() });
+        true
+    }
     /// Something hurt you.
     pub fn harm(&mut self, damage: f32, from: Vec3) {
         if self.safe {
@@ -623,7 +653,7 @@ impl Sim {
         let Some(r) = self.run.as_mut().filter(|r| r.since_hurt >= mercy && !r.waits()) else { return };
         let damage = damage * (1.0 + harder * r.fights as f32) * act;
         r.since_hurt = 0.0;
-        let damage = gifts::soften(self, damage);
+        let damage = if self.held_in_front(from, damage) { 0.0 } else { gifts::soften(self, damage) };
         if damage <= 0.0 {
             self.events.push(Event::Blocked { from });
             return;
@@ -657,24 +687,26 @@ pub fn step(sim: &mut Sim) {
     }
 
     // What this step's kills are worth.
-    let (mut kills, mut places) = (vec![], vec![]);
+    let (mut kills, mut places, mut who) = (vec![], vec![], vec![]);
     for e in &sim.events {
         match e {
-            Event::Kill { crash, at, .. } => {
-                kills.push(*crash);
+            Event::Kill { crash, at, enemy, .. } => {
+                kills.push((*crash, sim.enemies.iter().any(|e| e.id == *enemy && e.second)));
                 places.push(*at);
+                who.push((*enemy, *at));
             }
             Event::Timing { good: true, what: Timed::Slide | Timed::Jump, .. } => r.since_perfect = 0.0,
             _ => {}
         }
     }
     let high = r.stitched("high_flame") && !sim.player.on_ground;
-    for crash in kills {
+    let glove = if r.item("left_glove") { crate::items::much(&data, "left_glove", 0) } else { 1.0 };
+    for (crash, second) in kills {
         r.kills += 1;
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
-        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 };
+        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
         r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
         if r.curse != Some(Curse::DryMouth) {
             r.heal(d.body.kill);
@@ -689,6 +721,7 @@ pub fn step(sim: &mut Sim) {
     }
 
     gifts::notice(sim, &places);
+    crate::items::notice(sim, &who);
     gifts::clocks(sim);
     gifts::teeth(sim, &places);
 
@@ -702,9 +735,18 @@ pub fn step(sim: &mut Sim) {
         Phase::Fight => {
             // Nobody around, nothing burns. So looking for the last ones costs nearly nothing.
             let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };
-            let faster = draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
+            let strings = if r.item("cut_strings") { crate::items::much(&data, "cut_strings", 0) } else { 1.0 };
+            let faster = strings * draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
             if !sim.safe {
                 r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
+                if r.wax <= 0.0 && r.item("candle_stub") && !r.quirks.stubbed {
+                    (r.quirks.stub, r.quirks.stubbed) = (crate::items::much(&data, "candle_stub", 0), true);
+                    sim.events.push(Event::Stub);
+                }
+                if r.quirks.stub > 0.0 {
+                    r.quirks.stub -= DT;
+                    r.wax = r.wax.max(0.001);
+                }
             }
             if let Some(room) = room {
                 let more = d.room.crowd(r.fights) * act * r.fuller;
@@ -765,10 +807,12 @@ fn come_out(sim: &mut Sim) {
     r.next_out = 0.11;
     let i = sim.rng.next_u32() as usize % r.queue.len();
     let kind = r.queue[i].0.clone();
-    let def = &data.enemies[&kind];
-    let n = def.row.max(1).min(r.queue[i].1);
+    let n = data.enemies[&kind].row.max(1).min(r.queue[i].1);
     r.queue[i].1 -= n;
     r.queue.retain(|q| q.1 > 0);
+    let kind = crate::items::instead(sim, kind);
+    let def = &data.enemies[&kind];
+    let Some(r) = &mut sim.run else { return };
     let health = (1.0 + data.run.room.tougher * r.fights as f32) * tougher;
     let me = sim.player.pos;
     let mut doors: Vec<Vec3> = room.door.iter().copied().filter(|d| d.distance(me) > 11.0).collect();

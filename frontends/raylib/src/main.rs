@@ -156,7 +156,7 @@ struct Args {
     really: Option<f32>,
 }
 
-/// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
+/// Anything but a level-up needs its kind too: mask/eel, part/needle, item/rooster, stitch/eel/slime, hook or drink.
 fn cards_named(list: &str) -> Result<Vec<Card>, String> {
     let one = |c: &str| {
         let (stat, rank) = c.split_once(':').unwrap_or((c, "0"));
@@ -164,6 +164,7 @@ fn cards_named(list: &str) -> Result<Vec<Card>, String> {
         let what = match of[..] {
             ["mask", id] => Thing::Mask(id.into()),
             ["part", id] => Thing::Part(id.into()),
+            ["item", id] => Thing::Item(id.into()),
             ["stitch", mask, name] => Thing::Stitch { mask: mask.into(), name: name.into() },
             ["hook"] => Thing::Hook,
             ["drink"] => Thing::Drink,

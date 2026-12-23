@@ -673,8 +673,8 @@ impl<'a> Hud<'a> {
 
     /// Which second attack your weapon has now, in the corner, above the shells.
     fn second(&self, sim: &Sim, c: Option<&Controls>, y: f32) {
-        let Some(name) = sim::weapon::second_name(&sim.data, &sim.seconds, &sim.arms.weapon) else { return };
-        let name = crate::tryout::title(name);
+        let Some(name) = sim.second_name() else { return };
+        let name = crate::tryout::title(&name);
         let px = self.px(15.0);
         let w = self.print.width(&name, px, Face::Title);
         let right = self.w - self.px(18.0);

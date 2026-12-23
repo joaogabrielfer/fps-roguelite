@@ -6,6 +6,7 @@ use crate::data::{BlowKind, Data, MapDef, Movement, Weapon};
 use crate::enemy::{self, Ball, Enemy, Hunt};
 use crate::player::{Input, Player, flat};
 use crate::gifts::{self, Tooth};
+use crate::items::{self, Grave};
 use crate::run::{self, Card, End, Phase, Run};
 use crate::weapon::{self, Arms};
 use crate::{DT, HZ, Rng, map};
@@ -65,6 +66,10 @@ pub enum Command {
     Candle(f32),
     /// How much water lies on the ground, from 0 to 1. Slides get longer on it. The weather itself is only a picture.
     Wet(f32),
+    /// The music hits a beat now. Without any, the rules count for themselves.
+    Beat,
+    /// Where you died last time and what lies there. Before a run.
+    Grave(Grave),
     /// Exactly this many teeth.
     Teeth(u32),
     /// This many of a kind of enemy, around you.
@@ -125,6 +130,8 @@ pub enum Event {
     Crash { enemy: u32, at: Vec3, speed: f32, into: Option<u32> },
     /// Somebody you sent flying hit somebody, and that put a shell in.
     Loaded,
+    /// Kicked the ground, and everyone this close goes up.
+    Stomp { at: Vec3, wide: f32 },
     /// Something burning sticks to somebody.
     Lit { enemy: u32 },
     /// You sent a ball of fire back.
@@ -185,6 +192,24 @@ pub enum Event {
     /// Everyone is dead and the exits are open.
     Cleared,
     Over { end: End },
+
+    // What items do.
+    /// A hit in time with the music. With `count` the same as `of`, everyone around you is pushed away.
+    Drum { count: u32, of: u32 },
+    /// The rooster, from where one of the last ones is.
+    Crow { enemy: u32, at: Vec3 },
+    /// You fly along behind somebody.
+    Along,
+    /// Your second attack is ready again at once.
+    Again,
+    /// A wound went over to the one with the other ring.
+    Shared { from: Vec3, to: Vec3 },
+    /// Everybody goes down on their knees.
+    Kneel,
+    /// The candle went out, and burns on for a moment.
+    Stub,
+    /// You found what you wrote to yourself.
+    Letter { card: Card },
 }
 
 #[derive(Default)]
@@ -231,6 +256,10 @@ pub struct Sim {
     kit: std::collections::BTreeMap<String, Weapon>,
     /// For trying things out: nothing hurts you and the candle doesn't burn.
     pub safe: bool,
+    /// Where you died last time.
+    pub grave: Option<Grave>,
+    /// The tick of the last beat.
+    pub(crate) beat: u64,
     pub rng: Rng,
     /// What happened in the last step.
     pub events: Vec<Event>,
@@ -260,6 +289,8 @@ impl Sim {
             seconds: Default::default(),
             kit: Default::default(),
             safe: false,
+            grave: None,
+            beat: 0,
             rng: Rng::new(seed),
             events: vec![],
             next_id: 1,
@@ -365,7 +396,11 @@ impl Sim {
             self.player.blur = r.stitched("blur") && self.player.speed() > 15.0;
         }
         let pressed = input.buttons & !self.player.held;
+        let along = items::before(self, &input, pressed, &mut m);
         self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
+        if along {
+            items::fly_along(self);
+        }
         self.stomp();
         self.ram();
         self.bell();
@@ -422,6 +457,8 @@ impl Sim {
                     self.player.wet = much.clamp(0.0, 1.0);
                 }
             }
+            Command::Beat => self.beat = self.tick,
+            Command::Grave(g) => self.grave = Some(g.clone()).filter(|g| g.at.is_finite()),
             Command::Teeth(n) => {
                 if let Some(r) = &mut self.run {
                     r.teeth = *n;
@@ -467,31 +504,23 @@ impl Sim {
                 self.let_go();
                 self.seconds.insert(weapon.clone(), name.clone());
                 self.fit();
+                if let Some(r) = self.run.as_mut().filter(|r| !r.practice && r.weapon == *weapon) {
+                    r.forced = Some(name.clone());
+                }
                 run::refresh(self);
             }
             Command::Room(n) if self.in_run() => run::enter(self, *n, 0.0),
             Command::Room(_) => {}
             Command::Restart if self.in_run() => {
-                let w = self.arms.weapon.clone();
+                let main = self.run.as_ref().and_then(|r| r.quirks.main.clone());
+                let w = main.unwrap_or(self.arms.weapon.clone());
                 run::start(self, &w)
             }
+            // The other one hangs on your back.
+            Command::Weapon(w) if self.run.as_ref().is_some_and(|r| r.quirks.main.is_some()) && self.bag.iter().any(|a| a.weapon == *w) => self.hold(w),
             // One weapon for each run, and no shortcuts.
             _ if self.in_run() => {}
-            Command::Weapon(w) => {
-                let Some(def) = self.data.weapons.get(w).filter(|_| self.arms.weapon != *w) else { return };
-                let draw = def.draw;
-                self.let_go();
-                let next = match self.bag.iter().position(|a| a.weapon == *w) {
-                    Some(i) => self.bag.remove(i),
-                    None => Arms::new(w, &self.data),
-                };
-                let mut old = std::mem::replace(&mut self.arms, next).put_away(&self.data);
-                old.cooldown = old.cooldown.min(2.0);
-                self.arms.hopped |= old.hopped;
-                self.arms.cooldown = self.arms.cooldown.max(draw);
-                self.bag.push(old);
-                gifts::change_weapon(self);
-            }
+            Command::Weapon(w) => self.hold(w),
             Command::Crowd(n) => {
                 if let Some(kind) = ["runner", "dummy"].into_iter().find(|k| self.data.enemies.contains_key(*k)) {
                     self.surround(kind, *n);
@@ -513,6 +542,28 @@ impl Sim {
                 self.go(s.at, s.yaw);
             }
         }
+    }
+
+    /// Takes another weapon into your hand. The one you had goes on your back.
+    pub(crate) fn hold(&mut self, w: &str) {
+        let Some(def) = self.data.weapons.get(w).filter(|_| self.arms.weapon != w) else { return };
+        let draw = def.draw;
+        self.let_go();
+        let next = match self.bag.iter().position(|a| a.weapon == w) {
+            Some(i) => self.bag.remove(i),
+            None => Arms::new(w, &self.data),
+        };
+        // With what a run did to its magazine.
+        let shells = self.arms.loaded;
+        let mut old = std::mem::replace(&mut self.arms, next).put_away(&self.data);
+        if self.in_run() {
+            old.loaded = shells;
+        }
+        old.cooldown = old.cooldown.min(2.0);
+        self.arms.hopped |= old.hopped;
+        self.arms.cooldown = self.arms.cooldown.max(draw);
+        self.bag.push(old);
+        gifts::change_weapon(self);
     }
 
     /// Puts this many of them around you, where there is room.
@@ -590,8 +641,17 @@ impl Sim {
 
     pub fn hurt(&mut self, id: u32, h: Hurt) {
         let data = self.data.clone();
+        if h.damage > 0.0
+            && let Some(other) = items::shares(self, id)
+        {
+            self.share(id, other, h.damage);
+        }
+        let second = self.arms.now_second;
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
+        if !h.crash {
+            e.second = second;
+        }
         e.vel += h.push / d.weight;
         if h.push.y > 1.0 {
             e.on_ground = false;
@@ -627,6 +687,18 @@ impl Sim {
             if let Some(a) = swallowed {
                 run::blast(self, at, a.swallow, a.swallow_damage);
             }
+        }
+    }
+
+    /// The one with the other ring is hurt as much.
+    fn share(&mut self, from: u32, to: u32, damage: f32) {
+        let middle = |id: u32| self.enemy(id).map(|e| e.middle(&self.data.enemies[&e.kind]));
+        let (Some(a), Some(b), Some(r)) = (middle(from), middle(to), &mut self.run) else { return };
+        r.quirks.sharing = true;
+        self.events.push(Event::Shared { from: a, to: b });
+        self.hurt(to, Hurt { damage, ..Default::default() });
+        if let Some(r) = &mut self.run {
+            r.quirks.sharing = false;
         }
     }
 
@@ -790,7 +862,10 @@ impl Sim {
             let weight = data.enemies[&self.enemy(id).unwrap().kind].weight;
             let now = self.enemy(id).unwrap().vel;
             let push = if flat(now).dot(go.normalize_or_zero()) < go.length() / weight { (go + Vec3::Y * 4.0) - now * weight } else { Vec3::ZERO };
-            let loads = self.enemy(from).map_or(0, |e| e.loads);
+            let (loads, second) = self.enemy(from).map_or((0, false), |e| (e.loads, e.second));
+            if let Some(e) = self.enemy_mut(id) {
+                e.second = second;
+            }
             if loads > 0 {
                 let most = self.weapon().map_or(0, |w| w.magazine);
                 if self.arms.loaded < most {

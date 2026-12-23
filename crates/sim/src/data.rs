@@ -20,6 +20,7 @@ pub struct Data {
     pub masks: BTreeMap<String, MaskDef>,
     /// By weapon.
     pub parts: BTreeMap<String, BTreeMap<String, PartDef>>,
+    pub items: BTreeMap<String, ItemDef>,
     /// Everything that was read, for parts of the program that have their own files (feel, controls, look).
     pub raw: Table,
     pub mods: Vec<String>,
@@ -227,6 +228,8 @@ pub enum Shape {
     Cone,
     /// Holds an enemy until you let go, then throws it.
     Grab,
+    /// Everyone around your feet.
+    Ring,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -282,6 +285,15 @@ pub struct Attack {
     pub run_up_most: f32,
     /// Whoever you hold hurts those you swing them into, by how fast they swing.
     pub flail: bool,
+    /// This many times harder.
+    pub flail_harder: f32,
+    /// The one you caught circles you this far away without holding anything, until it hit `turns` people.
+    pub orbit: f32,
+    pub turns: u32,
+    /// Whoever you hold takes the hits that come from the front.
+    pub shield: bool,
+    /// Heavy ones can be caught with it like anybody else: they stay, and you do the flying.
+    pub heavy: bool,
     /// The one you catch and you fly at each other this fast, and they bounce off you in the middle.
     pub meet: f32,
     /// Damage is multiplied by this for somebody who is flying.
@@ -315,6 +327,9 @@ pub struct Enemy {
     pub model: String,
     #[serde(default)]
     pub mind: Mind,
+    /// Not one of the many. For things that turn normal people into special ones and back.
+    #[serde(default)]
+    pub special: bool,
     pub health: f32,
     pub width: f32,
     pub height: f32,
@@ -388,6 +403,7 @@ pub struct RunDef {
     pub teeth: TeethDef,
     pub masks: MasksDef,
     pub parts: PartsDef,
+    pub items: ItemsDef,
     pub candle: CandleDef,
     pub body: RunBody,
     pub neighbour: NeighbourDef,
@@ -543,6 +559,51 @@ pub struct PartDef {
     /// Numbers of the weapon itself that are replaced.
     #[serde(default)]
     pub weapon: Table,
+    /// The second attack it brings, one of `others` in the weapon's file.
+    #[serde(default)]
+    pub second: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemKind {
+    #[default]
+    Item,
+    /// Rare, on a metal card.
+    Relic,
+    /// At most one in a run.
+    Single,
+}
+/// Something you carry for the whole run.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ItemDef {
+    pub kind: ItemKind,
+    pub name: String,
+    pub text: String,
+    /// The numbers it works with.
+    #[serde(default)]
+    pub much: Vec<f32>,
+    /// The second attack it brings.
+    #[serde(default)]
+    pub second: String,
+    /// Only for this weapon.
+    #[serde(default)]
+    pub weapon: String,
+    /// Only for weapons that reload.
+    #[serde(default)]
+    pub loads: bool,
+    /// Only for weapons with a second attack.
+    #[serde(default)]
+    pub fighting: bool,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ItemsDef {
+    pub at_level_up: f32,
+    pub price: u32,
+    pub relic: f32,
+    pub single: f32,
 }
 
 impl RunDef {
@@ -838,6 +899,7 @@ impl Data {
             run: part(raw.get("run").cloned(), "run")?,
             masks: parts(&raw, "masks")?,
             parts: parts(&raw, "parts")?,
+            items: part(raw.get("items").cloned(), "items")?,
             raw,
             mods,
         };
@@ -906,6 +968,16 @@ impl Data {
         for (weapon, all) in &self.parts {
             for id in all.keys() {
                 crate::gifts::fit(self, &BTreeMap::new(), weapon, &[id.clone()]).map_err(|e| format!("parts/{weapon}: {id}: {e}"))?;
+                let second = &all[id].second;
+                if !second.is_empty() && !self.weapons[weapon].others.contains_key(second) {
+                    return Err(format!("parts/{weapon}: {id}: the weapon has no second attack \"{second}\""));
+                }
+            }
+        }
+        for (id, i) in &self.items {
+            let known = |w: &String| self.weapons.get(w).is_some_and(|w| i.second.is_empty() || w.others.contains_key(&i.second));
+            if !(i.weapon.is_empty() && i.second.is_empty() || known(&i.weapon)) {
+                return Err(format!("items: {id}: there is no weapon \"{}\" with a second attack \"{}\"", i.weapon, i.second));
             }
         }
         for r in self.run.act.iter().flat_map(|a| a.rooms.iter().chain((!a.boss.is_empty()).then_some(&a.boss))) {

@@ -73,6 +73,8 @@ pub struct Player {
     pub bend: f32,
     /// Nobody can tell where you're going.
     pub blur: bool,
+    /// Jumps in the air as often as you like.
+    pub strings: bool,
     /// The highest point since leaving the ground.
     pub peak: f32,
     /// What your own jumps still pay when you land, from 1 down to nearly nothing. See `again` in movement.toml.
@@ -121,6 +123,7 @@ impl Player {
             fall_left: 0.0,
             bend: 0.0,
             blur: false,
+            strings: false,
             peak: pos.y,
             fresh: 1.0,
             pays: 1.0,
@@ -254,8 +257,15 @@ impl Player {
             // Just ran off an edge: still counts as standing on it.
             self.since_land = LONG_AGO;
             self.jump(m, events);
+        } else if self.strings && pressed & Input::JUMP != 0 && !self.kick(wish, m, solid, events) {
+            // Nothing holds you down any more.
+            self.since_land = LONG_AGO;
+            self.vel.y = self.vel.y.max(m.jump.speed);
+            (self.slamming, self.jump_ready) = (false, false);
+            self.peak = self.pos.y;
+            events.push(Event::Jump { from_slide: false, perfect: false });
         } else {
-            if pressed & Input::JUMP != 0 {
+            if pressed & Input::JUMP != 0 && !self.strings {
                 self.kick(wish, m, solid, events);
             }
             self.air_step(wish, slide_hit, m, events);
@@ -392,12 +402,13 @@ impl Player {
     }
 
     /// Off a wall next to you, away from it and up. Flying into it doesn't cost you your speed if you're quick.
-    fn kick(&mut self, wish: Vec3, m: &Movement, solid: &Solid, events: &mut Vec<Event>) {
+    /// Off a wall. True if the press was for that, or for the floor right below you.
+    fn kick(&mut self, wish: Vec3, m: &Movement, solid: &Solid, events: &mut Vec<Event>) -> bool {
         let (mid, half) = (self.middle(m), self.half(m));
         // This close to the floor the press is for the landing.
         let soon = (-self.vel.y * m.jump.buffer).max(0.3);
         if solid.trace(mid, Vec3::NEG_Y * soon, half).t < 1.0 {
-            return;
+            return true;
         }
         let near = (0..8)
             .map(|i| {
@@ -406,7 +417,7 @@ impl Player {
             })
             .filter(|h| h.t < 1.0 && !h.stuck && h.n.y.abs() < 0.3 && self.kicked.is_none_or(|k| k.dot(h.n) < 0.7))
             .min_by(|a, b| a.t.total_cmp(&b.t));
-        let Some(h) = near else { return };
+        let Some(h) = near else { return false };
         let n = flat(h.n).normalize_or_zero();
         let was = flat(self.vel);
         let before = if self.hit_wall.1 < m.wall.memory { self.hit_wall.0 } else { 0.0 };
@@ -429,6 +440,7 @@ impl Player {
         self.fresh = 1.0;
         self.peak = self.pos.y;
         events.push(Event::WallKick { at: self.pos + Vec3::Y * 0.5 - n * half.x, n });
+        true
     }
 
     fn air_step(&mut self, wish: Vec3, slide_hit: bool, m: &Movement, events: &mut Vec<Event>) {

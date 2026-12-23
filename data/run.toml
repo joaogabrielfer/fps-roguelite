@@ -57,6 +57,13 @@ stitches = 2            # on each
 at_level_up = 0.05      # chance that a level-up has a mask, with a free hook
 crowded = 0.12          # every other mask you wear makes a level take this much longer
 
+# Items, relics and what is one of a kind. See items.toml.
+[items]
+at_level_up = 0.17      # chance that a level-up has an item
+price = 35              # at the stall
+relic = 0.085           # chance behind every door: one in about 1.5 runs
+single = 0.05           # behind a double door or a red one: one in 15 to 20 runs
+
 [parts]
 most = 3
 sack = 3

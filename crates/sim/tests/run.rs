@@ -372,7 +372,7 @@ fn a_kick_sends_a_ball_of_fire_back() {
 #[test]
 fn the_second_attack_you_chose_comes_along_on_a_run() {
     let mut s = quiet();
-    s.step(&Input::default(), &[Command::Second { weapon: "whip".into(), name: "yank".into() }, Command::Run("whip".into())]);
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Second { weapon: "whip".into(), name: "yank".into() }]);
     assert!(the(&s).gear.second.as_ref().unwrap().meet > 0.0);
     s.step(&Input::default(), &[Command::Second { weapon: "whip".into(), name: "throw".into() }]);
     assert_eq!(the(&s).gear.second.as_ref().unwrap().meet, 0.0);

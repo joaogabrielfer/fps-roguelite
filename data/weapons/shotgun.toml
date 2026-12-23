@@ -3,7 +3,7 @@ model = "shotgun"
 magazine = 6
 reload = 1.1
 draw = 0.25
-second_name = "kick"    # what [second] is called. Others would be [others.NAME]
+second_name = "kick"    # what [second] is called. The others come with parts
 places = ["Muzzle", "Barrel", "Underside", "Trigger", "Stock"]
 
 [attack]
@@ -39,3 +39,54 @@ run_up_most = 2.2       # but never more than this many parts
 flings = true
 loads = 1
 returns = 26.0
+
+# These come with parts.
+[others.coat_hook]
+text = "Hold to carry somebody in front of you. They take the hits. Let go to kick them off"
+shape = "grab"
+range = 4.2
+thickness = 0.7
+windup = 0.05
+cooldown = 0.45
+hold = 6.0
+reel = 1.7
+drag = 24.0
+shield = true
+damage = 16.0
+push = 26.0
+lift = 4.0
+own_speed = 0.8
+run_up = 0.11
+run_up_most = 2.2
+loads = 1
+[others.both_feet]
+text = "Both feet. In the air, a whole row flies one way and you the other"
+shape = "cone"
+angle = 75.0
+range = 4.4
+damage = 18.0
+windup = 0.05
+cooldown = 0.6
+push = 30.0
+lift = 5.5
+own_speed = 0.8
+run_up = 0.12
+run_up_most = 2.6
+flings = true
+loads = 1
+returns = 30.0
+recoil = 17.0
+recoil_cap = 30.0
+[others.stomp]
+text = "Kick the ground. Everyone close goes up in the air, and each one loads a shell"
+shape = "ring"
+range = 5.0
+damage = 12.0
+windup = 0.06
+cooldown = 0.9
+push = 3.0
+lift = 13.0
+run_up = 0.08
+run_up_most = 2.0
+flings = true
+loads = 1

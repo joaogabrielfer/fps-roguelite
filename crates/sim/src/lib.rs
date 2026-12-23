@@ -7,6 +7,7 @@ pub mod collide;
 pub mod data;
 pub mod enemy;
 pub mod gifts;
+pub mod items;
 pub mod map;
 pub mod nav;
 pub mod player;

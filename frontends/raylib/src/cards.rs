@@ -221,6 +221,7 @@ fn taking(card: &Card) -> Vec<(&'static str, f32, f32)> {
         Thing::Stitch { .. } => vec![("take_stitch", 1.0, 1.0)],
         Thing::Hook => vec![("take_hook", 1.0, 1.0)],
         Thing::Drink => vec![("take_drink", 1.0, 1.0)],
+        Thing::Item(_) => vec![("take_part", 1.0, 1.0)],
     }
 }
 
@@ -1333,6 +1334,7 @@ impl Deck {
                 let name = run.and_then(|r| sim.data.parts.get(&r.weapon)?.get(new)).map_or(new, |p| &p.name);
                 format!("What comes off for the {name}?")
             }
+            Ask::Found => "Look what was in here".into(),
             Ask::Stall => "What do you need?".into(),
             Ask::Smith => "Put one on or take one off".into(),
         };

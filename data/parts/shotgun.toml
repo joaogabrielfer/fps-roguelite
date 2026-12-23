@@ -62,3 +62,21 @@ name = "Skid Plate"
 place = "Underside"
 rank = 0
 text = "Shooting while you slide makes you faster"
+[coat_hook]
+name = "Coat Hook"
+place = "Stock"
+rank = 1
+text = "Second attack: hold to carry somebody in front of you. They take the hits. Let go to kick them off"
+second = "coat_hook"
+[both_feet]
+name = "Both Feet"
+place = "Stock"
+rank = 1
+text = "Second attack: kick with both feet. In the air, a whole row flies one way and you the other"
+second = "both_feet"
+[stomp]
+name = "Stomp"
+place = "Underside"
+rank = 2
+text = "Second attack: kick the ground. Everyone close goes up in the air, and each one loads a shell"
+second = "stomp"

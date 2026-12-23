@@ -87,6 +87,13 @@ pub struct Enemy {
     pub hop: Option<Vec3>,
     /// You have hit it before.
     pub touched: bool,
+    /// The last thing you did to it was a second attack.
+    pub second: bool,
+    /// Seconds it still kneels.
+    pub kneel: f32,
+    /// It flew into a wall just now, and has already lost a tooth that way.
+    pub into_wall: bool,
+    pub toothless: bool,
 }
 
 impl Enemy {
@@ -118,6 +125,10 @@ impl Enemy {
             act: Act::None,
             hop: None,
             touched: false,
+            second: false,
+            kneel: 0.0,
+            into_wall: false,
+            toothless: false,
         }
     }
     pub fn alive(&self) -> bool {
@@ -155,7 +166,8 @@ pub fn step_all(
         e.since_hurt = (e.since_hurt + DT).min(9.0);
         e.since_bounce = (e.since_bounce + DT).min(9.0);
         e.since_ram = (e.since_ram + DT).min(9.0);
-        e.crash = 0.0;
+        (e.crash, e.into_wall) = (0.0, false);
+        e.kneel = (e.kneel - DT).max(0.0);
         if !e.alive() {
             e.dead_for += DT;
             if def.respawn > 0.0 && !e.crowd && e.dead_for >= def.respawn {
@@ -329,6 +341,7 @@ pub fn step_all(
             let lost = e.vel - vel;
             if lost.length() > data.movement.crash.from {
                 e.crash = lost.length();
+                e.into_wall = wall;
             }
             if wall {
                 // Off the wall again, a little.

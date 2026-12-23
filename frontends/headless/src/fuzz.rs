@@ -98,13 +98,14 @@ fn any_second(g: &Game, r: &mut Rng) -> Command {
     Command::Second { weapon: weapon.clone(), name: name.clone() }
 }
 
-/// Any mask, stitch or part, whether it fits or not.
+/// Any mask, stitch, part or item, whether it fits or not.
 fn any_gift(g: &Game, r: &mut Rng) -> sim::gifts::Thing {
     use sim::gifts::Thing;
     let d = &g.sim.data;
     let run = g.sim.run.as_ref();
     let mut all = vec![Thing::Hook, Thing::Drink];
     all.extend(d.masks.keys().map(|m| Thing::Mask(m.clone())));
+    all.extend(d.items.keys().map(|i| Thing::Item(i.clone())));
     all.extend(run.iter().filter_map(|r| d.parts.get(&r.weapon)).flat_map(|p| p.keys()).map(|p| Thing::Part(p.clone())));
     for m in run.iter().flat_map(|r| &r.masks) {
         all.extend(d.masks[&m.id].stitch.keys().map(|s| Thing::Stitch { mask: m.id.clone(), name: s.clone() }));

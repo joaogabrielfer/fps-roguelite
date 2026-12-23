@@ -26,6 +26,11 @@ pub struct Arms {
     pub meeting: f32,
     /// Already hopped off the floor since the last landing.
     pub hopped: bool,
+    /// Whatever hits right now comes from the second attack.
+    pub(crate) now_second: bool,
+    /// How many the one circling you has hit, and where on the circle they are.
+    pub turns: u32,
+    pub around: f32,
     want: [f32; 2],
 }
 
@@ -43,6 +48,9 @@ impl Arms {
             held_for: 0.0,
             meeting: 0.0,
             hopped: false,
+            now_second: false,
+            turns: 0,
+            around: 0.0,
             want: [9.0; 2],
         }
     }
@@ -82,6 +90,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let grace = data.movement.slide.hold_grace;
     let landed = sim.player.on_ground;
     let a = &mut sim.arms;
+    a.now_second = false;
     a.hopped &= !landed;
     a.cooldown = (a.cooldown - DT).max(0.0);
     a.since_attack = (a.since_attack + DT).min(9.0);
@@ -132,7 +141,10 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         return;
     }
     if sim.arms.holding.is_some() {
-        hold(sim, &data, input.has(Input::SECOND));
+        // The one that circles you needs nobody to hold a button. Another press lets go.
+        let circles = w.second.as_ref().is_some_and(|s| s.orbit > 0.0);
+        let on = if circles { pressed & (Input::SECOND | Input::ATTACK) == 0 } else { input.has(Input::SECOND) };
+        hold(sim, &data, on);
         return;
     }
 
@@ -168,13 +180,21 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         a.want[second as usize] = 9.0;
         a.loaded -= if free { 0 } else { def.cost.min(a.loaded) };
         a.cooldown = def.cooldown / rate;
+        let normal = a.cooldown;
         a.windup = Some((def.windup, second));
         if second {
-            a.since_second = 0.0
+            a.since_second = 0.0;
         } else {
             a.since_attack = 0.0
         }
         sim.events.push(Event::Attack { second });
+        if second {
+            // Whoever is caught is waited for when you let go.
+            if def.shape != Shape::Grab {
+                sim.arms.cooldown = crate::items::wait(sim, normal);
+            }
+            crate::items::used_second(sim);
+        }
         if !second {
             if skid && sim.player.sliding && sim.player.on_ground {
                 let m = sim.movement().clone();
@@ -252,6 +272,15 @@ pub fn run_up(sim: &Sim, def: &Attack) -> f32 {
 }
 
 fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
+    sim.arms.now_second = second;
+    let before = sim.events.len();
+    blow(sim, data, def, second);
+    if sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. } | Event::Caught { .. })) {
+        crate::items::landed(sim);
+    }
+}
+
+fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     if second {
         let k = run_up(sim, def);
         let def = Attack { damage: def.damage * k, blast_damage: def.blast_damage * k, range: def.range * (1.0 + (k - 1.0) * 0.2), ..def.clone() };
@@ -419,6 +448,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 sim.events.extend(back.into_iter().map(|at| Event::Returned { at }));
             }
         }
+        Shape::Ring => {}
         Shape::Grab => {
             let (reach, _) = sim.solid.ray(eye, look, def.range);
             let found = targets_on_line(&sim.enemies, data, eye, look, reach, def.thickness);
@@ -429,10 +459,12 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 sim.arms.held_for = 0.0;
                 if let Some(e) = sim.enemy_mut(id) {
                     e.grabbed = true;
+                    e.second = true;
                     // Whatever threw it before doesn't count any more.
                     (e.thrown, e.thrown_least, e.crash) = (false, 0.0, 0.0);
                     e.vel = Vec3::ZERO;
                 }
+                (sim.arms.turns, sim.arms.around) = (0, 0.0);
                 sim.events.push(Event::Caught { enemy: id });
                 if def.meet > 0.0 {
                     sim.arms.meeting = 0.9;
@@ -440,8 +472,40 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             }
         }
     }
+    if def.shape == Shape::Ring {
+        ring(sim, data, def);
+    }
     if def.recoil > 0.0 && !sim.player.on_ground {
         sim.player.push(-look * def.recoil, def.recoil_cap);
+    }
+}
+
+/// The ground shakes: everyone around your feet goes up.
+fn ring(sim: &mut Sim, data: &Data, def: &Attack) {
+    let feet = sim.player.pos;
+    sim.events.push(Event::Stomp { at: feet, wide: def.range });
+    let near: Vec<(u32, Vec3)> = sim
+        .enemies
+        .iter()
+        .filter(|e| e.alive() && !e.grabbed)
+        .map(|e| (e.id, e.pos - feet))
+        .filter(|(_, to)| crate::player::flat(*to).length() < def.range && to.y.abs() < 2.6)
+        .collect();
+    for (id, to) in near {
+        let (damage, crit) = crate::run::worth(sim, id, def.damage);
+        if let Some(e) = sim.enemy_mut(id) {
+            e.vel = Vec3::ZERO;
+            e.fling();
+        }
+        // Nearly the same height for everybody, so they are up there together.
+        let weight = data.enemies[&sim.enemy(id).unwrap().kind].weight;
+        let push = (crate::player::flat(to).normalize_or_zero() * def.push + Vec3::Y * def.lift) * weight.sqrt();
+        sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false });
+        let most = sim.weapon().map_or(0, |w| w.magazine);
+        if def.loads > 0 && sim.arms.loaded < most {
+            sim.arms.loaded = (sim.arms.loaded + def.loads).min(most);
+            sim.events.push(Event::Loaded);
+        }
     }
 }
 
@@ -485,11 +549,12 @@ fn air(sim: &Sim, def: &Attack, id: u32) -> f32 {
 /// You and the one you caught fly at each other. In the middle they bounce off you and on, the way you look.
 fn meet(sim: &mut Sim, data: &Data) {
     sim.arms.meeting -= DT;
+    sim.arms.now_second = true;
     let def = sim.weapon().and_then(|w| w.second.clone()).unwrap_or_default();
     let done = |sim: &mut Sim| {
         sim.arms.meeting = 0.0;
         sim.arms.holding = None;
-        sim.arms.cooldown = def.cooldown;
+        sim.arms.cooldown = crate::items::wait(sim, def.cooldown);
     };
     let Some(id) = sim.arms.holding else { return done(sim) };
     let me = sim.player.middle(&data.movement);
@@ -502,12 +567,14 @@ fn meet(sim: &mut Sim, data: &Data) {
     let close = to.length() < 1.9;
     if !close && sim.arms.meeting > 0.0 {
         // The heavier they are, the more of it is you.
-        let speed = sim.player.vel.dot(dir).max(def.meet * weight.min(1.4));
+        // Those who are too heavy stay where they are, and all of it is you.
+        let stays = def.heavy && weight > 1.25;
+        let speed = sim.player.vel.dot(dir).max(def.meet * if stays { 1.4 } else { weight.min(1.4) });
         sim.player.vel = dir * speed + Vec3::Y * 0.6;
         sim.player.on_ground = false;
         (sim.player.sliding, sim.player.slamming) = (false, false);
         let e = sim.enemy_mut(id).unwrap();
-        e.vel = -dir * def.meet / weight;
+        e.vel = if stays { Vec3::ZERO } else { -dir * def.meet / weight };
         e.on_ground = false;
         return;
     }
@@ -526,7 +593,7 @@ fn meet(sim: &mut Sim, data: &Data) {
     let (yaw, pitch) = crate::angles_to(look);
     let out = look_dir(yaw, pitch.clamp(-0.12, 0.6));
     let hard = (def.push + def.own_speed * mine.length()).min(data.movement.crash.most);
-    e.vel = (out * hard + Vec3::Y * def.lift) / weight;
+    e.vel = (out * hard + Vec3::Y * def.lift) / if def.heavy { weight.min(1.0) } else { weight };
     // You keep going, with a hop over whoever is left there.
     let on = crate::player::flat(mine) * 0.8;
     sim.player.vel = Vec3::new(on.x, sim.player.vel.y.max(5.0), on.z);
@@ -536,7 +603,7 @@ fn meet(sim: &mut Sim, data: &Data) {
 }
 
 /// Whoever hangs on the line knocks over those you swing them into.
-fn flail(sim: &mut Sim, data: &Data, id: u32) {
+fn flail(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
     let c = &data.movement.crash;
     let Some(e) = sim.enemy(id) else { return };
     let kind = &data.enemies[&e.kind];
@@ -566,10 +633,15 @@ fn flail(sim: &mut Sim, data: &Data, id: u32) {
         e.fling();
         e.thrown_hits.push(id);
         sim.events.push(Event::Crash { enemy: id, at: there, speed, into: Some(other) });
-        let (damage, crit) = crate::run::worth(sim, other, c.hurts(speed));
+        let (damage, crit) = crate::run::worth(sim, other, c.hurts(speed) * def.flail_harder.max(1.0));
+        sim.arms.turns += 1;
+        if let Some(e) = sim.enemy_mut(other) {
+            e.second = true;
+        }
         sim.hurt(other, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true });
         // The one you hold only takes a little, so you can go on for a while.
-        sim.hurt(id, Hurt { damage: c.hurts(speed) * 0.15, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+        let back = if def.orbit > 0.0 { 0.03 } else { 0.15 };
+        sim.hurt(id, Hurt { damage: c.hurts(speed) * back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
     }
 }
 
@@ -578,11 +650,13 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let Some(id) = sim.arms.holding else { return };
     let def = sim.weapon().and_then(|w| w.second.clone()).unwrap_or_default();
     sim.arms.held_for += DT;
+    sim.arms.now_second = true;
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
     let mine = sim.player.vel;
     let harder = run_up(sim, &def);
-    let done = !button || sim.arms.held_for > def.hold;
+    let circles = def.orbit > 0.0;
+    let done = !button || sim.arms.held_for > def.hold || circles && sim.arms.turns >= def.turns;
     let Some(e) = sim.enemy_mut(id).filter(|e| e.alive()) else {
         sim.arms.holding = None;
         return;
@@ -605,11 +679,23 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         e.down = 1.4;
         e.on_ground = false;
         e.fling();
+        e.loads = def.loads;
         sim.arms.holding = None;
-        sim.arms.cooldown = def.cooldown;
+        sim.arms.cooldown = crate::items::wait(sim, def.cooldown);
         sim.events.push(Event::Threw { enemy: id });
         let (damage, crit) = crate::run::worth(sim, id, def.damage * harder);
         sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: false });
+    } else if circles {
+        // Around you, faster the faster you move. Walls stop them, and then they catch up.
+        let speed = 15.0 + sim.player.speed() * 0.8;
+        sim.arms.around += speed / def.orbit * DT;
+        let at = sim.player.yaw + sim.arms.around;
+        let goal = sim.player.middle(&data.movement) + look_dir(at, 0.0) * def.orbit;
+        let along = look_dir(at + std::f32::consts::FRAC_PI_2, 0.0) * speed;
+        let e = sim.enemy_mut(id).unwrap();
+        e.vel = ((goal - middle) * 14.0 + along + mine).clamp_length_max(60.0);
+        e.on_ground = false;
+        flail(sim, data, &def, id);
     } else {
         // Pulled along instead of put there, so walls stop them and a quick turn swings them around.
         let goal = eye + look_dir(sim.player.yaw, sim.player.pitch.clamp(-0.25, 0.6)) * def.reel - Vec3::Y * 0.25;
@@ -618,7 +704,7 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         e.vel = want.clamp_length_max(if def.flail { 28.0 } else { 26.0 });
         e.on_ground = false;
         if def.flail {
-            flail(sim, data, id);
+            flail(sim, data, &def, id);
         }
     }
 }

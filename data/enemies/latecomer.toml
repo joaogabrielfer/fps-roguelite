@@ -2,6 +2,7 @@
 name = "Latecomer"
 model = "latecomer"
 mind = "chase"
+special = true
 health = 20.0
 width = 0.65
 height = 1.75

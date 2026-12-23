@@ -14,6 +14,24 @@ name = "Spinning Top"
 place = "Handle"
 rank = 0
 text = "Hold attack in the air to spin. You fall slowly and hit everyone around you"
+[flail_grip]
+name = "Flail Grip"
+place = "Handle"
+rank = 1
+text = "Second attack: swing the one you caught. They hurt everyone they touch, and fly further"
+second = "flail_grip"
+[fishermans_reel]
+name = "Fisherman's Reel"
+place = "Handle"
+rank = 1
+text = "Second attack: you fly at each other and they bounce. With heavy ones only you fly"
+second = "fishermans_reel"
+[wrecking_ball]
+name = "Wrecking Ball"
+place = "Handle"
+rank = 2
+text = "Second attack: the one you caught circles you. The faster you move, the harder it hits"
+second = "wrecking_ball"
 [drovers_cord]
 name = "Drover's Cord"
 place = "Cord"

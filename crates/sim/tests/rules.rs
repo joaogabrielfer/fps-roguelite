@@ -470,8 +470,7 @@ fn a_firework_sticks_and_goes_off_later_or_when_they_die() {
         let mut s = game(&people(&[[0.0, -9.0], [2.0, -9.0]]));
         let mut raw = s.data.raw.clone();
         let fire: toml::Table = "pellets = 1\nrange = 40.0\nthickness = 0.4\ndamage = 5.0\ncost = 1\nwindup = 0.05\ncooldown = 0.5\nfuse = 1.0\nblast = 3.8\nblast_damage = 34.0".parse().unwrap();
-        let others = toml::Table::from_iter([("firework".to_string(), toml::Value::Table(fire))]);
-        raw["weapons"]["shotgun"].as_table_mut().unwrap().insert("others".into(), others.into());
+        raw["weapons"]["shotgun"]["others"].as_table_mut().unwrap().insert("firework".into(), fire.into());
         s.set_data(Arc::new(Data::from_table(raw, vec![]).unwrap())).unwrap();
         choose(&mut s, "shotgun", "firework");
         s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);

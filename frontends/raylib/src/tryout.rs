@@ -10,7 +10,6 @@ use crate::hud::{Hud, INK, PAPER};
 use crate::print::Face;
 use raylib::ffi;
 use sim::gifts::{self, Entry, Thing};
-use sim::weapon::second_name;
 use sim::{Command, Sim};
 use std::collections::BTreeMap;
 
@@ -216,13 +215,13 @@ impl Table {
                 write("Second attack", sx, y, q(20.0), Face::Title, PAPER);
                 let button = if c.on_pad { c.name("second") } else { "right click".into() };
                 write(&button, sx + q(12.0) + width("Second attack", q(20.0), Face::Title), y + q(4.0), q(14.0), Face::Text, QUIET);
-                let now = second_name(&sim.data, &sim.seconds, &sim.arms.weapon).unwrap_or_default();
+                let now = sim.second_name().unwrap_or_default();
                 if let Some(def) = sim.data.weapons.get(&sim.arms.weapon) {
                     let first = def.second.iter().map(|a| (&def.second_name, &a.text));
                     for (i, (name, text)) in first.chain(def.others.iter().map(|(n, a)| (n, &a.text))).enumerate() {
                         let b = [sx, y + q(30.0) + i as f32 * q(58.0), sw, q(50.0)];
                         let (hot, hit) = spot(b);
-                        let on = now == name;
+                        let on = now == *name;
                         framed(b, hot, if on { ON } else { CELL });
                         write(&title(name), b[0] + q(14.0), b[1] + q(5.0), q(21.0), Face::Title, if on { LIT } else { PAPER });
                         fit(text, b[0] + q(14.0), b[1] + q(28.0), q(14.0), Face::Text, QUIET, sw - q(28.0));
@@ -478,7 +477,7 @@ impl Table {
         }
         let mut lines: Vec<(String, String)> = vec![];
         let name = sim.data.weapons.get(&sim.arms.weapon).map_or("", |w| &w.name);
-        lines.push((name.into(), second_name(&sim.data, &sim.seconds, &sim.arms.weapon).map_or(String::new(), |s| format!("second attack: {s}"))));
+        lines.push((name.into(), sim.second_name().map_or(String::new(), |s| format!("second attack: {s}"))));
         if let Some(r) = run {
             for id in &r.parts {
                 if let Some(p) = sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)) {

@@ -77,3 +77,56 @@ lift = 4.0
 own_speed = 0.8
 run_up = 0.07
 run_up_most = 1.5
+
+# The three below come with parts, and are the better versions.
+[others.flail_grip]
+text = "Swing the one you caught. They hurt everyone they touch. Let go to throw them far"
+shape = "grab"
+range = 11.0
+thickness = 0.9
+windup = 0.05
+cooldown = 0.3
+hold = 5.0
+reel = 4.8
+drag = 14.0
+flail = true
+flail_harder = 1.7
+damage = 10.0
+push = 27.0
+lift = 4.0
+own_speed = 1.0
+run_up = 0.12
+run_up_most = 2.6
+[others.fishermans_reel]
+text = "You fly at each other, and they bounce off to where you look. With heavy ones only you fly"
+shape = "grab"
+range = 17.0
+thickness = 1.0
+windup = 0.04
+cooldown = 0.4
+meet = 23.0
+heavy = true
+damage = 20.0
+push = 19.0
+lift = 4.5
+own_speed = 0.9
+run_up = 0.09
+run_up_most = 2.0
+[others.wrecking_ball]
+text = "The one you caught circles you. Press again to throw them where you look"
+shape = "grab"
+range = 11.0
+thickness = 0.9
+windup = 0.05
+cooldown = 0.45
+hold = 7.0              # it never circles longer than this
+orbit = 3.4             # how far away
+turns = 8               # it lets go after hitting this many
+flail = true
+flail_harder = 1.5
+damage = 14.0
+push = 24.0
+lift = 4.0
+own_speed = 1.0
+run_up = 0.12
+run_up_most = 2.6
