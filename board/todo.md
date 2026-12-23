@@ -12,7 +12,7 @@ Everything asked for and not finished. What's done moves down until it has been 
 - [x] **Cane Field.** João: "it is just empty after the cane plantation stops. fix this somehow, be inteligent".
   - Cane that goes on to the horizon over low hills, a dirt road, a sugar mill with a chimney, a chapel, palms, a few lit houses, all dark so the stall and the forge stay the brightest
   - Check: pictures from the ground, from the hills and from a jump, no edge visible, benchmark not slower
-- [x] **Parts and the sack.** A part goes straight on the weapon if its place is empty, and into the sack if it's taken. One exception: with 3 parts on, a new one also goes into the sack, because João's rule is 3 parts at most. João hasn't said if that exception is right
+- [x] **Parts and the sack.** A part goes straight on the weapon if its place is empty, and into the sack if it's taken. One exception: with 3 parts on, a new one also goes into the sack, because João's rule is 3 parts at most. João: right
 
 ## 2. To help with designing (plan report)
 
@@ -50,19 +50,43 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 Not checked by anybody yet: how the kill bell, the rain and the storm music sound, how hard the last rooms are now, and the speed on the laptop. The moon still shines in a storm.
 
-## 5. To think through with João
+## 5. From the looks report (23 December), nothing of it built
 
-All of this is on the looks page (`looks.html`), waiting for the report. Its lines start with the short names in brackets, such as `[blaze]`.
+**João: "Don't edit any code now".** Wait for the FITTING REPORT and a clear go. The page is `fitting.html`, and the ids in brackets are its questions. In João's order:
 
+- [ ] **Into the sack**, "instead of having written into your sack": a sewn patch of a sack with an arrow while you point at the part, an animation when it goes in, and a sound `[s-sack]`
+- [ ] **Items as cards**: print on its side, the real thing hanging off it like a charm on a keychain, as a 3D model. Three kinds, all called items: item, rare item, one-of-a-kind item `[i-hang] [i-up] [i-kinds] [i-rare] [i-one]`
+- [ ] **What hurts you**: the red strip shrinks to a small patch with only the picture once you've chosen. The full text is in the inventory `[s-patch]`
+- [ ] **Question mark room**: plain and red, no sign that somebody is in there. Can be used for other things later, such as ash `[s-ask] [x-ash]`
+- [ ] **Perks shine**: the metal behind the picture reflects. Seen on the page, moves with the mouse
+- [ ] **The Fitting** with pins on cloth. Pins are the points, perks are what you buy. All tables are in DESIGN.md. Open: `[f-right] [f-prices] [f-trunk] [f-needle]`
+- [ ] **What you don't have yet** stays a dark shape in menus
+- [ ] **The candle is speed**: how much is left decides your top speed, "40 to 6, we iterate on this" `[c-speed]`
+- [ ] **Burn it on purpose**: a button for everyone, gives running speed and acceleration, not faster hits. Gear makes it better. A nice effect `[c-button] [c-burn] [c-look] [c-gear]`
+- [ ] **Things you only see with enough light**, and **wax as a reward** behind a door
+- [ ] **Bellows, Second Wick, Snuffer** as items. Snuffer: the Neighbour doesn't come in its 3 seconds
+- [ ] **Two ways to play with the candle**: one that swings up and down, one that saves up
+- [ ] **20 minutes from the first run on.** After the first win +5, then +10, both obligatory and with everything getting tougher, then a tree of handicaps like heat in Hades with straight parts and a few ready-made runs `[r-night] [r-ten] [r-pay] [r-ready]`
+- [ ] **The third act**, "the next large thing". Needs the Avenue, two bosses and the King
+- [ ] **Maps**: by hand first, then variants, Cemetery Hill first. The same map twice in a run is fine if it looks different
+- [ ] **Small bosses**: at most one in each act. Its door says who is inside and what you win
+- [ ] **A boss who just walks by**
+- [ ] **Weather**: splashes as sprites when it rains more, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground. How often it changes stays as it is
+- [ ] **Slow builds that still move**, 5 of 100. Nothing for standing still `[w-*]`
+- [ ] **Your numbers in the inventory**: too big now. A paper tucked away at the edge of the screen, only icons and percentages. Pointing at it, going right past the masks or a button opens it, with a nice sound `[s-paper]`
+- [ ] **The revolver** and its parts `[v-*]`
 
-- **Candle.** Wax for a reward. Things you only see with enough light. Burning it faster for a boost, on a button or from an item. Speed that depends on it. One way to play where it swings up and down, one that hoards it
-- **Longer runs.** Now 8 to 9 minutes. 25 to 30 as difficulties you unlock, in a tree, with tougher enemies and boss, maybe more acts
-- **Maps.** "have runs' order of maps be random, and have a lot more maps so each run feels unique". Order: the rooms of an act already come in a new order, but there are only 3 maps in the first act and 2 in the second, so you see them again in the same run. First more maps, then no map twice in a run. Goes together with the map editor
-- **One file to download.** Everything inside the program, a tiny download, and it offers to write out data/ where you want it. Later, for giving it to others
+Order to build, proposed `[o-order]`: the small screens and weather, item cards, candle, revolver, full nights, the Fitting.
+
+Maybe later: one single file to download, a tall candle that also hits harder.
+
+Said to be good: sack while you choose, selling, red strip, Cane Field, shop and smith in one, the table and the console. A fourth part goes into the sack: right.
+
+Built and not played by João yet: light flying into the candle, the bell for kills, rain and the band in a storm, the better throw, the harder last rooms with the shorter candle.
 
 ## 6. Agreed, after the looks are settled
 
-- **Item cards** among the level-ups: one in six, no limit, never the same twice. Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt, and the sugar cane juice. Not Wet Boots
+- **Item cards** among the level-ups (look: section 5): one in six, no limit, never the same twice. Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt, and the sugar cane juice. Not Wet Boots
 - **Better second attacks** through parts: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp. An item may give the plain version, a part the better one
 - **Level-ups that aren't always the same**
 - **One-handed tricks**: reloading and pumping with one hand while the other holds the candle. Notes in handoff-parts.md
@@ -79,10 +103,8 @@ All of this is on the looks page (`looks.html`), waiting for the report. Its lin
 
 ## 8. Later, in this order
 
-- The revolver, the Judges (branch `judges`), the menu as a place with fixed cameras, the map editor
-- Ways to play with little movement, as rare exceptions (about 5% of builds)
+- The Judges (branch `judges`), the menu as a place with fixed cameras, the map editor
 - Faint rain noise, a first explanation of ramming
-- **Rooms with a small boss that you choose to go into**, with better rewards (asked 23 December). Its door says who is inside and what you win
 - **A second way to play the game, much further away** (asked 23 December, only a note for now): a mode that changes the core. Less shooting, more strategy: closer to Balatro, a real deck builder, maybe like the new Vampire Crawlers. Our cards, masks, parts and people should be usable in both
 
 ## Done, waiting to be played

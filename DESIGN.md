@@ -1,8 +1,8 @@
 # Untitled FPS roguelite: what is set
 
-Only things João has decided go in this file. Proposals live in [IDEAS.md](IDEAS.md) and on the board (`board/index.html`), and move here once agreed.
+Only things João has decided go in this file. Proposals live on the pages in `board/` and move here once agreed. Two files keep the details: [board/said.md](board/said.md) has every message in João's own words, and [board/agreed.md](board/agreed.md) has the full text of every item João said yes to, where this file only has the name.
 
-Last updated: 2026-12-23, after João's report on the plan and the list that came with it
+Last updated: 2026-12-23, after the looks report
 
 ## The game in one paragraph
 
@@ -26,8 +26,11 @@ A single-player FPS with roguelite and deckbuilder elements. Fights feel like Ul
 | Word | Meaning |
 |---|---|
 | Papangu | Who you play |
-| Costume | What you wear. It sets how many pins you get and the rules |
-| Pin | A loadout point |
+| Costume | What you wear. It decides how many pins you get, and it can change the rules |
+| Pin | A point of the Pick 10. You spend pins on everything you bring. A pin is **not** a perk |
+| Perk | A small lasting advantage you bring. It costs 1 or 2 pins |
+| Wildcard | Breaks one rule of the Fitting. It costs 1 pin |
+| Item, rare item, one-of-a-kind item | The three kinds of item, see [Items](#items) |
 | Candle | The small clock |
 | Mask | A tome |
 | Stitch | A mask's rare upgrade |
@@ -36,11 +39,11 @@ A single-player FPS with roguelite and deckbuilder elements. Fights feel like Ul
 | Trunk | An upgrade pack |
 | Gold teeth | Money |
 | The Dentist | The vault door |
-| Ex-voto | A relic |
+| Ex-voto | What a rare item is in the story. It used to be called relic |
 | The Fitting | The loadout screen |
 | Worn, Fine, Royal, Haunted | Common, rare, legendary, cursed |
 
-These stay plain: part, movement gear (or just gear), perk, wildcard, luck, mutation, workbench. All 40 new item names from round 4 are in.
+These stay plain: part, movement gear (or just gear), perk, wildcard, luck, mutation. All 40 new item names from round 4 are in.
 
 ## World and look
 
@@ -67,10 +70,14 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **Level-up cards are objects,** like the arcana in Balatro: they fall face down, turn over, tilt to the mouse, and rare ones shine. Each has its own scene.
 - **The weather changes during a run,** with a good reason each time. About 75% of the time it's João's own picture settings. Otherwise the rain stops, the puddles grow or it rains more, and rarely there's a storm that makes everything dirty. It goes with where you are in the run, what's around you and the music. Never overdone.
 - **The rain can be heard,** very faintly.
-- **What you don't know yet shows a question mark,** like the door of someone new or of a costume.
+- **More for the weather, agreed:** splashes on the ground when it rains harder (small flat pictures), clouds in front of the moon in a storm, soft lightning far away, dirty water running down walls, and longer slides on wet ground. How often it changes stays as it is.
+- **What you don't know yet shows a question mark.** In menus: a black shape once you've seen it, only a question mark before.
+- **A red question mark over a door** is a room you know nothing about. It doesn't say whether somebody is in there. The first use is the person with a costume, and the same room can hold other things later, such as ash for a mutation.
+- **Every kind of thing is made of one material:** masks are carved wood, stitches thread on cloth, parts metal and leather on a leather roll, level-ups printed paper, gear iron and rope, magazines tins with a painted lid, mutations ash, money gold teeth, what hurts you a strip of red cloth, perks shiny metal badges. Money and the candle never are a card.
 - **Kills have a small sound of their own,** quiet and never tiring.
 - **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
 - Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
+- **The music** has the quick, rewarding sounds of a survivors-like, the quality of Hades and a faint memory of frevo. It reacts to how you play.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
 ## Scope
@@ -78,11 +85,12 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **First version:** a single map and a single run.
 - **Build order:** grey room (movement, whip and shotgun, no systems), then a candle test (Reveller, Latecomer and Fire-Eater in the Bandstand and the Clothesline Yard, with candle, level-ups and the Neighbour), then one full run. The candle test asks one thing: do you want one more go?
 - **Photo mode, early,** to film the game while it's being made, and later for a trailer.
-- **Many more maps, in a random order,** so every run feels like its own.
+- **Many more maps, in a random order,** so every run feels like its own. First by hand, then variants of each. The same map may come twice in a run if it looks different the second time. **The next one is Cemetery Hill.**
 - **Later, a map editor,** so maps are quicker to make and there can be more of them, and more different ones.
-- **What you carry, when you pause:** every perk, weapon and find of this run, next to a 3D model of your character. A first version is in the game, on Tab.
+- **What you carry, when you pause:** every perk, weapon and find of this run, next to a 3D model of your character. A first version is in the game, on Tab. All your numbers are a paper tucked away at the edge of the screen, with only pictures and percentages. Point at it, go right past the masks or press a button, and it slides out in full, with a nice sound.
+- **What to build next,** João's pick: item cards, more for the candle, the revolver, and runs at their full length. The third act is the next large thing.
 - **Later:** meta-progression across new maps, with Hades-style discovery, and more game modes: Boss night and Open fair, maybe One candle.
-- **Later, one file to give away.** All the defaults and pictures are inside a small program. It asks where to put `data/` for those who want to change things.
+- **Maybe later, one file to give away.** All the defaults and pictures are inside a small program. It asks where to put `data/` for those who want to change things.
 - **Far away, only a note:** a mode that changes the core of the game, more strategy and deck building, closer to Balatro.
 - **Portuguese** comes after the item cards, the hands, the messages and the pictures. Docs for modders after that.
 
@@ -183,21 +191,45 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **New things are explained the first time,** and the game waits while you read. It can be turned off.
 - **At zero, the Neighbour comes for you:** the only bare face in the game, who can't be killed and walks through anything. It leaves once you've bought enough time.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
-- **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more. More ways to use it are being chosen, see [Not decided yet](#not-decided-yet).
-- **Longer runs are wanted:** 25 to 30 minutes as you get better, through difficulties and handicaps you open in a tree, each adding some minutes. More enemies, tougher bosses, maybe more acts. The end of the game is harder.
-- **Rooms with a miniboss are optional** and pay better.
-- **Level-ups offer 1 of 3 choices** on screen, as in Megabonk. Mostly normal weapon upgrades of different rarities, and rarely a tome if there's an empty slot. To be tried before anything automatic. Everything pauses while you choose. All 15 normal upgrades from round 4 are in.
+- **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
+- **The candle is speed.** The more of it you have, the higher your top speed. João's first numbers are 40 with a full candle and 6 with an empty one, to be tried.
+- **Burning it on purpose.** Everyone has a button for it. While you hold it the candle burns much faster, and you run and speed up faster. It doesn't make you hit faster. A piece of gear makes it better. It needs a really nice effect.
+- **Some things you only see with enough light.** Only extras, never the way forward.
+- **Wax can be a reward** behind a door: a taller candle for the rest of the run.
+- **Things to find for it:** Bellows (ramming someone makes the flame flare and burns everyone close), Second Wick (burns twice as fast, everything you do is a third stronger), Snuffer (put it out for 3 seconds: nobody sees you, and lighting it again hits everyone near).
+- **Two ways to play with it:** one where it goes up and down a lot and you gain from that, one that saves up as much as it can.
+- It never hides enemies, never blocks the way forward, and never burns in shops, at doors or while you choose.
+- **A run takes 20 minutes from the very first one.** Longer nights come after winning, see [After the first win](#after-the-first-win).
+- **Rooms with a miniboss are optional** and pay better. At most one in each act.
+- **A boss may just walk by** in a normal room, like the Homem da Meia-Noite. Hit them and it's a fight with good rewards. Leave them alone and they walk on.
+- **Level-ups offer 1 of 3 choices** on screen, as in Megabonk. Mostly normal weapon upgrades of different rarities, and rarely a mask if there's an empty hook. To be tried before anything automatic. Everything pauses while you choose. All 15 normal upgrades from round 4 are in.
 - **Luck** is one stat for level-ups, doors and stalls. It comes from level-ups, a perk, a cursed door that lends it, and The Cheat mask. No protection against bad streaks. Maybe: black cats.
 - **As many rooms as you manage.** Bosses come at set minutes and the King at 20, so being fast earns more doors. Enemies get tougher per room, never per minute.
 - **A room is over when everyone is dead.** The last three walk to you, so you never search.
 - **Three acts, then the King.** Going on after him is described below.
 - Health comes from aggression.
-- **Doors show their reward.** Kinds: Part, Magazine, Inscription, Vault (money), Workbench, Double door (miniboss with two rewards), Cursed door, and Tome (new tomes if you have a slot, and tome upgrades). Maybe: Training, Gear upgrade.
-- **Item cards** come up among the level-ups, about one time in six. They look like family but clearly another kind. You can have any number, and never the same one twice. First ones: Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt. The sugar cane juice (caldo de cana) and things like it are items too.
-- **Not too many kinds of powerups.** Before a new kind is added, it has to fit one that exists. Pivot items may become rare special items, next to ex-votos.
-- **What a door costs you** is shown in red, with its picture, before you go in, when it starts and while it lasts.
+- **Doors show their reward.** Kinds: Part, Magazine, Stitch, Vault (money), Double door (miniboss with two rewards), Cursed door, Shop and smith, and Mask (new masks if you have a hook free, and mask upgrades). Maybe: Training, Gear upgrade.
+- **What a door costs you** is shown on a red strip, with its picture, before you go in and while you choose. When the choice closes, the strip turns into a small red patch with only the picture. The full text is in the inventory.
 - **Rarer means stranger,** not just bigger numbers. Applies across the game.
-- A stall on the route sells tomes for money you would otherwise take home.
+- A stall on the route sells masks for money you would otherwise take home.
+
+### Items
+
+There are three kinds, and all of them are items. No other new kinds of powerups: something new has to fit one that exists.
+
+- **Item.** Comes up among the level-ups, about one time in six, and at the stall. It does one thing you can say in a sentence without a percentage. You can have any number, never the same twice. First ones: Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt. The sugar cane juice (caldo de cana), another hook and things like them are items too.
+- **Rare item.** The ones that were called relics or ex-votos. They only count if you get out alive, and open maps and story. Their hint is a verse.
+- **One-of-a-kind item.** Turns a run upside down. At most one per run: Third Arm, Black Powder, The Understudy, Cut Strings, Crown of Teeth, Stage Fright, Rewound.
+
+**How they look:** a printed card on its side, and the real thing hangs from it like a charm on a keyring, as a 3D model. All three kinds are done this way, the rare ones with ribbons. The next page has the first sketches.
+
+### After the first win
+
+Longer and harder nights are for people who have already won, like heat in Hades.
+
+- The first two steps have to be done in order: **5 minutes more, then 10 minutes more.** Enemies and the last boss get stronger with them, so the end is harder even though you had more time.
+- After those, it opens into a tree of handicaps, with some parts that go straight. Which ones you choose decides how the end gets harder: another half for bosses, stronger enemies, and so on.
+- There are a few ready-made runs for those who don't want to put their own together.
 
 ### After the King
 
@@ -225,10 +257,10 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
 - **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
-  - **Everyone has a sack** for 3 parts. A new part goes straight on if its place is empty. If something is already there, it goes into the sack, and only the weaponsmith swaps them. You see the sack while you choose, and what would fall out of it.
+  - **Everyone has a sack** for 3 parts. A new part goes straight on if its place is empty. If something is already there, it goes into the sack, and only the weaponsmith swaps them. You see the sack while you choose, and what would fall out of it. A sewn patch of a sack with an arrow says where the part goes, not a sentence, and it moves and sounds nice when the part goes in.
+  - With 3 parts on, a fourth one goes into the sack even if its place is empty.
   - **The weaponsmith stands in the shop.** There's no room with only a weaponsmith. He also buys parts.
   - **Secret parts:** Thirteenth Shell, Second Mouth, Same Face, Nameless, Heavy Heart, Applause from Below, The Drum, Gallows. The book shows an outline and a hint.
-  - **Pivot items,** at most one per run: Third Arm, Black Powder, The Understudy, Cut Strings, Crown of Teeth, Stage Fright, Rewound.
   - **Shotgun in:** Kickback, Reverse Choke, Long Tom, Both Barrels, Loose Screw, Widow Maker, Spur, Meat Grinder, Hair Trigger, Brass Horn, Nail Bag, Ejector Seat, Skid Plate. Maybe: Rubber Shot, Bruiser.
   - **Whip in** (handle 5, cord 6, tip 4; movement parts in handle and cord work together): Riding Crop, Spinning Top, Lamp Post, Drover's Cord, Three Tails, Skipping Rope, Tailwhip, Bell Cord, Wet Leather, Fish Hooks, Needle, Lasso, Faster Than Sound. Secret: The Endless Cord, Old Grudge. Maybe: Horse Breaker.
   - **Revolver:** still needs its parts.
@@ -241,61 +273,109 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
   - Glass is now Thin Skin (blades): double damage, and you take 50% more from every hit.
   - Families don't have to match. Some weapons have exclusive types, and some have more types than others, as long as it's balanced.
 - Every upgrade changes the physical model.
-- **Mutations** are late-game and must feel very strong, because they cost 3 loadout points and only come near the end: find the recipe page, equip a Catalyst in the loadout, collect the parts, mutate at a bench. One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
+- **Mutations** are late-game and must feel very strong, because they cost 3 pins and only come near the end: find the recipe page, bring ash to the run, collect the parts, mutate (where is an open question: at the smith, or in a room of its own). One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
   - In: Event Horizon and Brood Mother (shotgun), Constellation and Tax Collector (facão), Right of Way and Carousel (whip), Puppeteer and Applause (gauntlets), Cathedral and Sinkhole (hammer), all at the full strength described in round 4. Also Power Grid, Everywhere. Maybe: Helicopter, Full House.
 
-### Tomes, which are masks
+### Masks
 
 - They are masks you hang from your belt. They grow and get uglier as they level.
 - They level up by doing the thing they are about. Each other mask you wear makes them a little slower, not much.
-- The base effect scales with the tome's level.
-- Each also has 2 slots for rarer, random upgrades that have no levels and do more unusual things.
-- **Everyone has one slot by default.** More are bought in the loadout, cheaper in bulk, and can start with a tome you choose. The rest come from tome doors, the stall and, rarely, level-ups.
-- Carrying more tomes makes a specific upgrade less likely to appear. Carrying fewer makes it more likely and leaves points for other things. Zero tomes is a valid choice.
-- **Ways past six:** Walking Shelf (wildcard), Binding (fuse two at the workbench), Cursed slot (costs max health), Seventh Seal (ex-voto).
-- **A mask door reads your belt.** With an empty slot: two masks and one stitch. Without one: three stitches.
+- The base effect scales with the mask's level.
+- Each also has 2 stitches for rarer, random upgrades that have no levels and do more unusual things.
+- **Everyone has one hook by default.** More are bought in the Fitting, cheaper in bulk, and can start with a mask you choose. The rest come from mask doors, the stall and, rarely, level-ups.
+- Carrying more masks makes a specific upgrade less likely to appear. Carrying fewer makes it more likely and leaves pins for other things. No masks is a valid choice.
+- **Ways past six:** Walking Shelf (wildcard), Binding (fuse two, where is an open question), Cursed hook (costs max health), Seventh Seal (ex-voto).
+- **A mask door reads your belt.** With an empty hook: two masks and one stitch. Without one: three stitches.
 - **Graduation is between runs:** a finished mask hangs on the wall and gains a second face, with a different base effect to choose from.
 - **In:** The Buzzard (Falcon), The Eel (Snake), The Fallen (Comet), The Toothless (Miser), The Cheat (Gambler), The Porcelain Bride (Glass Heart), The Butcher, The Beggar (Empty Hand), The Runaway (Tailwind). Maybe: Metronome, Undertaker, Mirror.
 
-## Before a run: the loadout
+## Before a run: the Fitting
 
-The screen is called **The Fitting**.
+Black Ops 2's Pick 10, at a tailor's. **You wear a costume. The costume gives you pins. Everything you bring is pinned to it and uses up pins.** Any mix is allowed.
 
-- 10 points, and everything costs points: weapon, movement gear, perks, starting parts, tomes, bans and wildcards.
-- Wildcards break a loadout rule.
-- Upgrade packs decide what can appear in the run.
-- Everyone has all 10 points from the start. Unspent points become rerolls.
-- The heart of any build costs 6 points or less. Leaving a category empty gives something back. Points 11 and 12 come after winning, each with a handicap.
+- The default costume, the Bedsheet, gives **10 pins,** and everyone has all 10 from the start.
+- A pin you don't spend becomes a reroll in the run.
+- The heart of any build costs 6 pins or less, so 4 are always free. Point costs must never make a kind of build too hard to put together.
+- Leaving a category empty gives something back. Without gear: 10% more running speed. Without perks: one free ban.
 - **The line:** if it changes the rules of the run, you must bring it. If it makes you stronger, you can find it. If it would turn your build upside down, you can only find it.
-- Point costs must never make a kind of build too hard to put together.
-- **Perks in:** Not Yet (Second Wind), Soft Knees (Soft Landing), Magpie (Collector), Take a Bow (Showoff), First in Line (Early Bird), Swallowed Teeth (Insurance), Empty Pockets (Light Bag), Born on Tuesday (luck). Maybe: Window Shopper, Grudge.
-- **Perks have a second level** for 2 more pins, each behind a lock that teaches the perk:
+- Pins 11 and 12 come after winning, each with a handicap.
+- New things open one after the other, so it never overwhelms.
 
-| Perk | Level 1 | Level 2 | Unlocked by |
-|---|---|---|---|
-| Born on Tuesday (1) | Start with 20 luck | Start with 45, and one level-up per act always has a Royal card | Seeing three Royal cards in one run |
-| Not Yet (2) | The first time you'd die, 5 seconds to make a kill and live | Once per act | Saving yourself with it five times |
-| Soft Knees (1) | More generous perfect landings. Off in time trials | Perfect landings also feed the candle a little | 100 perfect landings in one run |
-| Magpie (2) | The first part of each act offers 5 choices | You take two of them | Filling your sack |
-| Take a Bow (2) | Enemies drop no health. Perfect landings heal you | Healing past your maximum becomes a shield | Beating a boss healing only this way |
-| First in Line (1) | The first door of each act has a second reward | So does the first door after each exit you refuse | Opening the first door of an act within 20 seconds |
-| Swallowed Teeth (1) | Keep 20% more teeth when you die | Next run your old body has the rest | Dying with 500 teeth |
-| Empty Pockets (1) | Faster the fewer teeth you carry | With none, no speed cap | Winning without a tooth |
+### What pins buy
 
-- **Wildcards in:** Two Gears, Akimbo, Gunsmith, Deep Ink, All In, Walking Shelf, One Road, Origami, Short Candle, Loose Change, Familiar Face.
-- **Unlocking:** playing makes something available, then money buys it. Order: gear (reach boss 1), perks (beat boss 1), tome slots (a tome at level 8), starting parts (fill a weapon), exit perks (leave with money), wildcards (now earned by winning with a costume), the book's mutation chapter (find a mutation bench), chosen difficulty (win).
+| What | Pins | What it is |
+|---|---|---|
+| Weapon | 1 | One per run |
+| Movement gear | 2 | One piece. A second one needs Two Gears |
+| Perk | 1 or 2 | A small lasting advantage. Its second level costs 2 more |
+| Mask hooks | 2 hooks 1, 4 hooks 2, 6 hooks 4 | Everyone has one hook for free |
+| A hook that starts with a mask you choose | 1 more | |
+| Starting part | 2 | A part you've found before is on the weapon from the start |
+| Wildcard | 1 | Breaks one rule of the Fitting |
+| Ash | 3 | Without it there's no mutation |
+| Ban | 1 | One thing never comes up in this run |
+| Trunk | not set | A pack of things that decides what can come up |
+| Seventh hook | 2 | Only after bringing home the ex-voto Seventh Seal |
+
+The prices of weapon, gear, starting part and ban come from the example builds in rounds 2 and 3. João never decided on them one by one.
+
+### Perks
+
+Eight are in. Each has a second level for 2 more pins, behind a lock that teaches the perk. Maybe: Window Shopper (doors also show what the next room offers), Grudge (who killed you last gives double experience). A second level for other things you bring is on the backlog.
+
+| Perk | Pins | Level 1 | Level 2, 2 more pins | Unlocked by |
+|---|---|---|---|---|
+| Born on Tuesday | 1 | Start with 20 luck | Start with 45, and one level-up per act always has a Royal card | Seeing three Royal cards in one run |
+| Not Yet | 2 | The first time you'd die, 5 seconds to make a kill and live | Once per act | Saving yourself with it five times |
+| Soft Knees | 1 | More generous perfect landings. Off in time trials | Perfect landings also feed the candle a little | 100 perfect landings in one run |
+| Magpie | 2 | The first part of each act offers 5 choices | You take two of them | Filling your sack |
+| Take a Bow | 2 | Enemies drop no health. Perfect landings heal you | Healing past your maximum becomes a shield | Beating a boss healing only this way |
+| First in Line | 1 | The first door of each act has a second reward | So does the first door after each exit you refuse | Opening the first door of an act within 20 seconds |
+| Swallowed Teeth | 1 | Keep 20% more teeth when you die | Next run your old body has the rest | Dying with 500 teeth |
+| Empty Pockets | 1 | Faster the fewer teeth you carry | With none, no speed cap | Winning without a tooth |
 
 ### Costumes (late in the game)
 
-- **There is one papangu, and what changes is the costume.** It changes the number of points and even what can be used.
-- **Eleven:** The Bedsheet (10, the default, no special rules), The Frevo Costume (9, two gears, one mask slot), The Butcher's Apron (10, melee only, a fourth part), The Shared Sheet (8, two weapons), The Mask Maker's Coat (10, two strong masks), The King's Livery (12, double money, no exits), The Bear Suit (10, money is health, gauntlets only), No Costume (15, no masks, always hunted), The Penitent's Hood (14, one card per level-up), The Paper Costume (13, a third of the health), The Widow's Dress (14, half a candle).
-- **Each costume teaches a wildcard.** Win with it and any costume can use that wildcard.
-  - Frevo: Two Gears. Butcher's Apron: Gunsmith. Shared Sheet: Akimbo. Mask Maker's Coat: Deep Ink. King's Livery: All In.
-  - Bear Suit: Loose Change (teeth heal a little). No Costume: Familiar Face (each room ignores you until your first attack).
-  - Penitent's Hood: One Road (one card, never Worn). Paper Costume: Origami (2 s of double speed when hit). Widow's Dress: Short Candle (half the size, kills refill twice as much).
-  - Walking Shelf comes from hanging your first finished mask instead.
-- **Hidden.** Nothing hints that more exist. The first is found in a house that's already open, where someone talks to you. If it hasn't happened by run ten, it's guaranteed.
-- The person asks a small favour, hands over their costume and moves into the workshop. A covered mirror there is where you change. After the first, the book opens a page for the others.
+**There is one papangu, and what changes is the costume.** It changes the number of pins and even what can be used. Wildcards didn't go away: **win with a costume, and any costume can use the wildcard it teaches.**
+
+| Costume | Pins | What's different | What you give up | Teaches |
+|---|---|---|---|---|
+| The Bedsheet | 10 | The default | Nothing | Nothing. It's where you use the others |
+| The Frevo Costume | 9 | Two pieces of gear, the second is free | One mask hook, and no way to get more | Two Gears |
+| The Butcher's Apron | 10 | A fourth part from the start | Every gun, and any hook past the third | Gunsmith |
+| The Shared Sheet | 8 | Someone else is under there. Two weapons, one on each attack button, sharing 3 parts | Second attacks and starting parts | Akimbo |
+| The Mask Maker's Coat | 10 | Masks hold 3 stitches, and both start already grown | Any mask past the second | Deep Ink |
+| The King's Livery | 12 | Double money | The exits | All In |
+| The Bear Suit | 10 | Your money is your health. Teeth heal you, and getting hit makes you drop them | Every weapon except the gauntlets. Buying hurts | Loose Change |
+| No Costume, found last | 15 | Your own face. The crowd ignores you until you attack | All masks. The Neighbour is after you from the first minute | Familiar Face |
+| The Penitent's Hood | 14 | You choose everything before the run | Level-ups offer one card, not three | One Road |
+| The Paper Costume | 13 | | You only have a third of the normal health, and it never goes up | Origami |
+| The Widow's Dress | 14 | | You only have half a candle | Short Candle |
+
+- **Hidden.** Nothing hints that more exist. The first is found in a house that's already open, where someone talks to you. If it hasn't happened by run ten, it's guaranteed. Its door has a red question mark, like any other room you know nothing about.
+- The person asks a small favour that teaches how the costume plays, hands it over and moves into the workshop. A covered mirror there is where you change. After the first, the book opens a page for the others.
+
+### Wildcards
+
+Each costs 1 pin.
+
+| Wildcard | What it does | Comes from winning with |
+|---|---|---|
+| Two Gears | A second piece of movement gear | The Frevo Costume |
+| Gunsmith | A fourth part, but only 3 mask hooks at most | The Butcher's Apron |
+| Akimbo | Two weapons that share 3 parts | The Shared Sheet |
+| Deep Ink | Masks take 3 stitches, but you can wear only 2 | The Mask Maker's Coat |
+| All In | No exits, double money | The King's Livery |
+| Loose Change | Picking up teeth heals you a little | The Bear Suit |
+| Familiar Face | In each room the crowd ignores you until your first attack | No Costume |
+| One Road | Level-ups offer one card, but never a Worn one | The Penitent's Hood |
+| Origami | Getting hit gives you 2 seconds of double speed | The Paper Costume |
+| Short Candle | Half the size, and kills refill twice as much | The Widow's Dress |
+| Walking Shelf | Three more hooks, up to nine, for one place of a part | Not a costume: hang your first finished mask on the wall |
+
+### How it opens up
+
+Playing makes something available, then money buys it. Gear: reach the first boss. Perks: beat the first boss. Mask hooks: grow a mask to its last level. Starting parts: fill a weapon. Swallowed Teeth and Empty Pockets: leave through an exit with money. Wildcards: win with a costume. The book's chapter on mutations, then ash: find a place to mutate. Longer nights and handicaps: win once.
 
 ## Between runs
 
@@ -303,11 +383,11 @@ The screen is called **The Fitting**.
 - **Exit after each boss:** leave with everything, or push on. Dying keeps only part of it.
 - **Weapon mastery:** some items unlock by doing specific things.
 - **The book** is yours from the start and fills itself in: blanks you can see, reactions written down, pages you can pin, one useful line after each death. Its mutation chapter is an unlock. Found items can be tested in the workshop.
-- **Ex-votos** (relics): rare finds that only count if you get out alive. They open maps and story. Their hint is a verse, and the workshop sells a plainer one. Near one, one drum plays off beat. First two: The Unwashed Bowl, The Dumb Bell. Maybe: The Spare Face.
+- **Ex-votos,** which are the rare items: they only count if you get out alive. They open maps and story. Their hint is a verse, and the workshop sells a plainer one. Near one, one drum plays off beat. First two: The Unwashed Bowl, The Dumb Bell. Maybe: The Spare Face.
 - **The hub is the menu, not a place you walk around in.** It's a real 3D room, the workshop, seen by fixed cameras. You only control the menu, and each part of it has its own camera and puts your character somewhere else, like at the bench for the weapon. The menu is what matters, the room shows off around it.
 - **The first time you open the game you run to the workshop.** That run is the tutorial. When you arrive, the hub begins.
-- **Time trials.** They were going to be in the hub. Where they go now is open.
-- Chosen difficulty after a win, and a daily run. Maybe: recurring characters.
+- **Time trials** are an entry on the menu, and can still be tied into the workshop somehow.
+- Chosen difficulty after a win (see [After the first win](#after-the-first-win)), and a daily run. Maybe: recurring characters.
 
 ## Enemies and bosses
 
@@ -387,13 +467,17 @@ Two on the way, then the King.
 
 - The Wet Boots item card: too close to how blood already works
 - A room with only a weaponsmith
+- Street lamps that you light with your candle, and fire from a candle that's too full
+- Things that reward standing still. A slow build still has to move
+- Burning the candle to hit faster (it's speed instead)
+- A person with a sack over their head as the sign for somebody unknown
 - Score, multipliers, kill hands and style points
 - Setting the order of individual rounds in the magazine
 - Worlds: living weapons, debt casino, deadly TV show, dead god, strip crew, storm looters, lost property, burning library, twenty-minute spring, long fall
 - Gear: Gravity flip, Trade places, Burrow, Freeze frame, Sled, Twin doors
 - Worlds: drowned fair, wax procession, dark ride
 - Gear: Blast tether, Paint tin, Passenger, Tightrope, Firecrackers, Pocket float
-- Graduation, loose pages and the endless shelf as ways past six tomes
+- Graduation, loose pages and the endless shelf as ways past six masks
 - Slow burn mode
 - Doors: Course, Unmarked. Also skipping rooms
 - The Loan perk, the Collector enemy, extra money for unused items
@@ -408,15 +492,20 @@ Two on the way, then the King.
 ## Not decided yet
 
 - **How everything you can get looks.** João on the first full run: the doors with pictures are far from the quality this needs, and you can't tell a mask from a part from a level-up. It has to be as cohesive as Hades and as polished as Black Jacket, where cards, sound and menus feel like one thing. The first proposals are in `board/concepts/`
-- **Builds that move less** are exceptions, a small part of all builds. João said about 5% and isn't sure how much that is. For later: things that pay you for staying put, like a lot of damage up front that shrinks the more you move
+- **Builds that move less** are about 5 of 100 possible builds. They're slower, but they still move. What does it is open
 - The name and the line under it. Leading: Figure of Death or Cinzas, with "Somebody has to bring Wednesday." or "Nobody dies tonight."
-- **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
+- **Who walks by** as a boss, and what they give
 - All numbers of a run. The candle, health, level-ups and damage are second guesses, fitted to João's own runs. Teeth, prices, how often each door comes up, and what masks and parts do in numbers are first guesses
 - **What the first full run has so far, waiting for João's verdict:** two acts of four fights with the Cane Field and its stall between them, all nine masks with three stitches each, 10 parts for the whip and 11 for the shotgun, and six kinds of doors. Magazines, inscriptions, minibosses and the third act are still missing
 - The revolver's parts
-- **What else the candle can do.** João's ideas: candle as a reward, places you only see with enough light, burning it faster for a while to be stronger (a button or a piece of gear), light and speed that depend on each other, builds that let it swing wildly and builds that save it up, items that use it
-- **The difficulty tree:** what's in it, how many minutes each step adds
-- **How each kind of thing looks,** from the loadout to the street
+- **Which button burns the candle,** and which gear makes it better
+- **What's in the tree of handicaps**
+- **Things that don't fit together any more,** all of them on the next page:
+  - Mutations and fusing two masks needed a workbench, and there's only the smith now
+  - Ash was something you can only bring. A question mark room could also have it
+  - Masks were agreed with 8 levels, the game has 10
+  - Pins 11 and 12 came with a handicap each. Now there's a tree of handicaps
+  - Prices of weapons, gear, starting parts and bans were only ever seen in examples. Trunks never had one
 - **The menus, waiting for João's verdict.** The main menu is cordel booklets hanging on strings, and the end of a run is a printed sheet
 - **Backlog, if speed should matter even more:** your own speed adds damage to every hit, and small flames on roofs and ledges that burn for a short while and refill the candle, as reasons to go places. João likes both, but later
 - **Backlog:** a second level for other things you pin, not only perks. João likes the idea, but later
@@ -443,3 +532,4 @@ Two on the way, then the King.
 | 2026-12-23 | Second attacks: all three of the whip stay, only the kick of the shotgun. Being able to switch them in a run is wanted, how is open |
 | 2026-12-23 | João's report on the plan: parts and item cards bring second attacks, the whip starts with the throw, nine first item cards, question marks for the unknown, not too many kinds of powerups. Then the second list: weather that changes, light into the candle, longer runs with a difficulty tree, more maps in random order, no room with only a weaponsmith, one small file to download |
 | 2026-12-23 | Notes for far away: a strategy mode closer to Balatro, and optional rooms with a miniboss that pay better |
+| 2026-12-23 | Looks report: three kinds of items, each a card with the real thing hanging from it. The candle is speed, with a button to burn it. 20 minutes from the first run, then +5, +10 and a tree. Red question marks, red patches, numbers tucked away, shiny perks. Next: item cards, candle, revolver, full length. Everything about pins, perks and costumes written out again, and every message kept in `board/said.md` |
