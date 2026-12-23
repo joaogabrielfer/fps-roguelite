@@ -3,14 +3,14 @@
 
 use crate::controls::Controls;
 use crate::feel::Feel;
-use crate::fine::{Fine, Held};
-use crate::gfx::{Program, Rgb, arc, disc, glow, hex, rect, rgba, ring, shade, triangle};
+use crate::fine::{Fine, Held, Laid};
+use crate::gfx::{Program, Rgb, disc, glow, hex, rect, rgba, shade, stroke, triangle};
 use crate::hud::{BLOOD, Hud, INK, PAPER};
 use crate::print::{Face, Print};
 use raylib::ffi;
 use sim::Sim;
 use sim::data::DoorKind;
-use sim::gifts::{self, Ask, Detail, Thing};
+use sim::gifts::{self, Ask, Thing};
 use sim::run::Card;
 use std::collections::BTreeMap;
 use toml::{Table, Value};
@@ -221,39 +221,35 @@ fn taking(card: &Card) -> Vec<(&'static str, f32, f32)> {
     }
 }
 
-/// Your weapon on the bench, what is on it, and what is in your sack.
+/// A place on the weapon that lies there, and what is on it.
+struct On {
+    place: String,
+    /// Where it is on the picture of the weapon.
+    at: [f32; 2],
+    name: Option<String>,
+    text: String,
+    /// It's what you point at: it would be there.
+    new: bool,
+    /// You point at something for this place.
+    lit: bool,
+}
+/// Your weapon on the bench. While you point at a part it already has it on.
 struct Bench {
     weapon: String,
     picture: ffi::RenderTexture2D,
-    /// Every place for a part, from left to right on the weapon.
-    places: Vec<Place>,
-    sack: Vec<(String, ffi::RenderTexture2D)>,
-    /// Which place was lit when it was last drawn, and how much of 20.
-    drawn: Option<(usize, i32)>,
-}
-struct Place {
-    name: String,
-    /// How far to the right it is on the weapon.
-    at: f32,
-    from: [f32; 4],
-    part: Option<(String, ffi::RenderTexture2D)>,
+    /// The part it was last drawn with, and how much of 20.
+    drawn: Option<(String, i32)>,
+    on: Vec<On>,
 }
 impl Bench {
     fn drop(self) {
         drop_target(self.picture);
-        self.places.into_iter().filter_map(|p| p.part).chain(self.sack).for_each(|p| drop_target(p.1));
     }
 }
-/// How much wider than high the picture of your weapon is, and how large the weapon is in it.
+/// How much wider than high the picture of your weapon is, on a tag and on the bench.
 const LONG: f32 = 4.2;
 const LAID: f32 = 4.0;
-
-/// Something on the bench that you point at.
-#[derive(Clone, Copy, PartialEq)]
-enum Spare {
-    Place(usize),
-    Sack(usize),
-}
+const WIDE: f32 = 4.6;
 
 /// A card on its way out after you chose.
 struct Leaving {
@@ -292,8 +288,7 @@ pub struct Deck {
     poses: Vec<Pose>,
     /// There are only parts to choose from, so they lie on the bench.
     bench: Option<Bench>,
-    /// What you point at that isn't for you to take.
-    spare: Option<Spare>,
+    shown: Option<usize>,
     /// Name, volume and pitch of what should be heard now.
     pub sounds: Vec<(&'static str, f32, f32)>,
 }
@@ -335,7 +330,7 @@ pub fn printed(w: f32, h: f32, draw: impl FnOnce()) -> ffi::RenderTexture2D {
 }
 
 /// Splits text into lines that fit.
-fn wrapped(print: &Print, text: &str, px: f32, wide: f32) -> Vec<String> {
+pub fn wrapped(print: &Print, text: &str, px: f32, wide: f32) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for w in text.split(' ') {
         match out.last_mut() {
@@ -421,7 +416,7 @@ impl Deck {
             leaving: vec![],
             poses: vec![],
             bench: None,
-            spare: None,
+            shown: None,
             sounds: vec![],
         }
     }
@@ -453,38 +448,46 @@ impl Deck {
             }
             return;
         };
-        let all = sim.data.parts.get(&run.weapon);
-        let mut new = false;
+        let weapon = model.trim_start_matches("laid_").to_string();
+        let mut first = false;
         if self.bench.is_none() {
             let tall = (high as f32 * 0.30) as i32;
-            let picture = unsafe { ffi::LoadRenderTexture((tall as f32 * LONG) as i32, tall) };
-            let small = |p: &String| (p.clone(), printed(high as f32 * 0.16, high as f32 * 0.16, || {}));
-            let mut places = vec![];
-            for Spot { name, at, from } in &self.style.places {
-                if !all.is_some_and(|a| a.values().any(|p| p.place == *name)) {
-                    continue;
-                }
-                let part = run.parts.iter().find(|p| all.and_then(|a| a.get(*p)).is_some_and(|d| d.place == *name));
-                let at = fine.place(&model, *at).unwrap_or_default();
-                places.push(Place { name: name.clone(), at: at.x, from: *from, part: part.map(small) });
-            }
-            places.sort_by(|a, b| a.at.total_cmp(&b.at));
-            self.bench = Some(Bench { weapon: model, picture, places, sack: run.sack.iter().map(small).collect(), drawn: None });
-            new = true;
+            let picture = unsafe { ffi::LoadRenderTexture((tall as f32 * WIDE) as i32, tall) };
+            self.bench = Some(Bench { weapon, picture, drawn: None, on: vec![] });
+            first = true;
         }
         let over = self.at.or(self.over);
-        let want = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some((&all?.get(id)?.place, self.lift.get(i).copied()?)) } else { None });
+        let new = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some((id.clone(), self.lift.get(i).copied()?)) } else { None });
+        // Nothing comes on here: this is about what goes off.
+        let new = new.filter(|n| !run.part(&n.0));
         let Some(b) = &mut self.bench else { return };
-        if new {
-            for (name, on) in b.places.iter_mut().filter_map(|p| p.part.as_mut()).chain(&mut b.sack) {
-                fine.draw(on, name, Held { turn: 0.25, near: 0.95, ..Default::default() });
-            }
-        }
-        let lit = want.and_then(|(name, k)| Some((b.places.iter().position(|p| p.name == *name)?, (k * 20.0).round() as i32)));
-        if new || lit != b.drawn {
-            b.drawn = lit;
-            let spot = lit.map(|(i, k)| (b.places[i].from, 0.9 * k as f32 / 20.0, [0.10, 0.05, 0.04, 0.72 * k as f32 / 20.0]));
-            fine.several(&mut b.picture, &[(&b.weapon, sim::Vec3::ZERO, LAID, Held { lean: 0.10, spot, ..Default::default() })]);
+        let now = new.as_ref().map(|(id, k)| (id.clone(), (k * 20.0).round() as i32));
+        // The new part glows a little, so that keeps going.
+        if first || now.is_some() || now != b.drawn || over != self.shown {
+            self.shown = over;
+            b.drawn = now;
+            let with = new.as_ref().map(|n| fine.with(&b.weapon, &run.parts, &n.0));
+            let from = fine.frame(&b.weapon, &run.parts, WIDE);
+            let frame = match (&with, &new) {
+                (Some(w), Some(n)) => from.lerp(fine.frame(&b.weapon, w, WIDE), n.1),
+                _ => from,
+            };
+            let o = Laid { new: new.as_ref().map(|n| n.0.as_str()), frame: Some(frame), held: Held { lean: 0.10, ..Default::default() } };
+            let parts = with.as_deref().unwrap_or(&run.parts);
+            fine.laid(&mut b.picture, &b.weapon, parts, &o);
+            let all = sim.data.parts.get(&run.weapon);
+            let part = |id: &str| all.and_then(|a| a.get(id));
+            let lit = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(part(id)?.place.clone()) } else { None });
+            b.on = fine
+                .places(&b.weapon, parts, WIDE, &o)
+                .into_iter()
+                .map(|(place, at)| {
+                    let id = parts.iter().find(|id| part(id).is_some_and(|p| p.place == place));
+                    let p = id.and_then(|id| part(id));
+                    On { at, name: p.map(|p| p.name.clone()), text: p.map_or(String::new(), |p| p.text.clone()), new: new.as_ref().is_some_and(|n| Some(&n.0) == id), lit: lit.as_ref() == Some(&place), place }
+                })
+                .collect();
+            b.on.sort_by(|a, b| a.at[0].total_cmp(&b.at[0]));
         }
     }
 
@@ -598,13 +601,6 @@ impl Deck {
             self.print_back(print);
         }
         self.print_card(sim, print, fine, card, tall)
-    }
-    /// Draws it around a point, hanging a little crooked.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_small(&self, card: &Printed, x: f32, y: f32, size: f32, roll: f32, lift: f32, alpha: f32, seed: f32) {
-        let t = self.time + seed * 1.9;
-        let sway = lift * 0.10;
-        self.draw_card(card, &Pose { x, y, size, turn: (t * 0.9).sin() * sway, lean: (t * 0.7).sin() * sway, roll }, lift * 0.5, 0.0, alpha, seed);
     }
 
     fn print_card(&self, sim: &Sim, print: &Print, fine: &Fine, card: &Card, tall: i32) -> Printed {
@@ -777,20 +773,33 @@ impl Deck {
         let (from, to) = (ffi::Rectangle { x: 0.0, y: 0.0, width: w, height: -h }, ffi::Rectangle { x, y, width: side, height: side });
         unsafe { ffi::DrawTexturePro(t.texture, from, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) }
     }
+    /// The box around everything that belongs to a place on a weapon, in the metres of its model.
+    pub fn place(&self, name: &str) -> Option<[f32; 4]> {
+        self.style.places.iter().find(|p| p.name == name).map(|p| p.from)
+    }
+    /// A card in your hand, turned however you like.
+    pub fn draw_turned(&self, card: &Printed, x: f32, y: f32, size: f32, (turn, lean): (f32, f32), alpha: f32) {
+        // Around the other side after half a turn.
+        let turn = (turn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        self.draw_card(card, &Pose { x, y, size, turn, lean, roll: 0.0 }, 0.6, 0.0, alpha, 0.0);
+    }
     /// The colour of a mask's frame.
     pub fn paint(&self, mask: &str) -> Rgb {
         self.style.wood.get(mask).map_or([140, 60, 46], |w| w[0])
     }
-    /// A square picture of something real, in the inks of a comic. Or only its shape, in black.
-    pub fn stick(&self, t: &ffi::RenderTexture2D, x: f32, y: f32, side: f32, black: bool) {
+    /// The print behind a mask, and its two colours.
+    pub fn scene(&self, mask: &str) -> (String, [Rgb; 2]) {
+        let b = self.style.behind(mask);
+        (b.scene, b.colors)
+    }
+    /// A square picture of something real, in flat colours with a pale rim.
+    pub fn stick(&self, t: &ffi::RenderTexture2D, x: f32, y: f32, side: f32) {
         let s = &self.program;
-        s.set("layer", &[if black { 3.0 } else { 7.0 }]);
+        s.set("layer", &[7.0]);
         s.set("flash", &[0.0]);
-        unsafe { ffi::BeginShaderMode(s.raw) };
-        let (w, h) = (t.texture.width as f32, t.texture.height as f32);
-        let to = ffi::Rectangle { x, y, width: side, height: side };
         unsafe {
-            ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: w, height: -h }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba(if black { INK } else { [255; 3] }, 1.0));
+            ffi::BeginShaderMode(s.raw);
+            self.sheet_flat(t, x, y, side);
             ffi::EndShaderMode();
         }
     }
@@ -876,12 +885,19 @@ impl Deck {
                 let (tw, th) = (t.texture.width as f32, t.texture.height as f32);
                 let to = ffi::Rectangle { x: 56.0 * q, y: (792.0 - h * 0.5) * q, width: w * q, height: h * q };
                 unsafe { ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: tw, height: -th }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
-                let mut px = 46.0;
+                let old = run.and_then(|r| r.parts.iter().filter(|o| *o != &say.art).filter_map(|o| sim.data.parts.get(&r.weapon)?.get(o)).find(|o| o.place == p.place));
+                let up = if old.is_some() { 13.0 } else { 0.0 };
+                if let Some(o) = old {
+                    let t = format!("replaces {}", o.name);
+                    let px = 31.0 * (184.0 / (print.width(&t, 31.0 * q, Face::Text) / q)).min(1.0);
+                    print.write(&t, 374.0 * q, (811.0 - px * 0.5) * q, px * q, Face::Text, ink, 1.0);
+                }
+                let mut px = if old.is_some() { 40.0 } else { 46.0 };
                 px *= (204.0 / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
                 if kind > 0 {
-                    print.write(&p.place, 374.0 * q, (782.0 - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
+                    print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
                 }
-                print.write(&p.place, 374.0 * q, (782.0 - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
+                print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
             } else if !say.more.is_empty() {
                 bold(&say.more, 790.0, 42.0, Face::Text, accent);
             }
@@ -1145,107 +1161,71 @@ impl Deck {
         clicked
     }
 
-    /// A thing from a square picture, with its shadow.
-    fn small(&self, hud: &Hud, t: &ffi::RenderTexture2D, x: f32, y: f32, side: f32, alpha: f32) {
-        for (d, c) in [(2.5, rgba(INK, 0.6 * alpha)), (0.0, rgba([255; 3], alpha))] {
-            let to = ffi::Rectangle { x: x - side * 0.5 + hud.px(d), y: y - side * 0.5 + hud.px(d), width: side, height: side };
-            let t = t.texture;
-            unsafe {
-                ffi::BeginBlendMode(5);
-                // The shadow of something see-through is see-through too, so its colour goes down with it.
-                let k = c.a as f32 / 255.0;
-                let c = ffi::Color { r: (c.r as f32 * k) as u8, g: (c.g as f32 * k) as u8, b: (c.b as f32 * k) as u8, a: c.a };
-                ffi::DrawTexturePro(t, ffi::Rectangle { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, c);
-                ffi::EndBlendMode();
-            }
-        }
-    }
-    /// The leather, your weapon in its pocket, and a round place for every part. A taken one has gold around it and
-    /// the part inside, a free one is an empty hole. `over` is the part you point at.
-    #[allow(clippy::too_many_arguments)]
-    fn draw_bench(&self, hud: &Hud, sim: &Sim, over: Option<usize>, mouse: Option<(f32, f32)>, y: f32, deep: f32, open: f32) -> Option<Spare> {
-        let (Some(b), Some(run)) = (&self.bench, &sim.run) else { return None };
+    /// The leather, and your weapon in its pocket. `over` is the part you point at.
+    fn draw_bench(&self, hud: &Hud, mouse: (f32, f32), y: f32, deep: f32, open: f32) {
+        let Some(b) = &self.bench else { return };
         unsafe { ffi::BeginScissorMode(0, 0, (open * hud.w) as i32, hud.h as i32) };
         for (d, c, a) in [(hud.px(12.0), INK, 0.6), (0.0, [255; 3], 1.0)] {
             hud.print.layer("real/roll", false, 0.0, y + d, hud.w, deep, c, a);
         }
-        // How wide everything in the pocket gets: the weapon, its places, and the sack.
-        let (left, right) = (hud.w * 0.040, hud.w * 0.905);
-        let k = ((right - left) / hud.px(850.0)).min(deep / hud.px(400.0));
-        let q = |v: f32| hud.px(v) * k;
-        let my = y + deep * 0.800;
-        let wide = q(350.0);
-        let tall = wide / LONG;
-        let mx = left + wide * 0.5;
-        let all = sim.data.parts.get(&run.weapon);
-        let want = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some((i, &all?.get(id)?.place)) } else { None });
-        let lift = over.and_then(|i| self.lift.get(i)).copied().unwrap_or(0.0);
-        for (d, c) in [(6.0, rgba([0; 3], 0.5)), (0.0, rgba([255; 3], 1.0))] {
-            let t = b.picture.texture;
-            let to = ffi::Rectangle { x: mx - wide * 0.5 + q(d * 0.6), y: my - tall * 0.5 + q(d), width: wide, height: tall };
-            unsafe {
-                ffi::BeginBlendMode(5);
-                ffi::DrawTexturePro(t, ffi::Rectangle { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, c);
-                ffi::EndBlendMode();
-            }
-        }
-        let near = |x: f32, y: f32, r: f32| mouse.is_some_and(|m| (m.0 - x).hypot(m.1 - y) < r);
-        let mut spare = None;
-        // The places, side by side in the order they have on the weapon.
-        let r = q(25.0);
-        let sacks = sim.data.run.parts.sack.max(b.sack.len());
-        let sack = q(40.0) * sacks as f32;
-        let (from, to) = (left + wide + q(14.0), right - sack - q(26.0));
-        let gap = (to - from) / b.places.len() as f32;
-        let sy = my - q(8.0);
-        for (i, p) in b.places.iter().enumerate() {
-            let x = from + (i as f32 + 0.5) * gap;
-            let on = want.filter(|w| *w.1 == p.name);
-            let glow = if on.is_some() { lift } else { 0.0 };
-            let quiet = if want.is_some() && on.is_none() { 1.0 - 0.32 * lift } else { 1.0 };
-            disc(x, sy, r + q(3.5 + 2.0 * glow), INK, 0.85);
-            disc(x, sy, r, [38, 20, 18], 1.0);
-            if on.is_some() || p.part.is_some() {
-                ring(x, sy, r + q(1.5 + 1.5 * glow), q(3.0 + 1.5 * glow), if on.is_some() { [255, 214, 110] } else { shade([206, 150, 52], quiet) }, 1.0);
-            } else {
-                for a in 0..10 {
-                    arc(x, sy, r + q(1.0), q(1.8), a as f32 * 36.0, a as f32 * 36.0 + 20.0, shade([170, 138, 108], quiet), 1.0);
-                }
-            }
-            let mut line = (p.name.clone(), if p.part.is_some() { [244, 216, 158] } else { [186, 162, 138] });
-            if let Some((_, t)) = &p.part {
-                self.small(hud, t, x, sy, r * 1.72, quiet * (1.0 - glow));
-            }
-            if let Some((i, _)) = on {
-                // How it will be, coming and going a little so that nobody takes it for what is there now.
-                if let Some(c) = self.printed.get(i) {
-                    self.small(hud, &c.figure, x, sy, r * 1.72, glow * (0.72 + 0.22 * (self.time * 4.0).sin()));
-                }
-                line.1 = [255, 214, 110];
-            }
-            hud.say_mid(&line.0, x, sy + r + q(5.0), 1, if want.is_some() && on.is_none() { shade(line.1, quiet) } else { line.1 });
-            if near(x, sy, r) && p.part.is_some() {
-                spare = Some(Spare::Place(i));
-            }
-        }
-        // The sack: small squares of sackcloth.
-        let quiet = if want.is_some() { 1.0 - 0.35 * lift } else { 1.0 };
-        for i in 0..sacks {
-            let (x, s) = (right - sack + (i as f32 + 0.5) * q(40.0), q(35.0));
-            hud.print.surface("block", x - s * 0.5 - q(1.5), sy - s * 0.5 - q(1.5), s + q(3.0), s + q(3.0), q(6.0), INK, 0.85);
-            hud.print.surface("block", x - s * 0.5, sy - s * 0.5, s, s, q(6.0), shade(if i < b.sack.len() { [128, 98, 62] } else { [62, 42, 32] }, quiet), 1.0);
-            if let Some((_, t)) = b.sack.get(i) {
-                self.small(hud, t, x, sy, s * 0.96, quiet);
-                if near(x, sy, s * 0.5) {
-                    spare = Some(Spare::Sack(i));
-                }
-            }
-        }
-        if sacks > 0 {
-            hud.say_mid(&format!("In your sack: {}", b.sack.len()), right - sack * 0.5, sy + r + q(5.0), 1, shade([214, 190, 156], quiet));
-        }
+        let tall = deep * 0.285;
+        let (mx, my) = (hud.w * 0.475, y + deep * 0.802);
+        hud.thing(&b.picture, mx, my, tall * WIDE, tall, 1.0);
         unsafe { ffi::EndScissorMode() };
-        spare.filter(|_| want.is_none())
+        self.draw_on(hud, b, [mx - tall * WIDE * 0.5, my - tall * 0.5, tall * WIDE, tall], y + deep, mouse, ((open - 0.8) * 5.0).max(0.0));
+    }
+    /// What is on your weapon: a name under every place, with a line to it. Point at one and it tells what it does.
+    fn draw_on(&self, hud: &Hud, b: &Bench, [x, y, w, h]: [f32; 4], edge: f32, mouse: (f32, f32), a: f32) {
+        let q = |v: f32| hud.px(v);
+        let (big, small) = (q(18.0), q(13.0));
+        let wide: Vec<f32> = b.on.iter().map(|o| hud.print.width(o.name.as_deref().unwrap_or(""), big, Face::Title).max(hud.print.width(&o.place, small, Face::Text)).max(q(44.0))).collect();
+        // Every name under its place, but never over another one.
+        let mut at: Vec<f32> = b.on.iter().map(|o| x + o.at[0] * w).collect();
+        for _ in 0..12 {
+            for i in 1..at.len() {
+                let over = (wide[i] + wide[i - 1]) * 0.5 + q(26.0) - (at[i] - at[i - 1]);
+                if over > 0.0 {
+                    at[i - 1] -= over * 0.5;
+                    at[i] += over * 0.5;
+                }
+            }
+        }
+        let top = edge + q(9.0);
+        for (i, o) in b.on.iter().enumerate() {
+            let near = mouse.1 > top - q(4.0) && mouse.1 < top + q(36.0) && (mouse.0 - at[i]).abs() < wide[i] * 0.5 + q(8.0);
+            let hot = o.lit || near && !o.text.is_empty();
+            let c = if hot { [255, 214, 110] } else { [214, 190, 150] };
+            let (px, py) = (x + o.at[0] * w, y + o.at[1] * h);
+            // Down from the place, and over to its name when that had to move.
+            let turn = edge - q(5.0);
+            for (d, c, t, k) in [(q(1.2), INK, 2.6, 0.6), (0.0, c, 1.3, if hot { 1.0 } else { 0.6 })] {
+                stroke(px + d, py + d, px + d, turn + d, q(t), c, k * a);
+                stroke(px + d, turn + d, at[i] + d, top - q(1.0) + d, q(t), c, k * a);
+            }
+            disc(px, py, q(4.6), INK, 0.85 * a);
+            disc(px, py, q(3.2), c, a);
+            if o.name.is_none() {
+                disc(px, py, q(2.0), INK, a);
+            }
+            // An empty place only says what it's for.
+            let under = if o.new { format!("{}, if you take it", o.place) } else { o.place.clone() };
+            let quiet = if o.name.is_some() || hot { [206, 184, 150] } else { [160, 140, 120] };
+            hud.print.write(&under, at[i] - hud.print.width(&under, small, Face::Text) * 0.5, top, small, Face::Text, quiet, a);
+            if let Some(name) = &o.name {
+                hud.print.write(name, at[i] - hud.print.width(name, big, Face::Title) * 0.5, top + q(14.0), big, Face::Title, if hot { c } else { PAPER }, a);
+            }
+            if near && !o.text.is_empty() {
+                let lines = wrapped(hud.print, &o.text, q(14.0), q(300.0));
+                let long = lines.iter().map(|l| hud.print.width(l, q(14.0), Face::Text)).fold(0.0, f32::max) + q(24.0);
+                let tall = lines.len() as f32 * q(14.3) + q(13.0);
+                let (lx, ly) = ((at[i] - long * 0.5).max(q(8.0)), top - q(5.0) - tall);
+                hud.print.surface("block", lx + q(2.0), ly + q(3.0), long, tall, q(7.0), INK, 0.6 * a);
+                hud.print.surface("block", lx, ly, long, tall, q(7.0), [236, 222, 188], a);
+                for (i, l) in lines.iter().enumerate() {
+                    hud.print.write(l, lx + q(12.0), ly + q(5.0) + i as f32 * q(14.3), q(14.0), Face::Text, INK, a);
+                }
+            }
+        }
     }
     /// The planks of a stall. Everything lies on them.
     fn draw_table(&self, hud: &Hud, y: f32, deep: f32) {
@@ -1253,52 +1233,6 @@ impl Deck {
             hud.print.layer("real/counter", false, 0.0, y + d, hud.w, deep, c, a);
         }
     }
-    /// Everything about what you point at that isn't written on it.
-    fn facts(&self, sim: &Sim, over: Option<usize>, spare: Option<Spare>) -> Vec<Detail> {
-        let Some(run) = &sim.run else { return vec![] };
-        let seconds = &sim.seconds;
-        if let Some(c) = over.and_then(|i| self.cards.get(i)) {
-            let mut all = gifts::details(&sim.data, run, seconds, c);
-            if let Thing::Stat(s) = &c.what
-                && let Some(d) = sim.data.run.cards.get(s)
-            {
-                let have = run.get(*s);
-                let n = |v: f32| if d.whole { format!("{v:.0}") } else { format!("{:.0}%", v * 100.0) };
-                return vec![Detail { head: format!("Your {} in all", d.name.to_lowercase()), text: format!("{} to {}", n(have), n(have + d.amounts[c.rank])), good: Some(true) }];
-            }
-            if let Thing::Mask(id) = &c.what {
-                // The words are on the card already, so only how much.
-                all.iter_mut().take(2).for_each(|d| d.text = d.text.split(' ').next().unwrap_or_default().into());
-                // Only their names. What each one does is in the inventory.
-                let n = sim.data.masks.get(id).map_or(0, |m| m.stitch.len());
-                let names: Vec<String> = all.drain(all.len().saturating_sub(n)..).map(|d| d.head).collect();
-                all.push(Detail { head: "Can be sewn on it:".into(), text: names.join(", "), good: None });
-            }
-            if let Thing::Part(id) = &c.what
-                && let Some(parts) = sim.data.parts.get(&run.weapon)
-                && let Some(d) = all.last_mut()
-                && !run.part(id)
-            {
-                // Where it goes comes first, and what has to make room for it.
-                let place = parts.get(id).map_or("", |p| &p.place);
-                let old = run.parts.iter().filter_map(|p| parts.get(p)).find(|p| p.place == place);
-                *d = match old {
-                    Some(o) => Detail { head: format!("{place}: off, into your sack"), text: o.name.clone(), good: Some(false) },
-                    None => Detail { head: format!("Goes on the {place}"), text: "Nothing there yet".into(), good: None },
-                };
-                all.rotate_right(1);
-            }
-            return all;
-        }
-        let (Some(spare), Some(b)) = (spare, &self.bench) else { return vec![] };
-        let (id, note) = match spare {
-            Spare::Place(i) => (b.places[i].part.as_ref().map(|p| &p.0), "On your weapon"),
-            Spare::Sack(i) => (b.sack.get(i).map(|p| &p.0), "In your sack"),
-        };
-        let Some(p) = id.and_then(|id| sim.data.parts.get(&run.weapon)?.get(id)) else { return vec![] };
-        vec![Detail { head: format!("{note}, {}", p.place), text: p.name.clone(), good: Some(true) }, Detail { head: "What it does".into(), text: p.text.clone(), good: None }]
-    }
-
     fn choose(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), sim: &Sim, click: bool, dt: f32) -> Option<Choice> {
         let (n, age) = (self.cards.len(), self.age);
         let bench = self.bench.is_some();
@@ -1306,8 +1240,8 @@ impl Deck {
         let table = !bench && (self.ask == Ask::Stall || self.picks.parts && self.cards.iter().any(|c| matches!(c.what, Thing::Part(_) | Thing::Hook | Thing::Drink)));
         let lies = bench || table;
         // It goes from one side of the screen to the other.
-        let deep = (hud.w * 1.6 / 3.6).min(hud.h * if table { 0.715 } else { 0.725 });
-        let floor = hud.h * if table { 0.092 } else { 0.088 };
+        let deep = (hud.w * 1.6 / 3.6).min(hud.h * if table { 0.735 } else { 0.77 });
+        let floor = hud.h * if table { 0.115 } else { 0.108 };
         let room = hud.px(200.0 * H / W);
         let k = if bench {
             (deep * 0.655 / room).min(hud.w * 0.92 / (n as f32 * hud.px(200.0)))
@@ -1323,10 +1257,8 @@ impl Deck {
         } else if table {
             floor + deep * 0.44 - high * 0.5
         } else {
-            hud.h * 0.452 - high * 0.5
+            hud.h * 0.50 - high * 0.5
         };
-        // Below that is room for what there is to know about it.
-        let below = if lies { floor + deep * if table { 0.965 } else { 1.0 } } else { line + high + hud.px(43.0) };
         let run = sim.run.as_ref();
         let title = match &self.ask {
             Ask::LevelUp => "Choose one".to_string(),
@@ -1351,7 +1283,7 @@ impl Deck {
         // How far it is rolled out.
         let open = if bench { 1.0 - (1.0 - (age / 0.42).min(1.0)).powi(3) } else { 1.0 };
         if bench {
-            self.spare = self.draw_bench(hud, sim, self.at.or(self.over), (!c.on_pad && age > READY).then_some(mouse), floor, deep, open);
+            self.draw_bench(hud, mouse, floor, deep, open);
         } else if table {
             self.draw_table(hud, floor, deep);
         } else {
@@ -1473,15 +1405,6 @@ impl Deck {
             let turn = if open < 1.0 { 1.0 } else { 0.92 };
             for (d, c, a) in [(0.10, INK, 0.5), (0.0, [255; 3], 1.0)] {
                 hud.print.layer("real/rolled", false, x - rw * 0.5 + d * rw, floor + d * rw * 0.6, rw * turn, deep, c, a);
-            }
-        }
-        // What there is to know about the one you point at.
-        if age > READY {
-            let all = self.facts(sim, self.at.or(self.over), self.spare);
-            let room = hud.h - hud.px(21.0) - below;
-            if !all.is_empty() {
-                let high = room.min(hud.px(74.0));
-                hud.slate(&all, hud.w * 0.5, below + (room - high) * 0.5, high, hud.w * 0.96);
             }
         }
         // Everything but a level-up can stay where it is.

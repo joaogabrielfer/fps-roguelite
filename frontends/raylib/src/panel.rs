@@ -1,29 +1,43 @@
-//! When a mask grows: one panel torn out of a comic, with the mask bursting out of it and how much more it does now.
+//! When a mask grows: a small print of it comes up from below, made of the same things as its card. The mask jumps out
+//! of the frame, the new number is stamped over the old one, and the level comes last.
 
 use crate::cards::{Deck, drop_target, printed};
 use crate::fine::{Fine, Held};
-use crate::gfx::{Rgb, disc, rgba, shade, triangle};
-use crate::hud::{Hud, INK};
-use crate::print::{Face, Print};
+use crate::gfx::{Rgb, rgba, shade, triangle};
+use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER};
+use crate::print::{Face, Print, turned};
 use raylib::ffi;
 use sim::Sim;
 use sim::world::Event;
 use std::collections::VecDeque;
 
 /// Its size when it's printed. On a screen 540 high it's this many times smaller.
-const W: f32 = 860.0;
-const H: f32 = 430.0;
+const W: f32 = 900.0;
+const H: f32 = 420.0;
 const SMALL: f32 = 4.1;
-const PAGE: Rgb = [246, 236, 206];
-const YELLOW: Rgb = [252, 200, 52];
+/// How much it leans: this far up for every step to the right.
+const LEAN: f32 = 0.055;
+/// The middle and the size of the mask, and where the new number goes.
+const FACE: [f32; 3] = [206.0, 214.0, 350.0];
+const NUMBER: [f32; 2] = [690.0, 206.0];
+const MEDAL: [f32; 2] = [82.0, 322.0];
 
 struct New {
     mask: String,
     level: u32,
 }
 struct Up {
-    picture: ffi::RenderTexture2D,
+    base: ffi::RenderTexture2D,
+    face: ffi::RenderTexture2D,
+    number: ffi::RenderTexture2D,
+    level: u32,
+    levels: u32,
     age: f32,
+}
+impl Up {
+    fn drop(self) {
+        [self.base, self.face, self.number].into_iter().for_each(drop_target);
+    }
 }
 
 /// All that waits to be shown, and the one that is.
@@ -33,50 +47,20 @@ pub struct Panels {
     up: Option<Up>,
 }
 
-type P = (f32, f32);
-/// A shape with straight sides and no dents.
-fn shape(p: &[P], c: Rgb) {
-    for i in 1..p.len() - 1 {
-        triangle([p[0], p[i], p[i + 1]], c, 1.0);
-    }
+/// From 0 to 1, a little too far, and back.
+fn spring(t: f32) -> f32 {
+    if t <= 0.0 { 0.0 } else { 1.0 - (-9.0 * t).exp() * (15.0 * t).cos() }
 }
-/// The same, larger by this much all around.
-fn grown(p: &[P], by: f32) -> Vec<P> {
-    let n = p.len();
-    let turn: f32 = (0..n).map(|i| p[i].0 * p[(i + 1) % n].1 - p[(i + 1) % n].0 * p[i].1).sum();
-    let out = |a: P, b: P| {
-        let (x, y) = (b.1 - a.1, a.0 - b.0);
-        let l = x.hypot(y).max(0.001) * turn.signum();
-        (x / l, y / l)
-    };
-    (0..n)
-        .map(|i| {
-            let (a, b) = (out(p[(i + n - 1) % n], p[i]), out(p[i], p[(i + 1) % n]));
-            let k = by / (1.0 + a.0 * b.0 + a.1 * b.1).max(0.35);
-            (p[i].0 + (a.0 + b.0) * k, p[i].1 + (a.1 + b.1) * k)
-        })
-        .collect()
-}
-/// A star with sharp points around something loud.
-fn star(at: P, wide: f32, tall: f32, points: usize, inner: f32, c: Rgb) {
-    let on = |i: usize| {
-        let a = i as f32 / (points * 2) as f32 * std::f32::consts::TAU + 0.12;
-        let odd = 1.0 + 0.13 * ((i * 7 % 5) as f32 / 2.0 - 1.0);
-        let r = if i % 2 == 0 { odd } else { inner };
-        (at.0 + a.cos() * wide * r, at.1 + a.sin() * tall * r)
-    };
-    for i in 0..points * 2 {
-        triangle([at, on(i), on((i + 1) % (points * 2))], c, 1.0);
+/// Draws leaning, as if the whole print was cut slanted.
+fn leaning(q: f32, draw: impl FnOnce()) {
+    unsafe {
+        ffi::rlPushMatrix();
+        // Every step to the right goes up a little.
+        let m = [1.0, -LEAN, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, W * 0.5 * LEAN * q, 0.0, 1.0];
+        ffi::rlMultMatrixf(m.as_ptr());
+        draw();
+        ffi::rlPopMatrix();
     }
-}
-/// Letters with a thick line around them.
-fn loud(print: &Print, s: &str, x: f32, y: f32, px: f32, f: Face, c: Rgb, line: f32) {
-    for i in 0..16 {
-        let (sin, cos) = (i as f32 / 16.0 * std::f32::consts::TAU).sin_cos();
-        print.write(s, x + cos * line, y + sin * line, px, f, INK, 1.0);
-        print.write(s, x + cos * line + line * 0.7, y + sin * line + line, px, f, INK, 1.0);
-    }
-    print.write(s, x, y, px, f, c, 1.0);
 }
 
 impl Panels {
@@ -95,7 +79,7 @@ impl Panels {
     }
     pub fn clear(&mut self) {
         self.waiting.clear();
-        self.up.take().map(|u| drop_target(u.picture));
+        self.up.take().map(Up::drop);
     }
     /// Call before anything is drawn on the window. `still`: there is something else to look at.
     pub fn update(&mut self, sim: &Sim, deck: &Deck, print: &Print, fine: &Fine, high: i32, still: bool, dt: f32) {
@@ -109,158 +93,181 @@ impl Panels {
         if let Some(u) = &mut self.up {
             u.age += dt;
             if u.age > long {
-                self.up.take().map(|u| drop_target(u.picture));
+                self.up.take().map(Up::drop);
             }
         }
         if self.up.is_none()
             && let Some(n) = self.waiting.pop_front()
-            && let Some(picture) = draw(sim, deck, print, fine, high, &n)
         {
-            self.up = Some(Up { picture, age: 0.0 });
+            self.up = make(sim, deck, print, fine, high, &n);
         }
     }
     /// How long one stays, in seconds.
     fn long(&self) -> f32 {
-        if self.waiting.is_empty() { 2.6 } else { 1.5 }
+        if self.waiting.is_empty() { 3.0 } else { 1.8 }
     }
     pub fn draw(&self, hud: &Hud) {
         let Some(u) = &self.up else { return };
-        // Up from below in a few hard steps, like a page that is turned, and down again.
-        let steps = [1.05, 0.40, -0.04, -0.02, 0.0];
-        let k = steps[((u.age * 24.0) as usize).min(4)] + if u.age > self.long() - 0.12 { ((u.age - self.long() + 0.12) * 24.0).ceil() * 0.45 } else { 0.0 };
-        let (w, h) = (hud.px(W / SMALL), hud.px(H / SMALL));
-        let (x, y) = ((hud.w - w) * 0.5, hud.h - h - hud.px(6.0) + k * h);
-        let t = u.picture.texture;
-        unsafe {
+        let q = hud.px(1.0) / SMALL;
+        let t = u.age;
+        // Up with a swing, down faster and faster.
+        let away = ((t - (self.long() - 0.26)) / 0.26).clamp(0.0, 1.0).powi(2);
+        let up = spring(t * 1.15);
+        // The stamp hits, and all of it gives way for a moment.
+        let hit = t - 0.46;
+        let kick = if hit > 0.0 { (-hit * 16.0).exp() } else { 0.0 };
+        let (w, h) = (W * q, H * q);
+        let (x, y) = ((hud.w - w) * 0.5, hud.h - h - hud.px(2.0) + (1.0 - up + away * 1.25) * h * 1.15 + kick * hud.px(4.0));
+        let whole = |t: &ffi::RenderTexture2D, mid: (f32, f32), wide: f32, tall: f32, alpha: f32, dark: bool| unsafe {
+            let c = (alpha * 255.0) as u8;
+            let c = if dark { rgba([0; 3], alpha) } else { ffi::Color { r: c, g: c, b: c, a: c } };
             ffi::BeginBlendMode(5);
-            ffi::DrawTexturePro(t, ffi::Rectangle { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 }, ffi::Rectangle { x, y, width: w, height: h }, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0));
+            let from = ffi::Rectangle { x: 0.0, y: 0.0, width: t.texture.width as f32, height: -t.texture.height as f32 };
+            ffi::DrawTexturePro(t.texture, from, ffi::Rectangle { x: mid.0 - wide * 0.5, y: mid.1 - tall * 0.5, width: wide, height: tall }, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, c);
             ffi::EndBlendMode();
-        }
+        };
+        turned(hud.w * 0.5, hud.h, (1.0 - up) * 9.0 + away * 7.0, 1.0, || {
+            whole(&u.base, (x + w * 0.5, y + h * 0.5), w, h, 1.0, false);
+            let at = |p: [f32; 2]| (x + p[0] * q, y + (p[1] + (W * 0.5 - p[0]) * LEAN) * q);
+            // The new level fills up.
+            leaning_at(x, y, q, || {
+                let k = ((t - 0.50) / 0.22).clamp(0.0, 1.0);
+                if u.level > 0 && k > 0.0 {
+                    let [px, py, pw, ph] = pip(u.level - 1, u.levels);
+                    let hot = 1.0 - ((t - 0.72) / 0.5).clamp(0.0, 1.0);
+                    let c: Rgb = std::array::from_fn(|i| (GOLD[i] as f32 + (255.0 - GOLD[i] as f32) * hot) as u8);
+                    hud.print.surface("block", x + px * q, y + py * q, (pw * k).max(6.0) * q, ph * q, 5.0 * q, c, 1.0);
+                }
+            });
+            // The number comes down like a stamp.
+            if hit > -0.10 {
+                let k = ((hit + 0.10) / 0.10).min(1.0);
+                let s = 1.0 + (1.0 - k) * 1.1 - kick * 0.10;
+                let m = at(NUMBER);
+                whole(&u.number, m, 360.0 * q * s, 180.0 * q * s, k * k, false);
+            }
+            // The mask jumps out of its frame.
+            let k = spring((t - 0.13) * 1.25);
+            if t > 0.13 {
+                let m = at([FACE[0], FACE[1]]);
+                turned(m.0, m.1, (1.0 - k) * -26.0 - kick * 3.0, (0.35 + 0.65 * k) * (1.0 + kick * 0.05), || {
+                    whole(&u.face, (m.0 + 7.0 * q, m.1 + 12.0 * q), FACE[2] * q, FACE[2] * q, 0.5, true);
+                    whole(&u.face, m, FACE[2] * q, FACE[2] * q, 1.0, false);
+                });
+            }
+            // And its level on a medal.
+            let k = spring((t - 0.66) * 1.3);
+            if t > 0.66 {
+                let m = at(MEDAL);
+                turned(m.0, m.1, (1.0 - k) * -200.0, 0.2 + 0.8 * k, || {
+                    let r = 66.0 * q;
+                    hud.print.layer("card_medal", true, m.0 - r + 4.0 * q, m.1 - r + 7.0 * q, r * 2.0, r * 2.0, INK, 0.6);
+                    hud.print.layer("card_medal", true, m.0 - r, m.1 - r, r * 2.0, r * 2.0, [255, 214, 110], 1.0);
+                    hud.print.layer("card_medal", false, m.0 - r, m.1 - r, r * 2.0, r * 2.0, INK, 1.0);
+                    let (t, px) = (u.level.to_string(), 66.0 * q);
+                    hud.print.write(&t, m.0 - hud.print.width(&t, px, Face::Digits) * 0.5, m.1 - px * 0.52, px, Face::Digits, INK, 1.0);
+                });
+            }
+        });
     }
 }
+fn leaning_at(x: f32, y: f32, q: f32, draw: impl FnOnce()) {
+    unsafe {
+        ffi::rlPushMatrix();
+        ffi::rlTranslatef(x, y, 0.0);
+        leaning(q, || {
+            ffi::rlTranslatef(-x, -y, 0.0);
+            draw();
+        });
+        ffi::rlPopMatrix();
+    }
+}
+/// Where one of its levels is: left, top, width and height.
+fn pip(i: u32, levels: u32) -> [f32; 4] {
+    let step = 440.0 / levels.max(1) as f32;
+    [402.0 + i as f32 * step, 331.0, step - 8.0, 20.0]
+}
 
-fn draw(sim: &Sim, deck: &Deck, print: &Print, fine: &Fine, high: i32, n: &New) -> Option<ffi::RenderTexture2D> {
+fn make(sim: &Sim, deck: &Deck, print: &Print, fine: &Fine, high: i32, n: &New) -> Option<Up> {
     let d = sim.data.masks.get(&n.mask)?;
     let levels = sim.data.run.masks.levels;
     let at = |level: u32| d.amounts[0] + (d.amounts[1] - d.amounts[0]) * (level.clamp(1, levels) - 1) as f32 / (levels - 1).max(1) as f32;
     let much = |v: f32| if d.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
-    // Sharp, but not larger than it is on the screen.
+    // A little larger than on the screen, so it stays sharp while it moves.
     let q = high as f32 / 540.0 / SMALL * 1.5;
-    let mut face = printed(400.0 * q, 400.0 * q, || {});
+    let mut real = printed(FACE[2] * q, FACE[2] * q, || {});
     let solid = fine.has(&n.mask);
     if solid {
-        fine.draw(&mut face, &n.mask, Held { turn: 0.38, lean: 0.06, near: 0.97, ..Default::default() });
+        fine.draw(&mut real, &n.mask, Held { turn: 0.34, lean: 0.05, near: 0.93, ..Default::default() });
     }
-    let paint = deck.paint(&n.mask);
-    let out = printed(W * q, H * q, || {
-        let to = |p: &[P]| p.iter().map(|p| (p.0 * q, p.1 * q)).collect::<Vec<_>>();
-        let page = to(&[(34.0, 92.0), (812.0, 42.0), (836.0, 330.0), (62.0, 384.0)]);
-        shape(&grown(&page.iter().map(|p| (p.0 + 8.0 * q, p.1 + 11.0 * q)).collect::<Vec<_>>(), 15.0 * q), INK);
-        shape(&grown(&page, 15.0 * q), INK);
-        shape(&grown(&page, 9.0 * q), PAGE);
-        shape(&grown(&page, 1.0 * q), INK);
-        let inside = grown(&page, -4.0 * q);
-        let bright = paint.map(|c| (c as f32 * 1.25 + 14.0).min(255.0) as u8);
-        shape(&inside, bright);
-        // Everything after this stays inside the frame.
-        let mid = (228.0 * q, 222.0 * q);
-        let cut = |p: P| {
-            // How far a line from the middle goes before it meets the frame.
-            let (dx, dy) = (p.0 - mid.0, p.1 - mid.1);
-            let mut k = 1.0f32;
-            for i in 0..4 {
-                let (a, b) = (inside[i], inside[(i + 1) % 4]);
-                let (ex, ey) = (b.0 - a.0, b.1 - a.1);
-                let det = dx * ey - dy * ex;
-                if det.abs() > 0.001 {
-                    let t = ((a.0 - mid.0) * ey - (a.1 - mid.1) * ex) / det;
-                    if t > 0.0 {
-                        k = k.min(t);
-                    }
-                }
-            }
-            (mid.0 + dx * k, mid.1 + dy * k)
-        };
-        // Lines that come out of the mask.
-        let light = bright.map(|c| (c as f32 * 1.16 + 34.0).min(255.0) as u8);
-        for i in 0..26 {
-            let a = i as f32 / 26.0 * std::f32::consts::TAU;
-            let w = 0.045 + 0.035 * ((i * 5 % 7) as f32 / 7.0);
-            let far = |a: f32| cut((mid.0 + a.cos() * 2000.0 * q, mid.1 + a.sin() * 2000.0 * q));
-            triangle([mid, far(a - w), far(a + w)], light, 1.0);
-        }
-        // Dots that get larger towards the lower right.
-        let dark = shade(paint, 0.50);
-        for j in 0..34 {
-            for i in 0..62 {
-                let p = ((i as f32 * 14.0 + (j % 2) as f32 * 7.0) * q, j as f32 * 12.2 * q);
-                let r = ((p.0 / q - 260.0) / 560.0 + (p.1 / q - 190.0) / 330.0) * 6.6;
-                let c = cut(p);
-                if r > 0.8 && (c.0 - p.0).hypot(c.1 - p.1) < 0.5 {
-                    disc(p.0, p.1, r.min(8.4) * q, dark, 1.0);
-                }
-            }
-        }
-        // The mask, larger than its panel.
+    let side = FACE[2] * q;
+    let face = printed(side, side, || {
         if solid {
-            let side = 400.0 * q;
-            for i in 0..14 {
-                let (s, c) = (i as f32 / 14.0 * std::f32::consts::TAU).sin_cos();
-                deck.stick(&face, mid.0 - side * 0.5 + c * 7.0 * q, mid.1 - side * 0.5 + s * 7.0 * q, side, true);
-            }
-            deck.stick(&face, mid.0 - side * 0.5, mid.1 - side * 0.5, side, false);
+            deck.stick(&real, 0.0, 0.0, side);
         } else {
-            let side = 340.0 * q;
-            print.layer(&n.mask, true, mid.0 - side * 0.5, mid.1 - side * 0.5, side, side, PAGE, 1.0);
-            print.layer(&n.mask, false, mid.0 - side * 0.5, mid.1 - side * 0.5, side, side, INK, 1.0);
+            print.layer(&n.mask, true, 0.0, 0.0, side, side, PAPER, 1.0);
+            print.layer(&n.mask, false, 0.0, 0.0, side, side, INK, 1.0);
         }
-        // Its name on a strip that is cut slanted.
-        let mut px = 58.0;
-        px *= (360.0 / (print.width(&d.name, px * q, Face::Title) / q)).min(1.0);
-        let w = print.width(&d.name, px * q, Face::Title) / q;
-        let strip = to(&[(430.0, 26.0), (478.0 + w, 14.0), (466.0 + w, 82.0), (420.0, 92.0)]);
-        shape(&grown(&strip, 6.0 * q), INK);
-        shape(&strip, YELLOW);
-        print.write(&d.name, 450.0 * q, (53.0 - px * 0.52) * q, px * q, Face::Title, INK, 1.0);
-        // What it was, and what it is now.
-        let (old, new) = (much(at(n.level - 1)), much(at(n.level)));
-        let (small, big) = (56.0, 128.0);
-        let ow = print.width(&old, small * q, Face::Digits) / q;
-        let nw = print.width(&new, big * q, Face::Digits) / q;
-        let x = 426.0 + ((392.0 - ow - nw - 46.0) * 0.5).max(0.0);
-        loud(print, &old, x * q, (176.0 - small * 0.5) * q, small * q, Face::Digits, [214, 204, 186], 4.0 * q);
-        let (ax, ay) = ((x + ow + 14.0) * q, 176.0 * q);
-        triangle([(ax - 5.0 * q, ay - 24.0 * q), (ax - 5.0 * q, ay + 24.0 * q), (ax + 30.0 * q, ay)], INK, 1.0);
-        triangle([(ax, ay - 14.0 * q), (ax, ay + 14.0 * q), (ax + 21.0 * q, ay)], PAGE, 1.0);
-        loud(print, &new, (x + ow + 46.0) * q, (168.0 - big * 0.5) * q, big * q, Face::Digits, [255, 226, 96], 7.0 * q);
-        // What that is.
-        let mut px = 40.0;
-        px *= (372.0 / (print.width(&d.text, px * q, Face::Text) / q)).min(1.0);
-        let w = print.width(&d.text, px * q, Face::Text) / q;
-        let (l, r) = (622.0 - w * 0.5 - 18.0, 622.0 + w * 0.5 + 18.0);
-        let note = to(&[(l, 243.0), (r + 5.0, 238.0), (r, 294.0), (l + 4.0, 298.0)]);
-        shape(&grown(&note, 5.0 * q), INK);
-        shape(&note, PAGE);
-        print.write(&d.text, (622.0 - w * 0.5) * q, (268.0 - px * 0.52) * q, px * q, Face::Text, INK, 1.0);
-        // How far it is.
-        for i in 0..levels {
-            let x = 432.0 + i as f32 * 39.0;
-            let y = 324.0 - i as f32 * 2.3;
-            let block = to(&[(x, y), (x + 32.0, y - 2.0), (x + 29.0, y + 21.0), (x - 3.0, y + 23.0)]);
-            shape(&grown(&block, 4.0 * q), INK);
-            shape(&block, if i + 1 == n.level { [255, 250, 226] } else if i < n.level { YELLOW } else { shade(paint, 0.62) });
-        }
-        // And loud, over its chin.
-        let c = (92.0 * q, 330.0 * q);
-        star((c.0 + 5.0 * q, c.1 + 7.0 * q), 104.0 * q, 84.0 * q, 11, 0.70, INK);
-        star(c, 102.0 * q, 82.0 * q, 11, 0.70, INK);
-        star(c, 88.0 * q, 69.0 * q, 11, 0.70, [206, 44, 40]);
-        let t = n.level.to_string();
-        let word = "Level";
-        let (a, b) = (print.width(word, 34.0 * q, Face::Title), print.width(&t, 68.0 * q, Face::Digits));
-        print.write(word, c.0 - a * 0.5, c.1 - 45.0 * q, 34.0 * q, Face::Title, PAGE, 1.0);
-        loud(print, &t, c.0 - b * 0.5, c.1 - 24.0 * q, 68.0 * q, Face::Digits, YELLOW, 4.0 * q);
     });
-    drop_target(face);
-    Some(out)
+    drop_target(real);
+    let (old, new) = (much(at(n.level - 1)), much(at(n.level)));
+    let red = [186, 38, 34];
+    let number = printed(360.0 * q, 180.0 * q, || {
+        let mut px = 138.0;
+        px *= (330.0 / (print.width(&new, px * q, Face::Digits) / q)).min(1.0);
+        print.write(&new, 180.0 * q - print.width(&new, px * q, Face::Digits) * 0.5, (90.0 - px * 0.52) * q, px * q, Face::Digits, red, 1.0);
+    });
+    let paint = deck.paint(&n.mask);
+    let (scene, colors) = deck.scene(&n.mask);
+    let base = printed(W * q, H * q, || {
+        leaning(q, || {
+            let block = |x: f32, y: f32, w: f32, h: f32, edge: f32, c: Rgb, a: f32| print.surface("block", x * q, y * q, w * q, h * q, edge * q, c, a);
+            // A wooden frame in the mask's own colour, with a thin line of gold.
+            block(44.0, 70.0, 832.0, 312.0, 14.0, INK, 0.55);
+            block(30.0, 54.0, 832.0, 312.0, 14.0, INK, 1.0);
+            block(37.0, 61.0, 818.0, 298.0, 12.0, shade(paint, 0.92), 1.0);
+            block(52.0, 76.0, 788.0, 268.0, 8.0, [206, 150, 58], 1.0);
+            block(57.0, 81.0, 778.0, 258.0, 8.0, INK, 1.0);
+            // The scene from its card.
+            let (x, y, w, h) = (62.0, 86.0, 768.0, 248.0);
+            unsafe {
+                ffi::rlDrawRenderBatchActive();
+            }
+            block(x, y, w, h, 8.0, colors[0], 1.0);
+            let name = format!("scene_{scene}");
+            print.crop(&name, true, [0.0, 0.18, 1.0, 0.70], [x * q, y * q, 340.0 * q, h * q], colors[1], 1.0);
+            print.crop(&name, false, [0.0, 0.18, 1.0, 0.70], [x * q, y * q, 340.0 * q, h * q], INK, 1.0);
+            // Paper for the words, as on every card.
+            block(374.0, 104.0, 462.0, 222.0, 12.0, INK, 0.45);
+            block(366.0, 96.0, 462.0, 222.0, 12.0, [230, 216, 184], 1.0);
+            // Its name on the dark plate.
+            let mut px = 56.0;
+            px *= (400.0 / (print.width(&d.name, px * q, Face::Title) / q)).min(1.0);
+            let nw = print.width(&d.name, px * q, Face::Title) / q;
+            let (nx, nw2) = (597.0 - nw * 0.5 - 24.0, nw + 48.0);
+            block(nx - 6.0, 30.0, nw2 + 12.0, 80.0, 10.0, INK, 1.0);
+            block(nx - 2.0, 34.0, nw2 + 4.0, 72.0, 10.0, [206, 150, 58], 1.0);
+            block(nx + 2.0, 38.0, nw2 - 4.0, 64.0, 10.0, [44, 36, 44], 1.0);
+            print.write(&d.name, (597.0 - nw * 0.5) * q, (69.0 - px * 0.52) * q, px * q, Face::Title, PAPER, 1.0);
+            // What it was.
+            let px = 60.0;
+            let ow = print.width(&old, px * q, Face::Digits) / q;
+            let mid = NUMBER[1];
+            let ox = (NUMBER[0] - 178.0 - 40.0 - ow).max(384.0);
+            print.write(&old, ox * q, (mid - px * 0.52) * q, px * q, Face::Digits, [146, 120, 100], 1.0);
+            let (ax, ay) = ((ox + ow + 16.0) * q, mid * q);
+            triangle([(ax, ay - 13.0 * q), (ax, ay + 13.0 * q), (ax + 21.0 * q, ay)], BLOOD, 1.0);
+            // What that is.
+            let mut px = 46.0;
+            px *= (430.0 / (print.width(&d.text, px * q, Face::Text) / q)).min(1.0);
+            print.write(&d.text, 597.0 * q - print.width(&d.text, px * q, Face::Text) * 0.5, (286.0 - px * 0.52) * q, px * q, Face::Text, INK, 1.0);
+            // How far it is, on the wood below.
+            block(392.0, 322.0, 452.0, 38.0, 8.0, INK, 1.0);
+            for i in 0..levels {
+                let [x, y, w, h] = pip(i, levels);
+                block(x, y, w, h, 5.0, if i + 1 < n.level { GOLD } else { [92, 70, 60] }, 1.0);
+            }
+        });
+    });
+    Some(Up { base, face, number, level: n.level, levels, age: 0.0 })
 }

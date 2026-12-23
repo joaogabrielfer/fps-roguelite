@@ -1,10 +1,10 @@
 """The leather your tools are rolled up in. Parts lie on it when you can choose one. Blender makes the pictures once,
 light and all, and the game only unrolls them.
 
-    blender -b --python tools/models/bench.py [-- [--small] [cpu] [roll|counter|slate]]
+    blender -b --python tools/models/bench.py [-- [--small] [cpu] [roll|counter]]
 
 Writes data/art/real/roll.png (what lies open), data/art/real/rolled.png (what is still rolled up) and
-data/art/real/counter.png (the table of the stall) and data/art/real/slate.png (where everything else is chalked on).
+data/art/real/counter.png (the table of the stall).
 """
 import math, os, random, sys
 import bpy
@@ -229,44 +229,7 @@ def counter():
     for o in made: bpy.data.objects.remove(o)
     made.clear()
 
-def slate():
-    """A long slate in a wooden frame, wiped with a dry hand more than once."""
-    def stone(nt, p):
-        at = node(nt, "ShaderNodeTexCoord").outputs["Object"]
-        wipe = node(nt, "ShaderNodeTexNoise", {"Vector": node(nt, "ShaderNodeMapping", {"Vector": at, "Scale": (1.0, 5.0, 1.0), "Rotation": (0, 0, 0.22)}).outputs[0], "Scale": 3.2, "Detail": 9.0, "Roughness": 0.66, "Distortion": 0.8})
-        dust = node(nt, "ShaderNodeValToRGB", {0: wipe.outputs[0]}); e = dust.color_ramp.elements
-        e[0].position, e[0].color = 0.42, rgb("#171c1f"); e[1].position, e[1].color = 0.80, rgb("#414c4e")
-        nt.links.new(dust.outputs[0], p.inputs["Base Color"]); p.inputs["Roughness"].default_value = 0.75
-        g = node(nt, "ShaderNodeTexNoise", {"Vector": at, "Scale": 40.0, "Detail": 6.0})
-        nt.links.new(node(nt, "ShaderNodeBump", {"Height": g.outputs[0], "Strength": 0.25, "Distance": 0.006}).outputs[0], p.inputs["Normal"])
-    def wood(turn):
-        def make(nt, p):
-            at = node(nt, "ShaderNodeTexCoord").outputs["Object"]
-            q = node(nt, "ShaderNodeMapping", {"Vector": at, "Scale": (16.0, 1.2, 9.0) if turn else (1.2, 16.0, 9.0)}).outputs[0]
-            grain = node(nt, "ShaderNodeTexNoise", {"Vector": q, "Scale": 3.4, "Detail": 9.0, "Roughness": 0.66, "Distortion": 0.4})
-            c = node(nt, "ShaderNodeValToRGB", {0: grain.outputs[0]}); e = c.color_ramp.elements
-            e[0].position, e[0].color = 0.30, rgb("#2a140c"); e[1].position, e[1].color = 0.76, rgb("#8d5a30")
-            nt.links.new(c.outputs[0], p.inputs["Base Color"]); p.inputs["Roughness"].default_value = 0.5
-            nt.links.new(node(nt, "ShaderNodeBump", {"Height": grain.outputs[0], "Strength": 0.7, "Distance": 0.012}).outputs[0], p.inputs["Normal"])
-        return make
-    w, h, b = 3.44, 0.44, 0.050
-    def bar(at, size, mat, turn=0.0, round_=0.014):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=at, rotation=(0, 0, turn)); o = bpy.context.object; o.scale = size; bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-        o.data.materials.append(mat); m = o.modifiers.new("b", "BEVEL"); m.width = round_; m.segments = 4; bpy.ops.object.shade_smooth(); made.append(o)
-    bar((0, 0, -0.03), (w - .03, h - .03, 0.03), material("stone", stone), 0, 0.002)
-    a, c = material("along", wood(False)), material("across", wood(True))
-    # The long ones stick out a little, like on something made at home.
-    bar((0.01, h / 2 - b / 2, 0.0), (w + .05, b, 0.06), a, 0.0008); bar((-0.01, -h / 2 + b / 2, 0.0), (w + .03, b, 0.06), a, -0.0010)
-    for s in (-1, 1): bar((s * (w / 2 - b / 2 - .012), 0, 0.012), (b * 1.1, h + .035, 0.05), c, 0.006 * s)
-    for x in (-1, 1):
-        for y in (-1, 1): bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=0.012, location=(x * (w / 2 - b / 2 - .012), y * (h / 2 - b / 2), 0.038)); o = bpy.context.object; o.data.materials.append(BRASS); bpy.ops.object.shade_smooth(); made.append(o)
-    lamp((-0.8, 0.9, 1.5), 1.0, 14, (1.0, 0.86, 0.66))
-    render(os.path.join(OUT, "slate.png"), 1800, 260, WIDE)
-    for o in made: bpy.data.objects.remove(o)
-    made.clear()
-
-todo = [a for a in sys.argv if a in ("roll", "counter", "slate")] or ["slate", "roll", "counter"]
-if "slate" in todo: slate()
+todo = [a for a in sys.argv if a in ("roll", "counter")] or ["roll", "counter"]
 if "counter" in todo: counter()
 if "roll" not in todo: sys.exit()
 

@@ -16,8 +16,8 @@ mod hud;
 mod light;
 mod menu;
 mod models;
-mod panel;
 mod mounted;
+mod panel;
 mod patterns;
 mod photo;
 mod print;
@@ -61,8 +61,8 @@ For tests, without showing a window:
   --shot SECONDS:FILE     save a picture at that moment (can be repeated)
   --model NAME            look at one model instead, or at person_0 to person_2.
                           Then SECONDS is how far it's turned, in degrees, and --room its colours
-  --size 1280x720   --feel EFFECT=OPTION
   --laid whip/a,b         the weapon as it lies in a menu, with these parts. The last one glows if there's a + in front
+  --size 1280x720   --feel EFFECT=OPTION
   --tip                   with the explanation of the candle on top
   --cards damage:2,luck:0 with these level-up cards, 0 to 2 for Worn to Royal
   --give mask/eel,part/x  after getting these, and with --teeth 60
@@ -90,8 +90,11 @@ struct Args {
     cards: Vec<Card>,
     give: Vec<Card>,
     teeth: Option<u32>,
+    /// Holds what `--bag` points at.
+    hold: bool,
     /// A mask that just reached this level, like eel:4.
     grew: Option<(String, u32)>,
+    grew_age: Option<f32>,
     mouse: (f32, f32),
     wax: Option<f32>,
     from: Option<[f32; 5]>,
@@ -103,12 +106,12 @@ struct Args {
     feel: Vec<(String, String)>,
     menu: Option<Page>,
     model: Option<String>,
+    laid: Option<String>,
     speed_test: Option<u32>,
     benchmark: bool,
 }
 
 /// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
-    laid: Option<String>,
 fn cards_named(list: &str) -> Result<Vec<Card>, String> {
     let one = |c: &str| {
         let (stat, rank) = c.split_once(':').unwrap_or((c, "0"));
@@ -167,9 +170,12 @@ fn args() -> Result<Args, String> {
             }
             "--give" => a.give = cards_named(&v()?)?,
             "--teeth" => a.teeth = v()?.parse().ok(),
+            "--hold" => a.hold = true,
+            "--grew-age" => a.grew_age = v()?.parse().ok(),
             "--grew" => a.grew = v()?.split_once(':').and_then(|(m, l)| Some((m.into(), l.parse().ok()?))),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
+            "--laid" => a.laid = Some(v()?),
             "--benchmark" => a.benchmark = true,
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
@@ -177,7 +183,6 @@ fn args() -> Result<Args, String> {
     }
     Ok(a)
 }
-            "--laid" => a.laid = Some(v()?),
 
 fn find_root() -> PathBuf {
     let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
@@ -537,14 +542,14 @@ fn play() -> Result<(), String> {
             let fresh = std::mem::take(&mut bag_new) || opened;
             let mouse = unsafe {
                 ffi::EnableCursor();
-                (ffi::GetMousePosition(), ffi::GetMouseDelta(), ffi::IsMouseButtonDown(0))
+                (ffi::GetMousePosition(), ffi::GetMouseDelta(), ffi::IsMouseButtonDown(0), ffi::IsMouseButtonPressed(0), ffi::IsMouseButtonPressed(1))
             };
             for name in ["wind", "scrape", "dread"] {
                 snd.hum(name, 0.0, 1.0, dt);
             }
             snd.band(&sound::Scene { under: true, ..scene(&sim, &feel) }, dt);
             snd.update();
-            bag.update(&mut deck, &sim, &print, &fine, window.1);
+            bag.update(&mut deck, &sim, &print, &fine, window);
             let finish = view.on_stage(&mut g, &sim, &feel, window, bag.focus(), bag.turn, fresh, dt);
             g.finish(&finish);
             print.letters(&feel);
@@ -557,8 +562,9 @@ fn play() -> Result<(), String> {
             let did = bag::Did {
                 mouse: (mouse.0.x, mouse.0.y),
                 mouse_moved: mouse.1.x != 0.0 || mouse.1.y != 0.0,
-                drag: mouse.2.then_some(mouse.1.x),
-                turn: keys.look().0,
+                drag: mouse.2.then_some((mouse.1.x, mouse.1.y)),
+                click: mouse.3,
+                turn: keys.look(),
                 step: bag::arrows(&keys),
             };
             bag.run(&hud, &did, &keys, &sim, &deck, dt);
@@ -566,7 +572,10 @@ fn play() -> Result<(), String> {
             if bag.sound {
                 snd.play("tick", 0.5, 1.0);
             }
-            if (keys.hit("bag") || keys.hit("menu") || keys.hit("leave") && keys.on_pad) && !opened || unsafe { ffi::WindowShouldClose() } {
+            // Back to everything first, if you hold something. Tab closes it all.
+            let back = keys.hit("menu") || keys.hit("leave") && keys.on_pad || mouse.4;
+            let held = back && bag.put_back();
+            if (keys.hit("bag") || back && !held && !mouse.4) && !opened || unsafe { ffi::WindowShouldClose() } {
                 let back = bag.from_menu;
                 bag.close();
                 if back {
@@ -1321,9 +1330,9 @@ fn shots(
         if let Some(at) = args.bag {
             let mut bag = Bag::default();
             bag.show(sim, false);
-            bag.point(at);
+            bag.point(at, args.hold);
             for _ in 0..20 {
-                bag.update(deck, sim, print, fine, size.1);
+                bag.update(deck, sim, print, fine, size);
             }
             let finish = view.on_stage(g, sim, feel, size, bag.focus(), 0.0, true, 0.0);
             g.finish(&finish);
@@ -1358,7 +1367,8 @@ fn shots(
         let mut panels = panel::Panels::default();
         if let Some((mask, level)) = &args.grew {
             panels.add(mask, *level);
-            (0..3).for_each(|i| panels.update(sim, deck, print, fine, size.1, false, i as f32 * 0.3));
+            panels.update(sim, deck, print, fine, size.1, false, 0.0);
+            panels.update(sim, deck, print, fine, size.1, false, args.grew_age.unwrap_or(1.5));
         }
         if args.menu.is_none() {
             // What the mouse is on takes a moment to light up. This goes to the hidden window.

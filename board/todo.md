@@ -6,6 +6,8 @@ Everything asked for and not finished yet. A line goes away when it has been pla
 
 - [ ] Bench: a better looking weapon (steel, brass and cord have wrong colours)
 - [ ] Grey room: get cards, masks, stitches, parts, hooks and drinks there, without a run
+- [ ] Bench: less on it. No text at the bottom, one large weapon with the new part on it
+- [ ] Mask level-up panel: closer to our own look, and a nice animation
 - [ ] Inventory: the masks themselves hang there, not their cards
 - [ ] Inventory: see the whole weapon, go through every part and mask, and read what each does. Not a still picture
 - [ ] Pointing at a part shows your weapon with the new part on it, marked as a preview
@@ -51,5 +53,4 @@ Everything asked for and not finished yet. A line goes away when it has been pla
 - Stitches: always readable which mask it's for
 - Pointing at something tells more: what the mask does, what changes, what comes off
 - Mask level-up: a blocky comic panel with the mask and how much it grew
-- The words under the bench: a designed slate instead of loose text
 - Your picture and feel settings as the defaults

@@ -165,6 +165,16 @@ impl Print {
         });
     }
 
+    /// Only a piece of one block: `from` is left, top, right and bottom from 0 to 1, `to` is where it goes and how large.
+    pub fn crop(&self, name: &str, under: bool, from: [f32; 4], to: [f32; 4], c: Rgb, a: f32) {
+        self.cut(name, |cut| unsafe {
+            let t = if under { cut.under } else { cut.ink };
+            let (w, h) = (t.width as f32, t.height as f32);
+            let from = ffi::Rectangle { x: from[0] * w, y: from[1] * h, width: (from[2] - from[0]) * w, height: (from[3] - from[1]) * h };
+            ffi::DrawTexturePro(t, from, ffi::Rectangle { x: to[0], y: to[1], width: to[2], height: to[3] }, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba(c, a))
+        });
+    }
+
     /// Prints a surface at any size. Its edges, `edge` wide, keep their shape and only the middle is stretched.
     #[allow(clippy::too_many_arguments)]
     pub fn surface(&self, name: &str, x: f32, y: f32, w: f32, h: f32, edge: f32, c: Rgb, a: f32) {
@@ -188,22 +198,6 @@ impl Print {
                             rgba(c, a),
                         )
                     }
-                }
-            }
-        });
-    }
-
-    /// Something long at any width. This part of each end keeps its shape and only the middle gets longer or shorter.
-    #[allow(clippy::too_many_arguments)]
-    pub fn strip(&self, name: &str, x: f32, y: f32, w: f32, h: f32, end: f32, c: Rgb, a: f32) {
-        self.cut(name, |cut| {
-            let t = cut.ink;
-            let (tw, th) = (t.width as f32, t.height as f32);
-            let (e, to) = (tw * end, (tw * end * h / th).min(w * 0.5));
-            let (sx, dx) = ([0.0, e, tw - e, tw], [x, x + to, x + w - to, x + w]);
-            for i in 0..3 {
-                unsafe {
-                    ffi::DrawTexturePro(t, ffi::Rectangle { x: sx[i], y: 0.0, width: sx[i + 1] - sx[i], height: th }, ffi::Rectangle { x: dx[i], y, width: dx[i + 1] - dx[i], height: h }, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba(c, a))
                 }
             }
         });
