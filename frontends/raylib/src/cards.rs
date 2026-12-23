@@ -1447,7 +1447,8 @@ impl Deck {
                 Ask::Stall => "that's all",
                 _ => "leave it",
             };
-            let t = format!("{}   {what}", c.name("leave"));
+            let key = if self.ask == Ask::Stall && !c.on_pad { "Esc".to_string() } else { c.name("leave") };
+            let t = format!("{key}   {what}");
             let (w, y) = (hud.width(&t, 1), hud.h - hud.px(20.0));
             let on = !c.on_pad && (mouse.0 - hud.w * 0.5).abs() < w * 0.5 + hud.px(12.0) && (mouse.1 - y - hud.px(7.0)).abs() < hud.px(14.0);
             hud.say_mid(&t, hud.w * 0.5, y, 1, if on { [255, 214, 110] } else { PAPER });

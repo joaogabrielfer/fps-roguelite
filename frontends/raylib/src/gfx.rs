@@ -118,6 +118,9 @@ impl Shape {
     pub fn sides(&self) -> &[(usize, usize)] {
         &self.sides
     }
+    pub fn triangles(&self) -> usize {
+        self.pos.len() / 9
+    }
     pub fn corner(&self, k: usize) -> Vec3 {
         Vec3::from_slice(&self.pos[k * 3..])
     }

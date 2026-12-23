@@ -1,12 +1,11 @@
 # To do
 
-Everything asked for and not finished. What's done moves down until it has been played.
+Everything asked for and not finished. What's done moves down until it has been played. `plan.md` says in which order, and what is proposed for each.
 
 ## Now
 
 - [ ] Speed: run the benchmark on the laptop again. Goal: 250 people at 150 fps (34 before). Numbers in speed.md
 - [ ] One-handed tricks: reloading and pumping the shotgun with one hand while the other holds the candle, something like it for the whip. Notes in handoff-parts.md
-- [ ] The weaponsmith's own screen: your weapon, your sack, put on, take off, sell. Now it's the bench with cards
 - [ ] Say it on screen when a part went on, went into the sack or was lost (`Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
 - [ ] Is a weaponsmith easy enough to find, now that only they swap parts? `[shop]` and `workbench` in data/run.toml
 - [ ] Grey room: a menu to get cards, masks, stitches, parts, hooks and drinks. The rules can do it already, see handoff-rules.md
@@ -20,6 +19,7 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 ## To say yes or no to
 
+- [ ] Items as cards among the level-ups: rarer than the normal ones, never the strongest, and clearly another kind of card. Nothing built, see plan.md
 - [ ] Ideas for level-ups that aren't always the same
 - [ ] Items for second attacks, and the whip that swings an enemy like a wrecking ball
 
@@ -32,6 +32,8 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 ## Done, waiting to be played
 
+- The weaponsmith's table: your weapon above, your sack below, what the part does on paper. Click or drag to move a part, right click twice to sell. Esc closes it and the stall
+- The Cane Field is a small square now: a forge, a fire, a table, a cart, signs, and people who look at you
 - Doors: a note says what you win, and a red strip under it says the price. It comes up wherever you see the sign and look at the door. The small note is for further away than 20 metres, or behind something
 - A part for a taken place goes into your sack, and only a weaponsmith swaps them. Pointing at a part says which of the two will happen
 - Inventory with the mouse: pointing tells at once, resting on a part for half a second brings the camera there

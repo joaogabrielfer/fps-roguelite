@@ -1,6 +1,6 @@
 # To go on in a new thread
 
-Read this first, then `todo.md`. Nothing is half finished or uncommitted.
+Read this first, then `todo.md` and `plan.md`. Nothing is half finished or uncommitted.
 
 ## Where things are
 

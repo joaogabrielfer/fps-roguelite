@@ -13,6 +13,7 @@ use crate::view::View;
 use glam::Vec3Swizzles;
 use raylib::ffi;
 use sim::data::{DoorKind, Exit};
+use sim::data::PropDef;
 use sim::map::{DOOR_HALF, DOOR_HIGH, Front, HOUSE_HIGH};
 use sim::run::Phase;
 use sim::{Sim, Vec3};
@@ -331,6 +332,8 @@ pub struct Doors {
     open: Option<f32>,
     /// The light of the street at each door of this map.
     lit: Vec<Probe>,
+    /// Signs and people that belong to the map, in their light.
+    pub stand: Vec<(PropDef, Probe)>,
     /// How much of its note each door shows from far away, 0 to 1.
     far: Vec<f32>,
     /// The door you look at up close, and how much of its note is there.
@@ -377,13 +380,15 @@ impl Doors {
         if !kinds.contains_key("onward") {
             return Err("look: [doors.onward] is missing".into());
         }
-        Ok(Doors { kinds, wings: [wing(false), wing(true)], cover: cover(), open: None, lit: vec![], far: vec![], near: (0, 0.0), said: None, thrown: None })
+        Ok(Doors { kinds, wings: [wing(false), wing(true)], cover: cover(), open: None, lit: vec![], stand: vec![], far: vec![], near: (0, 0.0), said: None, thrown: None })
     }
 
     /// Another map, or new light on it.
     pub fn moved(&mut self, sim: &Sim, light: &Light) {
         let exits = sim.map_def().room.iter().flat_map(|r| &r.exit);
         self.lit = exits.map(|x| { let f = x.front(); light.at(f.at + f.out * 1.6 + Vec3::Y * 3.0) }).collect();
+        let moves = sim.map_def().prop.iter().filter(|p| p.model == "person" || p.model == "sign");
+        self.stand = moves.map(|p| (p.clone(), light.at(p.at + Mat4::from_rotation_y(p.yaw.to_radians()).transform_vector3(Vec3::Z) * if p.model == "sign" { 0.8 } else { 0.0 } + Vec3::Y * 1.2))).collect();
         self.open = None;
         self.far = vec![0.0; self.lit.len()];
         self.near.1 = 0.0;
@@ -455,6 +460,13 @@ impl Doors {
     }
 
     pub fn draw(&self, g: &Gfx, sim: &Sim, eye: Vec3) {
+        for (p, lit) in self.stand.iter().filter(|p| p.0.model == "sign") {
+            if let Some(k) = self.kinds.get(&p.look) {
+                g.probe(lit);
+                let big = if p.size.x > 0.0 { p.size.x } else { 1.0 };
+                g.draw(&k.sign, Mat4::from_scale_rotation_translation(Vec3::splat(big), glam::Quat::from_rotation_y(p.yaw.to_radians()), p.at));
+            }
+        }
         let (Some(_), Some(room)) = (&sim.run, &sim.map_def().room) else { return };
         for (i, x) in room.exit.iter().enumerate() {
             let f = x.front();

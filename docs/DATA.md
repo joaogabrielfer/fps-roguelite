@@ -136,6 +136,7 @@ A map with a `[room]`. Copy `maps/bandstand.toml`.
     - Its front is the side of the box that faces the middle of the map. Put it exactly where the walls next to it are, and don't let anything stand in the first 3 metres before it.
     - No `door` for enemies inside it, and the invisible wall goes further out than the middle of the box.
 - `stall = { at, yaw }` in `[room]` is where the stall stands, `smith` where the weaponsmith does. The props are only what you see.
+- Props for a quiet place: `stall` (with `look = "sign"` it has masks and something to hang a sign from), `forge`, `fire`, `table`, `barrel`, `cart`. `sign` hangs up the sign of a kind of door (`look = "shop"`). `person` is somebody who wants nothing from you: `look = "0 3"` is what kind and which colours, `id` what they do (`serve`, `hammer`, `dance` or nothing), and the middle number of `size` how tall they are.
 - `door` has to be somewhere you get to with stairs and normal jumps. `cargo test` checks that nobody waits out of reach.
 - A box or ramp's `look` is a name from `look.toml`: a colour, a `paint` for the surface and a `trim` for the top edge.
 - Props with light, such as `lamp`, are worked into the room when it loads. `row` is a row of house fronts and `sheets` is a clothes line.

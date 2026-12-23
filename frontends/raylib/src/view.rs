@@ -1236,6 +1236,7 @@ impl View {
             for e in &sim.enemies {
                 self.enemy(sim, feel, e, k, (eye, fwd, far, dots), &mut crowd, &mut shadows, &mut loose);
             }
+            self.folk(eye, dots, &mut crowd, &mut shadows);
             g.crowd(&crowd);
             g.crowd(&shadows);
             if let Some(q) = ghost.filter(|_| set.ghost && sim.lap.running).and_then(|h| h.at(sim.lap.ticks as f32 + k)) {
@@ -1479,6 +1480,43 @@ impl View {
         g.draw(&who.body, m);
         g.draw(&who.head, m * Mat4::from_translation(NECK));
         g.tint([0; 3], 0.0);
+    }
+
+    /// People who live on the map and want nothing from you. They look at you when you come close.
+    /// `look` is what kind they are and their colours, `id` what they do: serve, hammer, dance or nothing.
+    fn folk<'a>(&'a self, eye: Vec3, dots: f32, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
+        for (i, (p, lit)) in self.doors.stand.iter().filter(|p| p.0.model == "person").enumerate() {
+            let mut n = p.look.split(' ').filter_map(|w| w.parse::<usize>().ok());
+            let (kind, colours) = (n.next().unwrap_or(0) % models::KINDS, n.next().unwrap_or(0) % models::COLOURS);
+            let who = &self.people[kind * models::COLOURS + colours];
+            let t = (self.time * self.pic.poses).floor() / self.pic.poses + i as f32 * 1.7;
+            let far = eye.distance(p.at);
+            let copy = Many::copy(far * dots);
+            let yaw = p.yaw.to_radians();
+            let s = if p.size.y > 0.0 { p.size.y } else { 1.9 } / PERSON_HEIGHT;
+            let to = angle_diff(sim::angles_to(eye - p.at).0, yaw).clamp(-1.0, 1.0) * ((9.0 - far) / 3.0).clamp(0.0, 1.0);
+            // How they lean, how high they are, and how each arm swings and is raised.
+            let (lean, turn, up, left, right) = match p.id.as_str() {
+                "hammer" => {
+                    let k = (t * 0.55).fract();
+                    let swing = if k < 0.6 { k / 0.6 } else { 1.0 - ((k - 0.6) / 0.12).min(1.0) };
+                    (0.12 + 0.12 * (1.0 - swing), 0.0, 0.0, (0.7, 0.05), (0.75 + 1.35 * swing, 0.05))
+                }
+                "dance" => ((t * 3.1).sin() * 0.07, (t * 1.55).sin() * 0.5, (t * 6.2).sin().abs() * 0.12, (0.5 + (t * 6.2).sin() * 0.5, 0.9), (0.5 - (t * 6.2).sin() * 0.5, 0.9)),
+                "serve" => (0.05, 0.0, 0.0, (0.75, 0.12), (0.75 + (t * 0.9).sin().max(0.6) - 0.6, 0.12)),
+                _ => ((t * 0.8).sin() * 0.03, (t * 0.5).sin() * 0.08, 0.0, ((t * 0.9).sin() * 0.08, 0.10), ((t * 0.7).sin() * 0.10, 0.10)),
+            };
+            let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, yaw + turn, -lean, 0.0), p.at + Vec3::Y * up);
+            let look = crowd::Look { light: *lit, ..Default::default() };
+            crowd.add(&who.body, copy, base, &look);
+            let nod = Quat::from_euler(EulerRot::YXZ, to, 0.0, (t * 1.1).sin() * 0.05);
+            crowd.add(&who.head, copy, base * Mat4::from_rotation_translation(nod, NECK), &look);
+            for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
+                let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
+                crowd.add(&who.arm, copy, base * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, Vec3::new(SHOULDER.x * mirror, SHOULDER.y, SHOULDER.z)), &look);
+            }
+            shadows.add(&self.blob, 0, models::lay(p.at + Vec3::Y * 0.03, Vec3::Y, 0.0, 1.1), &look);
+        }
     }
 
     /// `from` is where you are, which way you look, how far you see, and how much coarser than 540 lines the picture is.

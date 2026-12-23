@@ -470,6 +470,13 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
             "cane" => cane(s, p, &mut r),
             "stall" => stall(s, &mut g, p),
             "bell" => bell(s, p.at),
+            "forge" => forge(s, &mut g, p),
+            "fire" => fire(s, &mut g, p.at, &mut r),
+            "table" => table(s, &mut g, p),
+            "barrel" => barrel(s, p.at, p.size.y.max(0.9)),
+            "cart" => cart(s, p, &mut r),
+            // These move, so view.rs and doors.rs draw them.
+            "person" | "sign" => {}
             "church_front" => church_front(s, &mut g, p),
             "candle" => {
                 candle(s, p.at, 1.6, 0.8);
@@ -727,6 +734,194 @@ fn cane(s: &mut Shape, p: &PropDef, r: &mut Rng) {
 }
 
 /// A table under a striped roof, with whatever fell off somebody's belt.
+/// x to the right of whoever stands behind it, z towards whoever comes.
+fn turned(p: &PropDef) -> impl Fn(f32, f32, f32) -> Vec3 + use<> {
+    let ((sin, cos), at) = (p.yaw.to_radians().sin_cos(), p.at);
+    move |x, y, z| at + v(x * cos + z * sin, y, z * cos - x * sin)
+}
+/// A block that turns with its thing: the middle of its bottom, and its size.
+fn slab(s: &mut Shape, k: &impl Fn(f32, f32, f32) -> Vec3, at: [f32; 3], size: [f32; 3], c: Rgb, paint: Paint) {
+    let [x, y, z] = at;
+    let (w, h, d) = (size[0] * 0.5, size[1], size[2] * 0.5);
+    let mid = k(x, y + h * 0.5, z);
+    let q = |a: [f32; 3]| k(x + a[0] * w, y + a[1] * h, z + a[2] * d);
+    for f in [
+        [[-1.0, 0.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0]],
+        [[-1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 1.0, -1.0], [-1.0, 1.0, -1.0]],
+        [[-1.0, 0.0, -1.0], [-1.0, 0.0, 1.0], [-1.0, 1.0, 1.0], [-1.0, 1.0, -1.0]],
+        [[1.0, 0.0, -1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, -1.0]],
+        [[-1.0, 1.0, -1.0], [1.0, 1.0, -1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0]],
+        [[-1.0, 0.0, -1.0], [1.0, 0.0, -1.0], [1.0, 0.0, 1.0], [-1.0, 0.0, 1.0]],
+    ] {
+        s.poly(&f.map(q), mid, c, paint);
+    }
+}
+
+/// Where the weaponsmith works: a fire in brick with a chimney, an anvil, a bench, and barrels on the wall.
+fn forge(s: &mut Shape, g: &mut Glow, p: &PropDef) {
+    let k = turned(p);
+    let (wood, dark, brick, iron, steel) = (hex("#7a5238"), hex("#4a3024"), hex("#8c4a38"), hex("#2f2b38"), hex("#8b8a9c"));
+    let mut r = Rng::new(9);
+    // Four posts and a roof of old tiles that falls to the back.
+    for (x, z, h) in [(-2.3, 0.35, 3.2), (2.3, 0.35, 3.2), (-2.3, -2.2, 2.6), (2.3, -2.2, 2.6)] {
+        slab(s, &k, [x, 0.0, z], [0.18, h, 0.18], wood, Paint::Wood);
+    }
+    for (y, c, paint) in [(0.0, hex("#a4503a"), Paint::Tiles), (-0.10, dark, Paint::Wood)] {
+        let q = [k(-2.7, 3.36 + y, 0.95), k(2.7, 3.36 + y, 0.95), k(2.7, 2.6 + y, -2.6), k(-2.7, 2.6 + y, -2.6)];
+        s.poly(&q, k(0.0, if y < 0.0 { 9.0 } else { 0.0 }, 0.0), c, paint);
+    }
+    slab(s, &k, [0.0, 3.16, 0.97], [5.4, 0.22, 0.10], wood, Paint::Wood);
+    // The back wall, with what is for later hanging on it.
+    slab(s, &k, [0.0, 0.0, -2.3], [4.6, 2.5, 0.10], dark, Paint::Wood);
+    for (i, long) in [0.95, 1.2, 0.8, 1.05].into_iter().enumerate() {
+        let x = -1.95 + i as f32 * 0.42;
+        s.limb(k(x, 2.15, -2.16), k(x + 0.04, 2.15 - long, -2.16), 0.05, 0.05, steel, Paint::Metal);
+        s.limb(k(x + 0.04, 2.15 - long, -2.16), k(x + 0.02, 1.95 - long, -2.10), 0.06, 0.08, wood, Paint::Wood);
+        slab(s, &k, [x, 2.14, -2.18], [0.22, 0.05, 0.12], iron, Paint::Metal);
+    }
+    // The fire, its hood and the chimney.
+    slab(s, &k, [1.25, 0.0, -1.45], [1.7, 0.95, 1.3], brick, Paint::Slabs);
+    slab(s, &k, [1.25, 0.95, -1.45], [1.25, 0.10, 0.9], hex("#ff7a2c"), Paint::Glow);
+    for i in 0..11 {
+        let (x, z) = (0.75 + r.unit() * 1.0, -1.8 + r.unit() * 0.7);
+        let hot = i % 3 > 0;
+        slab(s, &k, [x, 1.0, z], [0.17, 0.10 + r.unit() * 0.10, 0.17], hex(if hot { "#ffb347" } else { "#3a2422" }), if hot { Paint::Glow } else { Paint::Plain });
+    }
+    let ring = |y: f32, w: f32, d: f32| [k(1.25 - w, y, -1.5 - d), k(1.25 + w, y, -1.5 - d), k(1.25 + w, y, -1.5 + d), k(1.25 - w, y, -1.5 + d)];
+    let (a, b, c) = (ring(1.95, 0.95, 0.75), ring(2.75, 0.36, 0.34), ring(4.9, 0.30, 0.28));
+    for (a, b) in [(a, b), (b, c)] {
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            s.poly(&[a[i], a[j], b[j], b[i]], k(1.25, 2.4, -1.5), brick, Paint::Slabs);
+        }
+    }
+    slab(s, &k, [1.25, 4.9, -1.5], [0.82, 0.16, 0.78], shade(brick, 0.7), Paint::Slabs);
+    for (x, z) in [(0.42, -0.85), (2.08, -0.85)] {
+        slab(s, &k, [x, 0.95, z], [0.12, 1.02, 0.12], iron, Paint::Metal);
+    }
+    // The bench, and an anvil on a stump next to it.
+    slab(s, &k, [-1.0, 0.92, -0.25], [2.4, 0.10, 0.75], wood, Paint::Wood);
+    for (x, z) in [(-2.05, -0.5), (0.05, -0.5), (-2.05, 0.02), (0.05, 0.02)] {
+        slab(s, &k, [x, 0.0, z], [0.14, 0.92, 0.14], dark, Paint::Wood);
+    }
+    slab(s, &k, [-1.0, 0.30, -0.25], [2.1, 0.06, 0.6], dark, Paint::Wood);
+    // A shotgun that nobody came back for, a vice and a hammer.
+    s.limb(k(-1.85, 1.07, -0.12), k(-0.85, 1.07, -0.30), 0.045, 0.045, steel, Paint::Metal);
+    s.limb(k(-1.85, 1.07, -0.12), k(-2.15, 1.05, -0.05), 0.06, 0.09, hex("#7a4527"), Paint::Wood);
+    slab(s, &k, [-0.10, 1.02, -0.05], [0.20, 0.24, 0.26], iron, Paint::Metal);
+    s.limb(k(-0.6, 1.05, 0.02), k(-0.35, 1.06, -0.35), 0.025, 0.025, wood, Paint::Wood);
+    slab(s, &k, [-0.6, 1.02, 0.02], [0.22, 0.10, 0.10], iron, Paint::Metal);
+    s.lathe(k(0.95, 0.0, 0.02), &[[0.0, 0.33, 0.33], [0.55, 0.29, 0.29], [0.56, 0.0, 0.0]], 8, &[wood, dark], 0.05, &mut r);
+    slab(s, &k, [0.95, 0.55, 0.02], [0.34, 0.10, 0.26], iron, Paint::Metal);
+    slab(s, &k, [0.95, 0.65, 0.02], [0.20, 0.14, 0.16], iron, Paint::Metal);
+    slab(s, &k, [0.95, 0.79, 0.02], [0.60, 0.15, 0.25], steel, Paint::Metal);
+    s.limb(k(1.25, 0.87, 0.02), k(1.56, 0.90, 0.02), 0.09, 0.02, steel, Paint::Metal);
+    candle(s, k(-1.55, 1.02, -0.45), 0.8, 0.7);
+    barrel(s, k(2.05, 0.0, 0.05), 0.85);
+    // What the sign hangs from.
+    for x in [-0.95, 0.95] {
+        slab(s, &k, [x, 3.2, 0.55], [0.10, 1.25, 0.10], wood, Paint::Wood);
+    }
+    slab(s, &k, [0.0, 4.42, 0.55], [2.3, 0.12, 0.12], wood, Paint::Wood);
+    g.lamp(k(1.25, 1.6, -0.9), [255, 122, 44], 8.0, 12.0);
+    g.lamp(k(-1.2, 2.3, 0.3), FLAME, 3.5, 8.0);
+}
+
+/// A fire on the ground, between stones.
+fn fire(s: &mut Shape, g: &mut Glow, at: Vec3, r: &mut Rng) {
+    for i in 0..11 {
+        let a = i as f32 / 11.0 * std::f32::consts::TAU;
+        s.block(at + v(a.cos() * 0.95, -0.04, a.sin() * 0.95), v(0.34, 0.22 + r.unit() * 0.12, 0.34), shade(hex("#8c7c80"), 0.7 + r.unit() * 0.3), Paint::Slabs);
+    }
+    for i in 0..6 {
+        let a = i as f32 / 6.0 * std::f32::consts::TAU + 0.3;
+        s.limb(at + v(a.cos() * 0.72, 0.06, a.sin() * 0.72), at + v(-a.cos() * 0.08, 0.62, -a.sin() * 0.08), 0.09, 0.06, hex("#4a2a20"), Paint::Wood);
+    }
+    for (x, z, tall, wide, c) in [(0.0, 0.0, 1.35, 0.36, "#ff8a2c"), (0.24, 0.10, 0.95, 0.24, "#ff6a24"), (-0.22, 0.14, 1.05, 0.25, "#ff7426"), (0.02, -0.25, 0.90, 0.24, "#ffa53c"), (0.02, 0.05, 0.80, 0.42, "#ffd36a")] {
+        let rings = [[0.10, wide * 0.7, wide * 0.7], [tall * 0.32, wide, wide], [tall * 0.7, wide * 0.42, wide * 0.42], [tall, 0.01, 0.01]];
+        let mut p = Shape::default();
+        p.lathe(at + v(x, 0.0, z), &rings, 6, &[hex(c)], 0.25, r);
+        // A lathe has no paint of its own, and this is light.
+        for t in 0..p.triangles() {
+            s.tri([p.corner(t * 3), p.corner(t * 3 + 1), p.corner(t * 3 + 2)], at + v(x, tall * 0.4, z), hex(c), Paint::Glow);
+        }
+    }
+    g.lamp(at + Vec3::Y * 1.3, [255, 140, 58], 10.0, 15.0);
+}
+
+/// A long table with two benches, and what is left of dinner.
+fn table(s: &mut Shape, g: &mut Glow, p: &PropDef) {
+    let k = turned(p);
+    let (wood, dark) = (hex("#8a6848"), hex("#5b3a26"));
+    let long = p.size.x.max(2.4);
+    for z in [-0.28, 0.0, 0.28] {
+        slab(s, &k, [0.0, 0.80, z], [long, 0.07, 0.26], shade(wood, 0.9 + z * 0.3), Paint::Wood);
+    }
+    for z in [-0.95, 0.95] {
+        slab(s, &k, [0.0, 0.42, z], [long * 0.94, 0.07, 0.30], wood, Paint::Wood);
+        for x in [-0.4, 0.4] {
+            slab(s, &k, [x * long, 0.0, z], [0.10, 0.42, 0.24], dark, Paint::Wood);
+        }
+    }
+    for x in [-0.42, 0.42] {
+        slab(s, &k, [x * long, 0.0, 0.0], [0.12, 0.80, 0.60], dark, Paint::Wood);
+    }
+    // A cloth over the middle.
+    slab(s, &k, [0.0, 0.865, 0.0], [long * 0.34, 0.012, 0.90], hex("#c8372e"), Paint::Cloth);
+    let mut r = Rng::new(p.at.x.to_bits() as u64);
+    for i in 0..6 {
+        let (x, z) = ((i as f32 / 5.0 - 0.5) * long * 0.84, (r.unit() - 0.5) * 0.5);
+        let (w, tall, c) = [(0.09, 0.36, "#4f7a58"), (0.17, 0.05, "#d8c8a4"), (0.07, 0.16, "#c98a3a")][i % 3];
+        let neck = if i % 3 == 0 { 0.35 } else { 1.0 };
+        s.lathe(k(x, 0.875, z), &[[0.0, w, w], [tall * 0.6, w, w], [tall * 0.75, w * neck, w * neck], [tall, w * neck, w * neck], [tall, 0.0, 0.0]], 7, &[hex(c)], 0.0, &mut r);
+    }
+    candle(s, k(-0.15, 0.875, 0.05), 0.8, 0.7);
+    candle(s, k(long * 0.33, 0.875, -0.1), 0.6, 0.6);
+    g.lamp(k(0.0, 1.5, 0.0), FLAME, 3.0, 7.0);
+}
+
+fn barrel(s: &mut Shape, at: Vec3, tall: f32) {
+    let r = tall * 0.36;
+    let (wood, iron) = (hex("#8a5a38"), hex("#2f2b38"));
+    s.lathe(at, &[[0.0, r * 0.84, r * 0.84], [tall * 0.5, r, r], [tall, r * 0.84, r * 0.84], [tall * 0.95, r * 0.76, r * 0.76], [tall * 0.95, 0.0, 0.0]], 10, &[wood, shade(wood, 0.82)], 0.0, &mut Rng::new(2));
+    for y in [0.14, 0.80] {
+        let w = r * (0.84 + 0.16 * (1.0 - (y * 2.0f32 - 1.0).abs())) * 1.03;
+        s.lathe(at + Vec3::Y * tall * y, &[[0.0, w, w], [tall * 0.07, w, w]], 10, &[iron], 0.0, &mut Rng::new(2));
+    }
+}
+
+/// An ox cart full of cane, without its ox.
+fn cart(s: &mut Shape, p: &PropDef, r: &mut Rng) {
+    let k = turned(p);
+    let (wood, dark) = (hex("#8a6848"), hex("#5b3a26"));
+    slab(s, &k, [0.0, 0.85, 0.0], [1.5, 0.10, 2.8], wood, Paint::Wood);
+    for x in [-0.72, 0.72] {
+        for y in [1.05, 1.35] {
+            slab(s, &k, [x, y, 0.0], [0.06, 0.14, 2.8], wood, Paint::Wood);
+        }
+        for z in [-1.3, 0.0, 1.3] {
+            slab(s, &k, [x, 0.9, z], [0.09, 0.75, 0.09], dark, Paint::Wood);
+        }
+        // A wheel, with its spokes.
+        let (hub, out) = (k(x * 1.3, 0.70, 0.1), k(x * 1.3 + x.signum() * 0.10, 0.70, 0.1));
+        s.tube::<8>(k(x * 1.2, 0.70, 0.1), out, 0.14, 0.12, dark, Paint::Wood);
+        let on = |a: f32, far: f32, o: f32| hub + (k(o * x.signum(), 0.0, a.cos() * far) - k(0.0, 0.0, 0.0)) + Vec3::Y * a.sin() * far;
+        for i in 0..12 {
+            let (a, b) = (i as f32 / 12.0 * std::f32::consts::TAU, (i + 1) as f32 / 12.0 * std::f32::consts::TAU);
+            s.limb(on(a, 0.64, 0.03), on(b, 0.64, 0.03), 0.055, 0.055, dark, Paint::Wood);
+            if i % 2 == 0 {
+                s.limb(on(a, 0.10, 0.03), on(a, 0.62, 0.03), 0.035, 0.03, wood, Paint::Wood);
+            }
+        }
+    }
+    s.limb(k(0.0, 0.88, 1.3), k(0.0, 0.10, 3.3), 0.06, 0.05, dark, Paint::Wood);
+    for _ in 0..46 {
+        let (x, y, z) = ((r.unit() - 0.5) * 1.25, 1.0 + r.unit() * 0.55, (r.unit() - 0.5) * 0.7);
+        let c = [hex("#7c8f4a"), hex("#a08a48"), hex("#5f7a44")][(r.unit() * 2.99) as usize];
+        s.limb(k(x, y, z - 1.5), k(x + (r.unit() - 0.5) * 0.3, y + (r.unit() - 0.3) * 0.25, z + 1.6), 0.035, 0.03, c, Paint::Plain);
+    }
+}
+
 fn stall(s: &mut Shape, g: &mut Glow, p: &PropDef) {
     let (sin, cos) = p.yaw.to_radians().sin_cos();
     // x along the table, z towards whoever buys.
@@ -761,6 +956,22 @@ fn stall(s: &mut Shape, g: &mut Glow, p: &PropDef) {
     candle(s, k(0.95, 1.02, 0.2), 0.7, 0.7);
     candle(s, k(-0.2, 1.02, -0.4), 0.9, 0.5);
     g.lamp(k(0.0, 2.0, 0.6), FLAME, 5.0, 11.0);
+    if p.look == "sign" {
+        // What its sign hangs from, and masks on a string under the roof.
+        for x in [-0.95, 0.95] {
+            slab(s, &k, [x, h - 0.45, 0.45], [0.10, 1.75, 0.10], wood, Paint::Wood);
+        }
+        slab(s, &k, [0.0, h + 1.22, 0.45], [2.3, 0.12, 0.12], wood, Paint::Wood);
+        s.limb(k(-w, h - 0.45, -d + 0.1), k(w, h - 0.45, -d + 0.1), 0.02, 0.02, hex("#a5854f"), Paint::Cloth);
+        for (i, c) in ["#4fa08a", "#d9a03a", "#c8372e", "#e8dcc0", "#6b3379"].into_iter().enumerate() {
+            let x = (i as f32 - 2.0) * w * 0.40;
+            let at = k(x, h - 1.0, -d + 0.14);
+            s.lathe(at, &[[0.0, 0.05, 0.05], [0.12, 0.15, 0.09], [0.32, 0.19, 0.11], [0.45, 0.13, 0.08], [0.48, 0.0, 0.0]], 8, &[hex(c), shade(hex(c), 0.85)], 0.0, &mut Rng::new(4));
+            for e in [-0.07, 0.07] {
+                slab(s, &k, [x + e, h - 0.76, -d + 0.23], [0.06, 0.07, 0.05], hex("#150c14"), Paint::Plain);
+            }
+        }
+    }
 }
 
 /// The face of a church, on a wall that looks to +z: a door, windows with light in them, and yellow stone around it all.
