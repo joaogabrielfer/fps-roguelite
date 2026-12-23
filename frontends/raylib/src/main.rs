@@ -25,6 +25,7 @@ mod panel;
 mod patterns;
 mod photo;
 mod print;
+mod smith;
 mod sound;
 mod view;
 #[cfg(windows)]
@@ -75,7 +76,8 @@ For tests, without showing a window:
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --over                  as if everyone in the room was dead
   --doors mask,part       and these are the ways out
-  --talk                  after opening the stall, with --room 5 and --from
+  --shop                  in the room with the stall and the smith
+  --talk                  after talking to one of them, with --shop and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload or jump
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
@@ -110,6 +112,7 @@ struct Args {
     over: bool,
     doors: Vec<sim::data::DoorKind>,
     talk: bool,
+    shop: bool,
     bag: Option<String>,
     end: Option<sim::run::End>,
     size: Option<(i32, i32)>,
@@ -172,6 +175,7 @@ fn args() -> Result<Args, String> {
             "--over" => a.over = true,
             "--doors" => a.doors = v()?.split(',').map(|k| serde_json::from_value(k.into()).map_err(|_| format!("no door \"{k}\""))).collect::<Result<_, _>>()?,
             "--talk" => a.talk = true,
+            "--shop" => a.shop = true,
             "--bag" => a.bag = Some(v()?),
             "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
             "--from" => {
@@ -660,6 +664,13 @@ fn play() -> Result<(), String> {
         }
 
         // The same button leaves a page of the menu, and then the menu.
+        // The stall and the smith close with it too.
+        if keys.hit("menu") && !menu.open && choosing && sim.run.as_ref().is_some_and(|r| matches!(r.ask, sim::gifts::Ask::Stall | sim::gifts::Ask::Smith)) {
+            if !deck.smith.back() {
+                todo.push(Command::Leave);
+            }
+            keys.forget();
+        }
         let back = keys.hit("menu") && menu.open && menu.page != Page::Home;
         if keys.hit("menu") && !back {
             if menu.open {
@@ -720,7 +731,7 @@ fn play() -> Result<(), String> {
             yaw %= std::f32::consts::TAU;
 
             // A moment first, so a key you were already pressing doesn't choose for you.
-            if choosing && tip.is_none() && deck.age > cards::READY {
+            if choosing && tip.is_none() && deck.age > cards::READY && !deck.smith.open {
                 for i in 0..5 {
                     if keys.hit(["card1", "card2", "card3", "card4", "card5"][i]) {
                         todo.push(Command::Pick(i));
@@ -1039,6 +1050,7 @@ fn play() -> Result<(), String> {
                 todo.push(match c {
                     Choice::Card(i) => Command::Pick(i),
                     Choice::Leave => Command::Leave,
+                    Choice::Work(c) => c,
                 });
                 // The same button also jumps.
                 keys.forget();
@@ -1338,6 +1350,11 @@ fn shots(
             }
             if let Some(n) = args.crowd.filter(|_| tick == 2) {
                 sim.step(&Input::default(), &[Command::Crowd(n)]);
+            }
+            if args.shop && tick == 4 && sim.run.is_some() {
+                sim::gifts::through(sim, sim::data::DoorKind::Shop);
+                let next = sim.run.as_ref().map_or(0, |r| r.room + 1);
+                todo.push(Command::Room(next));
             }
             if args.talk && tick == 20 {
                 todo.push(Command::Talk);

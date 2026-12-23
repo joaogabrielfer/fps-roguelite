@@ -10,6 +10,7 @@ use crate::print::{Face, Print};
 use raylib::ffi;
 use sim::Sim;
 use sim::data::DoorKind;
+use crate::smith::Smith;
 use sim::gifts::{self, Ask, Thing};
 use sim::run::Card;
 use std::collections::BTreeMap;
@@ -35,10 +36,12 @@ const BADGE: [f32; 4] = [47.0, 747.0, 181.0, 881.0];
 pub const READY: f32 = 0.45;
 
 /// What you did with the cards.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Choice {
     Card(usize),
     Leave,
+    /// At the smith's.
+    Work(sim::Command),
 }
 
 #[derive(Clone, Default)]
@@ -290,6 +293,8 @@ pub struct Deck {
     /// There are only parts to choose from, so they lie on the bench.
     bench: Option<Bench>,
     shown: Option<usize>,
+    /// The smith has a table of their own instead of cards.
+    pub smith: Smith,
     /// Name, volume and pitch of what should be heard now.
     pub sounds: Vec<(&'static str, f32, f32)>,
 }
@@ -396,6 +401,7 @@ fn words(print: &Print, say: &gifts::Words, q: f32, name: [f32; 3], [title, ink,
 impl Deck {
     pub fn new(raw: &Table) -> Deck {
         Deck {
+            smith: Smith::default(),
             program: Program::new(None, include_str!("shaders/card.fs")),
             style: Style::load(raw, ""),
             picks: Picks::default(),
@@ -499,6 +505,8 @@ impl Deck {
     /// Call every frame before anything is drawn on the window: new cards are printed here.
     pub fn update(&mut self, sim: &Sim, print: &Print, fine: &Fine, high: i32, dt: f32) {
         self.time += dt;
+        self.smith.update(sim, fine, high, dt);
+        self.sounds.append(&mut self.smith.sounds);
         fine.time.set(self.time);
         self.leaving.iter_mut().for_each(|l| l.age += dt);
         let gone: Vec<usize> = (0..self.leaving.len()).rev().filter(|&i| self.leaving[i].age > 0.6).collect();
@@ -506,7 +514,7 @@ impl Deck {
             self.leaving.remove(i).card.drop();
         }
         let none = vec![];
-        let now = sim.run.as_ref().map_or(&none, |r| &r.cards);
+        let now = sim.run.as_ref().filter(|_| !self.smith.open).map_or(&none, |r| &r.cards);
         let tall = ((high as f32 * 0.52 * 2.0) as i32).clamp(600, 1800);
         if now.is_empty() && self.cards.is_empty() {
             self.leaving.iter_mut().for_each(|l| l.card.hold(fine, &l.from, self.time, 1.0));
@@ -1134,11 +1142,14 @@ impl Deck {
 
     /// How far the street steps back while there is something to choose: out of focus, and darker.
     pub fn hush(&self, feel: &Feel) -> [f32; 2] {
-        let k = if self.cards.is_empty() { 0.0 } else { (self.age * 7.0).min(1.0) };
+        let k = if self.smith.open { (self.smith.age * 7.0).min(1.0) } else if self.cards.is_empty() { 0.0 } else { (self.age * 7.0).min(1.0) };
         [feel.get("behind", "blur") * k, (1.0 - feel.get("behind", "dark")) * k]
     }
     /// Draws them all. Gives the one that was clicked.
     pub fn draw(&mut self, hud: &Hud, c: &Controls, mouse: (f32, f32), sim: &Sim, click: bool, dt: f32) -> Option<Choice> {
+        if self.smith.open {
+            return self.smith.draw(hud, c, mouse, sim).map(Choice::Work);
+        }
         let n = self.cards.len();
         let mut clicked = None;
         if n > 0 {
