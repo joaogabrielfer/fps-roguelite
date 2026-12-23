@@ -1,5 +1,6 @@
 # Colours and light. Everything you can change in the menu is in picture.toml.
-fine = 2            # draws it this many times larger and shrinks it, so edges don't crawl. 1 = off
+smooth = 4          # samples in every dot, so edges don't crawl. 0 = off
+fine = 1            # draws all of it this many times larger and shrinks it. Looks the same and costs four times as much
 grain = 0.8         # strength of the surface patterns
 fov = 105.0         # sideways, in degrees
 weapon_fov = 62.0

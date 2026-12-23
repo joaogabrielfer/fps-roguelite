@@ -1,6 +1,7 @@
 //! Maps and houses are built here from code. People, weapons and the candle come from data/models,
 //! which tools/models/build.py makes with Blender.
 
+use crate::crowd::{Corner, Many};
 use crate::files::Files;
 use crate::gfx::{Air, Mat4, Mesh, Paint, Rgb, Shape, hex, shade};
 use crate::light::Lamp;
@@ -109,6 +110,13 @@ pub struct Person {
     pub head: Mesh,
     pub arm: Mesh,
 }
+/// The same for everybody else, in several copies.
+pub struct Stranger {
+    pub body: Many,
+    pub head: Many,
+    /// The left one and the right one.
+    pub arm: Many,
+}
 
 pub const PERSON_HEIGHT: f32 = 2.2;
 pub const NECK: Vec3 = Vec3::new(0.0, 1.45, 0.0);
@@ -129,8 +137,8 @@ pub fn who(model: &str, id: u32) -> (usize, usize, f32) {
     }
 }
 
-/// Everybody, by kind and then by colours.
-pub fn people(files: &Files) -> Result<Vec<Person>, String> {
+/// Everybody, by kind and then by colours. And you.
+pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
     let mut all = vec![];
     for kind in 0..KINDS {
         let parts = ["body", "head", "arm"].map(|n| Model::read(files, &format!("{n}_{kind}")));
@@ -138,14 +146,12 @@ pub fn people(files: &Files) -> Result<Vec<Person>, String> {
         let (body, head, arm) = (body?, head?, arm?);
         for i in 0..COLOURS {
             let p = palette(i);
-            all.push(Person { body: body.mesh(&p), head: head.mesh(&p), arm: arm.mesh(&p) });
+            all.push(Stranger { body: body.many(&p), head: head.many(&p), arm: arm.many(&p) });
         }
     }
-    // And you, last.
     let p = palette(COLOURS);
     let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));
-    all.push(Person { body: mesh("body_0")?, head: mesh("head_0")?, arm: mesh("arm_0")? });
-    Ok(all)
+    Ok((all, Person { body: mesh("body_0")?, head: mesh("head_0")?, arm: mesh("arm_0")? }))
 }
 
 /// What each material in the models looks like.
@@ -264,6 +270,11 @@ impl Model {
         Ok(m)
     }
 
+    fn many(&self, p: &Palette) -> Many {
+        let looks: Vec<(Rgb, Paint)> = self.materials.iter().map(|n| material(n, p)).collect();
+        let all: Vec<Corner> = self.corners.iter().map(|(at, n, open, m)| Corner { at: *at, n: *n, color: looks[*m].0, worn: 1.0 - open, paint: looks[*m].1 }).collect();
+        Many::new(&all)
+    }
     fn mesh(&self, p: &Palette) -> Mesh {
         self.some(p, 0, self.corners.len())
     }

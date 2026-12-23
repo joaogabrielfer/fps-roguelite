@@ -7,12 +7,14 @@ mod bag;
 mod bench;
 mod cards;
 mod controls;
+mod crowd;
 mod doors;
 mod feel;
 mod files;
 mod film;
 mod fine;
 mod gfx;
+mod gl;
 mod grasp;
 mod hud;
 mod light;
@@ -78,6 +80,7 @@ For tests, without showing a window:
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
                           for these arrows, one after the other
+  --crowd 80              with this many people running after you
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate
@@ -117,6 +120,7 @@ struct Args {
     act: Option<(u8, f32)>,
     look_at: Option<String>,
     speed_test: Option<u32>,
+    crowd: Option<u32>,
     benchmark: bool,
 }
 
@@ -194,6 +198,7 @@ fn args() -> Result<Args, String> {
                 a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
             }
             "--benchmark" => a.benchmark = true,
+            "--crowd" => a.crowd = v()?.parse().ok(),
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
         }
@@ -1323,6 +1328,9 @@ fn shots(
                     }
                     sim::run::pick(sim, 0);
                 }
+            }
+            if let Some(n) = args.crowd.filter(|_| tick == 2) {
+                sim.step(&Input::default(), &[Command::Crowd(n)]);
             }
             if args.talk && tick == 20 {
                 todo.push(Command::Talk);

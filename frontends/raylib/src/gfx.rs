@@ -1,6 +1,8 @@
 //! The only file that talks to raylib's drawing functions without a safety net.
 //! Everything else uses the small safe interface below.
 
+use crate::crowd::{Crowd, Drawer};
+use crate::gl::Smooth;
 use crate::light::{Night, Probe, WIDE};
 use crate::patterns::Patterns;
 use raylib::ffi;
@@ -399,6 +401,7 @@ pub struct Surface {
 pub struct Gfx {
     scene: Program,
     loose: Program,
+    crowd: Drawer,
     glow: Program,
     water: Program,
     print: Program,
@@ -411,6 +414,9 @@ pub struct Gfx {
     lit: Option<ffi::Texture2D>,
     /// The world, large.
     target: ffi::RenderTexture2D,
+    /// The same with several samples in each dot, where everything is really drawn.
+    smooth: Option<Smooth>,
+    samples: i32,
     /// What glows, blurred. The second one is only halfway there.
     halo: [ffi::RenderTexture2D; 2],
     /// What the wet ground adds, as large as the small picture.
@@ -438,7 +444,7 @@ fn deep_target(w: i32, h: i32) -> ffi::RenderTexture2D {
         t.id = ffi::rlLoadFramebuffer();
         let size = |id, format| ffi::Texture2D { id, width: w, height: h, mipmaps: 1, format };
         t.texture = size(ffi::rlLoadTexture(std::ptr::null(), w, h, 7, 1), 7);
-        t.depth = size(ffi::rlLoadTextureDepth(w, h, false), 19);
+        t.depth = size(crate::gl::depth(w, h).unwrap_or_else(|| ffi::rlLoadTextureDepth(w, h, false)), 19);
         // 0 is the colour, the first 100 is the depth, and the second one means both are textures.
         ffi::rlFramebufferAttach(t.id, t.texture.id, 0, 100, 0);
         ffi::rlFramebufferAttach(t.id, t.depth.id, 100, 100, 0);
@@ -475,6 +481,7 @@ impl Gfx {
         let (vs, fs) = (include_str!("shaders/scene.vs"), include_str!("shaders/scene.fs"));
         let scene = Program::new(Some(vs), fs);
         let loose = Program::new(Some(vs), fs);
+        let crowd = Drawer::new(vs, fs);
         let glow = Program::new(None, include_str!("shaders/glow.fs"));
         let water = Program::new(None, include_str!("shaders/water.fs"));
         let print = Program::new(None, include_str!("shaders/print.fs"));
@@ -492,6 +499,7 @@ impl Gfx {
             let mut g = Gfx {
                 scene,
                 loose,
+                crowd,
                 glow,
                 water,
                 print,
@@ -503,6 +511,8 @@ impl Gfx {
                 palette: vec![0.5; 96],
                 lit: None,
                 target: none(),
+                smooth: None,
+                samples: 0,
                 halo: [none(), none()],
                 pool: none(),
                 small: none(),
@@ -529,7 +539,7 @@ impl Gfx {
                     ffi::GenTextureMipmaps(&mut t);
                     // Sharp from the side too.
                     ffi::SetTextureFilter(t, 2);
-                    ffi::SetTextureFilter(t, 5);
+                    ffi::SetTextureFilter(t, 3);
                     ffi::SetTextureWrap(t, 0);
                     ffi::SetMaterialTexture(&mut self.material, slot, t);
                 }
@@ -553,10 +563,10 @@ impl Gfx {
     }
 
     /// Makes the small picture everything is drawn into.
-    pub fn resize(&mut self, lines: i32, fine: i32, window: (i32, i32)) {
+    pub fn resize(&mut self, lines: i32, fine: i32, samples: i32, window: (i32, i32)) {
         let h = if lines <= 0 { window.1 } else { lines.min(window.1.max(120)) }.max(1);
         let w = ((h as f32 * window.0 as f32 / window.1.max(1) as f32).round() as i32).max(1);
-        if (w, h, fine) == (self.width, self.height, self.fine) {
+        if (w, h, fine, samples) == (self.width, self.height, self.fine, self.samples) {
             return;
         }
         unsafe {
@@ -566,6 +576,7 @@ impl Gfx {
                 }
             }
             self.target = deep_target(w * fine, h * fine);
+            self.smooth = Smooth::new(w * fine, h * fine, samples);
             // Reading between four dots gives their average.
             ffi::SetTextureFilter(self.target.texture, 1);
             for t in &mut self.halo {
@@ -578,12 +589,12 @@ impl Gfx {
             ffi::SetTextureFilter(self.small.texture, 1);
             ffi::SetTextureWrap(self.small.texture, 1);
         }
-        (self.width, self.height, self.fine) = (w, h, fine);
+        (self.width, self.height, self.fine, self.samples) = (w, h, fine, samples);
     }
 
     pub fn begin(&mut self, eye: Vec3, candle: Vec3, air: &Air) {
         let c = |c: Rgb| c.map(|c| c as f32 / 255.0);
-        for p in [&self.scene, &self.loose] {
+        for p in [&self.scene, &self.loose, &self.crowd.program] {
             p.set("eye", &eye.to_array());
             p.set("skyTop", &c(air.top));
             p.set("skyMid", &c(air.mid));
@@ -602,16 +613,22 @@ impl Gfx {
             p.set("tile", &[4.0]);
             p.set("ways", &[0.0]);
         }
-        self.scene.set("dirt", &[self.surface.dirt]);
-        self.scene.set("gravel", &[self.surface.gravel]);
+        for p in [&self.scene, &self.crowd.program] {
+            p.set("dirt", &[self.surface.dirt]);
+            p.set("gravel", &[self.surface.gravel]);
+        }
         unsafe {
-            ffi::BeginTextureMode(self.target);
+            ffi::BeginTextureMode(self.smooth.as_ref().map_or(self.target, |s| s.over(self.target)));
             ffi::ClearBackground(rgba(air.low, 1.0));
             ffi::rlDisableBackfaceCulling();
         }
     }
     pub fn end(&mut self) {
         unsafe {
+            ffi::rlDrawRenderBatchActive();
+            if let Some(s) = &self.smooth {
+                s.settle(&self.target);
+            }
             ffi::EndTextureMode();
             ffi::rlEnableBackfaceCulling();
         }
@@ -638,23 +655,24 @@ impl Gfx {
             unsafe { ffi::DrawMesh(mesh.raw, self.material, matrix(at)) }
         }
     }
+    /// Everybody at once.
+    pub fn crowd(&self, c: &Crowd) {
+        let pictures = std::array::from_fn(|i| unsafe { (*self.material.maps.add(i)).texture.id });
+        self.crowd.draw(c, pictures);
+    }
     /// Light from the candle, at this distance from the eye or right at it.
     pub fn candle(&self, at: Vec3, power: f32) {
-        for p in [&self.scene, &self.loose] {
+        for p in [&self.scene, &self.loose, &self.crowd.program] {
             p.set("candle", &at.to_array());
             p.set("candlePower", &[power]);
         }
-    }
-    /// 0 to 1, how white the next things are.
-    pub fn flash(&self, k: f32) {
-        self.scene.set("flash", &[k]);
     }
     pub fn tint(&self, c: Rgb, k: f32) {
         self.scene.set("tint", &[c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, k]);
     }
     /// How far the next things can be seen.
     pub fn fog(&self, far: f32) {
-        for p in [&self.scene, &self.loose] {
+        for p in [&self.scene, &self.loose, &self.crowd.program] {
             p.set("fogFar", &[far]);
         }
     }
@@ -664,7 +682,7 @@ impl Gfx {
     }
     /// The light on the next things that move.
     pub fn probe(&self, l: &Probe) {
-        for p in [&self.scene, &self.loose] {
+        for p in [&self.scene, &self.loose, &self.crowd.program] {
             p.set("around", &l.around.to_array());
             p.set("lamps", &l.lamps.to_array());
             p.set("moonSeen", &[l.moon]);
@@ -674,7 +692,7 @@ impl Gfx {
     pub fn ways(&self, all: &[Way]) {
         let all = &all[..all.len().min(4)];
         let list = |f: fn(&Way) -> (Vec3, f32)| -> Vec<f32> { all.iter().flat_map(|w| f(w).0.extend(f(w).1).to_array()).collect() };
-        for p in [&self.scene, &self.loose] {
+        for p in [&self.scene, &self.loose, &self.crowd.program] {
             p.set("ways", &[all.len() as f32]);
             p.set_list("wayAt", &list(|w| (w.at, w.low)));
             p.set_list("wayOut", &list(|w| (w.out, w.room)));
@@ -685,7 +703,7 @@ impl Gfx {
     /// What comes next is always in front of the world, and its patterns are this small.
     pub fn in_front(&self, tile: f32) {
         unsafe { ffi::rlDrawRenderBatchActive() };
-        for p in [&self.scene, &self.loose] {
+        for p in [&self.scene, &self.loose, &self.crowd.program] {
             p.set("front", &[1.0]);
             p.set("tile", &[tile]);
         }

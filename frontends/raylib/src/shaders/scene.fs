@@ -24,14 +24,26 @@ uniform vec3 moonFrom;
 uniform vec3 moonLight;
 uniform float fogFar;
 uniform float grain;
+#ifdef CROWD
+flat in vec4 itsAround;       // and how much of the moon it sees
+flat in vec4 itsLamps;        // and how white it is
+flat in vec4 itsTint;
+#define around itsAround.xyz
+#define moonSeen itsAround.w
+#define lamps itsLamps.xyz
+#define flash itsLamps.w
+#define tint itsTint
+const float baked = 0.0;
+#else
 uniform float flash;
 uniform float baked;          // 1: use texture1. 0: use the three below
 uniform vec3 around;
 uniform vec3 lamps;
 uniform float moonSeen;
+uniform vec4 tint;
+#endif
 uniform vec3 candle;
 uniform float candlePower;
-uniform vec4 tint;
 out vec4 result;
 
 const float METRES = 8.0;     // size of the pattern on maps

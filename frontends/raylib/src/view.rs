@@ -1,11 +1,12 @@
 //! Draws the game and gives it feel. Reads the rules, never changes them.
 
 use crate::doors::{self, Doors};
+use crate::crowd::{self, Crowd, Many};
 use crate::feel::{Feel, Settings};
 use crate::files::Files;
 use crate::gfx::{Air, Camera, Finish, Gfx, Surface, Loose, Mat4, Mesh, Paint, Rgb, Shape, hex};
 use crate::light::{Light, Night, Probe};
-use crate::models::{self, Held, Look, NECK, PERSON_HEIGHT, Person, SHOULDER};
+use crate::models::{self, Held, Look, NECK, PERSON_HEIGHT, Person, Stranger, SHOULDER};
 use crate::sound::Sounds;
 use glam::{EulerRot, Quat};
 use sim::data::{BlowKind, MapDef};
@@ -27,6 +28,7 @@ mod hand;
 
 pub struct Picture {
     fine: i32,
+    smooth: i32,
     palette: Vec<f32>,
     pub air: Air,
     pub fov: f32,
@@ -56,6 +58,7 @@ impl Picture {
         };
         Ok(Picture {
             fine: (num("fine")? as i32).clamp(1, 4),
+            smooth: num("smooth")? as i32,
             palette: raw
                 .get("picture")
                 .and_then(|p| p.get("palette")?.as_array())
@@ -290,11 +293,13 @@ pub struct View {
     now: String,
     /// Light on everyone who moves, by enemy.
     lit: HashMap<u32, (Vec3, Probe)>,
-    people: Vec<Person>,
+    people: Vec<Stranger>,
+    /// You, from outside.
+    myself: Person,
     held: Held,
     kit: hand::Kit,
-    splats: Vec<Mesh>,
-    blob: Mesh,
+    splats: Vec<Many>,
+    blob: Many,
     neighbour: Mesh,
     /// The houses you leave through.
     pub doors: Doors,
@@ -384,6 +389,7 @@ impl View {
     pub fn new(sim: &Sim, g: &mut Gfx, files: &Files) -> Result<View, String> {
         let pic = Picture::load(&sim.data.raw)?;
         let scene = Scene::new(sim.map_def(), &sim.solid, &pic);
+        let (people, myself) = models::people(files)?;
         let mut view = View {
             far: pic.air.far,
             hurts: vec![],
@@ -412,11 +418,12 @@ impl View {
             now: sim.map.clone(),
             lit: HashMap::new(),
             pic,
-            people: models::people(files)?,
+            people,
+            myself,
             held: Held::new(files)?,
             kit: hand::Kit::new(sim, files)?,
-            splats: (1..7).map(models::splat).collect(),
-            blob: models::blob(),
+            splats: (1..7).map(|i| Many::simple(models::splat(i))).collect(),
+            blob: Many::simple(models::blob()),
             before: HashMap::new(),
             last_pos: sim.player.pos,
             rng: Rng::new(3),
@@ -493,7 +500,7 @@ impl View {
     /// The map or the look changed on disk.
     pub fn rebuild(&mut self, sim: &Sim, g: &mut Gfx, files: &Files) -> Result<(), String> {
         self.ahead = None;
-        (self.people, self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
+        ((self.people, self.myself), self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
         self.kit = hand::Kit::new(sim, files)?;
         self.pic = Picture::load(&sim.data.raw)?;
         self.scenes.clear();
@@ -1211,21 +1218,26 @@ impl View {
         let scene = &self.scenes[&self.now];
         g.begin(eye, mine, &air);
         g.camera(&cam, 0.1, 400.0, |g| {
-            g.behind(|| g.draw(&scene.sky, Mat4::from_translation(eye)));
             g.ways(&self.doors.ways(sim));
             g.baked(true);
             g.draw(&scene.level, Mat4::IDENTITY);
             g.baked(false);
             self.doors.draw(g, sim, eye);
+            // Only where nothing stands in front of it.
+            g.behind(|| g.draw(&scene.sky, Mat4::from_translation(eye)));
+            let mut stains = Crowd::default();
             for s in &self.stains {
-                g.probe(&s.light);
-                g.draw(&self.splats[s.mesh], s.at);
+                stains.add(&self.splats[s.mesh], 0, s.at, &crowd::Look { light: s.light, ..Default::default() });
             }
+            g.crowd(&stains);
             let mut loose = Loose::default();
+            let (mut crowd, mut shadows) = (Crowd::default(), Crowd::default());
+            let dots = 540.0 / g.height as f32;
             for e in &sim.enemies {
-                g.probe(&self.light_of(e.id));
-                self.enemy(g, sim, feel, e, k, &mut loose);
+                self.enemy(sim, feel, e, k, (eye, fwd, far, dots), &mut crowd, &mut shadows, &mut loose);
             }
+            g.crowd(&crowd);
+            g.crowd(&shadows);
             if let Some(q) = ghost.filter(|_| set.ghost && sim.lap.running).and_then(|h| h.at(sim.lap.ticks as f32 + k)) {
                 self.ghost(g, q, eye);
             }
@@ -1463,13 +1475,15 @@ impl View {
             at,
         );
         g.tint(hex("#8fd0ff"), 0.75);
-        let who = &self.people[1];
+        let who = &self.myself;
         g.draw(&who.body, m);
         g.draw(&who.head, m * Mat4::from_translation(NECK));
         g.tint([0; 3], 0.0);
     }
 
-    fn enemy(&self, g: &Gfx, sim: &Sim, feel: &Feel, e: &Enemy, k: f32, loose: &mut Loose) {
+    /// `from` is where you are, which way you look, how far you see, and how much coarser than 540 lines the picture is.
+    #[allow(clippy::too_many_arguments)]
+    fn enemy<'a>(&'a self, sim: &Sim, feel: &Feel, e: &Enemy, k: f32, from_eye: (Vec3, Vec3, f32, f32), crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>, loose: &mut Loose) {
         let d = &sim.data.enemies[&e.kind];
         let (from, from_yaw) = self.before.get(&e.id).copied().unwrap_or((e.pos, e.yaw));
         // Position and hitbox move smoothly, only the pose jumps.
@@ -1480,6 +1494,14 @@ impl View {
         if dead && e.dead_for > 1.6 && d.respawn > 0.0 {
             return;
         }
+        // Nobody sees what is behind them, or lost in the fog.
+        let (eye, ahead, fog, dots) = from_eye;
+        let to = at + Vec3::Y * d.height * 0.5 - eye;
+        let distance = to.length();
+        if distance > fog * 2.3 || distance > 4.0 && to.dot(ahead) < -2.0 {
+            return;
+        }
+        let copy = Many::copy(distance * dots);
         let (colours, kind_of, wide) = models::who(&d.model, e.id);
         let who = &self.people[kind_of * models::COLOURS + colours];
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
@@ -1586,21 +1608,20 @@ impl View {
             at + Vec3::Y * lift * s,
         );
         let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
-        if flash > 0.0 {
-            g.flash(flash);
-        }
         // The whip's strong part is hard to judge by eye, so whoever stands in it glows.
         let glows = self.aim.is_some_and(|a| a.strong && a.id == e.id) && sim.weapon().is_some_and(|w| w.attack.sweet_from.is_some());
+        let mut look = crowd::Look { light: self.light_of(e.id), flash, tint: [0.0; 4] };
+        let mut tint = |c: Rgb, k: f32| look.tint = [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, k];
         if warn > 0.0 && flash <= 0.0 {
             // Whatever is about to hurt you is red.
-            g.tint(hex("#ff3050"), warn);
+            tint(hex("#ff3050"), warn);
         } else if glows && flash <= 0.0 && feel.get("crosshair", "reach") > 0.0 {
-            g.tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
+            tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
         }
-        g.draw(&who.body, base);
+        crowd.add(&who.body, copy, base, &look);
         let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, 0.0, (t * 2.3).sin() * 0.07);
         let big = Vec3::splat(if kind == Some(BlowKind::Spit) { puffed } else { 1.0 }) / Vec3::new(wide, 1.0, wide).max(Vec3::ONE);
-        g.draw(&who.head, base * Mat4::from_scale_rotation_translation(big, nod, NECK));
+        crowd.add(&who.head, copy, base * Mat4::from_scale_rotation_translation(big, nod, NECK), &look);
         for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
             let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
             let m = Mat4::from_scale_rotation_translation(
@@ -1608,16 +1629,15 @@ impl View {
                 q,
                 Vec3::new(SHOULDER.x * mirror, SHOULDER.y, SHOULDER.z),
             );
-            g.draw(&who.arm, base * m);
+            crowd.add(&who.arm, copy, base * m, &look);
         }
-        if flash > 0.0 {
-            g.flash(0.0);
+        if distance > 45.0 {
+            return;
         }
-        g.tint([0; 3], 0.0);
         let (far, hit) = sim.solid.ray(at + Vec3::Y * 0.3, Vec3::NEG_Y, 14.0);
         if let Some(h) = hit {
             let size = d.width * 1.5 * (1.0 - far / 16.0);
-            g.draw(&self.blob, models::lay(at + Vec3::Y * (0.3 - far) + h.n * 0.03, h.n, 0.0, size));
+            shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * (0.3 - far) + h.n * 0.03, h.n, 0.0, size), &look);
         }
     }
 
@@ -1628,7 +1648,7 @@ const DUB: f32 = 0.26;
 
 /// The size of the picture and its patterns, as picked in the picture lab.
 pub fn surfaces(g: &mut Gfx, feel: &Feel, pic: &Picture, window: (i32, i32)) {
-    g.resize(feel.get("picture_size", "lines") as i32, pic.fine, window);
+    g.resize(feel.get("picture_size", "lines") as i32, pic.fine, pic.smooth, window);
     g.surface(Surface {
         dots: feel.get("texture_size", "dots") as usize,
         dirt: feel.get("dirt", "amount"),

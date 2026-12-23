@@ -112,22 +112,23 @@ void main() {
     float rough = mix(0.16, 0.012, pool) * mirror.y;
     vec3 look = normalize(way);
     vec3 sum = vec3(0.0);
-    const int TAKES = 3;
-    for (int k = 0; k < TAKES; k++) {
+    // Far away one look is enough.
+    int takes = far < 30.0 ? 2 : 1;
+    vec2 bumps = (vec2(cloud(at.xz * 9.0), cloud(at.xz * 9.0 + 70.0)) - 0.5) * rough * 0.9;
+    for (int k = 0; k < takes; k++) {
         vec2 q = vec2(hash(vec2(dot_) + float(k) * 13.7), hash(vec2(dot_.yx) + float(k) * 29.1 + 7.0)) - 0.5;
-        vec2 bumps = (vec2(cloud(at.xz * 9.0), cloud(at.xz * 9.0 + 70.0)) - 0.5) * rough * 0.9;
-        vec3 m = normalize(vec3(stir.x + bumps.x + q.x * rough * 0.5, 1.0, stir.y + bumps.y + q.y * rough * 0.5));
+        vec3 m = normalize(vec3(stir.x + bumps.x + q.x * rough * 0.3, 1.0, stir.y + bumps.y + q.y * rough * 0.3));
         vec3 go = reflect(look, m);
         go.y = max(go.y, 0.01);
         vec3 back = sky(normalize(go));
         float t = 0.12 + 0.10 * spread, was = 0.0;
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < 18; i++) {
             vec3 s = seen(at + go * t);
             if (s.z < 0.1 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
             float there = 1.0 / nearness(s.xy, h);
             if (!h && s.z > there && s.z - there < 0.35 + (t - was) * 1.6 && there < 300.0) {
                 float a = was, b = t;
-                for (int j = 0; j < 5; j++) {
+                for (int j = 0; j < 6; j++) {
                     float mid = (a + b) * 0.5;
                     s = seen(at + go * mid);
                     if (s.z > 1.0 / nearness(s.xy, h)) b = mid; else a = mid;
@@ -138,13 +139,14 @@ void main() {
                 break;
             }
             was = t;
-            t *= 1.27;
+            t *= 1.48;
         }
         // Lamps and windows burn through.
         float b = dot(back, vec3(0.299, 0.587, 0.114));
-        sum += back * (1.0 + 0.55 * smoothstep(0.45, 0.9, b));
+        // But not as single bright dots where it's only damp.
+        sum += min(back * (1.0 + 0.55 * smoothstep(0.45, 0.9, b)), vec3(mix(0.5, 2.0, pool)));
     }
-    sum /= float(TAKES);
+    sum /= float(takes);
     float flat_ = 1.0 - clamp(-look.y, 0.0, 1.0);
     float shows = mix(0.10, 0.22, pool) + mix(0.45, 0.78, pool) * pow(flat_, 2.6);
     shows *= mirror.x * wet;

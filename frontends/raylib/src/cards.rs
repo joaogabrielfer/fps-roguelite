@@ -578,6 +578,11 @@ impl Deck {
             self.printed.push(c);
         }
         for (i, c) in self.printed.iter_mut().enumerate() {
+            // They cost a lot. The ones you don't point at only sway, and that needs no more than 40 pictures a second.
+            let beat = |t: f32| (t * 40.0 + i as f32 / 3.0).floor();
+            if self.age > 1.2 && self.lift.get(i).is_some_and(|l| *l < 0.02) && beat(self.time) == beat(self.time - dt) {
+                continue;
+            }
             c.hold(fine, &self.poses.get(i).copied().unwrap_or_default(), self.time + i as f32 * 1.7, self.lift.get(i).copied().unwrap_or(0.0));
         }
         self.leaving.iter_mut().for_each(|l| l.card.hold(fine, &l.from, self.time, 1.0));

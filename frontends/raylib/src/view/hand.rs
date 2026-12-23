@@ -660,7 +660,7 @@ impl View {
         let parts = self.weapon_parts(sim);
         let wear = self.kit.weapon(&def.model);
         let whip = wear.bare.cord;
-        let who = self.people.last().unwrap();
+        let who = &self.myself;
         let s = 1.95 / PERSON_HEIGHT;
         let t = (self.time * self.pic.poses).floor() / self.pic.poses;
         let a = &sim.arms;
@@ -736,7 +736,7 @@ impl View {
                 }
             }
             set.iter().for_each(|(m, at)| g.draw(m, *at));
-            g.draw(&self.blob, models::lay(feet + Vec3::Y * 0.02, Vec3::Y, 0.0, 1.2));
+            g.draw(self.blob.first(), models::lay(feet + Vec3::Y * 0.02, Vec3::Y, 0.0, 1.2));
             return;
         }
 
@@ -831,7 +831,7 @@ impl View {
         }
         let (far, hit) = sim.solid.ray(feet + Vec3::Y * 0.3, Vec3::NEG_Y, 14.0);
         if let Some(h) = hit {
-            g.draw(&self.blob, models::lay(feet + Vec3::Y * (0.3 - far) + h.n * 0.03, h.n, 0.0, 1.2 * (1.0 - far / 16.0)));
+            g.draw(self.blob.first(), models::lay(feet + Vec3::Y * (0.3 - far) + h.n * 0.03, h.n, 0.0, 1.2 * (1.0 - far / 16.0)));
         }
     }
 }
