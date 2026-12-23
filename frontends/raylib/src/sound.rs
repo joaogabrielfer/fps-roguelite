@@ -24,6 +24,82 @@ const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 const LAYERS: [&str; 11] = ["pulse", "street", "drums", "bass", "guitars", "heat", "flow", "near", "menu", "stall", "night"];
 const NIGHT: usize = LAYERS.len() - 1;
 
+/// How long the little bell of a kill rings, in seconds.
+const TING: f32 = 0.18;
+/// How many of those bells can ever ring at once, whatever data/sound.toml says.
+const TINGS: usize = 8;
+/// The note the bell is made on: the D above the staff. The notes in data/sound.toml are counted from it.
+const TING_HZ: f32 = 1174.66;
+
+/// The little bell of a kill. It's made here, so there is no file for it: a small agogô, dry and soft, with the tick of
+/// the stick. The bright one has the octave in it too and more of the high ring.
+fn ting(bright: bool) -> Vec<[f32; 2]> {
+    let mut rng = Rng::new(11);
+    let n = (TING * RATE as f32) as usize;
+    // How high, how loud, how fast it dies.
+    let mut parts = vec![(1.0, 1.0, 24.0), (2.76, 0.16, 55.0), (5.4, 0.05, 90.0)];
+    if bright {
+        parts.extend([(2.0, 0.4, 30.0), (2.76, 0.14, 40.0), (5.4, 0.1, 60.0)]);
+    }
+    let mut before = 0.0;
+    let mut all: Vec<f32> = (0..n)
+        .map(|i| {
+            let t = i as f32 / RATE as f32;
+            let ring: f32 = parts.iter().map(|&(high, loud, fast)| (std::f32::consts::TAU * TING_HZ * high * t).sin() * loud * (-t * fast).exp()).sum();
+            let noise = rng.range(-1.0, 1.0);
+            let stick = (noise - before) * 0.12 * (-t * 900.0).exp();
+            before = noise;
+            // No click where it starts and stops.
+            (ring + stick) * (t / 0.002).min(1.0) * ((TING - t) / 0.02).min(1.0)
+        })
+        .collect();
+    let top = all.iter().fold(0.0f32, |a, x| a.max(x.abs()));
+    let as_loud = if bright { 0.6 } else { 0.5 };
+    all.iter_mut().for_each(|x| *x *= as_loud / top);
+    all.into_iter().map(|x| [x; 2]).collect()
+}
+
+/// Which bells ring for the kills, and when.
+#[derive(Default)]
+struct Kills {
+    /// How many bells rang one after another, and when somebody last died.
+    row: usize,
+    at: Option<f64>,
+    /// When the ones that ring or still have to start did or will.
+    starts: Vec<f64>,
+}
+impl Kills {
+    /// Somebody died. Gives when its bell starts, how loud it is compared with one alone, and which of the notes it
+    /// is. Nothing when there are enough of them already.
+    fn add(&mut self, now: f64, forget: f64, gap: f64, most: usize, less: f32, notes: usize) -> Option<(f64, f32, usize)> {
+        if self.at.is_none_or(|at| now - at >= forget || now < at) {
+            self.row = 0;
+            self.starts.clear();
+        }
+        self.at = Some(now);
+        self.starts.retain(|s| s + TING as f64 > now);
+        let start = self.starts.last().map_or(now, |s| now.max(s + gap));
+        let ringing = self.starts.iter().filter(|s| **s + TING as f64 > start).count();
+        // Also not one that would come so late that it isn't about this kill any more.
+        if self.starts.iter().filter(|s| **s + TING as f64 > now).count() >= most.min(TINGS) || start - now > 0.15 {
+            return None;
+        }
+        self.starts.push(start);
+        let note = self.row.min(notes.saturating_sub(1));
+        self.row += 1;
+        Some((start, less.clamp(0.0, 1.0).powi(ringing as i32), note))
+    }
+}
+
+/// A bell that waits for its turn.
+struct Waiting {
+    at: f64,
+    bright: bool,
+    volume: f32,
+    pitch: f32,
+    side: f32,
+}
+
 struct Sound {
     /// Every take, with its voices.
     takes: Vec<Vec<ffi::Sound>>,
@@ -382,6 +458,14 @@ pub struct Sounds {
     pub heat: f32,
     pub flow: f32,
     speed: f32,
+    /// The bell of a kill, plain and bright, and its voices when there is something to play on.
+    tings: [Arc<Vec<[f32; 2]>>; 2],
+    ting_voices: [Vec<ffi::Sound>; 2],
+    ting_next: usize,
+    kills: Kills,
+    waiting: Vec<Waiting>,
+    /// When the last bell was given to the speakers.
+    rang: f64,
     /// The notes that go with each bar of what is playing, and for which part of the table that was worked out.
     bars: Arc<Vec<Vec<f32>>>,
     bars_of: &'static str,
@@ -453,6 +537,12 @@ impl Sounds {
             heat: 0.0,
             flow: 0.0,
             speed: 1.0,
+            tings: [Arc::new(ting(false)), Arc::new(ting(true))],
+            ting_voices: [vec![], vec![]],
+            ting_next: 0,
+            kills: Kills::default(),
+            waiting: vec![],
+            rang: -1.0,
             bars: Arc::default(),
             bars_of: "",
             reading: None,
@@ -479,6 +569,15 @@ impl Sounds {
                     s.list.insert(name, x);
                 }
                 Err(e) => s.fault = Some(e),
+            }
+        }
+        for (take, voices) in s.tings.iter().zip(&mut s.ting_voices) {
+            let w = ffi::Wave { frameCount: take.len() as u32, sampleRate: RATE, sampleSize: 32, channels: 2, data: take.as_ptr() as *mut _ };
+            // It takes a copy, so the numbers stay ours.
+            unsafe {
+                let first = ffi::LoadSoundFromWave(w);
+                voices.push(first);
+                voices.extend((1..TINGS).map(|_| ffi::LoadSoundAlias(first)));
             }
         }
         // raylib turns every sound into what the speakers take, so any of them says what that is.
@@ -642,6 +741,68 @@ impl Sounds {
         }
     }
 
+    /// Somebody died: a little bell on top of the thud, a note higher for each one that follows soon. `bright` is for
+    /// a special one. All about it is under [ting] in data/sound.toml.
+    pub fn kill(&mut self, volume: f32, bright: bool, side: f32) {
+        let m = self.mixed("ting");
+        let volume = volume * m.loud;
+        if volume <= 0.0 {
+            return;
+        }
+        let notes = self.table.get("ting").and_then(|t| numbers(t.get("notes")?)).filter(|n| !n.is_empty()).unwrap_or_else(|| vec![0.0]);
+        let now = self.time();
+        let (most, less) = (self.get("ting", "most", 3.0) as usize, self.get("ting", "less", 0.65));
+        let Some((at, quieter, n)) = self.kills.add(now, m.forget as f64, m.rest as f64, most, less, notes.len()) else { return };
+        let in_tune = if self.film.is_some() { 1.0 } else { self.speed };
+        let pitch = 2f32.powf(notes[n] / 12.0) * self.slow.powf(0.6) * in_tune * (1.0 + self.rng.range(-m.vary, m.vary));
+        let bell = Waiting { at, bright, volume: volume * quieter, pitch, side: side.clamp(-0.8, 0.8) };
+        if let Some(film) = &mut self.film {
+            let take = &self.tings[bright as usize];
+            let from = (at.max(0.0) * RATE as f64) as usize;
+            let long = (take.len() as f32 / pitch) as usize;
+            let loud = [1.0 - bell.side.max(0.0), 1.0 + bell.side.min(0.0)].map(|k| k * bell.volume);
+            film.resize(film.len().max(from + long), [0.0; 2]);
+            for (i, out) in film[from..from + long].iter_mut().enumerate() {
+                let x = i as f32 * pitch;
+                let (a, u) = (x as usize, x.fract());
+                let Some(b) = take.get(a + 1) else { break };
+                for k in 0..2 {
+                    out[k] += (take[a][k] * (1.0 - u) + b[k] * u) * loud[k];
+                }
+            }
+            return;
+        }
+        self.waiting.push(bell);
+        self.ring();
+    }
+
+    /// Plays the next bell if its time has come. Never two at once, also not after a slow frame.
+    fn ring(&mut self) {
+        if self.waiting.is_empty() {
+            return;
+        }
+        let now = self.time();
+        // One that is very late says nothing any more.
+        self.waiting.retain(|w| now - w.at < 0.2);
+        if self.waiting.first().is_none_or(|w| w.at > now) || now - self.rang < self.get("ting", "rest", 0.045) as f64 {
+            return;
+        }
+        let w = self.waiting.remove(0);
+        self.rang = now;
+        let voices = &self.ting_voices[w.bright as usize];
+        if voices.is_empty() {
+            return;
+        }
+        let voice = voices[self.ting_next % voices.len()];
+        self.ting_next += 1;
+        unsafe {
+            ffi::SetSoundVolume(voice, (w.volume * self.effects).clamp(0.0, 2.0));
+            ffi::SetSoundPitch(voice, w.pitch.clamp(0.3, 6.0));
+            ffi::SetSoundPan(voice, w.side);
+            ffi::PlaySound(voice);
+        }
+    }
+
     /// The band holds its breath for this many beats, and then comes down with everything on the next bar.
     fn drop(&mut self, beats: f32) {
         let m = self.mixed("drop");
@@ -751,6 +912,7 @@ impl Sounds {
 
     /// Once a frame.
     pub fn update(&mut self) {
+        self.ring();
         if self.reading.as_ref().is_some_and(|r| r.is_finished())
             && let Some(Err(e)) = self.reading.take().map(|r| r.join().unwrap_or(Ok(())))
         {
@@ -937,6 +1099,131 @@ mod tests {
         assert!(p.voices.is_empty() && p.breath < 0.4, "{}", p.breath);
         run(&mut p, &band, &a, 1200);
         assert!(p.voices.len() == 1 && p.breath > 0.9 && p.goal[1] == 1.0);
+    }
+
+    #[test]
+    fn many_kills_at_once_are_a_few_bells_and_a_pause_starts_again() {
+        let mut k = Kills::default();
+        let burst: Vec<_> = (0..8).filter_map(|_| k.add(1.0, 1.5, 0.045, 3, 0.65, 6)).collect();
+        assert_eq!(burst.len(), 3);
+        assert!(burst.windows(2).all(|w| w[1].0 - w[0].0 > 0.04 && w[1].1 < w[0].1 && w[1].2 == w[0].2 + 1));
+        // It goes up and stays on top.
+        let notes: Vec<_> = (1..9).filter_map(|i| k.add(1.0 + i as f64 * 0.5, 1.5, 0.045, 3, 0.65, 6)).map(|x| x.2).collect();
+        assert_eq!(notes, [3, 4, 5, 5, 5, 5, 5, 5]);
+        assert_eq!(k.add(7.0, 1.5, 0.045, 3, 0.65, 6).map(|x| (x.1, x.2)), Some((1.0, 0)));
+    }
+
+    fn data() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data")
+    }
+
+    /// The game's sounds as a film hears them, with nothing to play them on.
+    fn filming(names: &[&'static str]) -> Sounds {
+        let toml = std::fs::read_to_string(data().join("sound.toml")).unwrap();
+        let raw = Table::from_iter([("sound".to_string(), toml::Value::Table(toml.parse().unwrap()))]);
+        let files = Files::new(&data().join(".."), &[]);
+        let mut s = Sounds::new(false, &files, &raw);
+        for &name in names {
+            let mut takes = vec![];
+            let mut plains = vec![];
+            for i in 1..10 {
+                let Ok(f) = std::fs::read(data().join(format!("sounds/{name}_{i}.ogg"))) else { break };
+                takes.push(vec![unsafe { std::mem::zeroed::<ffi::Sound>() }; VOICES]);
+                plains.push(Arc::new(plain(wave(&f).unwrap())));
+            }
+            let n = takes.len();
+            assert!(n > 0, "{name}");
+            s.list.insert(name, Sound { takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, row: 0, row_at: -100.0, along: 0.0, half: 1.0 });
+        }
+        s.film = Some(vec![]);
+        s
+    }
+
+    /// Runs `what` at these moments and gives what was heard, as loud as the speakers would get it.
+    fn hear(s: &mut Sounds, long: f32, moments: &[f32], mut what: impl FnMut(&mut Sounds, usize)) -> Vec<[f32; 2]> {
+        s.film = Some(vec![]);
+        s.kills = Kills::default();
+        s.list.values_mut().for_each(|x| (x.at, x.row_at) = (-1.0, -100.0));
+        for (i, &at) in moments.iter().enumerate() {
+            s.at = at;
+            what(s, i);
+        }
+        let mut all = s.film.take().unwrap();
+        all.resize((long * RATE as f32) as usize, [0.0; 2]);
+        all.iter_mut().for_each(|x| *x = x.map(|v| v * MIDDLE));
+        all
+    }
+
+    /// Peak, and the loudness of the loudest tenth of a second, both in dB.
+    fn levels(x: &[[f32; 2]]) -> (f32, f32) {
+        let db = |v: f32| 20.0 * v.max(1e-9).log10();
+        let peak = x.iter().flatten().fold(0.0f32, |a, v| a.max(v.abs()));
+        let rms = x.chunks(RATE as usize / 10).map(|c| (c.iter().flatten().map(|v| v * v).sum::<f32>() / (RATE as f32 / 5.0)).sqrt()).fold(0.0f32, f32::max);
+        (db(peak), db(rms))
+    }
+
+    #[test]
+    fn the_bells_stay_under_the_shots_and_the_music() {
+        let mut s = filming(&["shot", "kill", "pop"]);
+        // The band in a hot fight, eight seconds of it.
+        let layers: Vec<Piece> = LAYERS.iter().map(|n| piece(&std::fs::read(data().join(if *n == "night" { "sounds/night.ogg".into() } else { format!("sounds/band_{n}.ogg") })).unwrap()).unwrap()).collect();
+        (s.heat, s.flow) = (0.7, 0.5);
+        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0 }, 0.016);
+        let mut music = vec![0.0; RATE as usize * 8 * 2];
+        Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
+        let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();
+
+        let one = hear(&mut s, 1.0, &[0.0], |s, _| s.kill(1.0, false, 0.0));
+        let special = hear(&mut s, 1.0, &[0.0], |s, _| s.kill(1.0, true, 0.0));
+        let eight = hear(&mut s, 1.0, &[0.0; 8], |s, _| s.kill(1.0, false, 0.0));
+        let many: Vec<f32> = (0..40).map(|i| i as f32 * 0.1).collect();
+        let forty = hear(&mut s, 4.5, &many, |s, _| s.kill(1.0, false, 0.0));
+        let shot = hear(&mut s, 1.0, &[0.0], |s, _| s.play("shot", 1.0, 1.0));
+        let thud = hear(&mut s, 1.5, &[0.0], |s, _| s.play("kill", 1.0, 1.0));
+        let pop = hear(&mut s, 1.0, &[0.0], |s, _| s.play("pop", 1.0, 1.0));
+        for (name, x) in [("one bell", &one), ("bright bell", &special), ("8 at once", &eight), ("40 in 4 s", &forty), ("shot", &shot), ("thud", &thud), ("pop", &pop), ("music", &music)] {
+            let (peak, rms) = levels(x);
+            println!("{name:12} peak {peak:6.1} dB   rms {rms:6.1} dB");
+        }
+        for x in [&one, &special, &eight, &forty] {
+            let (peak, rms) = levels(x);
+            assert!(peak < levels(&shot).0 - 8.0 && rms < levels(&shot).1 - 8.0);
+            assert!(rms < levels(&music).1 - 3.0);
+        }
+
+        // Six seconds to listen to: single shots and kills, a shotgun into a crowd, a run of them, a pause, one again.
+        let band: Vec<[f32; 2]> = music.iter().cycle().take(RATE as usize * 6).copied().collect();
+        let shots = [0.3, 0.9, 1.3, 2.0, 2.9, 3.1, 3.3, 3.5, 5.4];
+        let kills: [(f32, usize, bool); 9] = [(0.3, 1, false), (0.9, 1, false), (1.3, 1, false), (2.0, 8, false), (2.9, 1, false), (3.1, 1, true), (3.3, 2, false), (3.5, 1, false), (5.4, 1, false)];
+        let mut all = hear(&mut s, 6.0, &shots, |s, _| s.play("shot", 1.0, 1.0));
+        let at = kills.map(|k| k.0);
+        let dead = hear(&mut s, 6.0, &at, |s, i| {
+            for _ in 0..kills[i].1 {
+                s.play("kill", 0.8, 1.0);
+                s.play("pop", 0.85, 1.0);
+                s.kill(1.0, kills[i].2, 0.0);
+            }
+        });
+        let mut down = 1.0;
+        for i in 0..all.len() {
+            all[i] = [0, 1].map(|k| all[i][k] + dead[i][k] + band[i][k]);
+            calm(&mut all[i], &mut down);
+        }
+        let mut wav = b"RIFF".to_vec();
+        let bytes = all.len() as u32 * 4;
+        wav.extend((36 + bytes).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        for x in [16, 0x0002_0001, RATE, RATE * 4, 0x0010_0004] {
+            wav.extend(x.to_le_bytes());
+        }
+        wav.extend(b"data");
+        wav.extend(bytes.to_le_bytes());
+        for v in all.iter().flatten() {
+            wav.extend(((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
+        }
+        let target = data().join("../target");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("kill_sounds.wav"), wav).unwrap();
     }
 
     #[test]

@@ -723,6 +723,9 @@ impl View {
                     }
                     let (loud, side) = heard(*at);
                     snd.play_from("kill", 0.6 + 0.4 * loud, 1.0, side * 0.5);
+                    // A little bell on top, brighter for one that was rammed, thrown or slammed.
+                    let bright = *crash || feel.get("kill_sound", "bright") > 0.0;
+                    snd.kill(feel.get("kill_sound", "volume") * (0.75 + 0.25 * loud), bright, side * 0.4);
                     // This one climbs while you go on, and every fifth in a row gets an extra.
                     snd.play_from("pop", 0.75 + 0.25 * loud, 1.0, side * 0.4);
                     if snd.row("pop") >= 5 && snd.row("pop") % 5 == 0 {
