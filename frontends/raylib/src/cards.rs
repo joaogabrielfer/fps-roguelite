@@ -5,7 +5,7 @@ use crate::controls::Controls;
 use crate::feel::Feel;
 use crate::fine::{Fine, Held, Laid};
 use crate::gfx::{Program, Rgb, disc, glow, hex, rect, rgba, shade, stroke, triangle};
-use crate::hud::{BLOOD, Hud, INK, PAPER, spread};
+use crate::hud::{BLOOD, Hud, INK, PAPER, RED, spread};
 use crate::print::{Face, Print};
 use raylib::ffi;
 use sim::Sim;
@@ -231,6 +231,8 @@ struct On {
     new: bool,
     /// You point at something for this place.
     lit: bool,
+    /// What you point at can't have this place yet.
+    stays: bool,
 }
 /// Your weapon on the bench. While you point at a part it already has it on.
 struct Bench {
@@ -459,6 +461,10 @@ impl Deck {
         let new = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some((id.clone(), self.lift.get(i).copied()?)) } else { None });
         // Nothing comes on here: this is about what goes off.
         let new = new.filter(|n| !run.part(&n.0));
+        // And one that goes into the sack isn't on your weapon.
+        let waits = |id: &str| gifts::goes(&sim.data, run, id).is_some_and(|g| g.waits);
+        let stays = new.as_ref().is_some_and(|n| waits(&n.0));
+        let new = new.filter(|_| !stays);
         let Some(b) = &mut self.bench else { return };
         let now = new.as_ref().map(|(id, k)| (id.clone(), (k * 20.0).round() as i32));
         // The new part glows a little, so that keeps going.
@@ -483,7 +489,7 @@ impl Deck {
                 .map(|(place, at)| {
                     let id = parts.iter().find(|id| part(id).is_some_and(|p| p.place == place));
                     let p = id.and_then(|id| part(id));
-                    On { at, name: p.map(|p| p.name.clone()), text: p.map_or(String::new(), |p| p.text.clone()), new: new.as_ref().is_some_and(|n| Some(&n.0) == id), lit: lit.as_ref() == Some(&place), place }
+                    On { at, name: p.map(|p| p.name.clone()), text: p.map_or(String::new(), |p| p.text.clone()), new: new.as_ref().is_some_and(|n| Some(&n.0) == id), lit: lit.as_ref() == Some(&place), stays: stays && lit.as_ref() == Some(&place) && p.is_some(), place }
                 })
                 .collect();
             b.on.sort_by(|a, b| a.at[0].total_cmp(&b.at[0]));
@@ -887,13 +893,14 @@ impl Deck {
                 let to = ffi::Rectangle { x: 56.0 * q, y: (792.0 - h * 0.5) * q, width: w * q, height: h * q };
                 unsafe { ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: tw, height: -th }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
                 let old = run.and_then(|r| r.parts.iter().filter(|o| *o != &say.art).filter_map(|o| sim.data.parts.get(&r.weapon)?.get(o)).find(|o| o.place == p.place));
-                let up = if old.is_some() { 13.0 } else { 0.0 };
-                if let Some(o) = old {
-                    let t = format!("replaces {}", o.name);
-                    let px = 31.0 * (184.0 / (print.width(&t, 31.0 * q, Face::Text) / q)).min(1.0);
-                    print.write(&t, 374.0 * q, (811.0 - px * 0.5) * q, px * q, Face::Text, ink, 1.0);
+                let waits = run.is_some_and(|r| gifts::goes(&sim.data, r, &say.art).is_some_and(|g| g.waits));
+                let under = if waits { Some("into your sack".to_string()) } else { old.map(|o| format!("replaces {}", o.name)) };
+                let up = if under.is_some() { 13.0 } else { 0.0 };
+                if let Some(t) = &under {
+                    let px = 31.0 * (184.0 / (print.width(t, 31.0 * q, Face::Text) / q)).min(1.0);
+                    print.write(t, 374.0 * q, (811.0 - px * 0.5) * q, px * q, Face::Text, ink, 1.0);
                 }
-                let mut px = if old.is_some() { 40.0 } else { 46.0 };
+                let mut px = if under.is_some() { 40.0 } else { 46.0 };
                 px *= (204.0 / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
                 if kind > 0 {
                     print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
@@ -1201,7 +1208,7 @@ impl Deck {
                 disc(px, py, q(2.0), INK, a);
             }
             // An empty place only says what it's for.
-            let under = if o.new { format!("{}, if you take it", o.place) } else { o.place.clone() };
+            let under = if o.new { format!("{}, if you take it", o.place) } else if o.stays { format!("{}, stays on", o.place) } else { o.place.clone() };
             let quiet = if o.name.is_some() || hot { [206, 184, 150] } else { [160, 140, 120] };
             hud.print.write(&under, at[i] - hud.print.width(&under, small, Face::Text) * 0.5, top, small, Face::Text, quiet, a);
             if let Some(name) = &o.name {
@@ -1266,9 +1273,29 @@ impl Deck {
             Ask::Stall => "What do you need?".into(),
             Ask::Smith => "Put one on or take one off".into(),
         };
+        // Pointing at a part says what happens to it.
+        let part = self.at.or(self.over).filter(|_| self.ask != Ask::Smith).and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(id) } else { None });
+        let told = part.zip(run).and_then(|(id, r)| {
+            let name = |id: &str| sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)).map_or(id.to_string(), |p| p.name.clone());
+            let g = gifts::goes(&sim.data, r, id)?;
+            let mut t = match (&g.taken, &g.off) {
+                (Some(old), _) => format!("Goes into your sack. A weaponsmith can swap it with {}", name(old)),
+                _ if g.waits => format!("Goes into your sack, because your weapon has {} parts. A weaponsmith can swap one", r.parts.len()),
+                (_, Some(old)) => format!("Goes on your weapon. {} goes into your sack", name(old)),
+                _ if g.asks => "Goes on your weapon. You choose what comes off".into(),
+                _ => format!("Goes straight on your weapon: {}", g.place),
+            };
+            if let Some(o) = &g.lost {
+                t += &format!(". Your sack is full: {} is lost", name(o));
+            }
+            Some((t, g.lost.is_some()))
+        });
         let size = if title.len() > 24 || lies { 3 } else { 4 };
         let top = if lies { (floor * 0.5 - hud.px(13.0)).max(hud.px(4.0)) } else { (line - hud.px(86.0)).max(hud.px(6.0)) };
-        hud.say_mid(&title, hud.w * 0.5, top, size, PAPER);
+        match &told {
+            Some((t, bad)) if self.ask != Ask::Stall => hud.say_mid(t, hud.w * 0.5, top + hud.px(5.0), 2, if *bad { RED } else { [255, 214, 110] }),
+            _ => hud.say_mid(&title, hud.w * 0.5, top, size, PAPER),
+        };
         let teeth = run.map_or(0, |r| r.teeth);
         if self.ask == Ask::Stall {
             hud.teeth(hud.w * 0.5 + hud.width(&title, size) * 0.5 + hud.px(42.0), top + hud.px(20.0), teeth, true);

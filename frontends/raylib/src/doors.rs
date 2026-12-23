@@ -29,10 +29,11 @@ const BACK: f32 = 3.35;
 const TALL: f32 = 3.45;
 /// The middle of the sign.
 const SIGN: Vec3 = Vec3::new(0.0, 5.45, 0.95);
-/// From this close you can read what a door gives, if you look at it.
+/// From this close you can read what a door gives even if its sign is behind something.
 const READ: f32 = 10.0;
-/// From further away a sign is too small, so a note says it.
-const SEEN: f32 = 32.0;
+/// From further away a small note says where a door is. Closer than this, and with its sign in sight,
+/// that note is gone, and looking at the door tells what it gives.
+const SEEN: f32 = 20.0;
 
 fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
@@ -410,13 +411,16 @@ impl Doors {
             let reach = off / along.max(0.01);
             let hit = eye + look * reach;
             let (side, up) = ((hit - f.at).dot(f.side), hit.y - f.at.y);
-            // Once it's there it stays a little longer, so it doesn't flicker at the edge.
-            let more = if self.near == (i, 1.0) { 1.12 } else { 1.0 };
-            if ready && off > 0.0 && along > 0.0 && reach < READ * more && side.abs() < f.half * more && (-0.5..HOUSE_HIGH).contains(&up) && clear(hit + f.out * 0.3) {
+            let sign = f.at + f.out * (SIGN.z + 0.6) + Vec3::Y * SIGN.y;
+            // At the edge of a distance both notes stay as they are a little longer.
+            let small = self.far.get(i).is_some_and(|k| *k > 0.5);
+            let hidden = eye.distance(sign) > SEEN - small as u8 as f32 * 1.5 || !clear(sign) || sim.map_def().prop.iter().any(|p| p.model == "sheets" && behind(p.at, p.to, eye, sign));
+            // Further away it's smaller, so you don't have to look right at it.
+            let more = if self.near == (i, 1.0) { 0.6 } else { 0.0 } + reach * 0.03;
+            let aimed = off > 0.0 && along > 0.0 && side.abs() < f.half + more && (-0.5 - more..HOUSE_HIGH + more).contains(&up);
+            if ready && aimed && (!hidden || reach < READ && clear(hit + f.out * 0.3)) {
                 at = Some(i);
             }
-            let sign = f.at + f.out * (SIGN.z + 0.6) + Vec3::Y * SIGN.y;
-            let hidden = eye.distance(sign) > SEEN || !clear(sign) || sim.map_def().prop.iter().any(|p| p.model == "sheets" && behind(p.at, p.to, eye, sign));
             if let Some(k) = self.far.get_mut(i) {
                 *k = (*k + dt * if ready && hidden { 6.0 } else { -6.0 }).clamp(0.0, 1.0);
             }
@@ -505,7 +509,7 @@ impl Doors {
             let Some((sx, sy, _)) = view.on_screen(f.at + f.out * SIGN.z + Vec3::Y * SIGN.y).filter(|_| a > 0.0 && kind != DoorKind::Onward) else { continue };
             if sx.abs() < 1.1 && sy.abs() < 1.2 {
                 let k = self.kind(sim, i);
-                let under = if k.cost.is_empty() { 0.0 } else { hud.width(PRICE, 1) };
+                let under = if k.cost.is_empty() { 0.0 } else { hud.width(COSTS, 1) };
                 let wide = hud.width(&k.name, 1).max(under).max(hud.px(44.0)) + hud.px(12.0);
                 tags.push((hud.w * 0.5 * (1.0 + sx), (hud.h * 0.5 * (1.0 - sy)).max(hud.px(64.0)), wide, i, a));
             }
@@ -527,7 +531,7 @@ impl Doors {
                 sheet(hud, x - wide * 0.5, y - high * 0.5, wide, high, a);
                 if strip > 0.0 {
                     price(hud, x - wide * 0.5, y + high * 0.5 - strip, wide, strip, a);
-                    hud.print.write(PRICE, x - hud.width(PRICE, 1) * 0.5, y + high * 0.5 - strip + hud.px(1.0), hud.size(1), Face::Text, PALE, a);
+                    hud.print.write(COSTS, x - hud.width(COSTS, 1) * 0.5, y + high * 0.5 - strip + hud.px(1.0), hud.size(1), Face::Text, PALE, a);
                 }
                 k.stamp(hud, x, y - high * 0.5 + hud.px(5.0) + side * 0.5, side, a);
                 hud.print.write(&k.name, x - hud.width(&k.name, 1) * 0.5, y + high * 0.5 - strip - hud.px(17.0), hud.size(1), Face::Text, INK, a);
@@ -590,6 +594,7 @@ fn behind(a: Vec3, b: Vec3, eye: Vec3, at: Vec3) -> bool {
 
 /// What the bad part of a door is called, and its writing on the red strip.
 const PRICE: &str = "The price";
+const COSTS: &str = "at a price";
 const PALE: Rgb = [250, 226, 190];
 
 /// The red strip at the bottom of a note, for what a door costs you.

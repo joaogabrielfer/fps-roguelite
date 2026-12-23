@@ -170,22 +170,22 @@ fn masks_grow_by_what_they_are_about() {
 }
 
 #[test]
-fn parts_change_the_weapon_and_the_old_one_goes_into_the_sack() {
+fn a_part_for_a_taken_place_waits_in_the_sack_for_a_smith() {
     let mut s = cleared("whip", 0);
     let range = the(&s).gear.attack.range;
     give(&mut s, Thing::Part("drovers_cord".into()));
     assert!((the(&s).gear.attack.range / range - 1.33).abs() < 0.01);
     give(&mut s, Thing::Part("three_tails".into()));
-    assert_eq!((the(&s).parts.clone(), the(&s).sack.clone()), (vec!["three_tails".to_string()], vec!["drovers_cord".to_string()]));
-    assert_eq!((the(&s).gear.attack.range, the(&s).gear.attack.pellets), (range, 3));
+    assert_eq!((the(&s).parts.clone(), the(&s).sack.clone()), (vec!["drovers_cord".to_string()], vec!["three_tails".to_string()]));
     give(&mut s, Thing::Part("needle".into()));
     give(&mut s, Thing::Part("spinning_top".into()));
     assert_eq!(the(&s).parts.len(), 3);
-    // The workbench gives back what is in the sack.
+    // A smith puts on what is in the sack.
     out(&mut s, DoorKind::Workbench);
     assert_eq!(the(&s).cards.len(), 1);
     s.step(&Input::default(), &[Command::Pick(0)]);
-    assert!(the(&s).part("drovers_cord") && the(&s).sack == ["three_tails"]);
+    assert!(the(&s).part("three_tails") && the(&s).sack == ["drovers_cord"]);
+    assert_eq!((the(&s).gear.attack.range, the(&s).gear.attack.pellets), (range, 3));
 }
 
 #[test]
@@ -195,13 +195,15 @@ fn a_fourth_part_asks_what_comes_off() {
         give(&mut s, Thing::Part(p.into()));
     }
     give(&mut s, Thing::Part("spur".into()));
+    assert_eq!((the(&s).parts.len(), the(&s).sack.clone()), (3, vec!["spur".to_string()]));
+    out(&mut s, DoorKind::Workbench);
+    s.step(&Input::default(), &[Command::Pick(0)]);
     wait(&mut s, 0.05);
     assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Swap("spur".into()), 3));
     s.step(&Input::default(), &[Command::Pick(1)]);
     assert!(the(&s).part("spur") && !the(&s).part("long_tom") && the(&s).sack == ["long_tom"]);
     give(&mut s, Thing::Part("widow_maker".into()));
     wait(&mut s, 0.05);
-    s.step(&Input::default(), &[Command::Leave]);
     assert!(!the(&s).part("widow_maker") && the(&s).sack.contains(&"widow_maker".to_string()));
 }
 
@@ -351,8 +353,8 @@ fn you_walk_past_the_smith_on_your_way() {
 
 #[test]
 fn the_smith_moves_your_parts_until_you_leave() {
-    // The three tails push the cord into the sack.
-    let mut s = at_the_smith("whip", &["drovers_cord", "three_tails"]);
+    // The cord comes second, so it waits in the sack.
+    let mut s = at_the_smith("whip", &["three_tails", "drovers_cord"]);
     let b = bench(&s.data, the(&s));
     let place = s.data.parts["whip"]["three_tails"].place.clone();
     let slot = b.slots.iter().find(|x| x.place == place).unwrap();
@@ -420,28 +422,24 @@ fn a_full_weapon_and_a_full_sack_say_so() {
 fn it_says_where_a_part_goes() {
     let mut s = cleared("whip", 0);
     let place = |id: &str| s.data.parts["whip"][id].place.clone();
-    let (tails, cord) = (place("three_tails"), place("drovers_cord"));
+    let cord = place("drovers_cord");
     let before = goes(&s.data, the(&s), "drovers_cord").unwrap();
-    assert_eq!((before.place, before.off, before.asks, before.lost), (cord.clone(), None, false, None));
+    assert_eq!((before.place, before.off, before.waits, before.asks, before.lost), (cord.clone(), None, false, false, None));
     give(&mut s, Thing::Part("drovers_cord".into()));
-    assert!(s.events.contains(&Event::Fitted { part: "drovers_cord".into(), place: cord.clone() }));
+    assert!(s.events.contains(&Event::Fitted { part: "drovers_cord".into(), place: cord }));
 
-    assert_eq!(goes(&s.data, the(&s), "three_tails").unwrap().off.as_deref(), Some("drovers_cord"));
+    let next = goes(&s.data, the(&s), "three_tails").unwrap();
+    assert_eq!((next.waits, next.taken.as_deref(), next.off), (true, Some("drovers_cord"), None));
     give(&mut s, Thing::Part("three_tails".into()));
     let room = s.data.run.parts.sack;
-    for e in [
-        Event::Fitted { part: "three_tails".into(), place: tails },
-        Event::CameOff { part: "drovers_cord".into(), place: cord },
-        Event::Stowed { part: "drovers_cord".into(), have: 1, room },
-    ] {
-        assert!(s.events.contains(&e), "{e:?}");
-    }
+    assert!(s.events.contains(&Event::Stowed { part: "three_tails".into(), have: 1, room }));
+    assert_eq!(goes(&s.data, the(&s), "three_tails").unwrap().off.as_deref(), Some("drovers_cord"));
     // A full sack loses its oldest one, and that is known before.
     let r = s.run.as_mut().unwrap();
-    r.sack = s.data.parts["whip"].keys().filter(|p| *p != "drovers_cord" && !r.parts.contains(p)).take(room).cloned().collect();
+    r.sack = s.data.parts["whip"].keys().filter(|p| *p != "three_tails" && !r.parts.contains(p)).take(room).cloned().collect();
     let oldest = the(&s).sack[0].clone();
-    assert_eq!(goes(&s.data, the(&s), "drovers_cord").unwrap().lost.as_ref(), Some(&oldest));
-    give(&mut s, Thing::Part("drovers_cord".into()));
+    assert_eq!(goes(&s.data, the(&s), "three_tails").unwrap().lost.as_ref(), Some(&oldest));
+    give(&mut s, Thing::Part("three_tails".into()));
     assert!(s.events.contains(&Event::Lost { part: oldest }));
 }
 

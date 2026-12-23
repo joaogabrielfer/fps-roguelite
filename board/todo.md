@@ -1,32 +1,22 @@
 # To do
 
-Everything asked for and not finished yet. A line goes away when it has been played and liked.
+Everything asked for and not finished. What's done moves down until it has been played.
 
 ## Now
 
-- [ ] Bench: a better looking weapon (steel, brass and cord have wrong colours)
-- [ ] Grey room: get cards, masks, stitches, parts, hooks and drinks there, without a run
-- [ ] Bench: less on it. No text at the bottom, one large weapon with the new part on it
-- [ ] Mask level-up panel: closer to our own look, and a nice animation
-- [ ] Inventory: the masks themselves hang there, not their cards
-- [ ] Inventory: see the whole weapon, go through every part and mask, and read what each does. Not a still picture
-- [ ] Pointing at a part shows your weapon with the new part on it, marked as a preview
-- [ ] Parts change how the weapon looks in your hands
-- [ ] What goes on the weapon and what goes in the sack has to be obvious
-- [ ] The shop is a room of its own that you choose to go to, not a surprise behind a door. It's too generous as it is
-- [ ] A weaponsmith in the same room, where you change parts, with a sign so you don't walk past
-- [ ] Masks grow too quickly
-- [ ] Speed: 150 fps on the laptop in every scene, also with 250 people (now 34). Numbers in speed.md
-- [ ] Harder: more people, everywhere. Not by making the slam mask weaker
-- [ ] Nobody standing on roofs that you only reach at very high speed (the second room)
-- [ ] Candle in the other hand, so the weapon can be seen
+- [ ] Speed: run the benchmark on the laptop again. Goal: 250 people at 150 fps (34 before). Numbers in speed.md
+- [ ] One-handed tricks: reloading and pumping the shotgun with one hand while the other holds the candle, something like it for the whip. Notes in handoff-parts.md
+- [ ] The weaponsmith's own screen: your weapon, your sack, put on, take off, sell. Now it's the bench with cards
+- [ ] Say it on screen when a part went on, went into the sack or was lost (`Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
+- [ ] Is a weaponsmith easy enough to find, now that only they swap parts? `[shop]` and `workbench` in data/run.toml
+- [ ] Grey room: a menu to get cards, masks, stitches, parts, hooks and drinks. The rules can do it already, see handoff-rules.md
+- [ ] Is it hard enough now? A careful bot wins 25% of its runs (75% before). `more` and `attackers_more` in data/run.toml
+- [ ] Nobody standing on roofs that you only reach at very high speed (the second room): check
 - [ ] Picture page: a preview of what each option changes
 - [ ] Portuguese for everything
-- [ ] Doors: real houses you walk into, instead of the painted ones
-- [ ] Sounds and music: made, still to be checked and put in
 - [ ] A picture of every kind of item side by side
+- [ ] Sounds of the doors were never heard in the running game
 - [ ] Docs for modders
-- [ ] At the end of this run: everything a new thread has to know in one file (board/handoff.md), to go on inside the T3 project
 
 ## To say yes or no to
 
@@ -42,15 +32,20 @@ Everything asked for and not finished yet. A line goes away when it has been pla
 
 ## Done, waiting to be played
 
+- Doors: a note says what you win, and a red strip under it says the price. It comes up wherever you see the sign and look at the door. The small note is for further away than 20 metres, or behind something
+- A part for a taken place goes into your sack, and only a weaponsmith swaps them. Pointing at a part says which of the two will happen
+- Inventory with the mouse: pointing tells at once, resting on a part for half a second brings the camera there
+- Inventory: you hold the weapon, every part has its name, masks and level-ups hang on the right and move away while you look at the weapon
+- Hands that really hold the weapon, from data (`grips` in data/mounts.toml), and the candle in the left one
+- Parts change how the weapon looks in your hands
+- Doors as real houses you walk into
+- The shop is a room of its own that you choose to go to, with a weaponsmith in it
+- Harder runs, slower masks
+- About twice as fast on the desktop
+- Bench: less on it, the weapon large, with the new part on it and names under every place
+- Mask level-up: a print like our cards, animated in layers
 - Masks in carved frames, stitches embroidered, level-ups as prints, with toggles for the older ones
 - Second attacks hit harder the faster you are
-- Weapon parts: the weapon a part is for on its tag, with the slot lit up on it
-- Bench: slots easier to read, taken ones clearly different from free ones, pointing at a part lights its slot
-- Text on parts: much more contrast
-- Rarity: easy to tell apart everywhere (level-ups and part tags done, Fine is a green board now)
-- Parts look different from hooks and drinks. No string over things that aren't cards: the stall is a table
-- Behind the cards: clear, but calm enough to read on
-- Stitches: always readable which mask it's for
-- Pointing at something tells more: what the mask does, what changes, what comes off
-- Mask level-up: a blocky comic panel with the mask and how much it grew
+- Rarity, parts, hooks, drinks and stitches easy to tell apart, and pointing at something tells more
+- Sounds and music that react to play
 - Your picture and feel settings as the defaults

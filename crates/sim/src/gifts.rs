@@ -588,6 +588,12 @@ pub fn give(sim: &mut Sim, what: &Thing) {
         }
         Thing::Part(id) => {
             let Some((all, p)) = data.parts.get(&r.weapon).and_then(|a| Some((a, a.get(id)?))).filter(|_| !r.part(id)) else { return };
+            // A new one only goes straight on where nothing is. Changing parts is a weaponsmith's work.
+            let known = r.sack.contains(id);
+            if !known && (r.in_the_way(all, id).is_some() || r.parts.len() >= data.run.parts.most) {
+                r.stow(id.clone(), data.run.parts.sack, events);
+                return;
+            }
             r.sack.retain(|p| p != id);
             let place = p.place.clone();
             if let Some(i) = r.in_the_way(all, id) {
@@ -783,6 +789,10 @@ pub struct Goes {
     pub place: String,
     /// What comes off and goes into the sack.
     pub off: Option<String>,
+    /// It goes into the sack, until a smith puts it on.
+    pub waits: bool,
+    /// What is in its place now, if it has to wait for that.
+    pub taken: Option<String>,
     /// The place is free, but the weapon has all the parts it can take, so you'll be asked what comes off.
     pub asks: bool,
     /// What falls out of the sack for it.
@@ -792,10 +802,12 @@ pub fn goes(data: &Data, r: &Run, id: &str) -> Option<Goes> {
     let all = data.parts.get(&r.weapon)?;
     let place = all.get(id)?.place.clone();
     let off = r.in_the_way(all, id).map(|i| r.parts[i].clone()).filter(|o| o != id);
-    let asks = off.is_none() && !r.part(id) && r.parts.len() >= data.run.parts.most;
+    let full = off.is_none() && !r.part(id) && r.parts.len() >= data.run.parts.most;
+    let waits = (off.is_some() || full) && !r.sack.iter().any(|p| p == id);
+    let (taken, off, asks) = if waits { (off, None, false) } else { (None, off, full) };
     let mut sack = r.sack.iter().filter(|p| *p != id);
-    let lost = sack.next().filter(|_| (off.is_some() || asks) && sack.count() + 1 >= data.run.parts.sack).cloned();
-    Some(Goes { place, off, asks, lost })
+    let lost = sack.next().filter(|_| (off.is_some() || asks || waits) && sack.count() + 1 >= data.run.parts.sack).cloned();
+    Some(Goes { place, off, waits, taken, asks, lost })
 }
 
 /// Fills the stall, once for every visit. There's always something to drink, and never everything else.
@@ -1012,6 +1024,10 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
                 sim.events.push(Event::CameOff { place: all.get(&old).map_or(String::new(), |p| p.place.clone()), part: old.clone() });
                 r.stow(old, data.run.parts.sack, &mut sim.events);
             }
+            // Out of the sack it goes on at once, whatever is there.
+            if !r.part(id) && !r.sack.contains(id) {
+                r.sack.push(id.clone());
+            }
             give(sim, what);
         }
         Thing::Hook | Thing::Drink => give(sim, what),
@@ -1148,6 +1164,8 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
             }
             let goes = goes(data, run, id).unwrap_or_default();
             match old.and_then(|o| all.get(&o)) {
+                Some(o) if goes.waits => out.push(line("Into your sack", format!("{} is on your {}. A weaponsmith can swap them", o.name, p.place))),
+                None if goes.waits => out.push(line("Into your sack", format!("your weapon already has {} parts. A weaponsmith can swap one", data.run.parts.most))),
                 Some(o) => out.push(Detail { head: "Comes off".into(), text: format!("{}, into your sack. {}", o.name, o.text), good: Some(false) }),
                 None if run.part(id) => {}
                 None if goes.asks => out.push(line(&p.place, "free, but your weapon is full. You choose what comes off".into())),
@@ -1207,7 +1225,11 @@ pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
                 name: p.name.clone(),
                 much: String::new(),
                 text: p.text.clone(),
-                more: old.map_or(p.place.clone(), |o| format!("{}, instead of {}", p.place, o.name)),
+                more: match old {
+                    _ if !run.part(id) && goes(data, run, id).is_some_and(|g| g.waits) => format!("{}, into your sack", p.place),
+                    Some(o) => format!("{}, instead of {}", p.place, o.name),
+                    None => p.place.clone(),
+                },
                 rank: RANKS[p.rank.min(2)],
             }
         }),

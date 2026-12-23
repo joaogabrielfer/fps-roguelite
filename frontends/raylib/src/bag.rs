@@ -841,7 +841,8 @@ fn label(sim: &Sim, r: &Run, what: &What) -> Option<(String, String)> {
             (if d.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) }, d.text.clone())
         }
         What::Hook | What::Weapon | What::Place(_, None) => return None,
-        What::Place(_, Some(id)) | What::Sack(id) => part(id).map(|p| (p.name.clone(), p.text.clone()))?,
+        What::Place(_, Some(id)) => part(id).map(|p| (p.name.clone(), p.text.clone()))?,
+        What::Sack(id) => part(id).map(|p| (p.name.clone(), format!("{}. For your {}: a weaponsmith can put it on", p.text.trim_end_matches('.'), p.place)))?,
         What::Learned(s) => {
             let d = sim.data.run.cards.get(s)?;
             (d.name.clone(), if r.has(*s) { d.royal.clone() } else { d.text.clone() })
