@@ -52,6 +52,46 @@ vec3 sky(vec3 d) {
     float m = max(dot(d, moonFrom), 0.0);
     return c + vec3(0.30, 0.22, 0.30) * pow(m, 14.0) * 0.5 + vec3(0.5, 0.42, 0.36) * pow(m, 180.0) * 0.5;
 }
+// The light of the houses you can leave through: out of the door onto the street, over the sign, and in the room behind.
+uniform float ways;
+uniform vec4 wayAt[4];        // the doorstep, and how high the lower half of the door still is
+uniform vec4 wayOut[4];       // out to the street, and half the width of the room
+uniform vec4 wayLeft[4];      // light on the left half, and half the width of the door
+uniform vec4 wayRight[4];     // and on the right one, and the height of the door
+vec3 houses(vec3 n) {
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < int(ways); i++) {
+        vec3 d = at - wayAt[i].xyz;
+        if (dot(d, d) > 700.0) continue;
+        vec3 o = wayOut[i].xyz;
+        vec3 side = vec3(o.z, 0.0, -o.x);
+        vec3 p = vec3(dot(d, side), d.y, dot(d, o));
+        vec3 m = vec3(dot(n, side), n.y, dot(n, o));
+        const vec3 LAMP = vec3(0.0, 2.75, -1.55);
+        const vec3 WARM = vec3(1.0, 0.62, 0.28);
+        vec3 to = LAMP - p;
+        float r = dot(to, to);
+        float k = max(dot(m, to) / sqrt(r), 0.0);
+        if (p.z < -0.04) {
+            if (abs(p.x) > wayOut[i].w + 0.2 || p.y > 3.6 || p.y < -0.1 || p.z < -3.5) continue;
+            vec3 c = mix(wayLeft[i].rgb, wayRight[i].rgb, smoothstep(-0.9, 0.9, p.x));
+            sum += mix(c, WARM * dot(c, vec3(0.6)), 0.62) * (0.22 + k) * 21.0 / (0.8 + r * 0.5);
+            continue;
+        }
+        // Where the way from the lamp to here goes through the door.
+        vec2 q = mix(LAMP.xy, p.xy, -LAMP.z / (p.z - LAMP.z));
+        float s = 0.03 + min(p.z, 9.0) * 0.022;
+        float open = smoothstep(s, -s, abs(q.x) - wayLeft[i].w) * smoothstep(-s, s, q.y - wayAt[i].w) * smoothstep(s, -s, q.y - wayRight[i].w);
+        vec3 c = mix(wayLeft[i].rgb, wayRight[i].rgb, smoothstep(-0.35, 0.35, q.x));
+        sum += c * open * (0.25 + 0.75 * k) * 15.0 / (1.0 + r * 0.09);
+        // And the lamps under the sign.
+        to = vec3(clamp(p.x, -1.0, 1.0), 4.1, 2.7) - p;
+        r = dot(to, to);
+        c = mix(wayLeft[i].rgb, wayRight[i].rgb, smoothstep(-1.2, 1.2, p.x));
+        sum += mix(c, WARM * dot(c, vec3(0.6)), 0.35) * (0.25 + 0.75 * max(dot(m, to) / sqrt(r), 0.0)) * 9.0 / (0.8 + r * r * 0.10);
+    }
+    return sum;
+}
 void main() {
     vec3 c = color.rgb;
     if (kind == 4) { result = vec4(c, color.a); return; }
@@ -154,6 +194,7 @@ void main() {
         float edge = 1.0 - abs(dot(n, way / max(far, 0.001)));
         if (l > 0.01) light += (moonLight * 0.5 + around) * edge * edge * edge * 0.8;
     }
+    if (ways > 0.0) light += houses(n);
     vec3 to = candle - at;
     float near = length(to);
     light += vec3(1.0, 0.62, 0.28) * candlePower * exp(-near * near / 16.0) * (0.45 + 0.55 * max(dot(n, to / max(near, 0.001)), 0.0));

@@ -106,7 +106,7 @@ impl<'a> Hud<'a> {
             _ => Face::Title,
         }
     }
-    fn size(&self, k: i32) -> f32 {
+    pub fn size(&self, k: i32) -> f32 {
         SIZES[k as usize] * self.h / 1080.0
     }
     pub fn width(&self, s: &str, k: i32) -> f32 {
@@ -434,7 +434,7 @@ impl<'a> Hud<'a> {
         if let Some(c) = keys.filter(|_| at_smith(sim)) {
             self.say_mid(&format!("{}   work on your weapon", c.name("talk")), mid, self.h * 0.66, 2, GOLD);
         }
-        if r.phase == Phase::Clear && place.kind != Stop::Calm && view.arrived > 1.0 {
+        if r.phase == Phase::Clear && place.kind != Stop::Calm && view.arrived > 1.0 && !view.doors.read() {
             self.say_mid("The way out is open", mid, self.h * 0.11, 2, GOLD);
         } else if r.neighbour.is_some() {
             if view.pulled < 3.0 {

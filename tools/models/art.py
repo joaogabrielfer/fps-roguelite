@@ -674,36 +674,8 @@ def pic_tooth():
     return woodcut(things.tooth(), 14, 6, lines=11, n=256, seed=53, chips=0, fill=0.94)
 
 
-def pic_door_part():
-    return woodcut(things.door_part(), 0, 0, lines=28, seed=54, chips=90, fill=0.92)
-
-
 def pic_door_mask():
     return woodcut(read("head_1"), 12, 2, lines=28, seed=55, chips=90, fill=0.92)
-
-
-def pic_door_vault():
-    return woodcut(things.door_vault(), 16, 20, lines=28, seed=56, chips=90, fill=0.92)
-
-
-def pic_door_workbench():
-    return woodcut(things.door_workbench(), 0, 10, lines=28, seed=57, chips=90, fill=0.92)
-
-
-def pic_door_double():
-    m = read("head_2").moved((-0.22, -0.42, 0.1), turn(z=10), 0.95) + things.door_part().moved((0.42, -0.10, -0.25), turn(y=-14), 0.80)
-    return woodcut(m, 0, 2, lines=30, seed=58, chips=90, fill=0.94)
-
-
-def pic_door_cursed():
-    m = skull(0.04)
-    # A crown, because it's a Royal one.
-    k = 7
-    for i in range(k * 2):
-        a, b = i / (k * 2) * TAU, (i + 1) / (k * 2) * TAU
-        q = lambda t, y, r=0.30: v(math.cos(t) * r, y, math.sin(t) * r)
-        m = m + hull([q(a, 0.40), q(b, 0.40), q(a, 0.52), q(b, 0.52), q((a + b) / 2, 0.74 if i % 2 else 0.56, 0.33), q(a, 0.42, 0.27), q(b, 0.42, 0.27)], "brass")
-    return woodcut(m, 14, 4, night=True, lines=32, seed=59, chips=220, fill=0.86)
 
 
 SURFACES = {"sheet": sheet_paper, "booklet": booklet, "block": solid, "frame": frame, "pin": pin}

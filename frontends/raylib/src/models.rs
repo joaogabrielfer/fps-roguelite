@@ -180,6 +180,11 @@ fn material(name: &str, p: &Palette) -> (Rgb, Paint) {
         "rope" => of("#a5854f", Paint::Cloth),
         "wood" => of("#7a4527", Paint::Wood),
         "brass" => of("#c0893a", Paint::Metal),
+        "gold" => of("#eeb43c", Paint::Metal),
+        "iron" => of("#2b2632", Paint::Metal),
+        "horn" => of("#8a6248", Paint::Wood),
+        "silver" => of("#b9b8c6", Paint::Metal),
+        "silver2" => of("#7c7a8c", Paint::Metal),
         "steel" => of("#5a586a", Paint::Metal),
         "steel2" => of("#37343f", Paint::Metal),
         "bottle" => of("#3f6b4a", Paint::Metal),
@@ -413,11 +418,11 @@ pub struct Glow {
 }
 
 impl Glow {
-    fn lamp(&mut self, at: Vec3, c: Rgb, power: f32, reach: f32) {
+    pub fn lamp(&mut self, at: Vec3, c: Rgb, power: f32, reach: f32) {
         let c = c.map(|c| (c as f32 / 255.0).powf(2.2) * power);
         self.lamps.push(Lamp { at, color: Vec3::from(c), reach });
     }
-    fn stop(&mut self, low: Vec3, high: Vec3) {
+    pub fn stop(&mut self, low: Vec3, high: Vec3) {
         let (low, high) = (low.min(high), low.max(high));
         let planes = [Vec3::X, Vec3::Y, Vec3::Z].into_iter().flat_map(|n| [Plane { n, d: high.dot(n) }, Plane { n: -n, d: -low.dot(n) }]);
         self.stops.extend(Brush::new(planes.collect(), "", ""));

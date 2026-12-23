@@ -61,7 +61,8 @@ impl Nav {
             let half = Vec3::new(0.35, 0.8, 0.35);
             for y in tops {
                 let at = Vec3::new(x, y + 0.45 + half.y, z);
-                if solid.inside(at, half).is_none() {
+                // Doors count as open: then the ways out are always known.
+                if solid.inside(at, half).is_none_or(|b| crate::map::is_door(&solid.brushes[b])) {
                     nav.y.push(y);
                     nav.cell_of.push(i as u32);
                     nav.free.push(solid.trace(at, Vec3::Y * TOP, half).t * TOP);

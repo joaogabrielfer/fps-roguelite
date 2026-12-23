@@ -7,6 +7,7 @@ mod bag;
 mod bench;
 mod cards;
 mod controls;
+mod doors;
 mod feel;
 mod files;
 mod film;
@@ -71,6 +72,7 @@ For tests, without showing a window:
   --mouse X,Y             where the mouse is
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --over                  as if everyone in the room was dead
+  --doors mask,part       and these are the ways out
   --talk                  after opening the stall, with --room 5 and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload or jump
   --look-at Barrel        with --bag, a place of the weapon
@@ -103,6 +105,7 @@ struct Args {
     wax: Option<f32>,
     from: Option<[f32; 5]>,
     over: bool,
+    doors: Vec<sim::data::DoorKind>,
     talk: bool,
     bag: Option<String>,
     end: Option<sim::run::End>,
@@ -163,6 +166,7 @@ fn args() -> Result<Args, String> {
             "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
+            "--doors" => a.doors = v()?.split(',').map(|k| serde_json::from_value(k.into()).map_err(|_| format!("no door \"{k}\""))).collect::<Result<_, _>>()?,
             "--talk" => a.talk = true,
             "--bag" => a.bag = Some(v()?),
             "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
@@ -1119,6 +1123,7 @@ fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost
     hud.crosshair(sim, feel, view);
     hud.ammo(sim);
     hud.run(sim, view, keys, set.overlay);
+    view.doors.notes(hud, sim, view);
     if set.overlay && sim.run.is_none() {
         hud.overlay(sim, view, ghost.filter(|_| set.ghost), meter);
     }
@@ -1328,6 +1333,9 @@ fn shots(
             if args.over && sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) {
                 sim.enemies.clear();
                 sim::run::empty(sim);
+            }
+            if let Some(r) = sim.run.as_mut().filter(|r| r.phase == Phase::Clear && !args.doors.is_empty()) {
+                r.doors = args.doors.clone();
             }
             if let (Some(r), Some(n)) = (sim.run.as_mut(), args.teeth) {
                 r.teeth = n;

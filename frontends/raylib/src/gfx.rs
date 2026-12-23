@@ -305,6 +305,13 @@ impl Program {
             ffi::SetShaderValue(self.raw, loc, v.as_ptr() as *const _, v.len() as i32 - 1);
         }
     }
+    /// A list with four numbers in each place.
+    pub fn set_list(&self, name: &'static str, v: &[f32]) {
+        let loc = *self.places.borrow_mut().entry(name).or_insert_with(|| unsafe { ffi::GetShaderLocation(self.raw, text(name).as_ptr()) });
+        if !v.is_empty() {
+            unsafe { ffi::SetShaderValueV(self.raw, loc, v.as_ptr().cast(), 3, v.len() as i32 / 4) };
+        }
+    }
 }
 
 pub struct Camera {
@@ -324,6 +331,23 @@ pub struct Air {
     pub grain: f32,
     pub candle: f32,
     pub night: Night,
+}
+
+/// A house you can leave through, and the light that comes out of it.
+#[derive(Clone, Copy)]
+pub struct Way {
+    /// The doorstep, and which way the street is.
+    pub at: Vec3,
+    pub out: Vec3,
+    /// The light on the left and on the right.
+    pub left: Vec3,
+    pub right: Vec3,
+    /// Half the width of the door, how high its lower half still is, and how high all of it is.
+    pub half: f32,
+    pub low: f32,
+    pub high: f32,
+    /// Half the width of the room behind it.
+    pub room: f32,
 }
 
 /// Everything done to the picture after the world is drawn. See data/picture.toml.
@@ -576,6 +600,7 @@ impl Gfx {
             p.set("front", &[0.0]);
             p.set("dots", &[self.surface.dots as f32]);
             p.set("tile", &[4.0]);
+            p.set("ways", &[0.0]);
         }
         self.scene.set("dirt", &[self.surface.dirt]);
         self.scene.set("gravel", &[self.surface.gravel]);
@@ -643,6 +668,18 @@ impl Gfx {
             p.set("around", &l.around.to_array());
             p.set("lamps", &l.lamps.to_array());
             p.set("moonSeen", &[l.moon]);
+        }
+    }
+    /// The doors that stand open. Four at most.
+    pub fn ways(&self, all: &[Way]) {
+        let all = &all[..all.len().min(4)];
+        let list = |f: fn(&Way) -> (Vec3, f32)| -> Vec<f32> { all.iter().flat_map(|w| f(w).0.extend(f(w).1).to_array()).collect() };
+        for p in [&self.scene, &self.loose] {
+            p.set("ways", &[all.len() as f32]);
+            p.set_list("wayAt", &list(|w| (w.at, w.low)));
+            p.set_list("wayOut", &list(|w| (w.out, w.room)));
+            p.set_list("wayLeft", &list(|w| (w.left, w.half)));
+            p.set_list("wayRight", &list(|w| (w.right, w.high)));
         }
     }
     /// What comes next is always in front of the world, and its patterns are this small.

@@ -153,6 +153,8 @@ grid = 1
 vary = 0.0
 tuned = 1
 dip = 0.6
+[open]             # the houses you can leave through, when the street is empty
+vary = 0.0
 [door]
 [curse]            # a door with a curse on it
 vary = 0.0
@@ -225,6 +227,16 @@ vary = 0.0
 tuned = 1
 dip = 0.6
 [hover]            # each card has its own note
+vary = 0.0
+tuned = 1
+[note]             # the paper at a door you look at. This is there at once
+rest = 0.25
+[read]             # and the band plucks two notes for it, an octave lower if the door costs you something
+grid = 1
+run = 2
+line = 2
+chord = 1
+rest = 0.25
 vary = 0.0
 tuned = 1
 [take_worn]

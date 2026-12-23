@@ -13,11 +13,11 @@ use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 70] = [
+const ONCE: [&str; 73] = [
     "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
-    "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
-    "deal", "hover", "flip", "flip_worn", "flip_fine", "flip_royal", "take_worn", "take_fine", "take_royal", "take_mask", "take_stitch", "take_part", "take_hook", "take_drink", "leave",
+    "open", "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
+    "deal", "hover", "note", "read", "flip", "flip_worn", "flip_fine", "flip_royal", "take_worn", "take_fine", "take_royal", "take_mask", "take_stitch", "take_part", "take_hook", "take_drink", "leave",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 /// The layers of the band, `band_pulse.ogg` and so on. The night is one more, it only has no beat.

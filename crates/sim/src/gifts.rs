@@ -381,6 +381,7 @@ pub fn take_teeth(sim: &mut Sim, n: u32) {
 /// What the ways out offer, once everyone is dead.
 pub fn doors(sim: &mut Sim) {
     let data = sim.data.clone();
+    std::sync::Arc::make_mut(&mut sim.solid).brushes.retain(|b| !crate::map::is_door(b));
     let d = &data.run.doors;
     let exits = data.maps[&sim.map].room.as_ref().map_or(0, |r| r.exit.len());
     let Some(r) = &mut sim.run else { return };

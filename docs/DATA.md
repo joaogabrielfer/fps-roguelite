@@ -82,6 +82,22 @@ A model can also come from anywhere else. It has to be an `.obj` saved with norm
 
 In a woodcut, grey is how much ink there is and transparent is outside the shape. The paper colour comes from the game.
 
+## Ways out
+
+Every way out is a house, and what it gives decides what hangs over its door. A kind has four things:
+
+1. An entry in `[doors]` in `look.toml`, with the name of the door in the rules: `light` is the colour that comes out (`light_right` if the right half has another one, `power` for how strong), `name` and `line` are for the note you read, and `bad = true` if it costs you something. `{teeth}`, `{curse}` and `{act}` are filled in.
+2. `models/sign_KIND.obj` hangs over the door. Up to 3.2 wide, its middle at 0, z towards the street. One large shape that you know from 25 metres away.
+3. `models/inside_KIND.obj` stands in the room, which goes from z -0.3 to -3.3 and is 3.4 high. One or two things.
+4. The rules have to offer it: `DoorKind` in `crates/sim/src/data.rs`, and `[doors]` in `run.toml`.
+
+The picture on the notes is made from the sign, so there's nothing to draw. A kind without an entry looks like `onward`.
+
+```sh
+blender -b --python tools/models/houses.py -- mask     # sign_mask.obj and inside_mask.obj. Without a name, all of them
+cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --from 20,0,-9,-90,6 --shot 6:doors.png
+```
+
 ## Level-up cards
 
 `[deck]` in `look.toml` has the paper and ink of each rarity. `[deck.cards.NAME]` says which `scene_*.png` is behind a card, its colours, and how the scene moves (`turn` and `wave`). Frame, back, medal and scenes are made by `tools/models/cards.py`, in Blender.
@@ -111,8 +127,12 @@ A map with a `[room]`. Copy `maps/bandstand.toml`.
 - `door` is where enemies come out, `exit` is where you leave, and each `[[room.wave]]` comes when `when` or fewer are left.
 - Keep to the four heights: 1.4, 2.8, 6.4 and 10.4 m.
 - `bounce` on a box throws you up that many metres, like an awning. `bell = true` makes it a bell: slam on it and everyone stops for a moment.
-- Every `exit` needs open air behind it: the invisible wall goes further out than the middle of the exit.
-- `stall = { at, yaw }` in `[room]` is where the stall stands. The `stall` prop is what you see.
+- Every `exit` is a house you walk into. The game builds it: you only leave a gap for its box in a row of houses.
+    - The house is as deep as the shorter side of the box (4 or more) and as wide as the longer one (4 to 5, or its walls don't fit around the door). It's 7.9 high.
+    - Its front is the side of the box that faces the middle of the map. Put it exactly where the walls next to it are, and don't let anything stand in the first 3 metres before it.
+    - No `door` for enemies inside it, and the invisible wall goes further out than the middle of the box.
+- `stall = { at, yaw }` in `[room]` is where the stall stands, `smith` where the weaponsmith does. The props are only what you see.
+- `door` has to be somewhere you get to with stairs and normal jumps. `cargo test` checks that nobody waits out of reach.
 - A box or ramp's `look` is a name from `look.toml`: a colour, a `paint` for the surface and a `trim` for the top edge.
 - Props with light, such as `lamp`, are worked into the room when it loads. `row` is a row of house fronts and `sheets` is a clothes line.
 - Add the name to the `rooms` of an act in `run.toml`. Then run `cargo test`, which walks from every door to every exit, and `headless fuzz` and `headless runs`: they fail if somebody gets stuck in a wall.

@@ -42,6 +42,19 @@ row_ochre = { color = "#d99a3a", paint = "plaster", trim = "#f0e2bd" }
 row_rose = { color = "#c07f98", paint = "plaster", trim = "#f0e2bd" }
 row_blue = { color = "#6487b8", paint = "plaster", trim = "#f0e2bd" }
 
+# The houses you leave a room through, one entry for each kind of door. `light` is what comes out of the door, and with
+# `light_right` the right half is another colour. `name` and `line` are for the note you read. {teeth}, {curse} and {act} are
+# filled in. The sign is models/sign_KIND.obj and what stands inside is models/inside_KIND.obj, from tools/models/houses.py.
+[doors]
+part = { light = "#6fb4ff", name = "Gunsmith", line = "a part for your weapon" }
+mask = { light = "#4fe0b0", name = "Masks", line = "one more for your belt" }
+vault = { light = "#ffc02e", name = "Dentist", line = "{teeth} gold teeth" }
+workbench = { light = "#ff9040", name = "Workshop", line = "swap a part from your sack" }
+double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "but the next room is fuller", bad = true }
+cursed = { light = "#ff2a20", name = "Royal card", line = "{curse} for the rest of {act}", bad = true }
+shop = { light = "#a878ff", name = "Shop", line = "bring teeth" }
+onward = { light = "#ffd9a0", name = "Onwards", line = "", power = 0.7 }
+
 # The level-up cards. `ranks` are Worn, Fine and Royal: paper, metal, and the plate their rank stands on.
 [deck]
 ranks = [

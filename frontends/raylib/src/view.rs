@@ -1,8 +1,9 @@
 //! Draws the game and gives it feel. Reads the rules, never changes them.
 
+use crate::doors::{self, Doors};
 use crate::feel::{Feel, Settings};
 use crate::files::Files;
-use crate::gfx::{Air, Camera, Finish, Gfx, Surface, Loose, Mat4, Mesh, Paint, Rgb, Shape, hex, shade};
+use crate::gfx::{Air, Camera, Finish, Gfx, Surface, Loose, Mat4, Mesh, Paint, Rgb, Shape, hex};
 use crate::light::{Light, Night, Probe};
 use crate::models::{self, Held, Look, NECK, PERSON_HEIGHT, Person, SHOULDER};
 use crate::sound::Sounds;
@@ -149,7 +150,8 @@ impl Plan {
     fn new(def: &MapDef, solid: &Solid, looks: &BTreeMap<String, Look>, night: Night, quietly: bool) -> Plan {
         let mut s = Shape::default();
         models::level(&mut s, solid, looks);
-        let glow = models::props(&mut s, &def.prop, solid);
+        let mut glow = models::props(&mut s, &def.prop, solid);
+        doors::houses(&mut s, &mut glow, def.room.as_ref().map_or(&[], |r| &r.exit[..]));
         let mut stops = solid.clone();
         stops.brushes.retain(|b| b.visible);
         stops.brushes.extend(glow.stops);
@@ -294,6 +296,8 @@ pub struct View {
     splats: Vec<Mesh>,
     blob: Mesh,
     neighbour: Mesh,
+    /// The houses you leave through.
+    pub doors: Doors,
     /// The masks that can hang from your belt.
     masks: BTreeMap<String, Mesh>,
     stage: Mesh,
@@ -372,14 +376,6 @@ pub struct View {
     pub rumble: (f32, f32),
 }
 
-/// The middle of a way out on the side you come from, and half its width.
-fn front(sim: &Sim, x: &sim::data::Exit) -> (Vec3, Vec3) {
-    let along_z = x.size.z > x.size.x || sim.map_def().spawn.at.z.abs() < x.at.x.abs() && x.size.z == x.size.x;
-    let across = if along_z { Vec3::Z * x.size.z } else { Vec3::X * x.size.x } * 0.48;
-    let out = if along_z { Vec3::X * x.at.x.signum() * x.size.x * 0.5 } else { Vec3::Z * x.at.z.signum() * x.size.z * 0.5 };
-    (x.at - out, across)
-}
-
 fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
 }
@@ -405,6 +401,7 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
+            doors: Doors::new(files, &sim.data.raw)?,
             masks: sim.data.masks.keys().filter_map(|id| Some((id.clone(), models::mask(files, id)?))).collect(),
             stage: models::stage(),
             pose: Pose { turn: 0.0, at: Vec3::Y, far: 9.0 },
@@ -458,6 +455,7 @@ impl View {
             rumble: (0.0, 0.0),
         };
         view.light(g);
+        view.doors.moved(sim, &view.scenes[&view.now].light);
         Ok(view)
     }
 
@@ -484,6 +482,7 @@ impl View {
                 self.scenes.insert(self.now.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));
             }
             self.light(g);
+            self.doors.moved(sim, &self.scenes[&self.now].light);
             self.clean();
             self.lit.clear();
             self.cracks.clear();
@@ -502,6 +501,8 @@ impl View {
         self.now = sim.map.clone();
         self.look_ahead(sim);
         self.light(g);
+        self.doors = Doors::new(files, &sim.data.raw)?;
+        self.doors.moved(sim, &self.scenes[&self.now].light);
         self.lit.clear();
         Ok(())
     }
@@ -1060,6 +1061,7 @@ impl View {
         self.hurts.retain(|h| h.1 < 1.0);
         self.arrived += dt;
         self.opened += dt;
+        self.doors.animate(sim, dt);
         self.pulled += dt;
         self.grew = self.grew.take().filter(|g| g.1 < 1.0).map(|g| (g.0, g.1 + dt));
         self.burn(sim, feel, dt);
@@ -1100,7 +1102,7 @@ impl View {
         }
     }
 
-    /// The sounds that come from moving on, not from something that happened: your steps, and your heart.
+    /// The sounds that come from moving on, not from something that happened: your steps, your heart, the note at a door.
     pub fn steps(&mut self, feel: &Feel, snd: &mut Sounds) {
         if self.thump > 0.0 {
             snd.play("heart", self.thump, 1.0);
@@ -1109,6 +1111,13 @@ impl View {
             snd.play("step", feel.get("steps", "volume"), 1.0);
         }
         (self.thump, self.tread) = (0.0, false);
+        if let Some(far) = self.doors.thrown.take() {
+            snd.play("open", (16.0 / far).clamp(0.4, 1.0), 1.0);
+        }
+        if let Some(bad) = self.doors.said.take() {
+            snd.play("note", 1.0, 1.0);
+            snd.play("read", 1.0, if bad { 0.5 } else { 1.0 });
+        }
     }
 
     /// The world jumped to another moment. Forgets what was in the air, and takes back blood that isn't there yet.
@@ -1203,9 +1212,11 @@ impl View {
         g.begin(eye, mine, &air);
         g.camera(&cam, 0.1, 400.0, |g| {
             g.behind(|| g.draw(&scene.sky, Mat4::from_translation(eye)));
+            g.ways(&self.doors.ways(sim));
             g.baked(true);
             g.draw(&scene.level, Mat4::IDENTITY);
             g.baked(false);
+            self.doors.draw(g, sim, eye);
             for s in &self.stains {
                 g.probe(&s.light);
                 g.draw(&self.splats[s.mesh], s.at);
@@ -1232,7 +1243,6 @@ impl View {
                 }
             }
             self.dangers(sim, k, &mut loose);
-            self.exits(sim, &mut loose);
             self.teeth(sim, k, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
@@ -1420,38 +1430,6 @@ impl View {
                 v.y -= BALL_PULL * 0.05;
             }
         }
-    }
-
-    /// Ways out: tied shut while anyone is alive, and full of light after.
-    fn exits(&self, sim: &Sim, loose: &mut Loose) {
-        let (Some(r), Some(room)) = (&sim.run, &sim.map_def().room) else { return };
-        let open = r.phase == Phase::Clear;
-        for x in &room.exit {
-            let (front, across) = front(sim, x);
-            let p = |side: f32, y: f32| front + across * side + Vec3::Y * y;
-            if open {
-                let c = hex(if (self.time * 2.0).fract() < 0.5 { "#ffd060" } else { "#ffe08a" });
-                for (a, b) in [((-1.0, 0.0), (-1.0, 4.4)), ((1.0, 0.0), (1.0, 4.4)), ((-1.0, 4.4), (1.0, 4.4))] {
-                    loose.stick(p(a.0, a.1), p(b.0, b.1), 0.09, 0.09, c, Paint::Glow);
-                }
-                for i in 0..14 {
-                    let t = (self.time * 0.45 + i as f32 * 0.37).fract();
-                    let side = ((i * 37 % 14) as f32 / 7.0 - 1.0) * 0.9;
-                    loose.cube(p(side, t * 4.3), 0.05 * (1.0 - t) + 0.02, self.time + i as f32, hex("#ffe9a8"), Paint::Glow);
-                }
-            } else {
-                for y in [0.7, 1.5, 2.3] {
-                    loose.stick(p(-1.0, y), p(0.0, y - 0.18), 0.03, 0.03, hex("#8a5a3a"), Paint::Plain);
-                    loose.stick(p(0.0, y - 0.18), p(1.0, y), 0.03, 0.03, hex("#8a5a3a"), Paint::Plain);
-                }
-            }
-        }
-    }
-
-    /// Where the signs hang, and which way out each one is.
-    pub fn ways_out(&self, sim: &Sim) -> Vec<(Vec3, usize)> {
-        let Some(room) = &sim.map_def().room else { return vec![] };
-        room.exit.iter().enumerate().map(|(i, x)| (front(sim, x).0, i)).collect()
     }
 
     /// Gold teeth: a crown and two roots.
