@@ -1259,6 +1259,7 @@ impl Deck {
                 format!("What comes off for the {name}?")
             }
             Ask::Stall => "What do you need?".into(),
+            Ask::Smith => "Put one on or take one off".into(),
         };
         let size = if title.len() > 24 || lies { 3 } else { 4 };
         let top = if lies { (floor * 0.5 - hud.px(13.0)).max(hud.px(4.0)) } else { (line - hud.px(86.0)).max(hud.px(6.0)) };

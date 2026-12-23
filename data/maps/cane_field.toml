@@ -14,6 +14,7 @@ exit = [
     { at = [14.0, 0.0, -35.5], size = [4.4, 5.0, 4.0] },
 ]
 stall = { at = [0.0, 0.0, -6.0], yaw = 0.0 }
+smith = { at = [6.4, 0.0, -2.6], yaw = 320.0 }
 
 
 # --- Red earth, and hills to slide down ---
@@ -130,9 +131,24 @@ look = "invisible"
 model = "lamp"
 at = [-4.0, 0.0, -3.0]
 yaw = 0.0
+# The smith, right next to the stall. Only a stand-in until they get a place of their own.
+[[prop]]
+model = "stall"
+at = [6.4, 0.0, -2.6]
+size = [3.6, 3.0, 1.8]
+yaw = 320.0
+[[box]]
+at = [7.2, 0.0, -3.5]
+size = [3.8, 1.1, 1.0]
+yaw = 320.0
+look = "invisible"
 [[prop]]
 model = "lamp"
-at = [4.5, 0.0, -3.0]
+at = [3.4, 0.0, -5.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [8.8, 0.0, 0.2]
 yaw = 180.0
 [[prop]]
 model = "lamp"
@@ -154,8 +170,18 @@ to = [0.0, 3.4, -6.5]
 [[prop]]
 model = "bunting"
 look = "lights"
-at = [4.5, 3.6, -3.0]
+at = [3.4, 3.6, -5.0]
 to = [0.0, 3.4, -6.5]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [3.4, 3.6, -5.0]
+to = [6.7, 3.4, -3.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [8.8, 3.6, 0.2]
+to = [6.7, 3.4, -3.0]
 [[prop]]
 model = "bunting"
 look = "lights"
@@ -165,4 +191,4 @@ to = [-4.0, 3.6, -3.0]
 model = "bunting"
 look = "lights"
 at = [11.0, 3.7, -30.0]
-to = [4.5, 3.6, -3.0]
+to = [8.8, 3.6, 0.2]

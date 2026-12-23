@@ -1,0 +1,118 @@
+//! Nobody may wait for you where only a big jump gets you.
+
+use sim::enemy::Enemy;
+use sim::nav::Nav;
+use sim::run::Phase;
+use sim::{Command, Data, HZ, Input, Sim, Vec3};
+use std::path::Path;
+use std::sync::Arc;
+
+fn data() -> Arc<Data> {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    Arc::new(Data::from_table(Data::load(root).unwrap().raw, vec![]).unwrap())
+}
+
+/// Every map with a fight, and a room number that has it.
+fn fights(d: &Arc<Data>) -> Vec<(String, u32)> {
+    let mut s = Sim::new(d.clone(), "grey_room", 1).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into())]);
+    let plan = s.run.unwrap().plan;
+    d.run.act.iter().flat_map(|a| &a.rooms).map(|m| (m.clone(), plan.iter().position(|p| p.map == *m).unwrap_or_else(|| panic!("{m} isn't in this run")) as u32)).collect()
+}
+
+fn known(d: &Data, map: &str) -> Nav {
+    let def = &d.maps[map];
+    let mut nav = Nav::new(&sim::map::build(def).unwrap());
+    nav.learn(def.spawn.at);
+    nav
+}
+
+#[test]
+fn they_come_out_where_a_normal_jump_or_stairs_get_you() {
+    let d = data();
+    for (map, _) in fights(&d) {
+        let nav = known(&d, &map);
+        for at in &d.maps[&map].room.as_ref().unwrap().door {
+            assert!(nav.easy(*at), "{map}: the door at {at}");
+        }
+    }
+}
+
+/// Puts one of each kind everywhere that is hard to get to, with you standing still in several places.
+#[test]
+fn nobody_stays_out_of_reach() {
+    let d = data();
+    for (map, room) in fights(&d) {
+        let nav = known(&d, &map);
+        let def = &d.maps[&map];
+        // Not those behind the walls around the map: no way leads there, and nothing can be seen of them.
+        let solid = sim::map::build(def).unwrap();
+        let up = |p: Vec3| p + Vec3::Y * 9.0;
+        let seen = |p: Vec3| solid.ray(up(p), (up(def.spawn.at) - up(p)).normalize(), up(p).distance(up(def.spawn.at))).1.is_none();
+        let way = nav.field(nav.under(def.spawn.at), 3.7);
+        let hard: Vec<Vec3> = nav.everywhere().filter(|p| !nav.easy(*p) && (nav.far(&way, *p).is_some() || seen(*p))).step_by(9).collect();
+        let r = def.room.as_ref().unwrap();
+        let mut stands = vec![def.spawn.at, r.door[0], r.door[r.door.len() / 2]];
+        stands.extend(r.exit.iter().map(|x| x.at.lerp(Vec3::ZERO.with_y(x.at.y), 0.3)));
+        for you in stands {
+            let mut s = Sim::new(d.clone(), "grey_room", 5).unwrap();
+            s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(room)]);
+            sim::run::empty(&mut s);
+            s.run.as_mut().unwrap().phase = Phase::Fight;
+            for (i, at) in hard.iter().enumerate() {
+                let kind = ["reveller", "latecomer", "fire_eater"][i % 3];
+                s.enemies.push(Enemy::new(1000 + i as u32, kind, &d.enemies[kind], *at + Vec3::Y * 0.05, 0.0));
+            }
+            let mut up = vec![0u32; hard.len()];
+            for _ in 0..25 * HZ {
+                s.player.pos = you + Vec3::Y * 0.02;
+                s.player.vel = Vec3::ZERO;
+                let run = s.run.as_mut().unwrap();
+                (run.health, run.wax) = (100.0, 1.0);
+                // Some of them kill each other, and a level-up stops time.
+                s.step(&Input::default(), &[Command::Pick(0)]);
+                for e in &s.enemies {
+                    let n = &mut up[e.id as usize - 1000];
+                    *n = if e.alive() && nav.out_of_reach(e.pos, s.player.pos) { *n + 1 } else { 0 };
+                    assert!(*n < 12 * HZ, "{map}: a {} has been at {} for 12 seconds, with you at {you}", e.kind, e.pos);
+                }
+            }
+        }
+    }
+}
+
+/// The same with the waves as they come, while you run around on the ground.
+#[test]
+fn nobody_stays_out_of_reach_in_a_real_fight() {
+    let d = data();
+    for (map, room) in fights(&d) {
+        let nav = known(&d, &map);
+        let mut s = Sim::new(d.clone(), "grey_room", 8).unwrap();
+        s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(room)]);
+        let doors = d.maps[&map].room.as_ref().unwrap().door.clone();
+        let mut up = std::collections::BTreeMap::new();
+        for t in 0..60 * HZ {
+            // To another door every few seconds.
+            if t % (5 * HZ) == 0 {
+                s.player.pos = doors[(t / (5 * HZ)) as usize % doors.len()] + Vec3::Y * 0.05;
+            }
+            let run = s.run.as_mut().unwrap();
+            (run.health, run.wax) = (100.0, 1.0);
+            if run.phase == Phase::Clear {
+                break;
+            }
+            s.step(&Input::default(), &[Command::Pick(0)]);
+            // Somebody you can get to dies, so that more come.
+            let one = s.enemies.iter().find(|e| t % 40 == 0 && e.alive() && nav.easy(e.pos)).map(|e| e.id);
+            if let Some(id) = one {
+                s.hurt(id, sim::world::Hurt { damage: 500.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false, crash: false });
+            }
+            for e in &s.enemies {
+                let n: &mut u32 = up.entry(e.id).or_default();
+                *n = if e.alive() && nav.out_of_reach(e.pos, s.player.pos) { *n + 1 } else { 0 };
+                assert!(*n < 10 * HZ, "{map}: a {} has been at {} for 10 seconds", e.kind, e.pos);
+            }
+        }
+        assert!(up.len() > 20, "{map}: only {} came", up.len());
+    }
+}

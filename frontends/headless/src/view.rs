@@ -50,6 +50,10 @@ pub fn observe(g: &Game) -> Value {
             if c.price > 0 {
                 v["price"] = json!(c.price);
             }
+            // Which place it goes to, and what comes off for it.
+            if let sim::gifts::Thing::Part(id) = &c.what && r.ask != sim::gifts::Ask::Smith {
+                v["goes"] = json!(sim::gifts::goes(&s.data, r, id));
+            }
             v
         };
         let masks: Vec<Value> = r.masks.iter().filter_map(|m| {
@@ -58,14 +62,18 @@ pub fn observe(g: &Game) -> Value {
                          "does": d.text, "amount": r2(r.power(&m.id)), "stitches": m.stitches.iter().filter_map(|n| d.stitch.get(n)).map(|n| format!("{}: {}", n.name, n.text)).collect::<Vec<_>>() }))
         }).collect();
         let parts = |l: &[String]| l.iter().filter_map(|p| s.data.parts.get(&r.weapon)?.get(p)).map(|p| format!("{} ({}): {}", p.name, p.place, p.text)).collect::<Vec<_>>();
+        let room = s.map_def().room.as_ref();
+        // Your weapon by its places, where you can change it.
+        let bench = (r.practice || r.ask == sim::gifts::Ask::Smith || sim::gifts::at_smith(s)).then(|| sim::gifts::bench(&s.data, r));
         json!({
-            "room": r.room + 1, "rooms": r.plan.len(), "act": s.data.run.act[r.place().act].name, "place": r.place().kind, "map": s.map_def().name, "phase": r.phase,
+            "practice": r.practice, "room": r.room + 1, "rooms": r.plan.len(), "act": s.data.run.act[r.place().act].name, "place": r.place().kind, "map": s.map_def().name, "phase": r.phase,
             "health": r1(r.health), "most_health": r1(r.most_health), "candle": (r.wax as f64 * 100.0).round() / 100.0,
             "kills": r.kills, "level": r.level, "kills_to_level": r.need - r.got.min(r.need), "still_to_come": r.coming(),
             "choose": r.cards.iter().map(named).collect::<Vec<_>>(), "taken": r.taken.iter().map(named).collect::<Vec<_>>(),
             "why": (!r.cards.is_empty()).then_some(&r.ask), "masks": masks, "hooks": r.hooks, "parts": parts(&r.parts), "sack": parts(&r.sack),
             "teeth": r.teeth, "teeth_lying": s.teeth.len(), "curse": r.curse.map(|c| c.words().1), "curse_behind_cursed_doors": r.offered_curse.words().1,
-            "at_stall": sim::gifts::at_stall(s), "stall": s.map_def().room.as_ref().and_then(|m| m.stall).map(|p| round3(p.at)),
+            "at_stall": sim::gifts::at_stall(s), "stall": room.and_then(|m| m.stall).map(|p| round3(p.at)), "can_still_buy": r.buys,
+            "at_smith": sim::gifts::at_smith(s), "smith": room.and_then(|m| m.smith).map(|p| round3(p.at)), "bench": bench,
             "neighbour": r.neighbour.map(|n| json!({ "at": round3(n.at), "turn": bearing(n.at.with_y(eye.y)).0, "distance": r1(sim::player::flat(n.at - p.pos).length()) })),
             "balls": balls, "exits": exits,
         })
@@ -90,6 +98,18 @@ pub fn observe(g: &Game) -> Value {
         "lap": { "running": s.lap.running, "seconds": r1(s.lap.ticks as f32 * sim::DT),
                  "last": s.lap.last.map(|t| t as f32 * sim::DT), "best": s.lap.best.map(|t| t as f32 * sim::DT) },
     })
+}
+
+/// Everything to try out in the grey room. `what` and `rank` go straight into `try`.
+pub fn things(g: &Game) -> Value {
+    let list: Vec<Value> = sim::gifts::everything(&g.sim)
+        .into_iter()
+        .map(|e| {
+            let text = format!("{} {}", e.words.much, e.words.text).trim().to_string();
+            json!({ "what": e.card.what, "rank": e.card.rank, "name": e.words.name, "kind": e.words.rank, "text": text, "more": e.words.more, "have": e.have })
+        })
+        .collect();
+    json!({ "weapon": g.sim.arms.weapon, "things": list })
 }
 
 /// What happened, oldest first. Long lists keep the start and the end.

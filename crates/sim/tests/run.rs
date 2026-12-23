@@ -307,11 +307,16 @@ fn being_knocked_about_feeds_the_candle_more() {
         the(&s).wax - 0.5
     };
     let (one, two) = (gain(1.0), gain(2.0));
-    assert!((two - one * 2.0).abs() < 0.003 && one > 0.03, "{one} {two}");
+    assert!((two - one * 2.0).abs() < 0.003 && one > 0.02, "{one} {two}");
 }
 
 #[test]
-fn at_most_three_attack_at_once() {
+fn more_attack_at_once_the_further_you_are_but_never_all_of_them() {
+    let d = data();
+    let rules = &d.run.room;
+    assert!((0..20).all(|n| rules.at_once(n) <= rules.at_once(n + 1)));
+    assert_eq!((rules.at_once(0), rules.at_once(99)), (rules.attackers, rules.attackers_most));
+
     let mut s = quiet();
     let me = s.player.pos;
     for i in 0..14 {

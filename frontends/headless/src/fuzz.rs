@@ -42,8 +42,27 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
             }
             while g.sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()) && fault.is_none() {
                 // Refuses now and then, and more often what costs something.
-                let c = if r.unit() < 0.25 { Command::Leave } else { Command::Pick(r.next_u32() as usize % 5) };
+                let smith = g.sim.run.as_ref().is_some_and(|r| r.ask == sim::gifts::Ask::Smith);
+                let c = if r.unit() < 0.25 {
+                    Command::Leave
+                } else if smith && r.unit() < 0.7 {
+                    any_work(&g, &mut r)
+                } else {
+                    Command::Pick(r.next_u32() as usize % 5)
+                };
                 fault = g.tick(&[c]).err();
+            }
+            // Without a run there is all of it to try out.
+            if !g.sim.in_run() && r.unit() < 0.4 {
+                let c = any_try(&g, &mut r);
+                fault = fault.or(g.tick(&[c]).err());
+            }
+            // Walks up to the stall or the smith.
+            let keepers: Vec<_> = g.sim.map_def().room.iter().flat_map(|m| [m.stall, m.smith]).flatten().collect();
+            if !keepers.is_empty() && r.unit() < 0.3 {
+                let at = keepers[r.next_u32() as usize % keepers.len()].at;
+                let step = Step { what: Some("go_to".into()), at: Some(vec![at.x, at.z]), near: Some(3.0), timeout: Some(8.0), ..Default::default() };
+                fault = fault.or(pilot::run(&mut g, &[step]).err()).or(g.tick(&[Command::Talk]).err());
             }
             fault = fault.or(turn(&mut g, way, &mut r).err());
             kills += g.log.iter().filter(|e| matches!(e.1, Event::Kill { .. })).count();
@@ -91,6 +110,37 @@ fn any_gift(g: &Game, r: &mut Rng) -> sim::gifts::Thing {
         all.extend(d.masks[&m.id].stitch.keys().map(|s| Thing::Stitch { mask: m.id.clone(), name: s.clone() }));
     }
     all[r.next_u32() as usize % all.len()].clone()
+}
+
+/// Anything one can do at the smith's.
+fn any_work(g: &Game, r: &mut Rng) -> Command {
+    let Some(run) = &g.sim.run else { return Command::Leave };
+    let all: Vec<&String> = run.parts.iter().chain(&run.sack).collect();
+    if all.is_empty() {
+        return Command::Leave;
+    }
+    let mut any = || all[r.next_u32() as usize % all.len()].clone();
+    let (part, other) = (any(), any());
+    match r.next_u32() % 5 {
+        0 => Command::Sell(part),
+        1 => Command::TakeOff(part),
+        2 => Command::PutOn { part, instead: None },
+        _ => Command::PutOn { part, instead: Some(other) },
+    }
+}
+
+/// Anything one can do without a run.
+fn any_try(g: &Game, r: &mut Rng) -> Command {
+    let all = sim::gifts::everything(&g.sim);
+    let c = all[r.next_u32() as usize % all.len()].card.clone();
+    match r.next_u32() % 12 {
+        0 | 1 => Command::TakeBack(c.what),
+        2 => Command::MaskLevel { mask: g.sim.run.as_ref().and_then(|r| r.masks.first()).map_or("eel".into(), |m| m.id.clone()), level: r.next_u32() % 12 },
+        3 => Command::Health(r.unit()),
+        4 if r.unit() < 0.3 => Command::Bare,
+        5 | 6 => any_work(g, r),
+        _ => Command::Try { what: c.what, rank: c.rank },
+    }
 }
 
 /// A second or so of playing.

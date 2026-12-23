@@ -18,6 +18,8 @@ use std::sync::Arc;
 struct Bot {
     /// Slides into people, and throws whoever it catches at the others.
     rams: bool,
+    /// Jumps and slams on people whenever it can.
+    slams: bool,
     side: f32,
     turn_in: u32,
     way: Field,
@@ -89,6 +91,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                 Some(DoorKind::Double | DoorKind::Mask) => 0.0,
                 Some(DoorKind::Part) => 6.0,
                 Some(DoorKind::Cursed) => 14.0,
+                Some(DoorKind::Shop) => if run.teeth > 80 { 0.0 } else { 30.0 },
                 _ => 20.0,
             };
             let door = r.exit.iter().enumerate().min_by(|a, b| {
@@ -212,6 +215,15 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             _ => false,
         });
     g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
+    if b.slams && g.sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) {
+        let p = &g.sim.player;
+        let close = |far: f32| g.sim.enemies.iter().any(|e| e.alive() && flat(e.pos - me).length() < far && (e.pos.y - me.y).abs() < 8.0);
+        if p.on_ground && close(5.0) && g.sim.tick % 90 < 6 {
+            g.hands.buttons |= Input::JUMP;
+        } else if !p.on_ground && p.vel.y < 1.0 && close(3.5) {
+            g.hands.buttons |= Input::SLIDE;
+        }
+    }
     let before = g.sim.arms.since_attack;
     g.tick(&[])?;
     if g.sim.arms.since_attack < before {
@@ -220,7 +232,16 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool) -> Result<Value, String> {
+/// The level of each mask at the end of the runs that were won, and how many wore it.
+fn won_masks(all: &[&sim::run::Run]) -> Value {
+    let mut by: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+    for m in all.iter().filter(|r| r.phase == Phase::Over(sim::run::End::Won)).flat_map(|r| &r.masks) {
+        by.entry(&m.id).or_default().push(m.level);
+    }
+    by.into_iter().map(|(id, l)| (id.to_string(), json!([r1(l.iter().sum::<u32>() as f32 / l.len() as f32), l.len()]))).collect::<serde_json::Map<_, _>>().into()
+}
+
+pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool, slams: bool) -> Result<Value, String> {
     if !data.weapons.contains_key(weapon) {
         return Err(format!("no weapon \"{weapon}\""));
     }
@@ -230,11 +251,11 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { rams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
+        let mut b = Bot { rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
         let mut fault = g.tick(&[Command::Run(weapon.into())]).err();
         // Seconds in each room, and the lowest the candle and your health got there.
-        let mut rooms: Vec<(f32, f32, f32)> = vec![];
-        let (mut called, mut harmed, mut knocked) = (0, 0.0, 0);
+        let mut rooms: Vec<(f32, f32, f32, f32, f32)> = vec![];
+        let (mut called, mut harmed, mut knocked, mut found, mut shops) = (0, 0.0, 0, 0, 0);
         let mut by: BTreeMap<String, f32> = BTreeMap::new();
         while fault.is_none() && g.sim.seconds() < minutes * 60.0 {
             if matches!(g.sim.run.as_ref().unwrap().phase, Phase::Over(_)) {
@@ -243,10 +264,11 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             g.log.clear();
             fault = play(&mut g, &mut b, skill != "new").err();
             let r = g.sim.run.as_ref().unwrap();
-            while rooms.len() <= r.room as usize {
-                rooms.push((0.0, 1.0, 1.0));
+            // The quiet room doesn't count.
+            while rooms.len() <= r.fights as usize && r.place().kind != sim::run::Stop::Calm {
+                rooms.push((0.0, 1.0, 1.0, 0.0, 0.0));
             }
-            let last = rooms.last_mut().unwrap();
+            let Some(last) = rooms.last_mut() else { continue };
             if r.phase == Phase::Fight && !r.waits() {
                 last.0 += DT;
                 last.1 = last.1.min(r.wax);
@@ -255,9 +277,15 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             for e in &g.sim.events {
                 match e {
                     Event::Neighbour { here: true } => called += 1,
-                    Event::Kill { crash: true, .. } => knocked += 1,
+                    Event::Kill { crash, .. } => {
+                        knocked += *crash as u32;
+                        last.4 += 1.0;
+                    }
+                    Event::Teeth { got } => found += got,
+                    Event::Door { kind: DoorKind::Shop } => shops += 1,
                     Event::Harmed { damage, .. } => {
                         harmed += damage;
+                        last.3 += damage;
                         *by.entry(format!("{damage:.0}")).or_default() += 1.0;
                     }
                     _ => {}
@@ -271,7 +299,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         // Where it was when it didn't work out, to find places that are hard to get to.
         let left = json!({ "seed": seed + i as u64, "end": r.phase, "room": g.sim.map, "me": crate::game::round3(g.sim.player.pos),
             "left": g.sim.enemies.iter().filter(|e| e.alive()).take(4).map(|e| json!([e.kind, crate::game::round3(e.pos)])).collect::<Vec<_>>() });
-        (r, rooms, called, harmed, by, fault, left, knocked)
+        (r, rooms, called, harmed, by, fault, left, knocked, found, shops)
     });
     let n = all.len() as f32;
     let mut ends: BTreeMap<String, u32> = BTreeMap::new();
@@ -294,7 +322,8 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             (k > 0.0).then(|| {
                 json!({ "room": i + 1, "reached": seen.len(), "seconds": r1(seen.iter().map(|s| s.0).sum::<f32>() / k),
                         "lowest_candle": r2(seen.iter().map(|s| s.1).sum::<f32>() / k),
-                        "lowest_health": r2(seen.iter().map(|s| s.2).sum::<f32>() / k) })
+                        "lowest_health": r2(seen.iter().map(|s| s.2).sum::<f32>() / k),
+                        "damage": r1(seen.iter().map(|s| s.3).sum::<f32>() / k), "kills": r1(seen.iter().map(|s| s.4).sum::<f32>() / k) })
             })
         })
         .collect();
@@ -306,6 +335,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         "health_lost": r1(all.iter().map(|a| a.3).sum::<f32>() / n), "hits_by_damage": hits.iter().map(|(k, v)| (k.clone(), json!(r1(*v)))).collect::<serde_json::Map<_, _>>(),
         "neighbour_came": r1(all.iter().map(|a| a.2 as f32).sum::<f32>() / n),
         "teeth": mean(&|r| r.teeth as f32), "masks": mean(&|r| r.masks.len() as f32), "mask_levels": mean(&|r| r.masks.iter().map(|m| m.level).sum::<u32>() as f32), "parts": mean(&|r| r.parts.len() as f32),
+        "best_mask": mean(&|r| r.masks.iter().map(|m| m.level).max().unwrap_or(0) as f32), "masks_when_won": won_masks(&all.iter().map(|a| &a.0).collect::<Vec<_>>()), "shops": r1(all.iter().map(|a| a.9 as f32).sum::<f32>() / n), "teeth_found": r1(all.iter().map(|a| a.8 as f32).sum::<f32>() / n),
         "lost": all.iter().filter(|a| a.0.phase != Phase::Over(sim::run::End::Won)).take(8).map(|a| a.6.clone()).collect::<Vec<_>>(),
         "rooms": rooms, "faults": faults.len(), "first_faults": faults.into_iter().take(5).collect::<Vec<_>>(),
     }))

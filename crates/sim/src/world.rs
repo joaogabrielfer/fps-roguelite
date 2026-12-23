@@ -31,12 +31,39 @@ pub enum Command {
     Room(u32),
     /// Takes a card. The first is 0.
     Pick(usize),
-    /// Takes none of them, or walks away from the stall. A level-up can't be refused.
+    /// Takes none of them, or walks away from the stall or the smith. A level-up can't be refused.
     Leave,
     /// Talks to whoever is here.
     Talk,
     /// Gives you something, for testing: `{"part":"needle"}`, `{"mask":"eel"}`.
     Give(gifts::Thing),
+    /// At the smith's: a part from the sack goes on. With a full weapon, `instead` is the one that comes off.
+    PutOn {
+        part: String,
+        #[serde(default)]
+        instead: Option<String>,
+    },
+    /// At the smith's: a part goes into the sack.
+    TakeOff(String),
+    /// At the smith's: a part for a few teeth, from the weapon or the sack.
+    Sell(String),
+
+    // Only without a run, to try things out in the grey room. The first one puts you in `Phase::Practice`.
+    /// Gives you anything there is, at once. `rank` is only for cards: 0 Worn, 1 Fine, 2 Royal.
+    Try {
+        what: gifts::Thing,
+        #[serde(default)]
+        rank: usize,
+    },
+    /// Takes one thing off again. For a card that is all of its kind.
+    TakeBack(gifts::Thing),
+    /// A mask you wear goes to this level.
+    MaskLevel { mask: String, level: u32 },
+    /// This part of your full health, up to 1.
+    Health(f32),
+    /// Takes everything off again.
+    Bare,
+
     /// Chooses the second attack of a weapon, by its name in the weapon's file.
     Second { weapon: String, name: String },
 }
@@ -107,6 +134,17 @@ pub enum Event {
     Cards,
     Took { card: Card },
     Left,
+    /// A part went onto the weapon, at this place.
+    Fitted { part: String, place: String },
+    /// A part came off the weapon. `Stowed` or `Sold` says where it went.
+    CameOff { part: String, place: String },
+    /// A part went into the sack, which now has this many of `room`.
+    Stowed { part: String, have: usize, room: usize },
+    /// The sack was full, and this one fell out.
+    Lost { part: String },
+    Sold { part: String, got: u32 },
+    /// Nothing happened: the sack is full, or else the weapon.
+    NoRoom { sack: bool },
     /// Not enough teeth for that.
     Poor,
     Door { kind: crate::data::DoorKind },
@@ -209,6 +247,20 @@ impl Sim {
         Ok(sim)
     }
 
+    /// A real run, not only things to try out.
+    pub fn in_run(&self) -> bool {
+        self.run.as_ref().is_some_and(|r| !r.practice)
+    }
+    /// The part of the night you're in.
+    pub fn act(&self) -> &crate::data::ActDef {
+        let all = &self.data.run.act;
+        &all[self.run.as_ref().map_or(0, |r| r.place().act).min(all.len() - 1)]
+    }
+    /// How many may attack at the same time here.
+    pub fn attackers(&self) -> usize {
+        self.data.run.room.at_once(self.run.as_ref().map_or(0, |r| r.fights))
+    }
+
     pub fn map_def(&self) -> &MapDef {
         &self.data.maps[&self.map]
     }
@@ -295,14 +347,15 @@ impl Sim {
         self.bell();
         weapon::step(self, &input, pressed);
         let floor = self.map_def().floor;
-        if self.run.is_some() {
+        if self.in_run() {
             enemy::fight(self);
         }
-        let hunt = self.run.as_ref().map(|r| {
+        let most = self.attackers();
+        let hunt = self.run.as_ref().filter(|r| !r.practice).map(|r| {
             let (nav, field) = r.nav();
             let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
             let alive = self.enemies.iter().filter(|e| e.alive()).count();
-            Hunt { nav, field, full: busy >= data.run.room.attackers, last: alive <= data.run.room.last && r.coming() == 0, you: &self.player }
+            Hunt { nav, field, full: busy >= most, last: alive <= data.run.room.last && r.coming() == 0, you: &self.player }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor, hunt);
         self.thrown();
@@ -324,7 +377,25 @@ impl Sim {
             Command::Pick(i) => run::pick(self, *i),
             Command::Leave => gifts::leave(self),
             Command::Talk => gifts::knock(self),
-            Command::Give(what) if self.run.is_some() => {
+            Command::PutOn { part, instead } => gifts::work(self, gifts::Work::PutOn { part, instead: instead.as_deref() }),
+            Command::TakeOff(p) => gifts::work(self, gifts::Work::TakeOff(p)),
+            Command::Sell(p) => gifts::work(self, gifts::Work::Sell(p)),
+            Command::Try { what, rank } => gifts::try_out(self, what, *rank),
+            Command::TakeBack(what) => gifts::take_back(self, what),
+            Command::MaskLevel { mask, level } => gifts::set_level(self, mask, *level),
+            Command::Health(part) => {
+                if let Some(r) = self.run.as_mut().filter(|r| r.practice && part.is_finite()) {
+                    r.health = (r.most_health * part.min(1.0)).max(1.0);
+                }
+            }
+            Command::Bare => {
+                if !self.in_run() && self.run.take().is_some() {
+                    self.teeth.clear();
+                    let most = self.weapon().map_or(0, |w| w.magazine);
+                    self.arms.loaded = self.arms.loaded.min(most);
+                }
+            }
+            Command::Give(what) if self.in_run() => {
                 gifts::give(self, what);
                 run::refresh(self);
             }
@@ -335,14 +406,14 @@ impl Sim {
                 self.fit();
                 run::refresh(self);
             }
-            Command::Room(n) if self.run.is_some() => run::enter(self, *n, 0.0),
+            Command::Room(n) if self.in_run() => run::enter(self, *n, 0.0),
             Command::Room(_) => {}
-            Command::Restart if self.run.is_some() => {
+            Command::Restart if self.in_run() => {
                 let w = self.arms.weapon.clone();
                 run::start(self, &w)
             }
             // One weapon for each run, and no shortcuts.
-            _ if self.run.is_some() => {}
+            _ if self.in_run() => {}
             Command::Weapon(w) => {
                 let Some(def) = self.data.weapons.get(w).filter(|_| self.arms.weapon != *w) else { return };
                 let draw = def.draw;
@@ -356,6 +427,7 @@ impl Sim {
                 self.arms.hopped |= old.hopped;
                 self.arms.cooldown = self.arms.cooldown.max(draw);
                 self.bag.push(old);
+                gifts::change_weapon(self);
             }
             Command::Crowd(n) => {
                 let Some(kind) = ["runner", "dummy"].into_iter().find(|k| self.data.enemies.contains_key(*k)) else {
@@ -748,7 +820,8 @@ impl Sim {
         self.events.push(Event::Gate { index, seconds });
         self.lap.next += 1;
         if self.lap.next == c.gate.len() {
-            let best = self.lap.best.is_none_or(|b| self.lap.ticks < b);
+            // Not with things from a run on you.
+            let best = self.run.is_none() && self.lap.best.is_none_or(|b| self.lap.ticks < b);
             self.lap.running = false;
             self.lap.last = Some(self.lap.ticks);
             if best {

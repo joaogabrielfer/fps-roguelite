@@ -92,6 +92,11 @@ enum Ask {
     },
     /// Reads any part of the data files.
     Data { path: Option<String> },
+    /// Everything there is to try out in the grey room, with its words.
+    Things {
+        #[serde(default = "main_game")]
+        game: String,
+    },
     /// Writes down everything done so far, to be played back in any frontend.
     Record {
         #[serde(default = "main_game")]
@@ -272,6 +277,7 @@ impl Host {
                     Some(p) => Ok(json!({ "path": p, "value": v })),
                 }
             }
+            Ask::Things { game } => self.with(&game, |r| Ok(view::things(&r.game))),
             Ask::Record { game, path } => self.with(&game, |r| {
                 let text = serde_json::to_string(&json!({ "replay": r.game.replay })).unwrap();
                 std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
@@ -302,7 +308,7 @@ impl Host {
                 Ok(json!({ "closed": game }))
             }
             Ask::Help => Ok(json!({
-                "ops": ["new", "act", "observe", "map", "try", "search", "save", "load", "set", "data", "record", "reload", "list", "close"],
+                "ops": ["new", "act", "observe", "map", "try", "search", "save", "load", "set", "data", "things", "record", "reload", "list", "close"],
                 "steps": pilot::HELP, "more": "docs/HEADLESS.md",
             })),
         }

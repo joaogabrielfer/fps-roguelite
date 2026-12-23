@@ -2,15 +2,18 @@
 
 # The acts, one after the other. `length` rooms from the list, in a new order every time.
 # `boss` is a map with somebody in it, `after` is a quiet place before the next act. Both can be left out.
+# `people`, `tougher` and `harder`: this many times more of them, with more health, who hurt more than [room] says.
 [[act]]
 name = "Low Town"
 rooms = ["bandstand", "clothesline_yard", "fish_quay"]
 length = 4
-after = "cane_field"
 [[act]]
 name = "The Slopes"
 rooms = ["long_stairs", "church_roof"]
 length = 4
+people = 1.1
+tougher = 1.15
+harder = 1.15
 
 # What is behind the doors, and how often. A door says what it has.
 [doors]
@@ -24,18 +27,28 @@ cursed = 0.35           # three Royal cards, and something bad until the act is 
 fine = 0.36             # chance of each rarity for a part
 royal = 0.1
 
+# Now and then one of the doors leads to the stall and the smith instead of a reward.
+[shop]
+map = "cane_field"
+chance = 0.45
+from = 1                # fights before the first one,
+rest = 2                # and between two of them
+things = 3              # on the counter,
+buys = 2                # and how many of them you can buy
+
 # Money. Some of the dead lose a gold tooth.
 [teeth]
-chance = 0.5
+chance = 0.32
 reach = 4.5             # they fly to you from this close
 vault = 25              # behind a vault door
 keep = 0.3              # part you take home when you die
-part = 24               # prices at the stall
-mask = 28
-stitch = 24
-hook = 45               # room for one more mask,
+part = 45               # prices at the stall
+mask = 55
+stitch = 50
+hook = 80               # room for one more mask,
 hooks = 3               # up to this many
-drink = 10
+drink = 20
+dearer = 0.12           # everything costs this much more for every fight you had
 drink_heals = 40.0
 
 [masks]
@@ -47,12 +60,13 @@ at_level_up = 0.05      # chance that a level-up has a mask, with a free hook
 [parts]
 most = 3
 sack = 3
+sell = [6, 11, 18]      # teeth the smith gives you for a Worn, a Fine and a Royal one
 
 [candle]
 seconds = 34.0          # from full to empty, with a full street
 crowd = 6               # this many enemies alive are a full street. With half of them it burns half as fast
 faster = 0.12           # burns this much faster every room
-kill = 0.04             # part of a full candle that every kill gives back
+kill = 0.03             # part of a full candle that every kill gives back
 low = 0.25              # below this it's nearly out:
 low_refill = 2.0        # kills give this many times more, the fog closes in and the light pulses
 crash = 1.5             # and those by ramming, throwing or slamming this many times more
@@ -60,7 +74,7 @@ start = 0.7             # every room starts with at least this much
 
 [body]
 health = 100.0
-kill = 2.0              # health back for every kill
+kill = 1.4              # health back for every kill
 mercy = 0.35            # seconds nothing can hurt you after a hit
 
 [neighbour]
@@ -77,12 +91,14 @@ slower = 0.06           # but every room adds a bit less than the one before
 tougher = 0.04          # and each has this much more health
 harder = 0.09           # hits hurt this much more
 attackers = 3           # at most this many attack at once. The rest keep their distance
+attackers_more = 0.6    # this many more every room,
+attackers_most = 7      # up to this many
 last = 3                # the last ones come to you
 arrive = 0.8            # seconds before the first ones come out
 
 [level]
 first = 7               # kills for the first level-up
-more = 2                # and this many more for each one after it
+more = 3                # and this many more for each one after it
 fine = 0.24             # chance of each rarity
 royal = 0.05
 luck = 25.0             # this much luck doubles the chance of Royal

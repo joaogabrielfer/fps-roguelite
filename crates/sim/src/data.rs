@@ -210,6 +210,9 @@ pub struct Weapon {
     /// What the second attack that comes with it is called there.
     #[serde(default)]
     pub second_name: String,
+    /// Where parts go on it, in the order one sees them. Places that only a part names come after these.
+    #[serde(default)]
+    pub places: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -377,6 +380,7 @@ pub struct Blow {
 pub struct RunDef {
     pub act: Vec<ActDef>,
     pub doors: DoorsDef,
+    pub shop: ShopDef,
     pub teeth: TeethDef,
     pub masks: MasksDef,
     pub parts: PartsDef,
@@ -398,6 +402,16 @@ pub struct ActDef {
     pub boss: String,
     #[serde(default)]
     pub after: String,
+    /// This many times more people than `[room]` says, with this much more health, who hurt this much more.
+    #[serde(default = "one")]
+    pub people: f32,
+    #[serde(default = "one")]
+    pub tougher: f32,
+    #[serde(default = "one")]
+    pub harder: f32,
+}
+fn one() -> f32 {
+    1.0
 }
 /// What a door has behind it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -409,6 +423,8 @@ pub enum DoorKind {
     Workbench,
     Double,
     Cursed,
+    /// The quiet room with the stall and the smith, instead of a reward.
+    Shop,
     /// Nothing, only the way on.
     Onward,
 }
@@ -425,6 +441,21 @@ pub struct DoorsDef {
     pub fine: f32,
     pub royal: f32,
 }
+/// The quiet room behind a shop door.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ShopDef {
+    /// Without a map there is no such door.
+    pub map: String,
+    /// How likely it is that one of the doors leads there.
+    pub chance: f32,
+    /// This many fights come before the first one, and at least this many between two of them.
+    pub from: u32,
+    pub rest: u32,
+    /// Things on the counter, and how many of them you can buy.
+    pub things: usize,
+    pub buys: u32,
+}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TeethDef {
@@ -439,6 +470,9 @@ pub struct TeethDef {
     pub hooks: usize,
     pub drink: u32,
     pub drink_heals: f32,
+    /// Everything costs this much more for every fight you had.
+    #[serde(default)]
+    pub dearer: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -453,6 +487,8 @@ pub struct MasksDef {
 pub struct PartsDef {
     pub most: usize,
     pub sack: usize,
+    /// What the smith pays for a Worn, a Fine and a Royal one.
+    pub sell: [u32; 3],
 }
 
 /// Something you wear on your belt. It grows by doing what it is about.
@@ -508,7 +544,7 @@ impl RunDef {
     /// Every map a run can go to, each once, in the order you can get there.
     pub fn maps(&self) -> Vec<&String> {
         let mut out: Vec<&String> = vec![];
-        for id in self.act.iter().flat_map(|a| a.rooms.iter().chain([&a.boss, &a.after])) {
+        for id in self.act.iter().flat_map(|a| a.rooms.iter().chain([&a.boss, &a.after])).chain([&self.shop.map]) {
             if !id.is_empty() && !out.contains(&id) {
                 out.push(id);
             }
@@ -554,6 +590,9 @@ pub struct RoomRules {
     pub tougher: f32,
     pub harder: f32,
     pub attackers: usize,
+    /// This many more of them for every fight you had, up to `attackers_most`.
+    pub attackers_more: f32,
+    pub attackers_most: usize,
     pub last: usize,
     pub arrive: f32,
 }
@@ -562,6 +601,10 @@ impl RoomRules {
     pub fn crowd(&self, fights: u32) -> f32 {
         let n = fights as f32;
         1.0 + self.more * n / (1.0 + self.slower * n)
+    }
+    /// How many may attack at the same time.
+    pub fn at_once(&self, fights: u32) -> usize {
+        (self.attackers + (self.attackers_more * fights as f32) as usize).min(self.attackers_most.max(self.attackers))
     }
 }
 
@@ -640,6 +683,8 @@ pub struct Room {
     pub wave: Vec<Wave>,
     /// Where somebody sells things.
     pub stall: Option<Spot>,
+    /// Where somebody works on your weapon.
+    pub smith: Option<Spot>,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -845,6 +890,10 @@ impl Data {
             if !a.after.is_empty() && self.maps.get(&a.after).is_none_or(|m| m.room.as_ref().is_none_or(|r| r.exit.is_empty())) {
                 return Err(format!("run: \"{}\" has to be a map with a [room] and an exit", a.after));
             }
+        }
+        let shop = &self.run.shop.map;
+        if !shop.is_empty() && self.maps.get(shop).and_then(|m| m.room.as_ref()).is_none_or(|r| r.exit.is_empty() || r.stall.is_none()) {
+            return Err(format!("run: the shop \"{shop}\" has to be a map with a [room], an exit and a stall"));
         }
         for (weapon, all) in &self.parts {
             for id in all.keys() {

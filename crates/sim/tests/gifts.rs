@@ -2,9 +2,9 @@
 
 use sim::data::DoorKind;
 use sim::enemy::{Act, Enemy};
-use sim::gifts::{Ask, Curse, Thing, Tooth, at_stall, fit, grow, words};
+use sim::gifts::{Ask, Curse, Thing, Tooth, at_smith, at_stall, bench, everything, fit, goes, grow, words};
 use sim::nav::Nav;
-use sim::run::{Card, Phase, Run};
+use sim::run::{Card, Phase, Run, Stop};
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -207,9 +207,12 @@ fn a_fourth_part_asks_what_comes_off() {
 
 #[test]
 fn teeth_fly_to_you_and_buy_things() {
-    let calm = data().run.act[0].length;
-    let mut s = cleared("whip", calm);
-    assert_eq!((the(&s).place().map.as_str(), the(&s).stock.len()), ("cane_field", 4));
+    let mut s = shop("whip");
+    let d = s.data.clone();
+    assert_eq!((the(&s).stock.len(), the(&s).buys), (d.run.shop.things, d.run.shop.buys));
+    // What is for sale is luck, but there is always something to drink. Here it's known.
+    let card = |what: Thing, price: u32| Card { what, rank: 0, price };
+    s.run.as_mut().unwrap().stock = vec![card(Thing::Hook, 40), card(Thing::Part("needle".into()), 45), card(Thing::Drink, 15)];
     s.teeth = (0..60).map(|i| Tooth { at: s.player.pos + Vec3::new(i as f32 * 0.1 - 3.0, 1.0, 2.0), vel: Vec3::ZERO, age: 0.0, coming: false }).collect();
     wait(&mut s, 2.0);
     assert_eq!((the(&s).teeth, s.teeth.len()), (60, 0));
@@ -224,15 +227,306 @@ fn teeth_fly_to_you_and_buy_things() {
     assert_eq!(the(&s).ask, Ask::Stall);
     let hook = the(&s).cards.iter().position(|c| c.what == Thing::Hook).unwrap();
     s.step(&Input::default(), &[Command::Pick(hook)]);
-    assert_eq!((the(&s).hooks, the(&s).teeth, the(&s).cards.len()), (2, 60 - s.data.run.teeth.hook, 3));
+    assert_eq!((the(&s).hooks, the(&s).teeth, the(&s).cards.len()), (2, 20, 2));
     let part = the(&s).cards.iter().position(|c| matches!(c.what, Thing::Part(_))).unwrap();
     s.step(&Input::default(), &[Command::Pick(part)]);
     assert!(s.events.iter().any(|e| matches!(e, Event::Poor)) && the(&s).parts.is_empty());
     s.step(&Input::default(), &[Command::Leave]);
-    assert!(the(&s).cards.is_empty());
+    assert!(the(&s).cards.is_empty() && at_stall(&s));
+    // Two things, and the stall is closed.
+    s.step(&Input::default(), &[Command::Talk]);
+    s.step(&Input::default(), &[Command::Pick(1)]);
+    assert!(the(&s).cards.is_empty() && !at_stall(&s) && the(&s).teeth == 5);
     // The way on has nothing behind it but the next room.
     out(&mut s, DoorKind::Onward);
-    assert!(the(&s).cards.is_empty() && the(&s).place().act == 1);
+    assert!(the(&s).cards.is_empty() && the(&s).place().kind == Stop::Room);
+}
+
+/// In the quiet room, behind a door you chose after the second room.
+fn shop(weapon: &str) -> Sim {
+    let mut s = cleared(weapon, 1);
+    out(&mut s, DoorKind::Shop);
+    assert_eq!((the(&s).place().map.as_str(), the(&s).phase), (s.data.run.shop.map.as_str(), Phase::Clear));
+    s
+}
+
+#[test]
+fn a_shop_is_one_more_room_you_choose() {
+    let mut s = cleared("whip", 1);
+    let before = the(&s).plan.clone();
+    out(&mut s, DoorKind::Shop);
+    let r = the(&s);
+    assert_eq!((r.plan.len(), r.place().kind, r.place().act), (before.len() + 1, Stop::Calm, 0));
+    assert!(r.cards.is_empty() && r.gifts.is_empty() && r.doors.iter().all(|d| *d == DoorKind::Onward), "it is instead of a reward");
+    // Afterwards everything is as it would have been.
+    let fights = r.fights;
+    out(&mut s, DoorKind::Onward);
+    assert_eq!((the(&s).place(), the(&s).fights), (&before[2], fights));
+    assert_eq!(the(&s).plan.iter().filter(|p| p.kind == Stop::Calm).count(), 1);
+}
+
+#[test]
+fn a_shop_comes_now_and_then_and_never_twice() {
+    let d = data();
+    let (mut seen, mut rooms) = (0, 0);
+    for seed in 0..60 {
+        let mut s = Sim::new(d.clone(), "grey_room", seed).unwrap();
+        s.step(&Input::default(), &[Command::Run("whip".into())]);
+        let mut last = false;
+        for room in 0..the(&s).plan.len() as u32 - 1 {
+            s.step(&Input::default(), &[Command::Room(room)]);
+            sim::gifts::doors(&mut s);
+            let n = the(&s).doors.iter().filter(|d| **d == DoorKind::Shop).count();
+            assert!(n <= 1 && n < the(&s).doors.len(), "there is always another door");
+            assert!(room > 0 || n == 0, "not in the first room");
+            assert!(!(last && n == 1), "not twice in a row");
+            last = n == 1;
+            (seen, rooms) = (seen + n, rooms + 1);
+        }
+    }
+    let share = seen as f32 / rooms as f32;
+    assert!((0.1..0.45).contains(&share), "a shop behind a door in {share} of the rooms");
+}
+
+#[test]
+fn everything_costs_more_later_and_you_never_get_all_of_it() {
+    let d = data();
+    assert!((d.run.shop.buys as usize) < d.run.shop.things);
+    let drink = |room: u32| {
+        let mut s = cleared("whip", room);
+        out(&mut s, DoorKind::Shop);
+        let r = the(&s);
+        assert!(r.stock.len() <= d.run.shop.things);
+        r.stock.iter().find(|c| c.what == Thing::Drink).unwrap().price
+    };
+    let (early, late) = (drink(1), drink(6));
+    assert!(early > d.run.teeth.drink && late > early, "{early} {late}");
+}
+
+#[test]
+fn a_quiet_room_can_still_come_after_an_act() {
+    let mut raw = data().raw.clone();
+    raw["run"]["act"][0].as_table_mut().unwrap().insert("after".into(), "cane_field".into());
+    let d = Arc::new(Data::from_table(raw, vec![]).unwrap());
+    let mut s = Sim::new(d.clone(), "grey_room", 7).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(d.run.act[0].length)]);
+    assert_eq!((the(&s).place().map.as_str(), the(&s).phase, the(&s).stock.is_empty()), ("cane_field", Phase::Clear, false));
+}
+
+fn at_the_smith(weapon: &str, parts: &[&str]) -> Sim {
+    let mut s = shop(weapon);
+    let smith = s.map_def().room.as_ref().unwrap().smith.unwrap();
+    s.player.pos = smith.at + Vec3::new(-1.2, 0.05, 1.4);
+    wait(&mut s, 0.1);
+    assert!(!at_smith(&s), "nothing to work on yet");
+    for p in parts {
+        give(&mut s, Thing::Part(p.to_string()));
+    }
+    assert!(at_smith(&s) && !at_stall(&s));
+    s.step(&Input::default(), &[Command::Talk]);
+    assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Smith, parts.len()));
+    s
+}
+
+fn put_on(s: &mut Sim, part: &str, instead: Option<&str>) {
+    s.step(&Input::default(), &[Command::PutOn { part: part.into(), instead: instead.map(String::from) }]);
+}
+
+#[test]
+fn you_walk_past_the_smith_on_your_way() {
+    let d = data();
+    let def = &d.maps[&d.run.shop.map];
+    let room = def.room.as_ref().unwrap();
+    let (stall, smith) = (room.stall.unwrap().at, room.smith.unwrap().at);
+    assert!(stall.distance(smith) < 9.0);
+    // From where you come in to both ways out, somebody can always walk by close enough.
+    let solid = sim::map::build(def).unwrap();
+    let nav = Nav::new(&solid);
+    for to in [stall, smith] {
+        let front = to + sim::look_dir(180f32.to_radians(), 0.0) * 1.6;
+        let field = nav.field(nav.under(front), 1.3);
+        assert!(nav.next(&field, def.spawn.at, 1.3).is_some(), "no way to {to}");
+    }
+}
+
+#[test]
+fn the_smith_moves_your_parts_until_you_leave() {
+    // The three tails push the cord into the sack.
+    let mut s = at_the_smith("whip", &["drovers_cord", "three_tails"]);
+    let b = bench(&s.data, the(&s));
+    let place = s.data.parts["whip"]["three_tails"].place.clone();
+    let slot = b.slots.iter().find(|x| x.place == place).unwrap();
+    assert_eq!((slot.part.as_ref().unwrap().id.as_str(), b.sack[0].id.as_str()), ("three_tails", "drovers_cord"));
+    assert!(b.slots.iter().any(|x| x.part.is_none()), "empty places are there too");
+
+    let range = the(&s).gear.attack.range;
+    put_on(&mut s, "drovers_cord", None);
+    assert_eq!((the(&s).parts.clone(), the(&s).sack.clone()), (vec!["drovers_cord".to_string()], vec!["three_tails".to_string()]));
+    assert!(the(&s).gear.attack.range > range, "and it works at once");
+    s.step(&Input::default(), &[Command::TakeOff("drovers_cord".into())]);
+    assert!(the(&s).parts.is_empty() && the(&s).sack.len() == 2 && the(&s).gear.attack.range == range);
+    // Without a screen of its own, choosing a card does the same.
+    s.step(&Input::default(), &[Command::Pick(0)]);
+    assert_eq!((the(&s).parts.len(), the(&s).sack.len(), &the(&s).ask), (1, 1, &Ask::Smith));
+    let teeth = the(&s).teeth;
+    let sold = the(&s).sack[0].clone();
+    s.step(&Input::default(), &[Command::Sell(sold.clone())]);
+    let got = s.data.run.parts.sell[s.data.parts["whip"][&sold].rank];
+    assert_eq!((the(&s).teeth, the(&s).sack.len()), (teeth + got, 0));
+    assert!(s.events.contains(&Event::Sold { part: sold, got }));
+    s.step(&Input::default(), &[Command::Leave]);
+    assert!(the(&s).cards.is_empty() && !the(&s).waits() && at_smith(&s));
+    // Not from anywhere else.
+    let on = the(&s).parts[0].clone();
+    s.step(&Input::default(), &[Command::Sell(on.clone())]);
+    s.step(&Input::default(), &[Command::TakeOff(on)]);
+    assert_eq!(the(&s).parts.len(), 1);
+    s.step(&Input::default(), &[Command::Talk]);
+    s.step(&Input::default(), &[Command::Sell(the(&s).parts[0].clone())]);
+    assert!(the(&s).cards.is_empty() && !the(&s).waits(), "with nothing left you are done here");
+}
+
+#[test]
+fn a_full_weapon_and_a_full_sack_say_so() {
+    let all = ["kickback", "long_tom", "hair_trigger"];
+    let mut s = at_the_smith("shotgun", &all);
+    s.step(&Input::default(), &[Command::Leave]);
+    // One that has a place of its own, so nothing is in its way.
+    let run = s.run.as_mut().unwrap();
+    run.sack = vec!["spur".into()];
+    s.step(&Input::default(), &[Command::Talk]);
+    put_on(&mut s, "spur", None);
+    assert!(s.events.contains(&Event::NoRoom { sack: false }) && !the(&s).part("spur"));
+    put_on(&mut s, "spur", Some("long_tom"));
+    assert!(the(&s).part("spur") && the(&s).sack == ["long_tom"] && the(&s).parts.len() == 3);
+    // Choosing its card asks what comes off, and then the table is back.
+    s.step(&Input::default(), &[Command::Pick(3)]);
+    assert_eq!(the(&s).ask, Ask::Swap("long_tom".into()));
+    s.step(&Input::default(), &[Command::Leave]);
+    assert_eq!((&the(&s).ask, the(&s).sack.as_slice()), (&Ask::Smith, &["long_tom".to_string()][..]));
+    s.step(&Input::default(), &[Command::Pick(3)]);
+    s.step(&Input::default(), &[Command::Pick(0)]);
+    assert!(the(&s).part("long_tom") && the(&s).ask == Ask::Smith && the(&s).cards.len() == 4);
+
+    let room = s.data.run.parts.sack;
+    let more: Vec<String> = s.data.parts["shotgun"].keys().filter(|p| !the(&s).part(p) && !the(&s).sack.contains(p)).take(room - 1).cloned().collect();
+    s.run.as_mut().unwrap().sack.extend(more);
+    let on = the(&s).parts[0].clone();
+    s.step(&Input::default(), &[Command::TakeOff(on.clone())]);
+    assert!(s.events.contains(&Event::NoRoom { sack: true }) && the(&s).part(&on) && the(&s).sack.len() == room);
+}
+
+#[test]
+fn it_says_where_a_part_goes() {
+    let mut s = cleared("whip", 0);
+    let place = |id: &str| s.data.parts["whip"][id].place.clone();
+    let (tails, cord) = (place("three_tails"), place("drovers_cord"));
+    let before = goes(&s.data, the(&s), "drovers_cord").unwrap();
+    assert_eq!((before.place, before.off, before.asks, before.lost), (cord.clone(), None, false, None));
+    give(&mut s, Thing::Part("drovers_cord".into()));
+    assert!(s.events.contains(&Event::Fitted { part: "drovers_cord".into(), place: cord.clone() }));
+
+    assert_eq!(goes(&s.data, the(&s), "three_tails").unwrap().off.as_deref(), Some("drovers_cord"));
+    give(&mut s, Thing::Part("three_tails".into()));
+    let room = s.data.run.parts.sack;
+    for e in [
+        Event::Fitted { part: "three_tails".into(), place: tails },
+        Event::CameOff { part: "drovers_cord".into(), place: cord },
+        Event::Stowed { part: "drovers_cord".into(), have: 1, room },
+    ] {
+        assert!(s.events.contains(&e), "{e:?}");
+    }
+    // A full sack loses its oldest one, and that is known before.
+    let r = s.run.as_mut().unwrap();
+    r.sack = s.data.parts["whip"].keys().filter(|p| *p != "drovers_cord" && !r.parts.contains(p)).take(room).cloned().collect();
+    let oldest = the(&s).sack[0].clone();
+    assert_eq!(goes(&s.data, the(&s), "drovers_cord").unwrap().lost.as_ref(), Some(&oldest));
+    give(&mut s, Thing::Part("drovers_cord".into()));
+    assert!(s.events.contains(&Event::Lost { part: oldest }));
+}
+
+// --- The grey room ---
+
+fn grey(weapon: &str) -> Sim {
+    let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+    s.step(&Input::default(), &[Command::Weapon(weapon.into())]);
+    s
+}
+fn tried(s: &mut Sim, what: Thing, rank: usize) {
+    s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[Command::Try { what, rank }]);
+    s.check().unwrap();
+}
+
+#[test]
+fn everything_can_be_tried_out_in_the_grey_room() {
+    for weapon in ["whip", "shotgun"] {
+        let mut s = grey(weapon);
+        let all = everything(&s);
+        assert_eq!(all.iter().filter(|e| matches!(e.card.what, Thing::Part(_))).count(), s.data.parts[weapon].len());
+        assert!(s.run.is_none(), "only looking changes nothing");
+        for e in &all {
+            assert!(!e.words.name.is_empty() && !e.words.text.is_empty(), "{:?}", e.card);
+            tried(&mut s, e.card.what.clone(), e.card.rank);
+            let now = everything(&s).into_iter().find(|n| n.card == e.card).unwrap();
+            assert!(now.have > 0 || e.card.what == Thing::Drink, "{:?}", e.card);
+            assert!(!s.in_run() && the(&s).phase == Phase::Practice && the(&s).cards.is_empty());
+        }
+        wait(&mut s, 1.0);
+        for e in &all {
+            s.step(&Input::default(), &[Command::TakeBack(e.card.what.clone())]);
+        }
+        let clean = sim::weapon::chosen(&s.data, &s.seconds, weapon).unwrap();
+        assert_eq!(format!("{:?}", the(&s).gear), format!("{:?}", std::sync::Arc::new(clean)), "all of it came off again");
+        assert_eq!(format!("{:?}", the(&s).legs), format!("{:?}", std::sync::Arc::new(s.data.movement.clone())));
+        assert_eq!(the(&s).most_health, s.data.run.body.health);
+        s.step(&Input::default(), &[Command::Bare]);
+        assert!(s.run.is_none());
+    }
+}
+
+#[test]
+fn things_work_in_the_grey_room_as_on_a_run() {
+    let mut s = grey("whip");
+    tried(&mut s, Thing::Part("drovers_cord".into()), 0);
+    tried(&mut s, Thing::Stat(sim::data::Stat::Damage), 2);
+    assert!(the(&s).gear.attack.range > s.data.weapons["whip"].attack.range && the(&s).get(sim::data::Stat::Damage) > 0.0);
+    // A stitch brings its mask along, and masks grow.
+    let (mask, name) = ("butcher".to_string(), s.data.masks["butcher"].stitch.keys().next().unwrap().clone());
+    tried(&mut s, Thing::Stitch { mask: mask.clone(), name }, 0);
+    let m = s.data.masks["butcher"].clone();
+    grow(&mut s, &m.by, m.first);
+    assert_eq!(the(&s).mask("butcher").unwrap().level, 2);
+    s.step(&Input::default(), &[Command::MaskLevel { mask, level: 99 }]);
+    assert_eq!(the(&s).mask("butcher").unwrap().level, s.data.run.masks.levels);
+    // Nothing burns, nobody dies and no cards come.
+    s.step(&Input::default(), &[Command::Health(0.1)]);
+    assert!(the(&s).health < 0.11 * the(&s).most_health);
+    s.harm(500.0, Vec3::ZERO);
+    s.enemies.clear();
+    for _ in 0..12 {
+        // One flies into the other.
+        let at = s.player.pos + Vec3::new(0.0, 1.5, 9.0);
+        let i = put(&mut s, at);
+        s.enemies[i].health = 0.5;
+        let i = put(&mut s, at);
+        s.enemies[i].fling();
+        s.enemies[i].thrown_least = 5.0;
+        wait(&mut s, 0.02);
+        s.enemies.clear();
+    }
+    let r = the(&s);
+    assert!(r.kills >= 12 && r.wax == 1.0 && r.health > 10.0 && r.cards.is_empty() && r.phase == Phase::Practice, "{} {} {} {}", r.kills, r.wax, r.health, r.cards.len());
+    // Each weapon keeps its own parts.
+    s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+    assert!(the(&s).weapon == "shotgun" && the(&s).parts.is_empty());
+    s.step(&Input::default(), &[Command::Weapon("whip".into())]);
+    assert!(the(&s).part("drovers_cord"));
+    // A run starts with nothing.
+    s.step(&Input::default(), &[Command::Run("whip".into())]);
+    assert!(s.in_run() && the(&s).parts.is_empty() && the(&s).masks.is_empty());
+    tried(&mut s, Thing::Mask("eel".into()), 0);
+    s.step(&Input::default(), &[Command::Bare]);
+    assert!(s.in_run() && the(&s).masks.is_empty(), "and none of this works on one");
 }
 
 #[test]

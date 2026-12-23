@@ -207,6 +207,7 @@ pub fn step_all(
                 let mut near = far;
                 if let Some(h) = hunt.as_ref().filter(|_| def.attack.is_some()) {
                     let claw = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Claw);
+                    let shoots = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Spit);
                     if h.last {
                         stop_at = stop_at.min(2.0);
                     } else if h.full && claw && e.act == Act::None {
@@ -238,7 +239,8 @@ pub fn step_all(
                                 e.hop = Some(next);
                             }
                         }
-                        if !sees || (!level && claw) {
+                        // Only shooters stop above or below you, and never up where you can't get easily.
+                        if !sees || (!level && !shoots) || h.nav.out_of_reach(e.pos, player) {
                             near = f32::MAX;
                         }
                     }
@@ -381,7 +383,7 @@ fn lob(from: Vec3, to: Vec3, speed: f32) -> Vec3 {
 /// Everyone's attacks, for one step. Only happens in a run.
 pub fn fight(sim: &mut Sim) {
     let data = sim.data.clone();
-    let limit = data.run.room.attackers;
+    let limit = sim.attackers();
     let feet = sim.player.pos;
     let middle = sim.player.middle(&data.movement);
     let mut busy = sim.enemies.iter().filter(|e| matches!(e.act, Act::Wind(_) | Act::Rush { .. })).count();
@@ -408,10 +410,12 @@ pub fn fight(sim: &mut Sim) {
         let to = flat(feet - e.pos);
         let far = to.length();
         let rise = feet.y - e.pos.y;
+        // Up where you can't get easily, they come down first.
+        let away = sim.run.as_ref().is_some_and(|r| r.nav().0.out_of_reach(e.pos, feet));
         let near = |reach: f32| far < reach && rise < def.height * 0.85 && rise > -1.7;
         let next = match e.act {
             Act::None => {
-                let start = busy < limit && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
+                let start = busy < limit && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
                     BlowKind::Claw => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),

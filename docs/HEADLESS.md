@@ -32,6 +32,7 @@ With `serve`, each agent uses its own `game` name. Games run side by side on all
 | `save`, `load` | Keeps a moment and goes back to it | `slot` |
 | `set` | Changes one number in this game only | `path` such as `movement.jump.speed`, `value` |
 | `data` | Reads the data files | `path` |
+| `things` | Everything to try out without a run, with names and texts. `what` and `rank` go into `try` | |
 | `record` | Saves everything done so far as a recording | `path` |
 | `reload`, `list`, `close`, `help` | | |
 
@@ -68,6 +69,10 @@ Ready-made steps press the same buttons for you:
 - Time stands still while `run.choose` holds cards. Take one with `{"pick":0}`, or none with `"leave"`. A level-up can't be left.
 - `run.exits` says what each way out gives. Where there's a stall, stand at it and use `"talk"`.
 - For testing, `{"give":{"mask":"eel"}}` hands you something: `mask`, `part`, `{"stitch":{"mask":"eel","name":"slime"}}`, `"hook"` or `"drink"`.
+- A shop is a room of its own behind a `shop` door: `run.stall` and `run.smith` say where they stand, `can_still_buy` how many things you can still get.
+- At the smith's, `"talk"` opens your weapon: `run.bench` has every place and your sack. `{"put_on":{"part":"needle"}}` (with `"instead":"spinning_top"` if the weapon is full), `{"take_off":"needle"}`, `{"sell":"needle"}`, and `"leave"` when you're done.
+- A part to choose has `goes`: its place, what comes `off`, whether it `asks` what comes off, and what is `lost` from a full sack. Afterwards the events `fitted`, `came_off`, `stowed`, `lost`, `sold` and `no_room` say what happened.
+- Without a run, in the grey room, you can have anything: `{"try":{"what":{"mask":"eel"}}}`, `{"try":{"what":{"stat":"damage"},"rank":2}}`, `{"take_back":{"mask":"eel"}}`, `{"mask_level":{"mask":"eel","level":5}}`, `{"health":0.5}`, and `"bare"` takes it all off. `run` then has `practice` true and `phase` `practice`: nothing burns, nobody dies, no level-ups.
 - `phase` is `arriving`, `fight`, `clear` (walk into an exit) or `over`. `"restart"` begins again.
 - `{"room":2}` jumps to a room, for testing. The first is 0.
 
@@ -80,7 +85,7 @@ $H replay run.json --story                             # when everything happene
 cargo run --release -p game -- --replay run.json       # watch it
 ```
 
-With `--ram` it slides into everyone and throws people at each other, to see if that is too good. The bot gets scared by nothing. Compare its results with each other, not with a person's. `--skill human` is the closest: it was fitted to real runs, and kills about as fast with the shotgun as a person. It gets hit more, though, so for its survival look at a copy of `data/` where enemies do 0.6 of their damage.
+With `--ram --slam` and `--skill human` it plays most like João with the slam mask. With `--ram` it slides into everyone and throws people at each other, to see if that is too good. The bot gets scared by nothing. Compare its results with each other, not with a person's. `--skill human` is the closest: it was fitted to real runs, and kills about as fast with the shotgun as a person. It gets hit more, though, so for its survival look at a copy of `data/` where enemies do 0.6 of their damage.
 
 Each room in the result has the lowest candle and the lowest health of the runs that reached it. If one of them is always near full, that clock isn't doing anything.
 

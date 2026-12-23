@@ -9,20 +9,23 @@ at = [-3.0, 0.0, 14.0]
 yaw = 0.0
 
 [room]
-door = [[17.0, 0.0, -6.5], [17.0, 0.0, 6.5], [-17.0, 0.0, 7.0], [-24.0, 2.8, 0.0], [24.0, 2.8, 0.0], [-21.0, 6.4, -12.0], [21.0, 6.4, -12.0], [21.0, 6.4, 12.0], [-3.0, 0.0, -13.0]]
+door = [[17.0, 0.0, -6.5], [17.0, 0.0, 6.5], [-17.0, 0.0, 7.0], [-24.0, 2.8, 0.0], [24.0, 2.8, 0.0], [-23.5, 2.8, -7.0], [-23.5, 2.8, 7.0], [23.5, 2.8, -7.0], [-3.0, 0.0, -13.0]]
 exit = [
     { at = [-3.0, 0.0, -14.0], size = [4.0, 5.0, 3.0] },
     { at = [26.0, 2.8, 3.75], size = [2.0, 4.0, 3.4] },
 ]
 [[room.wave]]
 when = 0
-who = { reveller = 6, fire_eater = 1 }
+who = { reveller = 9, fire_eater = 1 }
 [[room.wave]]
-when = 3
-who = { reveller = 4, latecomer = 6 }
+when = 5
+who = { reveller = 6, latecomer = 6 }
 [[room.wave]]
-when = 4
-who = { reveller = 7, latecomer = 3, fire_eater = 2 }
+when = 6
+who = { reveller = 9, fire_eater = 2 }
+[[room.wave]]
+when = 6
+who = { reveller = 7, latecomer = 6, fire_eater = 1 }
 
 # --- Ground and edges ---
 [[box]]

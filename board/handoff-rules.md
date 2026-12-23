@@ -1,0 +1,6 @@
+# Left over from the rules work
+1. The full before/after bot runs (100 games each) weren't repeated with the last numbers, and nobody has played it by hand. If it's too hard, lower `more`, `attackers_more` in `[room]` and `people`, `harder` of act 2 in `data/run.toml`.
+2. The front end needs a grey-room menu (`gifts::everything(&sim)`, `Command::Try`, `TakeBack`, `MaskLevel`, `Health`, `Bare`) and a real smith's screen (`Ask::Smith`, `gifts::bench`). The smith in the cane field is a second `stall` prop. Lines like "went on your Muzzle" aren't drawn yet: `Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`, and `gifts::goes` before choosing.
+3. In the grey room `sim.run` is now set (`Phase::Practice`) as soon as you try something, so raylib code that asks `sim.run.is_some()` or `is_none()` (main.rs, hud.rs, menu) should ask `sim.in_run()`. `bag.rs` shows "After {act}" for quiet rooms, which is wrong for a shop in the middle of an act.
+4. `set_data` rebuilds the map, so open doors shut again if a data file changes while a room is clear. Masks about being hurt can't be tested in the grey room, since nothing attacks there. README still says a cane field comes between the acts.
+5. `headless fuzz` with the `playtest` profile (extra checks) hasn't been run on this, only the release one: 1200 games, no faults.

@@ -6,7 +6,7 @@ use crate::gfx::{Rgb, arc, rect, ring, stroke};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
 use raylib::ffi;
-use sim::gifts::{Thing, at_stall};
+use sim::gifts::{Thing, at_smith, at_stall};
 use sim::replay::Ghost;
 use sim::run::{End, Phase, Stop};
 use sim::world::Timed;
@@ -430,6 +430,9 @@ impl<'a> Hud<'a> {
         }
         if let Some(c) = keys.filter(|_| at_stall(sim)) {
             self.say_mid(&format!("{}   see what's for sale", c.name("talk")), mid, self.h * 0.66, 2, GOLD);
+        }
+        if let Some(c) = keys.filter(|_| at_smith(sim)) {
+            self.say_mid(&format!("{}   work on your weapon", c.name("talk")), mid, self.h * 0.66, 2, GOLD);
         }
         if r.phase == Phase::Clear && place.kind != Stop::Calm && view.arrived > 1.0 {
             self.say_mid("The way out is open", mid, self.h * 0.11, 2, GOLD);

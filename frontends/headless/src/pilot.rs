@@ -44,8 +44,10 @@ pub enum Target {
 
 pub const HELP: &str = "steps: {seconds|ticks|until, x, z, yaw, pitch, turn, hold:[jump,slide,attack,second,reload]} | \
 {do:go_to, at:[x,z]|enemy|gate, slide, near} | {do:look_at, at:[x,y,z]|enemy} | {do:attack, enemy, times, near} | \
-{do:throw, enemy, yaw} | {do:slam_on, enemy} | {do:land, with:slide|jump|nothing, error_ms, slam} | {do:command, command:{weapon:\"shotgun\"}|{run:\"whip\"}|{room:2}|{pick:0}}. \
-In a run, time stands still while run.choose has cards: pick one (0 is the first).";
+{do:throw, enemy, yaw} | {do:slam_on, enemy} | {do:land, with:slide|jump|nothing, error_ms, slam} | {do:command, command:{weapon:\"shotgun\"}|{run:\"whip\"}|{room:2}|{pick:0}|\"talk\"|\"leave\"}. \
+In a run, time stands still while run.choose has cards: pick one (0 is the first). \
+At the smith's: {put_on:{part:\"needle\", instead:\"spinning_top\"}} (instead only with a full weapon), {take_off:\"needle\"}, {sell:\"needle\"}, \"leave\". \
+Without a run: {try:{what:{mask:\"eel\"}}}, {try:{what:{stat:\"damage\"}, rank:2}}, {take_back:{mask:\"eel\"}}, {mask_level:{mask:\"eel\", level:5}}, {health:0.5}, \"bare\". The op things lists all there is.";
 
 type Done = Result<String, String>;
 

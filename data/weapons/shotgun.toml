@@ -4,6 +4,7 @@ magazine = 6
 reload = 1.1
 draw = 0.25
 second_name = "kick"    # what [second] is called in the menu. The others are at the end
+places = ["Muzzle", "Barrel", "Underside", "Trigger", "Stock"]
 
 [attack]
 shape = "line"

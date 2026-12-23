@@ -21,7 +21,12 @@ pub struct Nav {
     cell_of: Vec<u32>,
     /// How far up it is free above each place.
     free: Vec<f32>,
+    /// Anyone gets there by walking and normal jumps.
+    easy: Vec<bool>,
 }
+
+/// A normal jump, with nothing to spare.
+const JUMP: f32 = 1.45;
 
 /// Steps from each place to where you are.
 #[derive(Clone, Debug, Default)]
@@ -46,7 +51,7 @@ impl Nav {
             return Nav { first: vec![0], ..Default::default() };
         }
         let (wide, deep) = (((high.x - low.x) / CELL).ceil() as usize, ((high.z - low.z) / CELL).ceil() as usize);
-        let mut nav = Nav { low, wide, deep, first: vec![0], y: vec![], cell_of: vec![], free: vec![] };
+        let mut nav = Nav { low, wide, deep, first: vec![0], y: vec![], cell_of: vec![], free: vec![], easy: vec![] };
         for i in 0..wide * deep {
             let (x, z) = nav.middle(i);
             let mut tops: Vec<f32> = solid.brushes.iter().filter_map(|b| b.top(x, z)).filter(|y| *y < TOP).collect();
@@ -65,6 +70,38 @@ impl Nav {
             nav.first.push(nav.y.len() as u32);
         }
         nav
+    }
+
+    /// Finds out where you get to from here without any tricks: on foot, over stairs, and up a block at a time.
+    pub fn learn(&mut self, from: Vec3) {
+        self.easy = vec![false; self.y.len()];
+        let mut todo: Vec<usize> = self.under(from).into_iter().collect();
+        todo.iter().for_each(|p| self.easy[*p] = true);
+        while let Some(p) = todo.pop() {
+            for n in self.around(self.cell_of[p] as usize).into_iter().take(4).flatten() {
+                for q in self.places(n) {
+                    if !self.easy[q] && self.links(p, q, JUMP) {
+                        self.easy[q] = true;
+                        todo.push(q);
+                    }
+                }
+            }
+        }
+    }
+    /// Whether anyone gets there without tricks. Unknown places count as easy.
+    pub fn easy(&self, at: Vec3) -> bool {
+        self.under(at).is_none_or(|p| self.easy.get(p).copied().unwrap_or(true))
+    }
+    /// The middle of every place somebody can stand on.
+    pub fn everywhere(&self) -> impl Iterator<Item = Vec3> + '_ {
+        (0..self.y.len()).map(|p| {
+            let (x, z) = self.middle(self.cell_of[p] as usize);
+            Vec3::new(x, self.y[p], z)
+        })
+    }
+    /// Somebody stands well above you, where only a big jump would get you.
+    pub fn out_of_reach(&self, them: Vec3, you: Vec3) -> bool {
+        them.y > you.y + 1.6 && !self.easy(them)
     }
 
     fn middle(&self, cell: usize) -> (f32, f32) {

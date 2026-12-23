@@ -2,6 +2,7 @@ name = "Whip"
 model = "whip"
 draw = 0.2
 second_name = "swing"   # what [second] is called in the menu. The others are at the end
+places = ["Handle", "Cord", "Tip"]
 
 # A crack in a straight line. The tip is where it hurts.
 [attack]

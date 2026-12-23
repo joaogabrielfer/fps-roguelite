@@ -15,14 +15,16 @@ exit = [
 ]
 [[room.wave]]
 when = 0
-who = { reveller = 7, latecomer = 3 }
+who = { reveller = 9, latecomer = 3 }
 [[room.wave]]
-when = 3
-who = { reveller = 7, fire_eater = 2 }
+when = 5
+who = { reveller = 9, fire_eater = 2 }
 [[room.wave]]
-when = 4
-who = { reveller = 6, latecomer = 6, fire_eater = 2 }
-
+when = 6
+who = { reveller = 7, latecomer = 6, fire_eater = 1 }
+[[room.wave]]
+when = 6
+who = { reveller = 9, latecomer = 6, fire_eater = 2 }
 
 # --- The street, one terrace after another ---
 [[box]]

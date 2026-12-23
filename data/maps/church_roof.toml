@@ -16,14 +16,16 @@ exit = [
 ]
 [[room.wave]]
 when = 0
-who = { reveller = 8, latecomer = 2 }
+who = { reveller = 10, latecomer = 3 }
 [[room.wave]]
-when = 3
-who = { reveller = 7, fire_eater = 2 }
+when = 5
+who = { reveller = 9, fire_eater = 2 }
 [[room.wave]]
-when = 4
-who = { reveller = 7, latecomer = 4, fire_eater = 2 }
-
+when = 6
+who = { reveller = 9, latecomer = 6 }
+[[room.wave]]
+when = 6
+who = { reveller = 8, latecomer = 6, fire_eater = 2 }
 
 # --- The square ---
 [[box]]
