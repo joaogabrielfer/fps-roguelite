@@ -38,14 +38,18 @@ One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash
 
 ## Masks, stitches and parts
 
-- **A part** has a `place` on the weapon, and only one fits in each. `times` multiplies numbers of the weapon's `[attack]` and `set` replaces them, so many parts need no code. A part that does something new needs a line in the rules: look for `r.part("...")` in `crates/sim/src`.
+- **A part** has a `place` on the weapon, and only one fits in each. `places` in the weapon's file is the order they are shown in. `times` multiplies numbers of the weapon's `[attack]` and `set` replaces them, so many parts need no code. A part that does something new needs a line in the rules: look for `r.part("...")` in `crates/sim/src`.
 - **A mask** says what makes it grow (`by`) and what it does at level 1 and level 10 (`amounts`). Every mask and stitch does something of its own, so a new one needs code too: `r.power("...")` and `r.stitched("...")`.
 - A mask also hangs from your belt as `models/mask_ID.obj`, about 0.7 tall. Without one it only exists as a card. `build.py` makes them from the same shapes.
 - All of them need a picture called `art/ID.png`. `tools/models/things.py` has the shapes and `art.py` prints them.
 
 ## Acts, doors and the stall
 
-Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
+Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `people`, `tougher` and `harder` make an act worse than `[room]` says. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
+
+`[shop]` is the quiet room behind a `shop` door: its `map`, the `chance` that one of the doors leads there, `from` which fight on, how many rooms to `rest` after offering one, how many `things` are on the counter and how many you can buy (`buys`). `dearer` in `[teeth]` makes everything cost more for every fight you had. `sell` in `[parts]` is what the smith pays.
+
+`attackers` in `[room]` is how many attack at once in the first room, `attackers_more` how many more every room, `attackers_most` the end of it.
 
 ## A new enemy
 

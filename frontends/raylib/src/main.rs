@@ -722,7 +722,7 @@ fn play() -> Result<(), String> {
                     }
                 }
             }
-            if !choosing && !over && keys.hit("talk") && sim::gifts::at_stall(&sim) {
+            if !choosing && !over && keys.hit("talk") && (sim::gifts::at_stall(&sim) || sim::gifts::at_smith(&sim)) {
                 todo.push(Command::Talk);
             }
             if over && shown > 0.8 && (keys.hit("jump") || keys.hit("restart")) {
