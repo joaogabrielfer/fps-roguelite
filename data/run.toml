@@ -11,9 +11,9 @@ length = 4
 name = "The Slopes"
 rooms = ["long_stairs", "church_roof"]
 length = 4
-people = 1.1
-tougher = 1.15
-harder = 1.15
+people = 1.2
+tougher = 1.25
+harder = 1.2
 
 # What is behind the doors, and how often. A door says what it has.
 [doors]
@@ -56,6 +56,7 @@ hooks = 1               # how many you can wear at the start
 levels = 10
 stitches = 2            # on each
 at_level_up = 0.05      # chance that a level-up has a mask, with a free hook
+crowded = 0.12          # every other mask you wear makes a level take this much longer
 
 [parts]
 most = 3
@@ -63,7 +64,7 @@ sack = 3
 sell = [6, 11, 18]      # teeth the smith gives you for a Worn, a Fine and a Royal one
 
 [candle]
-seconds = 34.0          # from full to empty, with a full street
+seconds = 31.0          # from full to empty, with a full street
 crowd = 6               # this many enemies alive are a full street. With half of them it burns half as fast
 faster = 0.12           # burns this much faster every room
 kill = 0.03             # part of a full candle that every kill gives back

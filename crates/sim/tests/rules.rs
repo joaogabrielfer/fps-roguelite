@@ -527,7 +527,7 @@ fn a_throw_hurts_by_how_fast_they_fly_and_so_does_whoever_they_hit() {
     let two = "[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -8.0]\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -9.4]\n";
     let to = |speed: f32, id: u32| hits(&swing(0.0, speed, two).1).iter().filter(|h| h.0 == id).map(|h| h.1).sum::<f32>();
     // Standing still doesn't kill a Reveller, and hurts the one behind.
-    assert!((10.0..24.0).contains(&to(0.0, 1)) && (8.0..20.0).contains(&to(0.0, 2)), "{} {}", to(0.0, 1), to(0.0, 2));
+    assert!((10.0..24.0).contains(&to(0.0, 1)) && (8.0..24.0).contains(&to(0.0, 2)), "{} {}", to(0.0, 1), to(0.0, 2));
     // At speed it kills all three.
     for id in 1..=3 {
         assert!(to(20.0, id) > 26.0 && to(20.0, id) > to(0.0, id) * 1.6, "{id}: {} {}", to(20.0, id), to(0.0, id));
@@ -538,7 +538,7 @@ fn a_throw_hurts_by_how_fast_they_fly_and_so_does_whoever_they_hit() {
 fn a_wall_hurts_the_one_you_throw_against_it() {
     let wall = "[[box]]\nat = [0.0, 2.0, -9.0]\nsize = [10.0, 4.0, 1.0]\n";
     let to = |speed: f32, extra: &str| hits(&swing(0.0, speed, extra).1).iter().map(|h| h.1).sum::<f32>();
-    assert_eq!(to(0.0, ""), 6.0);
+    assert_eq!(to(0.0, ""), 7.0);
     assert!(to(0.0, wall) > 14.0 && to(18.0, wall) > to(0.0, wall) * 1.8, "{} {}", to(0.0, wall), to(18.0, wall));
 }
 

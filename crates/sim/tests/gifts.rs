@@ -182,8 +182,9 @@ fn a_part_for_a_taken_place_waits_in_the_sack_for_a_smith() {
     assert_eq!(the(&s).parts.len(), 3);
     // A smith puts on what is in the sack.
     out(&mut s, DoorKind::Workbench);
-    assert_eq!(the(&s).cards.len(), 1);
-    s.step(&Input::default(), &[Command::Pick(0)]);
+    // Those on the weapon first, then the sack.
+    assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Smith, 4));
+    s.step(&Input::default(), &[Command::Pick(3)]);
     assert!(the(&s).part("three_tails") && the(&s).sack == ["drovers_cord"]);
     assert_eq!((the(&s).gear.attack.range, the(&s).gear.attack.pellets), (range, 3));
 }
@@ -197,11 +198,15 @@ fn a_fourth_part_asks_what_comes_off() {
     give(&mut s, Thing::Part("spur".into()));
     assert_eq!((the(&s).parts.len(), the(&s).sack.clone()), (3, vec!["spur".to_string()]));
     out(&mut s, DoorKind::Workbench);
-    s.step(&Input::default(), &[Command::Pick(0)]);
+    s.step(&Input::default(), &[Command::Pick(3)]);
     wait(&mut s, 0.05);
     assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Swap("spur".into()), 3));
     s.step(&Input::default(), &[Command::Pick(1)]);
     assert!(the(&s).part("spur") && !the(&s).part("long_tom") && the(&s).sack == ["long_tom"]);
+    // And the smith still has time for you, until you go.
+    assert_eq!(the(&s).ask, Ask::Smith);
+    s.step(&Input::default(), &[Command::Leave]);
+    assert!(the(&s).cards.is_empty());
     give(&mut s, Thing::Part("widow_maker".into()));
     wait(&mut s, 0.05);
     assert!(!the(&s).part("widow_maker") && the(&s).sack.contains(&"widow_maker".to_string()));
@@ -594,4 +599,14 @@ fn the_same_seed_offers_the_same() {
     assert_eq!(offered(5), offered(5));
     assert!((6..12).any(|i| offered(5) != offered(i)));
     assert!(offered(5).0.windows(2).all(|w| w[0] != w[1]), "never the same room twice in a row");
+}
+
+#[test]
+fn more_masks_grow_a_little_slower() {
+    let mut s = cleared("whip", 0);
+    s.step(&Input::default(), &[Command::Try { what: Thing::Mask("eel".into()), rank: 0 }]);
+    let alone = the(&s).needs(&s.data, &the(&s).masks[0]);
+    s.step(&Input::default(), &[Command::Try { what: Thing::Mask("butcher".into()), rank: 0 }]);
+    let two = the(&s).needs(&s.data, &the(&s).masks[0]);
+    assert!(two > alone * 1.05 && two < alone * 1.25, "{alone} {two}");
 }

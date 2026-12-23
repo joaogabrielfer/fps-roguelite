@@ -196,7 +196,8 @@ impl Run {
     }
     /// What the next level of a mask takes.
     pub fn needs(&self, data: &Data, m: &Worn) -> f32 {
-        data.masks.get(&m.id).map_or(1.0, |d| d.first + d.more * (m.level - 1) as f32)
+        let others = self.masks.len().saturating_sub(1) as f32;
+        data.masks.get(&m.id).map_or(1.0, |d| d.first + d.more * (m.level - 1) as f32) * (1.0 + data.run.masks.crowded * others)
     }
 }
 
@@ -543,8 +544,11 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
         Gift::Part => (Ask::Door(DoorKind::Part), some_parts(sim, 3)),
         Gift::Mask => (Ask::Door(DoorKind::Mask), some_masks(sim)),
         Gift::Workbench => {
-            let r = sim.run.as_ref()?;
-            (Ask::Door(DoorKind::Workbench), r.sack.iter().map(|p| part(p, r)).collect())
+            // A weaponsmith like the one in the cane, with the same table.
+            let r = sim.run.as_mut()?;
+            let cards: Vec<Card> = r.parts.iter().chain(&r.sack).map(|p| part(p, r)).collect();
+            r.at_work = !cards.is_empty();
+            (Ask::Smith, cards)
         }
         Gift::Royal => {
             let r = sim.run.as_ref()?;

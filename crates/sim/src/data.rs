@@ -483,6 +483,9 @@ pub struct MasksDef {
     pub levels: u32,
     pub stitches: usize,
     pub at_level_up: f32,
+    /// Every other mask on your belt makes a level take this much longer.
+    #[serde(default)]
+    pub crowded: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

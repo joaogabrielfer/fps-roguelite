@@ -23,23 +23,24 @@ push = 4.0
 lift = 2.0
 floor_hop = 5.5         # cracking the floor while you fall, once until you land
 
-# Catch, aim, let go. The simplest one, so it is the one you start with.
+# Catch, aim, let go. The simplest one, so it is the one you start with. It is quick, and it takes all of
+# your own speed: standing still nobody dies of it, but run and they go through a whole row.
 [second]
-text = "Hold to catch somebody, aim, let go to throw them"
+text = "Hold to catch somebody, aim, let go. The faster you run, the more they knock down"
 shape = "grab"
-range = 8.5
-thickness = 0.6
-windup = 0.05
-cooldown = 0.9
-hold = 1.6
+range = 10.0
+thickness = 0.75
+windup = 0.04
+cooldown = 0.5
+hold = 2.0
 reel = 3.6
-drag = 9.0
-damage = 6.0
-push = 16.0
-lift = 3.5
-own_speed = 0.8
-run_up = 0.11
-run_up_most = 2.2
+drag = 13.0
+damage = 7.0
+push = 18.5
+lift = 3.0
+own_speed = 1.0
+run_up = 0.13
+run_up_most = 2.4
 
 # Catches somebody, and now they are the end of your whip. Swing them through the others, let go to throw them.
 # The faster you turn and move, the harder everyone gets hit. See [crash] in movement.toml.
