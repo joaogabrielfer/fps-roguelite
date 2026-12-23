@@ -271,3 +271,28 @@ pick = "reach"
 1_dot = { dot = 1.0, cross = 0.0, reach = 0.0 }
 2_cross = { dot = 0.0, cross = 1.0, reach = 0.0 }
 3_reach = { dot = 1.0, cross = 0.0, reach = 1.0 }
+
+[candle_low]
+name = "Candle nearly out"
+about = "How you notice it without looking at it. The light, the edges of the view and a heart that beats faster."
+group = "Speed"
+order = 65
+pick = "pulse"
+[candle_low.options]
+1_off = { light = 0.0, edge = 0.0, sound = 0.0, sputter = 0.0 }
+"2_soft pulse" = { light = 0.5, edge = 0.35, sound = 0.5, sputter = 0.0 }
+3_pulse = { light = 1.0, edge = 0.8, sound = 1.0, sputter = 0.0 }
+4_sputter = { light = 0.0, edge = 0.45, sound = 0.0, sputter = 1.0 }
+5_both = { light = 1.0, edge = 0.8, sound = 1.0, sputter = 1.0 }
+
+[numbers]
+name = "Damage numbers"
+about = "How much each hit did, where it landed. The strong part of the whip is gold, critical hits are orange. \"Add up\" keeps one number for each enemy."
+group = "Hits"
+order = 49
+pick = "big"
+[numbers.options]
+1_off = { size = 0.0, pop = 0.0, total = 0.0 }
+2_small = { size = 0.6, pop = 0.3, total = 0.0 }
+3_big = { size = 1.0, pop = 1.0, total = 0.0 }
+"4_add up" = { size = 1.0, pop = 0.8, total = 1.0 }

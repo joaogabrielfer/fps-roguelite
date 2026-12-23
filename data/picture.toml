@@ -15,7 +15,7 @@ about = "Changes everything below at once. After that you can change single thin
 order = 100
 pick = "street"
 [whole.options]
-1_street = { set = { texture_size = "large", dirt = "heavy", picture_size = "480", colours = "steps", dither = "fine", corners = "strong", ink = "off", glow = "light", mood = "deep", film = "light", screen = "plain" } }
+1_street = { set = { texture_size = "large", dirt = "heavy", picture_size = "540", colours = "steps", dither = "fine", corners = "strong", ink = "off", glow = "light", mood = "deep", film = "light", screen = "plain" } }
 2_gutter = { set = { texture_size = "large", dirt = "filthy", picture_size = "360", colours = "64 per channel", dither = "coarse", corners = "strong", ink = "off", glow = "light", mood = "sour", film = "heavy", screen = "plain" } }
 3_console = { set = { texture_size = "huge", dirt = "light", picture_size = "270", colours = "15 bit", dither = "fine", corners = "off", ink = "off", glow = "off", mood = "deep", film = "off", screen = "plain" } }
 4_comic = { set = { texture_size = "medium", dirt = "heavy", picture_size = "540", colours = "32", dither = "lines", corners = "light", ink = "thick", glow = "off", mood = "deep", film = "light", screen = "plain" } }
@@ -50,7 +50,7 @@ pick = "heavy"
 name = "Lines in the picture"
 about = "How small the picture is before it's made as large as your window. Fewer is rougher, and faster on old computers."
 order = 103
-pick = "480"
+pick = "540"
 [picture_size.options]
 1_240 = { lines = 240 }
 2_270 = { lines = 270 }
@@ -151,11 +151,11 @@ pick = "plain"
 name = "Letters"
 about = "The fonts, for titles and for everything else."
 order = 112
-pick = "carved"
+pick = "old print"
 [letters.options]
 1_carved = { title = "Piedra", text = "Jersey15", text_step = 27 }
 2_street = { title = "LondrinaSolid", text = "LondrinaSolid", text_size = 1.05 }
 3_gothic = { title = "Jacquard24", title_size = 1.2, title_step = 43, text = "Jersey15", text_step = 27 }
-"4_old print" = { title = "Sancreek", title_size = 1.05, text = "AveriaSerifLibre", text_size = 0.92 }
+"4_old print" = { title = "Sancreek", title_size = 1.05, digits = "Piedra", text = "AveriaSerifLibre", text_size = 0.92 }
 5_pixel = { title = "PixelifySans", text = "PixelifySans" }
 6_terminal = { title = "VT323", title_size = 1.15, title_step = 16, text = "VT323", text_size = 1.18, text_step = 16 }

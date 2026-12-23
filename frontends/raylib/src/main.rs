@@ -49,6 +49,7 @@ For tests, without showing a window:
   --model NAME            look at one model instead, or at person_0 to person_2.
                           Then SECONDS is how far it's turned, in degrees, and --room its colours
   --size 1280x720   --feel EFFECT=OPTION
+  --tip                   with the explanation of the candle on top
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate";
 
@@ -61,6 +62,7 @@ struct Args {
     room: Option<u32>,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
+    tip: bool,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
     menu: Option<Page>,
@@ -94,6 +96,7 @@ fn args() -> Result<Args, String> {
                 a.feel.extend(s.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())));
             }
             "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
+            "--tip" => a.tip = true,
             "--model" => a.model = Some(v()?),
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
@@ -298,6 +301,8 @@ fn play() -> Result<(), String> {
     // Seconds the cards, or the end, have been on screen.
     let mut shown = 0.0f32;
     let mut still = 0;
+    // Seconds an explanation has been on screen. The game waits for it.
+    let mut tip: Option<f32> = None;
     // Start over with this weapon. Empty means the grey room.
     let mut again: Option<String> = None;
     let mut place = 0;
@@ -398,6 +403,23 @@ fn play() -> Result<(), String> {
             unsafe { ffi::ToggleBorderlessWindowed() };
         }
 
+        // The first time the candle gets low, early in a run.
+        let low = sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight && r.room < 3 && r.wax < sim.data.run.candle.low);
+        if low && tip.is_none() && !choosing && !set.no_tips && watching.is_none() && !set.seen.iter().any(|s| s == "candle") {
+            tip = Some(0.0);
+        }
+        if !menu.open && let Some(age) = &mut tip {
+            *age += dt;
+            // A moment first, so a jump you were already doing doesn't close it unread.
+            if *age > 0.7 && keys.hit("jump") {
+                tip = None;
+                set.seen.push("candle".into());
+                set.save(&root);
+                keys.forget();
+            }
+        }
+        let choosing = choosing || tip.is_some();
+
         if !menu.open {
             played += dt;
             // The view turns every frame, long before the rules run.
@@ -419,7 +441,7 @@ fn play() -> Result<(), String> {
             yaw %= std::f32::consts::TAU;
 
             // A moment first, so a key you were already pressing doesn't choose for you.
-            if choosing && shown > 0.2 {
+            if choosing && tip.is_none() && shown > 0.2 {
                 for i in 0..5 {
                     if keys.hit(["card1", "card2", "card3", "card4", "card5"][i]) {
                         todo.push(Command::Pick(i));
@@ -485,7 +507,7 @@ fn play() -> Result<(), String> {
 
             if view.freeze > 0.0 {
                 view.freeze -= dt;
-            } else {
+            } else if tip.is_none() {
                 behind += dt;
             }
             let walk = keys.walk();
@@ -552,6 +574,10 @@ fn play() -> Result<(), String> {
             snd.hum("scrape", s * 0.4, 0.7 + s * 0.6, dt);
             let dread = sim.run.as_ref().filter(|_| !over).and_then(|r| r.neighbour).map_or(0.0, |n| 1.0 / (1.0 + n.at.distance(sim.player.pos) / 10.0));
             snd.hum("dread", dread, 0.8 + dread * 0.5, dt);
+            if view.thump > 0.0 {
+                snd.play("heart", view.thump, 1.0);
+                view.thump = 0.0;
+            }
             if view.rumble.1 > 0.0 && keys.on_pad {
                 unsafe { ffi::SetGamepadVibration(0, view.rumble.0, view.rumble.0, view.rumble.1) };
                 view.rumble.1 = 0.0;
@@ -562,6 +588,7 @@ fn play() -> Result<(), String> {
             snd.hum("dread", 0.0, 1.0, dt);
         }
         if let Some(w) = again.take() {
+            tip = None;
             // A new game each time, with its own luck and its own recording.
             let seed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64);
             sim = Sim::new(sim.data.clone(), &map, seed)?;
@@ -657,6 +684,9 @@ fn play() -> Result<(), String> {
                 todo.push(Command::Pick(i));
             }
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
+            if let Some(age) = tip {
+                hud.tip(&keys, age);
+            }
             hud.effect(&feel, effect, effect_age);
         } else {
             view_hud(&hud, &sim, &feel, &view, laps.best.as_ref(), &meter, &set);
@@ -695,6 +725,7 @@ fn play() -> Result<(), String> {
 }
 
 fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings) {
+    hud.numbers(feel, view);
     hud.crosshair(sim, feel, view);
     hud.ammo(sim);
     hud.run(sim, view, set.overlay);
@@ -884,6 +915,9 @@ fn shots(
             view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set);
             hud.cards(sim, keys, (0.0, 0.0), false, 9.0);
             hud.over(sim, keys, 5, 9.0);
+            if args.tip {
+                hud.tip(keys, 9.0);
+            }
             if tick < 240 && sim.run.is_none() {
                 hud.hints(keys, 1.0);
             }

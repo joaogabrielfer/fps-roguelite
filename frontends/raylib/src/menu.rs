@@ -97,7 +97,7 @@ const REST: [Booklet; 6] = [
     Booklet("Leave", "leave", BLUE, "Close the game. It's still Tuesday.", Goes::Asks(Ask::Quit)),
 ];
 
-const SETTINGS: usize = 8;
+const SETTINGS: usize = 9;
 
 const KEYS: [(&str, &str); 12] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
@@ -475,6 +475,16 @@ fn setting(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static st
         6 => {
             flip(&mut set.ghost);
             ("Show my best lap", yes(set.ghost))
+        }
+        7 => {
+            let mut on = !set.no_tips;
+            flip(&mut on);
+            if on && set.no_tips {
+                // Turning them on again also shows the old ones again.
+                set.seen.clear();
+            }
+            set.no_tips = !on;
+            ("Explain things the first time", yes(on))
         }
         _ => {
             flip(&mut set.vsync);

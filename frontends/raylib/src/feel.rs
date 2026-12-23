@@ -40,6 +40,9 @@ pub struct Settings {
     pub ghost: bool,
     pub vsync: bool,
     pub invert: bool,
+    /// Explanations that stop the game were turned off, and which ones were already seen.
+    pub no_tips: bool,
+    pub seen: Vec<String>,
     pub feel: BTreeMap<String, (String, Verdict)>,
 }
 

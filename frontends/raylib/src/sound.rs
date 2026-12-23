@@ -141,6 +141,11 @@ impl Sounds {
         add("out", 1, make(2.4, move |t| {
             (sine(t, 98.0) + sine(t, 103.8) * 0.8 + sine(t, 233.0) * 0.3) * fall(t, 1.6) * 0.42 + a.low(1200.0) * fall(t, 7.0) * 0.8
         }));
+        // The candle: a kill feeds it, and a heart when it's nearly out.
+        let mut a = Hiss::new(37);
+        add("flare", 3, make(0.4, move |t| a.low(900.0 + 2600.0 * fall(t, 7.0)) * (t * 30.0).min(1.0) * fall(t, 8.0) * 1.5));
+        let mut a = Hiss::new(38);
+        add("heart", 3, make(0.28, move |t| (sine(t, 64.0 - t * 70.0) * 1.1 + a.low(240.0) * 0.8) * (t * 120.0).min(1.0) * fall(t, 15.0)));
         let mut a = Hiss::new(11);
         add("reload", 1, make(1.0, move |t| {
             let click = |t: f32, a: &mut Hiss| if t < 0.0 { 0.0 } else { a.high(1500.0) * fall(t, 75.0) };

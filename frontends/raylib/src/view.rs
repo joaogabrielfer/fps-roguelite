@@ -155,6 +155,19 @@ pub struct Marker {
     pub damage: f32,
 }
 
+/// How much a hit did, thrown up from where it landed.
+pub struct Number {
+    pub enemy: u32,
+    pub at: Vec3,
+    pub damage: f32,
+    pub sweet: bool,
+    pub crit: bool,
+    pub kill: bool,
+    pub age: f32,
+    /// Which way it's thrown, -1 left to 1 right.
+    pub side: f32,
+}
+
 /// Who you are aiming at, for the crosshair.
 #[derive(Clone, Copy)]
 pub struct Aim {
@@ -219,6 +232,9 @@ pub struct View {
     cracks: Vec<Crack>,
     dust_due: f32,
     pub markers: Vec<Marker>,
+    pub numbers: Vec<Number>,
+    /// The camera of the last picture: where it was, ahead, up, and how wide a slope it sees.
+    lens_at: (Vec3, Vec3, Vec3, f32),
     pub aim: Option<Aim>,
     /// Half the view, top to bottom, as a slope. Turns angles into places on the screen.
     pub half_view: f32,
@@ -230,7 +246,18 @@ pub struct View {
     /// Seconds since you came into this room, or since something in it changed.
     pub arrived: f32,
     pub opened: f32,
+    /// Seconds since the Neighbour pulled at the mask.
+    pub pulled: f32,
     pub edge: f32,
+    /// How close the candle is to going out, 0 to 1, and how far through a heartbeat we are.
+    dying: f32,
+    beat: f32,
+    /// The candle as drawn. It follows the real one, so you see it grow.
+    wax: f32,
+    /// Jumps to 1 when a kill feeds the candle.
+    flare: f32,
+    /// How loud a heartbeat is that should sound now.
+    pub thump: f32,
     /// Seconds the game should hold still.
     pub freeze: f32,
     pub rumble: (f32, f32),
@@ -249,6 +276,14 @@ impl View {
             hurts: vec![],
             arrived: 9.0,
             opened: 9.0,
+            pulled: 9.0,
+            numbers: vec![],
+            lens_at: (Vec3::ZERO, Vec3::NEG_Z, Vec3::Y, 1.0),
+            dying: 0.0,
+            beat: 0.9,
+            wax: 0.85,
+            flare: 0.0,
+            thump: 0.0,
             neighbour: models::thing(files, "neighbour")?,
             scenes: HashMap::from([(sim.map.clone(), scene)]),
             now: sim.map.clone(),
@@ -397,9 +432,12 @@ impl View {
                     self.presses.push_front(Press { what: *what, ms: *ms, good: *good, age: 0.0 });
                     self.presses.truncate(6);
                     if *good {
-                        snd.play("perfect", 0.55 * feel.get("perfect_sign", "sound"), if *what == Timed::Jump { 1.12 } else { 1.0 });
-                        self.edge = feel.get("perfect_sign", "edge");
-                        self.fov_extra += feel.get("perfect_sign", "kick");
+                        // The same hop again and again sounds duller each time, because it pays less.
+                        let worth = sim.player.pays;
+                        let tune = if *what == Timed::Jump { 1.12 } else { 1.0 } * (0.62 + 0.38 * worth);
+                        snd.play("perfect", 0.55 * feel.get("perfect_sign", "sound") * (0.45 + 0.55 * worth), tune);
+                        self.edge = feel.get("perfect_sign", "edge") * worth;
+                        self.fov_extra += feel.get("perfect_sign", "kick") * worth;
                         self.rumble = (1.0, 0.1);
                     } else {
                         snd.play("late", 0.4, 1.0);
@@ -437,7 +475,19 @@ impl View {
                 Event::Attack { second: true } if !whip => snd.play("jump", 0.7, 0.7),
                 Event::Caught { .. } => snd.play("hit", 0.6, 1.5),
                 Event::Threw { .. } => snd.play("whip", 0.4, 0.6),
-                Event::Hit { damage, sweet, at, .. } => {
+                Event::Hit { damage, sweet, at, crit, enemy } => {
+                    let sum = feel.get("numbers", "total") > 0.0;
+                    match self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy && (n.age < 0.05 || sum && n.age < 1.1 && !n.kill)) {
+                        Some(n) => {
+                            n.damage += damage;
+                            (n.sweet, n.crit) = (n.sweet | sweet, n.crit | crit);
+                            (n.age, n.at) = (0.0, *at);
+                        }
+                        None => {
+                            let side = self.rng.range(-1.0, 1.0);
+                            self.numbers.push(Number { enemy: *enemy, at: *at, damage: *damage, sweet: *sweet, crit: *crit, kill: false, age: 0.0, side });
+                        }
+                    }
                     snd.play(if *sweet { "sweet" } else { "hit" }, 0.8, 1.0);
                     self.markers.push(Marker { age: 0.0, kill: false, sweet: *sweet, damage: *damage });
                     let ms = feel.get("hit_stop", if *sweet { "sweet" } else { "hit" });
@@ -445,7 +495,23 @@ impl View {
                     self.shake = self.shake.max(if *sweet { 0.55 } else { 0.2 });
                     self.gore(*at, Vec3::ZERO, 0.25, feel);
                 }
-                Event::Kill { at, push, .. } => {
+                Event::Pulled => {
+                    snd.play("out", 1.0, 1.3);
+                    self.shake = 1.6;
+                    self.opened = 0.0;
+                    self.pulled = 0.0;
+                    self.rumble = (1.0, 0.4);
+                }
+                Event::Kill { at, push, enemy } => {
+                    if let Some(n) = self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy) {
+                        n.kill = true;
+                    }
+                    if let Some(r) = &sim.run {
+                        // Louder the more it was needed.
+                        let need = (1.0 - r.wax).clamp(0.0, 1.0);
+                        self.flare = self.flare.max(0.35 + 0.65 * need);
+                        snd.play("flare", 0.15 + 0.5 * need * need, 1.0 + r.wax * 0.5);
+                    }
                     snd.play("kill", 0.9, self.rng.range(0.9, 1.1));
                     if let Some(m) = self.markers.last_mut() {
                         m.kill = true;
@@ -520,6 +586,8 @@ impl View {
             }
         }
         self.markers.truncate(40);
+        let many = self.numbers.len().saturating_sub(48);
+        self.numbers.drain(..many);
     }
 
     fn puff(&mut self, at: Vec3, speed: f32) {
@@ -724,6 +792,8 @@ impl View {
         self.hurts.retain(|h| h.1 < 1.0);
         self.arrived += dt;
         self.opened += dt;
+        self.pulled += dt;
+        self.burn(sim, feel, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
         let far = sim.run.as_ref().map_or(open, |r| {
@@ -752,6 +822,10 @@ impl View {
             k.age += dt;
         }
         self.markers.retain(|k| k.age < 0.7);
+        for n in &mut self.numbers {
+            n.age += dt;
+        }
+        self.numbers.retain(|n| n.age < if n.kill { 1.0 } else { 0.8 });
         for k in &mut self.presses {
             k.age += dt;
         }
@@ -809,9 +883,10 @@ impl View {
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(fov + self.fov_extra, aspect) };
         let half = |f: f32| (f.to_radians() * 0.5).tan();
         self.half_view = half(cam.fov);
+        self.lens_at = (eye, fwd, up, aspect);
         self.lens = half(Self::tall(self.pic.weapon_fov, aspect)) / self.half_view;
         let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
-        let lit = 0.2 + 0.8 * (wax(sim) * 2.0).min(1.0);
+        let lit = (0.2 + 0.8 * (self.wax * 2.0).min(1.0)) * (1.0 + self.flare * 1.4) * self.breath(feel);
         let air = Air { candle: self.pic.air.candle * flicker * lit, far: self.far, ..self.pic.air };
         let scene = &self.scenes[&self.now];
         g.begin(eye, &air);
@@ -863,6 +938,57 @@ impl View {
         self.lit.get(&id).map_or(Probe::default(), |l| l.1)
     }
 
+    /// Where a point is on the screen, from -1 to 1 across and up. None if it's behind you. Also how far away it is.
+    pub fn on_screen(&self, at: Vec3) -> Option<(f32, f32, f32)> {
+        let (eye, fwd, up, aspect) = self.lens_at;
+        let d = at - eye;
+        let z = d.dot(fwd);
+        let s = self.half_view.max(0.01) * z;
+        (z > 0.1).then(|| (d.dot(fwd.cross(up)) / (s * aspect), d.dot(up) / s, z))
+    }
+
+    /// Everything about the candle that changes on its own.
+    fn burn(&mut self, sim: &Sim, feel: &Feel, dt: f32) {
+        self.wax = ease(self.wax, wax(sim), 9.0, dt);
+        if wax(sim) <= 0.0 && self.wax < 0.004 {
+            self.wax = 0.0;
+        }
+        self.flare = ease(self.flare, 0.0, 4.5, dt);
+        let low = sim.data.run.candle.low;
+        let now = sim.run.as_ref().filter(|r| r.phase == Phase::Fight && r.wax > 0.0 && r.wax < low).map_or(0.0, |r| 0.25 + 0.75 * (1.0 - r.wax / low));
+        self.dying = ease(self.dying, now, 5.0, dt);
+        if self.dying < 0.02 {
+            (self.dying, self.beat) = (0.0, 0.9);
+            return;
+        }
+        // From a calm heart to a scared one. Never fast enough to be a strobe.
+        let was = self.beat;
+        self.beat += dt * (1.0 + 1.3 * self.dying);
+        let loud = (0.35 + 0.65 * self.dying) * feel.get("candle_low", "sound");
+        if self.beat >= 1.0 {
+            self.beat -= 1.0;
+            self.thump = loud;
+        } else if was < DUB && self.beat >= DUB {
+            self.thump = loud * 0.6;
+        }
+    }
+
+    /// One heartbeat, strong and then weaker. 0 to 1.
+    fn pulse(&self) -> f32 {
+        let hit = |t: f32| if t < 0.0 { 0.0 } else { (t * 14.0).min(1.0) * (-t * 5.5).exp() };
+        (hit(self.beat) * 1.35 + hit(self.beat - DUB) * 0.8).min(1.0)
+    }
+
+    /// How bright the candle is because it's dying. 1 while it isn't.
+    fn breath(&self, feel: &Feel) -> f32 {
+        let beat = 0.25 + 4.2 * self.pulse();
+        let k = self.dying.sqrt() * feel.get("candle_low", "light");
+        let wild = (self.time * 31.0).sin() * (self.time * 13.7).sin() + (self.time * 47.0).sin() * 0.4;
+        let gone = 0.45 + 0.55 * (0.4 + wild).clamp(0.0, 1.4);
+        let s = self.dying.sqrt() * feel.get("candle_low", "sputter");
+        (1.0 + (beat - 1.0) * k) * (1.0 + (gone - 1.0) * s)
+    }
+
     pub fn finish(&self, sim: &Sim, feel: &Feel) -> Finish {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
@@ -872,6 +998,20 @@ impl View {
                 let hurt = self.hurts.iter().map(|h| 1.0 - h.1 / 0.6).fold(0.0f32, f32::max);
                 let weak = sim.run.as_ref().map_or(0.0, |r| (0.35 - r.health / r.most_health).max(0.0) * 1.6);
                 let bad = (hurt * 0.9).max(weak);
+                // The dark comes closer between two heartbeats.
+                let dark = self.dying.sqrt() * feel.get("candle_low", "edge") * (1.0 - 0.75 * self.pulse()) * 1.15;
+                if dark > bad.max(self.edge) {
+                    let mut f = polish(feel, self.half_view, self.time);
+                    // The whole street dims with it, and glows again on the beat.
+                    let dim = self.dying.sqrt() * feel.get("candle_low", "light");
+                    let p = self.pulse();
+                    for (w, warm) in f.wash.iter_mut().zip([0.16, 0.05, -0.02]) {
+                        *w *= 1.0 - dim * 0.42 * (1.0 - p) + dim * warm * p;
+                    }
+                    f.lines = fast * feel.get("speed_lines", "amount");
+                    f.edge = [0.02, 0.0, 0.03, dark];
+                    return f;
+                }
                 if bad > self.edge { [0.85, 0.06, 0.16, bad] } else { [1.0, 0.78, 0.3, self.edge] }
             },
             ..polish(feel, self.half_view, self.time)
@@ -1235,14 +1375,15 @@ impl View {
         }
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(self.pic.weapon_fov, aspect) };
         // Everything here is tiny, so the flame's light is the same strength on all of it.
-        let full = wax(sim);
+        let full = self.wax;
+        let breath = self.breath(feel);
         // The candle is the clock, so it's big enough to read out of the corner of your eye.
         const TALL: f32 = 0.15;
         let foot = if whip { Vec3::new(0.0, 0.028, -0.18) } else { Vec3::new(0.0, 0.092, -0.14) };
         let wide = if whip { 1.0 } else { 0.72 };
         let high = (0.012 + full * TALL) * wide;
         let flame = foot + Vec3::new(-0.03, high + 0.03, 0.0);
-        g.candle(to_world.transform_point3(flame), 0.75 * if full > 0.0 { 0.4 + 0.6 * (full * 2.0).min(1.0) } else { 0.12 });
+        g.candle(to_world.transform_point3(flame), 0.75 * (1.0 + self.flare * 0.8) * breath.min(1.7) * if full > 0.0 { 0.4 + 0.6 * (full * 2.0).min(1.0) } else { 0.12 });
         g.probe(&self.light_of(ME));
         g.in_front(if whip { 0.5 } else { 0.7 });
         g.camera(&cam, 0.004, 40.0, |g| {
@@ -1251,11 +1392,21 @@ impl View {
             g.draw(&self.held.plate, stand * Mat4::from_scale(Vec3::splat(0.34 * wide)));
             g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(0.38 * wide, high, 0.38 * wide)));
             if full > 0.0 {
-                // Nearly out, it jumps.
-                let wild = 1.0 + (0.3 - full).max(0.0) * 1.6 * (self.time * 23.0).sin();
+                // Fed, it leaps. Nearly out, it shrinks and grows with the light.
+                let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (0.6 + 0.4 * breath.min(3.0));
                 let grow = 0.36 * (0.65 + 0.35 * (full * 3.0).min(1.0)) * wild;
                 let lean = Quat::from_rotation_z((self.time * 7.0).sin() * 0.12 - self.sway.0 * 1.5);
                 g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.36, grow, 0.36) * wide, lean, Vec3::Y * high));
+            }
+            if self.dying > 0.0 || full <= 0.0 {
+                // Smoke from a wick that wants to go out.
+                for i in 0..22 {
+                    let t = (self.time * 0.45 + i as f32 / 22.0).fract();
+                    let wave = (t * 8.0 - self.time * 3.0).sin() * 0.020 * t;
+                    let at = stand.transform_point3(Vec3::new(wave, high + 0.035 + t * 0.17, wave * 0.6));
+                    let size = TINY * (0.0025 + 0.0045 * t) * (1.0 - t).sqrt() * (0.5 + 0.5 * self.dying.max((full <= 0.0) as u32 as f32));
+                    loose.cube(at, size, t * 5.0 + i as f32, hex("#b9aebb"), Paint::Glow);
+                }
             }
             if !whip {
                 g.draw(&self.held.pump, to_world * hand);
@@ -1304,7 +1455,9 @@ impl View {
 
 }
 
-/// How full the candle is. In the grey room it never burns down.
+/// Where in a heartbeat the second, weaker beat comes.
+const DUB: f32 = 0.26;
+
 /// The size of the picture and its patterns, as picked in the picture lab.
 pub fn surfaces(g: &mut Gfx, feel: &Feel, pic: &Picture, window: (i32, i32)) {
     g.resize(feel.get("picture_size", "lines") as i32, pic.fine, window);
@@ -1337,6 +1490,7 @@ pub fn polish(feel: &Feel, slope: f32, time: f32) -> Finish {
     }
 }
 
+/// The candle as the rules have it. In the grey room it never burns down.
 fn wax(sim: &Sim) -> f32 {
     sim.run.as_ref().map_or(0.85, |r| r.wax)
 }

@@ -74,24 +74,28 @@ impl<'a> Hud<'a> {
     fn px(&self, v: f32) -> f32 {
         v * self.h / 540.0
     }
-    fn face(k: i32) -> Face {
-        if k > 1 { Face::Title } else { Face::Text }
+    fn face(k: i32, s: &str) -> Face {
+        match s.trim_start_matches('+').as_bytes().first() {
+            _ if k < 2 => Face::Text,
+            Some(b'0'..=b'9') => Face::Digits,
+            _ => Face::Title,
+        }
     }
     fn size(&self, k: i32) -> f32 {
         SIZES[k as usize] * self.h / 1080.0
     }
     pub fn width(&self, s: &str, k: i32) -> f32 {
-        self.print.width(s, self.size(k), Self::face(k))
+        self.print.width(s, self.size(k), Self::face(k, s))
     }
     /// Text without a shadow, for paper.
     pub fn write(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
-        self.print.write(s, x, y, self.size(k), Self::face(k), c, 1.0);
+        self.print.write(s, x, y, self.size(k), Self::face(k, s), c, 1.0);
     }
     /// Text with a dark edge, readable over anything.
     fn say(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
         let d = self.u as f32 * if k > 2 { 2.0 } else { 1.0 };
         for (dx, dy, a) in [(d, d, 0.9), (-d, 0.0, 0.5), (0.0, -d, 0.5), (d, 0.0, 0.5), (0.0, d * 2.0, 0.5)] {
-            self.print.write(s, x + dx, y + dy, self.size(k), Self::face(k), INK, a);
+            self.print.write(s, x + dx, y + dy, self.size(k), Self::face(k, s), INK, a);
         }
         self.write(s, x, y, k, c);
     }
@@ -108,6 +112,38 @@ impl<'a> Hud<'a> {
         self.block(x - b, y - b, w + b * 2.0, h + b * 2.0, INK, 0.92);
         if part > 0.0 {
             self.block(x, y, (w * part.min(1.0)).max(b * 2.0), h, c, 1.0);
+        }
+    }
+
+    /// Damage, thrown up from every hit. They land big, shrink to their size and fall away.
+    pub fn numbers(&self, feel: &Feel, view: &View) {
+        let (size, pop) = (feel.get("numbers", "size"), feel.get("numbers", "pop"));
+        if size <= 0.0 {
+            return;
+        }
+        for n in &view.numbers {
+            let life = if n.kill { 1.0 } else { 0.8 };
+            let t = n.age;
+            let Some((x, y, far)) = view.on_screen(n.at + sim::Vec3::Y * 0.55) else { continue };
+            // Far ones stay readable, near ones don't cover everything.
+            let near = (9.0 / far.max(1.0)).clamp(0.72, 1.25);
+            let (c, k): (Rgb, f32) = if n.crit { ([255, 132, 44], 1.35) } else if n.sweet { (GOLD, 1.2) } else { (PAPER, 0.85) };
+            let k = k * if n.kill { 1.2 } else { 1.0 };
+            let tall = (self.px(25.0) * size * near * k).min(self.h * 0.09);
+            let grown = 1.0 + pop * 1.1 * (1.0 - t * 9.0).max(0.0).powi(2);
+            let px = self.w * 0.5 * (1.0 + x) + n.side * self.px(60.0) * t * pop.max(0.3);
+            let py = self.h * 0.5 * (1.0 - y) - self.px(95.0) * t + self.px(120.0) * t * t * pop;
+            let a = ((life - t) * 5.0).clamp(0.0, 1.0);
+            let s = format!("{:.0}{}", n.damage.max(1.0), if n.crit { "!" } else { "" });
+            let wide = self.print.width(&s, tall, Face::Digits);
+            let d = (tall * 0.055).max(1.0);
+            turned(px, py, n.side * 9.0 * pop, grown, || {
+                let (l, top) = (px - wide * 0.5, py - tall * 0.5);
+                for (dx, dy) in [(d, d * 1.6), (-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d)] {
+                    self.print.write(&s, l + dx, top + dy, tall, Face::Digits, INK, a * a * 0.85);
+                }
+                self.print.write(&s, l, top, tall, Face::Digits, if t < 0.05 { [255, 250, 232] } else { c }, a);
+            });
         }
     }
 
@@ -307,10 +343,23 @@ impl<'a> Hud<'a> {
         if r.phase == Phase::Clear && view.arrived > 1.0 {
             self.say_mid("The way out is open", mid, self.h * 0.11, 2, GOLD);
         } else if r.neighbour.is_some() {
-            if view.opened < 4.0 {
+            if view.pulled < 3.0 {
+                self.say_mid("They pulled at your mask", mid, self.h * 0.24, 2, RED);
+            } else if view.opened < 4.0 {
                 self.say_mid("Somebody knows who you are", mid, self.h * 0.24, 2, RED);
             }
             self.say_mid("Kill to feed the candle, or finish the room", mid, self.h * 0.24 + self.px(27.0), 1, PAPER);
+        }
+        // Where the last ones are, unless you're looking at them.
+        if r.phase == Phase::Fight && left <= sim.data.run.room.last && r.coming() == 0 && r.wave_is_last(sim) {
+            for e in sim.enemies.iter().filter(|e| e.alive()) {
+                let seen = view.on_screen(e.pos + sim::Vec3::Y).is_some_and(|(x, y, far)| x.abs() < 0.8 && y.abs() < 0.9 && far < 13.0);
+                if !seen {
+                    let turn = sim::angle_diff(sim::angles_to(e.pos - sim.player.pos).0, sim.player.yaw).to_degrees();
+                    arc(mid, self.h * 0.5, 92.0 * u, 4.0 * u, -90.0 - turn - 5.0, -90.0 - turn + 5.0, INK, 0.7);
+                    arc(mid, self.h * 0.5, 93.0 * u, 2.0 * u, -90.0 - turn - 4.0, -90.0 - turn + 4.0, PAPER, 0.9);
+                }
+            }
         }
         // Where you were hurt from, as an arc around the crosshair.
         for (from, age) in &view.hurts {
@@ -484,6 +533,36 @@ impl<'a> Hud<'a> {
             self.block(x + pad, by, gw, self.px(30.0), INK, 1.0);
             self.write(&go, x + pad + self.px(12.0), by + self.px(4.0), 2, paper);
             self.write(&format!("{}   everything else", c.name("menu")), x + pad + gw + self.px(18.0), by + self.px(9.0), 1, INK);
+        });
+    }
+
+    /// Explains something once, the first time it matters. The game waits.
+    pub fn tip(&self, c: &Controls, age: f32) {
+        rect(0.0, 0.0, self.w, self.h, INK, 0.6 * (age * 6.0).min(1.0));
+        let paper: Rgb = [226, 176, 92];
+        let (wide, high) = (self.px(560.0).min(self.w * 0.94), self.px(250.0));
+        let (x, y) = ((self.w - wide) * 0.5, (self.h - high) * 0.48 - (1.0 - age * 5.0).max(0.0).powi(2) * self.h);
+        turned(self.w * 0.5, self.h * 0.5, 0.9, 1.0, || {
+            self.print.surface("block", x + self.px(7.0), y + self.px(8.0), wide, high, self.px(8.0), INK, 0.6);
+            self.print.surface("sheet", x, y, wide, high, self.px(45.0), paper, 1.0);
+            let (pad, side) = (self.px(26.0), self.px(190.0));
+            self.print.picture("go", x + pad, y + (high - side) * 0.5, side, side, INK, None, 1.0);
+            let left = x + pad + side + self.px(22.0);
+            let across = x + wide - pad - left;
+            self.fit("Your candle is going out", left, y + self.px(26.0), across, self.px(38.0), INK);
+            let mut ty = y + self.px(74.0);
+            for s in [
+                "Every kill feeds it. When it's this low, a kill feeds it twice as much.",
+                "The more of them are around, the faster it burns.",
+                "If it goes out, your neighbour comes for your mask.",
+            ] {
+                ty = self.lines(s, left, ty, across, INK) + self.px(6.0);
+            }
+            let go = format!("{}   go on", c.name("jump"));
+            let gw = self.width(&go, 2) + self.px(24.0);
+            let by = y + high - self.px(54.0);
+            self.block(left, by, gw, self.px(30.0), INK, 1.0);
+            self.write(&go, left + self.px(12.0), by + self.px(4.0), 2, paper);
         });
     }
 

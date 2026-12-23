@@ -12,6 +12,8 @@ use std::ffi::CString;
 pub enum Face {
     Title,
     Text,
+    /// Large numbers. In some old fonts a 1 looks like an I.
+    Digits,
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -31,6 +33,7 @@ struct Cut {
 pub struct Print {
     files: Files,
     title: Letters,
+    digits: Letters,
     text: Letters,
     fonts: RefCell<HashMap<(String, i32), ffi::Font>>,
     cuts: RefCell<HashMap<String, Option<Cut>>>,
@@ -53,7 +56,7 @@ fn upload(w: i32, h: i32, dots: &mut [u8]) -> ffi::Texture2D {
 
 impl Print {
     pub fn new(files: &Files) -> Print {
-        Print { files: files.clone(), title: Letters::default(), text: Letters::default(), fonts: Default::default(), cuts: Default::default() }
+        Print { files: files.clone(), title: Letters::default(), digits: Letters::default(), text: Letters::default(), fonts: Default::default(), cuts: Default::default() }
     }
 
     /// The fonts picked in the picture lab.
@@ -67,8 +70,9 @@ impl Print {
             step: feel.get("letters", &format!("{k}_step")),
         };
         let (title, text) = (of("title"), of("text"));
-        if (&title, &text) != (&self.title, &self.text) {
-            (self.title, self.text) = (title, text);
+        let digits = if feel.word("letters", "digits").is_empty() { title.clone() } else { of("digits") };
+        if (&title, &text, &digits) != (&self.title, &self.text, &self.digits) {
+            (self.title, self.text, self.digits) = (title, text, digits);
             self.forget_fonts();
         }
     }
@@ -169,7 +173,11 @@ impl Print {
     }
 
     fn face(&self, f: Face) -> &Letters {
-        if f == Face::Title { &self.title } else { &self.text }
+        match f {
+            Face::Title => &self.title,
+            Face::Text => &self.text,
+            Face::Digits => &self.digits,
+        }
     }
     /// The size this really gets: pixel fonts only look right when their dots fit the screen's.
     fn real(&self, f: Face, px: f32) -> i32 {
