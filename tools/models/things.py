@@ -660,6 +660,148 @@ def hammer(at, a, s=1.0):
     return m.moved(at, turn(z=a), s)
 
 
+# ---------- items ----------
+# For the item cards and the shelf of rare things. Not in the game yet, board/looks/ shows them.
+
+def firecracker_string():
+    line = curve([(-0.50, 0.62, 0), (-0.22, 0.42, 0.02), (0.08, 0.10, 0), (0.12, -0.26, 0.02), (0.02, -0.62, 0)], 8)
+    m = tube(line, 0.020, 6, "rope")
+    r = random.Random(4)
+    for i in range(6, len(line) - 1, 2):
+        p, side = line[i], 1 if i % 4 else -1
+        rot = turn(z=side * (58 + r.uniform(-9, 9)), y=r.uniform(-25, 25))
+        c = lathe([(-0.44, 0.001), (-0.44, 0.070), (-0.40, 0.074), (-0.36, 0.070), (-0.10, 0.070), (-0.05, 0.075), (0.0, 0.070), (0.005, 0.045), (-0.01, 0.001)], 14, ["trim", "trim", "trim", "cloth0", "cloth0", "trim", "trim", "ink"], smooth=30)
+        m = m + c.moved(tuple(p), rot) + tube([p, p + rot @ v(0, -0.03, 0)], 0.012, 5, "rope")
+    tail = [line[-1], line[-1] + v(0.05, -0.10, 0), line[-1] + v(0.02, -0.18, 0)]
+    m = m + tube(tail, 0.014, 5, "rope")
+    for i in range(7):
+        a = i / 7 * TAU
+        m = m + feather(tail[-1], (math.cos(a), math.sin(a), -0.2), 0.10, 0.014, "trim")
+    return m
+
+
+def paper_umbrella():
+    """The small one you dance frevo with."""
+    n, m = 8, Mesh()
+    mats = ["cloth0", "trim", "cloth1", "bone"] * 2
+    for i in range(n):
+        a0, a1 = i / n * TAU, (i + 1) / n * TAU
+        def f(u, w, a0=a0, a1=a1):
+            a = a0 + (a1 - a0) * u
+            big = 0.74 * math.sin(w * 1.25) / math.sin(1.25) * (1 - 0.075 * math.sin(u * math.pi) * w)
+            return (big * math.cos(a), 0.42 * math.cos(w * 1.25) / 1.0 - 0.13 + 0.02 * math.sin(u * math.pi) * w, big * math.sin(a))
+        m = m + sheet(f, 8, 12, mats[i], smooth=60)
+        tip = v(0.74 * math.cos(a0), -0.0, 0.74 * math.sin(a0))
+        m = m + tube([v(0.05 * math.cos(a0), 0.27, 0.05 * math.sin(a0)), v(0.42 * math.cos(a0), 0.18, 0.42 * math.sin(a0)), tip], 0.010, 5, "steel") + sculpt([(ball(tuple(tip), 0.024), "trim", 0)], 0.010, 60)
+        for k in range(3):
+            b = a0 + (a1 - a0) * (k + 0.5) / 3
+            m = m + tube([v(0.70 * math.cos(b), 0.0, 0.70 * math.sin(b)), v(0.72 * math.cos(b), -0.11, 0.72 * math.sin(b))], [0.013, 0.004], 5, mats[(i + 1) % n])
+    m = m + tube([(0, 0.40, 0), (0, -0.72, 0)], 0.018, 8, "wood") + tube(curve([(0, -0.70, 0), (0, -0.86, 0), (0.08, -0.93, 0), (0.15, -0.84, 0)], 5), 0.032, 8, "cloth0") + sculpt([(ball((0, 0.33, 0), (0.05, 0.05, 0.05)), "trim", 0)], 0.012, 80)
+    return m.moved((0, 0.10, 0), turn(z=-24) @ turn(x=30))
+
+
+def marching_drum():
+    """An alfaia: a barrel with ropes from edge to edge."""
+    m = lathe([(-0.36, 0.44), (-0.18, 0.47), (0.18, 0.47), (0.36, 0.44)], 36, ["cloth0", "trim", "cloth0"], smooth=60)
+    for y in (-0.38, 0.38):
+        m = m + lathe([(y - 0.055, 0.46), (y - 0.055, 0.52), (y + 0.055, 0.52), (y + 0.055, 0.46)], 36, "wood", smooth=30)
+        m = m + lathe([(y * 1.14, 0.47), (y * 1.16, 0.44), (y * 1.17, 0.001)], 36, "bone", smooth=30)
+    k = 11
+    for i in range(k):
+        a, b, c = i / k * TAU, (i + 0.5) / k * TAU, (i + 1) / k * TAU
+        at = lambda a, y: v(math.cos(a) * 0.535, y, math.sin(a) * 0.535)
+        m = m + tube([at(a, 0.40), at(b, -0.40)], 0.015, 6, "bone") + tube([at(b, -0.40), at(c, 0.40)], 0.015, 6, "bone")
+        mid = (at(a, 0.0) + at(b, 0.0)) / 2
+        m = m + block(tuple(mid * 1.0), (0.05, 0.09, 0.03), "leather2", turn(y=-math.degrees((a + b) / 2) + 90), 0.01)
+    m = m.moved((0, 0, 0), turn(x=-28, z=10))
+    for a, x in ((38, 0.16), (-30, -0.12)):
+        s = tube([(0, -0.55, 0), (0, 0.42, 0)], [0.030, 0.022], 9, "wood") + sculpt([(ball((0, 0.47, 0), (0.075, 0.09, 0.075)), "bone", 0)], 0.02, 160)
+        m = m + s.moved((x, 0.26, -0.56), turn(z=a, x=-6))
+    return m
+
+
+def church_key():
+    g = [(path([(0, -0.62, 0), (0, 0.30, 0)], 0.052), "steel", 0), (box((0.15, -0.52, 0), (0.13, 0.055, 0.030), 0.01), "steel", 0.01), (box((0.12, -0.34, 0), (0.10, 0.045, 0.030), 0.01), "steel", 0.01),
+         (box((0.24, -0.47, 0), (0.035, 0.09, 0.030), 0.01), "steel", 0.0)]
+    m = sculpt(g, 0.012, 900)
+    for y in (0.24, 0.31):
+        m = m + lathe([(y - 0.03, 0.05), (y - 0.02, 0.085), (y + 0.02, 0.085), (y + 0.03, 0.05)], 16, "trim", smooth=40)
+    # The ring is a cross in a circle.
+    ring = [v(math.cos(a) * 0.20, 0.55 + math.sin(a) * 0.20, 0) for a in np.linspace(0, TAU, 40)]
+    m = m + tube(ring, 0.040, 9, "steel", caps=False)
+    for a in range(4):
+        d = v(math.cos(a * TAU / 4), math.sin(a * TAU / 4), 0)
+        m = m + tube([v(0, 0.55, 0), v(0, 0.55, 0) + d * 0.20], [0.026, 0.040], 7, "trim")
+    m = m + sculpt([(ball((0, 0.55, 0), (0.055, 0.055, 0.045)), "lip", 0)], 0.012, 120)
+    p = curve([(0.10, 0.70, 0.02), (0.34, 0.66, 0.05), (0.42, 0.34, 0.03), (0.34, 0.06, 0.06)], 5)
+    return (m + sheet(lambda u, w: p[int(round(w * (len(p) - 1)))] + v((u - 0.5) * 0.09, (u - 0.5) * 0.05, 0), 1, len(p) - 1, "red")).moved((0, 0, 0), turn(z=-18))
+
+
+def rooster():
+    """Painted clay, like from the market in Caruaru."""
+    g = [(ball((0, -0.10, 0), (0.34, 0.27, 0.21)), "bone", 0), (path(curve([(-0.16, 0.02, 0), (-0.27, 0.26, 0), (-0.27, 0.42, 0)], 5), [0.18] * 4 + [0.13] * 4 + [0.105] * 3), "bone", 0.05),
+         (ball((-0.28, 0.45, 0), (0.115, 0.11, 0.095)), "bone", 0.03), (path([(-0.37, 0.45, 0), (-0.50, 0.41, 0)], [0.045, 0.010]), "trim", 0.01)]
+    for x, y, r in ((-0.35, 0.57, 0.050), (-0.27, 0.61, 0.060), (-0.19, 0.57, 0.050)):
+        g.append((ball((x, y, 0), (r, r * 1.3, 0.030)), "lip", 0.02))
+    g += [(ball((-0.38, 0.33, 0), (0.035, 0.075, 0.030)), "lip", 0.02), (ball((0.02, -0.40, 0), (0.24, 0.05, 0.20)), "cloth1", 0.02), (path([(0.0, -0.30, 0.07), (0.0, -0.40, 0.07)], 0.030), "trim", 0.02), (path([(0.0, -0.30, -0.07), (0.0, -0.40, -0.07)], 0.030), "trim", 0.02)]
+    m = sculpt(g, 0.014, 1600, smooth=50)
+    for d in (-1, 1):
+        m = m + sculpt([(ball((-0.31, 0.48, d * 0.085), 0.022), "ink", 0)], 0.008, 60)
+        for i in range(4):
+            m = m + feather((-0.12 + i * 0.055, 0.0 - i * 0.03, d * 0.195), (0.9, -0.12 - i * 0.12, 0), 0.32 - i * 0.03, 0.065, ["cloth1", "trim", "cloth0", "ink"][i])
+    for i in range(7):
+        a = 0.25 + i * 0.20
+        q = curve([(0.24, -0.02, (i - 3) * 0.022), (0.30 + 0.24 * math.cos(a), 0.10 + 0.36 * math.sin(a), (i - 3) * 0.03), (0.34 + 0.42 * math.cos(a - 0.7), 0.06 + 0.42 * math.sin(a - 0.5), (i - 3) * 0.035)], 7)
+        m = m + tube(q, [0.030] + [0.050] * (len(q) - 2) + [0.006], 7, ["cloth0", "cloth1", "trim", "ink", "cloth0", "cloth1", "trim"][i], flat=0.5)
+    return m
+
+
+def crown_of_teeth():
+    m = lathe([(-0.16, 0.44), (-0.16, 0.49), (0.02, 0.50), (0.02, 0.45)], 40, "trim", smooth=30)
+    for y in (-0.15, 0.01):
+        m = m + tube([v(math.cos(a) * 0.495, y, math.sin(a) * 0.495) for a in np.linspace(0, TAU, 44)], 0.020, 7, "trim", caps=False)
+    r = random.Random(8)
+    for i in range(15):
+        a, h = i / 15 * TAU, r.uniform(0.17, 0.25) * (1.35 if i % 3 == 0 else 1)
+        g = [(box((0, h, 0), (0.062, 0.050, 0.050), 0.03), "teeth", 0), (path([(-0.025, h, 0), (-0.03, 0.0, 0)], [0.045, 0.024]), "teeth", 0.03), (path([(0.025, h, 0), (0.03, 0.0, 0)], [0.045, 0.024]), "teeth", 0.03)]
+        m = m + sculpt(g, 0.013, 240, smooth=60).moved((math.cos(a) * 0.475, 0, math.sin(a) * 0.475), turn(y=90 - math.degrees(a)) @ turn(z=r.uniform(-7, 7), x=-7))
+    for i in range(5):
+        a = i / 5 * TAU + 0.3
+        m = m + sculpt([(ball((math.cos(a) * 0.51, -0.07, math.sin(a) * 0.51), (0.045, 0.045, 0.045)), "lip", 0)], 0.012, 90)
+    return m.moved((0, -0.05, 0), turn(x=-16))
+
+
+def votive_hand():
+    """What people leave in a church for a wish that came true, carved in pale wood."""
+    g = [(box((0, -0.05, 0), (0.20, 0.21, 0.075), 0.07), "bone", 0), (path([(0, -0.25, 0), (0, -0.62, 0)], [0.125, 0.135]), "bone", 0.06)]
+    for x, h, a in ((-0.150, 0.33, 9), (-0.050, 0.43, 3), (0.055, 0.40, -3), (0.150, 0.28, -9)):
+        d = turn(z=a) @ v(0, 1, 0)
+        g.append((path([v(x, 0.10, 0), v(x, 0.10, 0) + d * h * 0.55, v(x, 0.10, 0) + d * h], [0.054, 0.050, 0.040]), "bone", 0.02))
+    g.append((path(curve([(0.16, -0.16, 0), (0.30, -0.02, -0.03), (0.36, 0.14, -0.04)], 4), [0.070] * 4 + [0.055] * 4 + [0.045]), "bone", 0.03))
+    g += [(ball((0, -0.04, -0.09), (0.075, 0.050, 0.045)), "white", 0.004), (ball((0, -0.04, -0.125), (0.030, 0.030, 0.025)), "ink", 0.002)]
+    m = sculpt(g, 0.012, 2200, smooth=60)
+    for y in (-0.44, -0.49):
+        m = m + tube([v(math.cos(a) * 0.137, y, math.sin(a) * 0.137) for a in np.linspace(0, TAU, 26)], 0.022, 7, "red", caps=False)
+    for x in (-0.05, 0.07):
+        p = curve([(0.02, -0.46, -0.14), (x, -0.60, -0.17), (x * 2.2, -0.80, -0.13)], 5)
+        m = m + sheet(lambda u, w, p=p: p[int(round(w * (len(p) - 1)))] + v((u - 0.5) * 0.075, 0, 0), 1, len(p) - 1, "red")
+    return m
+
+
+def tin_pin():
+    """A badge for your costume: pressed tin with paint in it. These are what your points buy."""
+    m = lathe([(0.06, 0.001), (0.06, 0.40), (0.02, 0.50), (-0.03, 0.52), (-0.05, 0.49)], 48, ["cloth1", "cloth1", "trim", "trim"], smooth=40).moved((0, 0, 0), turn(x=-90))
+    heart = [(ball((d * 0.115, 0.075, -0.06), (0.145, 0.145, 0.055)), "lip", 0.02) for d in (-1, 1)] + [(path([(0, 0.02, -0.06), (0, -0.23, -0.06)], [0.17, 0.02]), "lip", 0.06)]
+    m = m + sculpt(heart, 0.012, 900, smooth=60)
+    for i in range(16):
+        a = i / 16 * TAU
+        m = m + tube([v(math.cos(a) * 0.36, math.sin(a) * 0.36, -0.065), v(math.cos(a) * 0.45, math.sin(a) * 0.45, -0.055)], [0.022, 0.010], 6, "trim")
+    return m.moved((0, 0, 0), turn(y=16, x=6))
+
+
+ITEMS = [firecracker_string, paper_umbrella, marching_drum, church_key, rooster, crown_of_teeth, votive_hand, tin_pin]
+
+
 PARTS = [riding_crop, spinning_top, drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip, fish_hooks, needle, faster_than_sound,
          kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, spur, skid_plate]
 
@@ -867,4 +1009,4 @@ def laid_shotgun():
 
 
 # What fine.py makes besides the masks.
-FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan, laid_whip, laid_shotgun]}
+FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun]}

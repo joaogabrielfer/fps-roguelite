@@ -692,6 +692,9 @@ if __name__ == "__main__":
     for name in things.MASKS:
         if not only or name in only:
             png(os.path.join(OUT, name + ".png"), *print_mask(name))
+    for f in things.ITEMS:
+        if not only or f.__name__ in only:
+            png(os.path.join(OUT, f.__name__ + ".png"), *woodcut(f(), -14, 8, lines=24, seed=60, chips=60, fill=0.90))
     for f in things.PARTS:
         if not only or f.__name__ in only:
             png(os.path.join(OUT, f.__name__ + ".png"), *print_part(f))

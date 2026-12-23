@@ -1742,7 +1742,7 @@ fn shots(
         }
         if args.menu.is_none() {
             // What the mouse is on takes a moment to light up. This goes to the hidden window.
-            let (n, dt) = if args.take.is_some() { (45, 1.0 / 60.0) } else { (2, 0.0) };
+            let (n, dt) = if args.take.is_some() || args.console.is_some() { (45, 1.0 / 60.0) } else { (2, 0.0) };
             for _ in 0..n {
                 deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
                 deck.update(sim, print, fine, size.1, dt);

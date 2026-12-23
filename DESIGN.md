@@ -2,7 +2,7 @@
 
 Only things João has decided go in this file. Proposals live in [IDEAS.md](IDEAS.md) and on the board (`board/index.html`), and move here once agreed.
 
-Last updated: 2026-12-23, after João saw the first full run
+Last updated: 2026-12-23, after João's report on the plan and the list that came with it
 
 ## The game in one paragraph
 
@@ -65,6 +65,10 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **Gore is useful:** slippery blood, bodies that can be ground up, thrown or jumped from.
 - **Damage numbers** pop up where you hit, for the joy of it. They look painted by hand, never like a default font. The lettering is an option.
 - **Level-up cards are objects,** like the arcana in Balatro: they fall face down, turn over, tilt to the mouse, and rare ones shine. Each has its own scene.
+- **The weather changes during a run,** with a good reason each time. About 75% of the time it's João's own picture settings. Otherwise the rain stops, the puddles grow or it rains more, and rarely there's a storm that makes everything dirty. It goes with where you are in the run, what's around you and the music. Never overdone.
+- **The rain can be heard,** very faintly.
+- **What you don't know yet shows a question mark,** like the door of someone new or of a costume.
+- **Kills have a small sound of their own,** quiet and never tiring.
 - **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
 - Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
@@ -74,9 +78,13 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **First version:** a single map and a single run.
 - **Build order:** grey room (movement, whip and shotgun, no systems), then a candle test (Reveller, Latecomer and Fire-Eater in the Bandstand and the Clothesline Yard, with candle, level-ups and the Neighbour), then one full run. The candle test asks one thing: do you want one more go?
 - **Photo mode, early,** to film the game while it's being made, and later for a trailer.
+- **Many more maps, in a random order,** so every run feels like its own.
 - **Later, a map editor,** so maps are quicker to make and there can be more of them, and more different ones.
 - **What you carry, when you pause:** every perk, weapon and find of this run, next to a 3D model of your character. A first version is in the game, on Tab.
 - **Later:** meta-progression across new maps, with Hades-style discovery, and more game modes: Boss night and Open fair, maybe One candle.
+- **Later, one file to give away.** All the defaults and pictures are inside a small program. It asks where to put `data/` for those who want to change things.
+- **Far away, only a note:** a mode that changes the core of the game, more strategy and deck building, closer to Balatro.
+- **Portuguese** comes after the item cards, the hands, the messages and the pictures. Docs for modders after that.
 
 ## Movement
 
@@ -175,6 +183,9 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **New things are explained the first time,** and the game waits while you read. It can be turned off.
 - **At zero, the Neighbour comes for you:** the only bare face in the game, who can't be killed and walks through anything. It leaves once you've bought enough time.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
+- **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more. More ways to use it are being chosen, see [Not decided yet](#not-decided-yet).
+- **Longer runs are wanted:** 25 to 30 minutes as you get better, through difficulties and handicaps you open in a tree, each adding some minutes. More enemies, tougher bosses, maybe more acts. The end of the game is harder.
+- **Rooms with a miniboss are optional** and pay better.
 - **Level-ups offer 1 of 3 choices** on screen, as in Megabonk. Mostly normal weapon upgrades of different rarities, and rarely a tome if there's an empty slot. To be tried before anything automatic. Everything pauses while you choose. All 15 normal upgrades from round 4 are in.
 - **Luck** is one stat for level-ups, doors and stalls. It comes from level-ups, a perk, a cursed door that lends it, and The Cheat mask. No protection against bad streaks. Maybe: black cats.
 - **As many rooms as you manage.** Bosses come at set minutes and the King at 20, so being fast earns more doors. Enemies get tougher per room, never per minute.
@@ -182,6 +193,9 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **Three acts, then the King.** Going on after him is described below.
 - Health comes from aggression.
 - **Doors show their reward.** Kinds: Part, Magazine, Inscription, Vault (money), Workbench, Double door (miniboss with two rewards), Cursed door, and Tome (new tomes if you have a slot, and tome upgrades). Maybe: Training, Gear upgrade.
+- **Item cards** come up among the level-ups, about one time in six. They look like family but clearly another kind. You can have any number, and never the same one twice. First ones: Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt. The sugar cane juice (caldo de cana) and things like it are items too.
+- **Not too many kinds of powerups.** Before a new kind is added, it has to fit one that exists. Pivot items may become rare special items, next to ex-votos.
+- **What a door costs you** is shown in red, with its picture, before you go in, when it starts and while it lasts.
 - **Rarer means stranger,** not just bigger numbers. Applies across the game.
 - A stall on the route sells tomes for money you would otherwise take home.
 
@@ -205,10 +219,14 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
 - **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy. How fast they fly afterwards decides how much it hurts them and whoever they hit, so speed takes out a row and standing still doesn't kill. What you do with them is still being tried, see [Not decided yet](#not-decided-yet). Cracking the floor while falling gives a small hop. It teaches distance.
 - **Second attacks that stay:** all three of the whip (*swing* them through the crowd and let go, *yank* so you fly at each other, *throw*), and only the *kick* of the shotgun. The firework and the shove with the stock go.
+  - The whip starts with the *throw*. It's more than a weak swing.
+  - **Parts and item cards bring another one.** An item brings the plain version, a part brings a better one with something extra. Agreed: Flail Grip (swing), Fisherman's Reel (yank), Wrecking Ball, and for the shotgun Coat Hook, Both Feet and Stomp.
+  - Which one is on can always be seen, small.
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
 - **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
-  - **Everyone has a sack** for 3 parts that don't fit. Swap them at a workbench and after each boss.
+  - **Everyone has a sack** for 3 parts. A new part goes straight on if its place is empty. If something is already there, it goes into the sack, and only the weaponsmith swaps them. You see the sack while you choose, and what would fall out of it.
+  - **The weaponsmith stands in the shop.** There's no room with only a weaponsmith. He also buys parts.
   - **Secret parts:** Thirteenth Shell, Second Mouth, Same Face, Nameless, Heavy Heart, Applause from Below, The Drum, Gallows. The book shows an outline and a hint.
   - **Pivot items,** at most one per run: Third Arm, Black Powder, The Understudy, Cut Strings, Crown of Teeth, Stage Fright, Rewound.
   - **Shotgun in:** Kickback, Reverse Choke, Long Tom, Both Barrels, Loose Screw, Widow Maker, Spur, Meat Grinder, Hair Trigger, Brass Horn, Nail Bag, Ejector Seat, Skid Plate. Maybe: Rubber Shot, Bruiser.
@@ -229,7 +247,7 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 ### Tomes, which are masks
 
 - They are masks you hang from your belt. They grow and get uglier as they level.
-- They level up by doing the thing they are about.
+- They level up by doing the thing they are about. Each other mask you wear makes them a little slower, not much.
 - The base effect scales with the tome's level.
 - Each also has 2 slots for rarer, random upgrades that have no levels and do more unusual things.
 - **Everyone has one slot by default.** More are bought in the loadout, cheaper in bulk, and can start with a tome you choose. The rest come from tome doors, the stall and, rarely, level-ups.
@@ -367,6 +385,8 @@ Two on the way, then the King.
 
 ## Rejected, don't propose again
 
+- The Wet Boots item card: too close to how blood already works
+- A room with only a weaponsmith
 - Score, multipliers, kill hands and style points
 - Setting the order of individual rounds in the magazine
 - Worlds: living weapons, debt casino, deadly TV show, dead god, strip crew, storm looters, lost property, burning library, twenty-minute spring, long fall
@@ -388,13 +408,15 @@ Two on the way, then the King.
 ## Not decided yet
 
 - **How everything you can get looks.** João on the first full run: the doors with pictures are far from the quality this needs, and you can't tell a mask from a part from a level-up. It has to be as cohesive as Hades and as polished as Black Jacket, where cards, sound and menus feel like one thing. The first proposals are in `board/concepts/`
-- **Builds that move less.** João's idea, for later: things that pay you for staying put, like a lot of damage up front that shrinks the more you move
+- **Builds that move less** are exceptions, a small part of all builds. João said about 5% and isn't sure how much that is. For later: things that pay you for staying put, like a lot of damage up front that shrinks the more you move
 - The name and the line under it. Leading: Figure of Death or Cinzas, with "Somebody has to bring Wednesday." or "Nobody dies tonight."
 - **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
 - All numbers of a run. The candle, health, level-ups and damage are second guesses, fitted to João's own runs. Teeth, prices, how often each door comes up, and what masks and parts do in numbers are first guesses
 - **What the first full run has so far, waiting for João's verdict:** two acts of four fights with the Cane Field and its stall between them, all nine masks with three stitches each, 10 parts for the whip and 11 for the shotgun, and six kinds of doors. Magazines, inscriptions, minibosses and the third act are still missing
 - The revolver's parts
-- **Switching second attacks in a run.** João likes the idea, maybe through parts or other items. What you switch to has to be better than the default. How you get one, and which one the whip starts with, is open. Proposals are in `board/plan.html`
+- **What else the candle can do.** João's ideas: candle as a reward, places you only see with enough light, burning it faster for a while to be stronger (a button or a piece of gear), light and speed that depend on each other, builds that let it swing wildly and builds that save it up, items that use it
+- **The difficulty tree:** what's in it, how many minutes each step adds
+- **How each kind of thing looks,** from the loadout to the street
 - **The menus, waiting for João's verdict.** The main menu is cordel booklets hanging on strings, and the end of a run is a printed sheet
 - **Backlog, if speed should matter even more:** your own speed adds damage to every hit, and small flames on roofs and ledges that burn for a short while and refill the candle, as reasons to go places. João likes both, but later
 - **Backlog:** a second level for other things you pin, not only perks. João likes the idea, but later
@@ -419,3 +441,5 @@ Two on the way, then the King.
 | 2026-12-23 | On a controller, cards are chosen by moving to one and pressing A. New second attacks for the whip and the shotgun are being tried. Next is the full run |
 | 2026-12-23 | João saw the full run. Doors and item cards are rejected as they are: too little cohesion. The hub becomes a 3D showcase with fixed cameras behind the menu, and the tutorial is the first run to it. Backlog: builds that move less |
 | 2026-12-23 | Second attacks: all three of the whip stay, only the kick of the shotgun. Being able to switch them in a run is wanted, how is open |
+| 2026-12-23 | João's report on the plan: parts and item cards bring second attacks, the whip starts with the throw, nine first item cards, question marks for the unknown, not too many kinds of powerups. Then the second list: weather that changes, light into the candle, longer runs with a difficulty tree, more maps in random order, no room with only a weaponsmith, one small file to download |
+| 2026-12-23 | Notes for far away: a strategy mode closer to Balatro, and optional rooms with a miniboss that pay better |

@@ -134,6 +134,35 @@ def skull(faces=1100):
     return m
 
 
+def question(mat, thick, at=(0, 0, 0), s=1.0):
+    p = curve([(-0.34, 0.36, 0), (-0.24, 0.66, 0), (0.06, 0.76, 0), (0.33, 0.56, 0), (0.26, 0.26, 0), (0.04, 0.08, 0), (0.0, -0.16, 0)], 6)
+    m = tube(p, [thick * (0.75 + 0.45 * math.sin(i / (len(p) - 1) * math.pi)) for i in range(len(p))], 9, mat, smooth=60) + sculpt([(ball((0, -0.48, 0), thick * 1.35), mat, 0)], 0.03, 200)
+    return m.moved(at, None, s)
+
+
+def sign_question():
+    """For what you don't know yet: only a question mark, as large as the other signs."""
+    return question("gold", 0.115, (0, -0.10, 0), 1.45) + chain(0.0, 1.0, 1.55)
+
+
+def sign_unknown():
+    """Somebody with a sack over the head. The eyes are cut out, and a question mark is sewn on."""
+    g = [(ball((0, 0.06, 0), (0.50, 0.60, 0.42)), "bone", 0), (box((0, -0.62, 0), (0.42, 0.20, 0.30), 0.10), "bone", 0.12), (ball((0, -0.47, 0), (0.36, 0.09, 0.30)), "bone", 0.06)]
+    for d in (-1, 1):
+        # The corners of the sack stick out like ears.
+        g += [(path(curve([(d * 0.30, 0.50, 0), (d * 0.46, 0.68, 0), (d * 0.60, 0.72, 0)], 3), [0.13, 0.11, 0.09, 0.07, 0.05, 0.04, 0.03]), "bone", 0.06)]
+        g += [(ball((d * 0.20, 0.0, 0.40), (0.085, 0.070, 0.16)), "ink", 0.01, "cut")]
+    for i in range(7):
+        a = (i / 6 - 0.5) * 2.4
+        g += [(path([(math.sin(a) * 0.37, -0.40, math.cos(a) * 0.32), (math.sin(a) * 0.43, -0.80, math.cos(a) * 0.36)], 0.028), "bone", 0.05)]
+    m = sculpt(g, 0.022, 1500, smooth=50, deep=1)
+    ring = [v(math.cos(a) * 0.375, -0.47 + 0.02 * math.sin(a * 3), math.sin(a) * 0.32) for a in np.linspace(0, TAU, 26)]
+    m = m + tube(ring, 0.050, 7, "red", caps=False)
+    for x in (-0.07, 0.10):
+        m = m + tube(curve([(0.02, -0.47, 0.33), (x, -0.66, 0.42), (x * 1.6, -0.88, 0.40)], 4), 0.034, 6, "red")
+    return (m + question("red", 0.085, (0, 0.33, 0.43), 0.42)).moved((0, 0.0, 0), None, 1.55)
+
+
 def sign_cursed():
     m = skull()
     # Nails right through, and a red rag.

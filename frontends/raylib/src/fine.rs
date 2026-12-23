@@ -269,7 +269,21 @@ impl Fine {
         self.time.set(0.35);
         unsafe {
             let (mut fine, on) = (ffi::LoadRenderTexture(size.0 * 2, size.1 * 2), ffi::LoadRenderTexture(size.0, size.1));
-            self.laid(&mut fine, weapon, &parts, &o);
+            // One thing by its own name gets nothing behind it, to put it somewhere else.
+            let alone = self.has(weapon);
+            if alone {
+                self.draw(&mut fine, weapon, Held { turn: 0.25, lean: 0.10, near: 0.86, ..Default::default() });
+                let mut img = ffi::LoadImageFromTexture(fine.texture);
+                ffi::ImageFlipVertical(&mut img);
+                ffi::ImageResize(&mut img, size.0, size.1);
+                let done = ffi::ExportImage(img, crate::gfx::text(&file.to_string_lossy()).as_ptr());
+                ffi::UnloadImage(img);
+                ffi::UnloadRenderTexture(fine);
+                ffi::UnloadRenderTexture(on);
+                return if done { Ok(()) } else { Err(format!("{} can't be written", file.display())) };
+            } else {
+                self.laid(&mut fine, weapon, &parts, &o);
+            }
             ffi::BeginTextureMode(on);
             ffi::ClearBackground(ffi::Color { r: 58, g: 40, b: 34, a: 255 });
             let (w, h) = (size.0 as f32, size.1 as f32);
