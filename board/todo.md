@@ -50,9 +50,9 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 Not checked by anybody yet: how the kill bell, the rain and the storm music sound, how hard the last rooms are now, and the speed on the laptop. The moon still shines in a storm.
 
-## 5. From the looks report and the fitting report (23 December), nothing of it built
+## 5. From the looks, fitting and relics reports (23 December)
 
-**João: "Don't edit any code now".** Wait for the RELICS REPORT and a clear go. The page is `relics.html`, and the ids in brackets are its questions. Without an id, there's nothing left to ask. What each thing does is in `DESIGN.md`.
+**João, 23 December: "Start building".** What each thing does is in `DESIGN.md`. The ids in brackets are questions on `relics.html`, all answered now.
 
 In the order João agreed to build them:
 
@@ -60,7 +60,7 @@ In the order João agreed to build them:
 
 - [ ] **Into the sack**: a sewn patch of a sack with an arrow while you point at the part, an animation and a sound when it goes in. João: Good
 - [ ] **What hurts you**: the red strip shrinks to a patch with only the picture. As big as the mask signs, in a row above them `[s-patch2]`
-- [ ] **Your numbers**: "a thin strip that covers basically the whole height, expanding it is like bringing the paper over" `[s-strip]`
+- [ ] **Your numbers**: "a thin strip that covers basically the whole height, expanding it is like bringing the paper over". The short numbers "should disappear or be incorporated into the expanded one, not to be like one odd column" `[s-strip]`
 - [ ] **Question mark room**: red, no sign that somebody is in there. Can hold ash. João: Good
 - [ ] **What you don't have yet** stays a dark shape in menus
 - [ ] **Weather**: splashes, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground
@@ -68,16 +68,19 @@ In the order João agreed to build them:
 **2. Items, relics and second attacks**
 
 - [ ] **Item cards**: print on its side, the real thing hangs from the bottom right corner. Fits the level-ups
-- [ ] **Relics and one-of-a-kind items**: "either we don't have the better ones on cards, or they could be metal cards". Try where the thing hangs `[i-up2] [i-tin] [i-iron]`
-- [ ] **Models that don't look generated.** João: "those models feel too AI slop". Ten new drafts are on the page, cut by hand in flat planes `[m-look] [m-more]`
-- [ ] **Relics that help in the run**, next to the ones that open things `[r-*]`
-- [ ] **More second attacks**, for all six weapons, with parts and gear for them. For the revolver: one that aims by itself, one with movement, one that lets you aim `[a-*] [b-*]`
+- [ ] **Relics and one-of-a-kind items**: "either we don't have the better ones on cards, or they could be metal cards". Relics: metal card. One of a kind: no card, only a name on metal `[i-up2] [i-tin] [i-iron]`
+- [ ] **One-of-a-kind items stronger**, and only once in 15 to 20 runs. A relic in one of 1.5 runs `[r-often]`
+- [ ] **Models that don't look generated.** João: "those models feel too AI slop". Cut in flat planes, painted by hand. Only the items `[m-look] [m-more]`
+- [ ] **Relics that help in the run**: Lead Sash, The Good Hand, Wedding Rings, Letter to Yourself, Black Wick, Drowned Rosary, The Thirteenth Chair `[r-*]`
+- [ ] **Parts that bring second attacks** for whip and shotgun: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp
+- [ ] **Items for any second attack**: "there should be normal items that change just the secondary attack, with parts being the better versions". Left Glove, Loose Button, Spare Spring, Dancing Shoe, Rope Belt `[b-*]`
+- [ ] **Second attacks for facão, gauntlets and hammer**, once those weapons are built `[a-*]`
 
 **3. The candle**
 
-- [ ] **The candle is speed**: 41 full, 8 empty, never under running speed
-- [ ] **The Neighbour**: hard, but goes away once you kill your way over about 10%. In the game today it's 25%, and two kills give 11% `[c-ten] [c-hard]`
-- [ ] **Burn it on purpose** with F, or Y. The flame wraps your arms like strings, a trail, wax flying off, sparks at your feet, lots of dripping `[c-fire] [c-also]`
+- [ ] **The candle is speed**: 36 full to start with, running speed when empty `[x-fast]`
+- [ ] **The Neighbour**: leaves at 15%, more each time they come back, up to 45%, then only when you leave the room. Out of the closest door, faster each time, no burning until they're gone `[c-ten] [c-hard]`
+- [ ] **Burn it on purpose** with F, or Y. The flame wraps your arms like strings, a trail, wax flying off, sparks at your feet, lots of dripping. "the fov should get bigger, not smaller". Wax drops burn on the ground, the band plays faster `[c-fire] [c-also]`
 - [ ] **Gear for it**: Greased Soles, False Step, Coffin Springs, and one new piece `[g-*]`. Costumes and wildcards can block it `[c-block]`
 - [ ] **Things you only see with enough light**, and **wax as a reward** behind a door
 - [ ] **Bellows, Second Wick, Snuffer** as items. Snuffer: the Neighbour doesn't come in its 3 seconds
@@ -85,14 +88,14 @@ In the order João agreed to build them:
 
 **4. The revolver**
 
-- [ ] **The weapon and its twelve parts**, all yes. Fan the Hammer: good to try. High Noon: change it `[a-noon]`
+- [ ] **The weapon and its twelve parts**, all yes. Starts with Fan the Hammer. Then Held Breath, Glass Eye, Sure Shot ("the feel of the secondary shot of the old revolver in csgo") and High Noon
 
 **5. Nights at their full length**, by far the largest
 
 - [ ] **20 minutes from the first run on**, then 25, then 30 `[n-*]`
 - [ ] **Endless on every normal run** `[n-endless]`
 - [ ] **The tree of handicaps**, ready-made nights and daily challenges `[n-arms] [n-daily] [n-tries]`
-- [ ] **What harder nights give you**: "work a bit more, maybe also have some cosmetics" `[n-pay] [n-trim] [n-cloth]`
+- [ ] **What harder nights give you**: trims, songs, teeth, never pins `[n-pay] [n-trim] [n-cloth]`
 - [ ] **The third act**: Cemetery Hill, the Avenue, the Judges, a second boss, the King
 - [ ] **Maps**: by hand first, then variants, Cemetery Hill first
 - [ ] **Small bosses**, at most one in each act, and **a boss who just walks by**

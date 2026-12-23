@@ -4,7 +4,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 
 - **New messages go at the end, on the day they come,** before anything is built from them.
 - What was decided is in [DESIGN.md](../DESIGN.md). What every agreed item does, word for word, is in [agreed.md](agreed.md). What's still to do is in [todo.md](todo.md).
-- The letters and numbers in the reports are the short names of the proposals. The texts behind them: rounds 2 to 6 are in `agreed.md`, the plan report in `plan.html`, the looks report in `looks.html`, the fitting report in `fitting.html`.
+- The letters and numbers in the reports are the short names of the proposals. The texts behind them: rounds 2 to 6 are in `agreed.md`, the plan report in `plan.html`, the looks report in `looks.html`, the fitting report in `fitting.html`, the relics report in `relics.html`.
 - Left out: messages that had nothing to do with the game, such as usage limits, and the messages of other agents.
 
 ## 22 December 2026
@@ -1398,3 +1398,97 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > - [o-order] The order: Good
 > - [o-more] Also written down: Right
 > - [o-else] Anything else: Be sure to be noting down everything we talked, you can even organize in a way that helps you. Let’s do another round before moving on
+
+### 109. 20:28, relics report
+
+> RELICS REPORT
+>
+> Items
+> - [m-look] Which look: Painted by hand
+> - [m-more] What else gets redone like this: Only the items. i think its fine as is. if i feel it weird, i ask you to change later
+> - [i-up2] Among the level-ups, with the charm at the bottom right: Good
+> - [i-tin] A relic: Metal card
+> - [i-iron] One of a kind: No card, only a name on metal. i think we shuld also make one of a kind stronger. and make them appear like once in 15/20 runs 
+> - [r-hand] The Good Hand: Yes
+> - [r-saint] Borrowed Saint: No
+> - [r-rings] Wedding Rings: Yes
+> - [r-letter] Letter to Yourself: Yes
+> - [r-wick] Black Wick: Yes
+> - [r-beads] Drowned Rosary: Yes
+> - [r-chair] The Thirteenth Chair: Yes
+> - [r-often] How often you find one: One in most runs. i would say one in 1.5 runs
+> - [r-home] Two sorts, one name: Good
+>
+> Second attacks
+> - [a-aim] Held Breath: Yes. note for secondaries in general: there should be normal items that change just the secondary attack, with parts being the better versions. 
+> - [a-glass] Glass Eye: Yes
+> - [a-sure] Sure Shot: Yes. make it have the feel of the secondary shot of the old revolver in csgo
+> - [a-noon] High Noon: Yes
+> - [a-juggle] Juggler: No
+> - [a-s-facao] The facão starts with: Turn Aside. i think lunge is too strong to be default. we can also keep that part that gives the dash to main attack in the air (i think we had something like this). or maybe even lunge itself can be a part instead of item. im not sure. 
+> - [a-lunge] Lunge: Yes
+> - [a-turn] Turn Aside: Yes
+> - [a-back] Come Back: Yes
+> - [a-one] One Line: Yes
+> - [a-s-gaunt] The gauntlets start with: Lift. the stronger ones can stay as gear. 
+> - [a-lift] Lift: Yes
+> - [a-grab] Grab: Yes
+> - [a-winch] Winch: Yes
+> - [a-piston] Piston: Yes
+> - [a-s-hammer] The hammer starts with: we can have a different default secondary that is just a straight down attack that is slower but hits harder. i fell like upswing as a default is too similar to the gauntlet one.
+> - [a-bat] Upswing: Yes
+> - [a-round] Merry Widow: Yes. maybe we can go third person on this?
+> - [a-vault] Pole Vault: Change it. i feel like there is some room for keeping this as the intial gear: main attack down does a slam (or just slam) and pushes back up. then, we can have this secondary attack that just hits the ground (like with the axe turned 90 degress downards - you basically dont have to aim), does a shockwave and pushes you up (high maybe, with some cooldown)
+> - [a-home] Homecoming: Yes
+> - [b-glove] Left Glove: Yes
+> - [b-button] Loose Button: Yes
+> - [b-twin] Spare Spring: Yes
+> - [b-shoe] Dancing Shoe: Yes
+> - [b-pen] The Penitent, with the second attack: i think i may said it wrongly here. i meant the thing that would be almost like the wrecking ball. i dont remember now, but i felt like it made sense with the swing whip
+>
+> The candle
+> - [c-fire] Burning it: Good. just the fov should get bigger, not smaller
+> - [c-also] What else tells you that it burns: Wax drops stay on the ground as small flames, The band plays faster
+> - [c-ten] When the Neighbour leaves: 10%, but a little more each time they come back. also maybe 15% to start, with a limit on 45%. after this, he only goes if you exit the room 
+> - [c-hard] What makes them difficult: They come out of the closest door, not from far away, They're faster each time they come back, You can't burn the candle until they're gone
+> - [g-soles] Greased Soles: Yes
+> - [g-step] False Step: Yes
+> - [g-springs] Coffin Springs: Yes
+> - [g-new] And one new piece: Comet Tail
+> - [c-block] Are these blocks right?: Right
+>
+> Long nights
+> - [n-arms] The other three arms: All four are good
+> - [n-endless] Going on after the King: Right
+> - [n-pay] What a harder night pays: Only cosmetics, no pins. this extra pins allow you to do a run with more pins by default? if so i dont like it. if it means being able to select costumes that have more pins, i think its better. for the rest, i like it (and extra teeth on more)
+> - [n-trim] Trims: what can look different: Your sleeves and gloves, which you see all the time, Paint and ribbons on the weapon, The candle and its cage, Songs for the band, Things that stand in the workshop
+> - [n-cloth] Trims and costumes: Good
+> - [n-daily] The daily run: Good
+> - [n-tries] How many tries: As many as you like, the first one counts
+> - [n-count] What counts in it: How far you got, then your time
+>
+> The Fitting
+> - [p-gear] What each piece of gear costs: maybe meat hook at 3 is too punitive. lest keep an eye on that. we can buff its stat if needed
+> - [p-frevo] The Frevo Costume: The cheaper one is free
+> - [p-akimbo] Akimbo and the candle: Good
+> - [p-third] The third hand of the Shared Sheet: The hand points at the Neighbour before you see them, In mirrors and puddles there are two faces, At the stall the hand takes something and puts it back, Low on health, the hand holds on to your arm. agreed with your pick 
+> - [p-needle] Needle and Thread, the ninth perk: Good. i think it should start at 1
+>
+> The smith and the tents
+> - [t-tents] Four tents on one square: Good. i think you should be able to see the bench nonetheless
+> - [t-who] Who sells at the stall: Somebody else, as now
+> - [t-ash] Ash you find in a run: You keep it for the next run
+>
+> Screens
+> - [s-patch2] The red patch: Good
+> - [s-strip] Your numbers: Not right. those numbers on the left should disappear or be incorporated into the expanded one, not ot be like one odd column. 
+>
+> Things that don't fit together
+> - [x-ask] F had another idea on it: Drop it, pointing at things explains enough
+> - [x-mut] The mutation build is one pin too dear: Fine, then it leaves something out
+> - [x-fast] 41 is faster than any street was built for: Start with 36
+> - [x-sash] Lead Sash and Black Wick: Leave it, that's part of it
+>
+> Next
+> - [o-go] After this round: Start building
+> - [o-down] Written down from your report: Right

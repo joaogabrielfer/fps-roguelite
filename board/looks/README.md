@@ -41,3 +41,5 @@ What João picked on that page:
 - `burn`, `hud_plain`, `street_blur`, `level_health`, `level_damage`: the game itself, as a background for sketches
 - `icon/marching_drum`, `icon/eel`: prints the page uses
 - The new models are in `../sketches/`
+
+João picked: models painted by hand, only the items. Charm at the bottom right: good. Relics on the metal card (`plate_tin`). One of a kind without a card, only its name on metal. The red patch: good. The strip of numbers: not right, it can't stay as a column next to the open sheet.
