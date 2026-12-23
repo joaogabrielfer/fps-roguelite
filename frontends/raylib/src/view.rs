@@ -881,6 +881,17 @@ impl View {
         }
     }
 
+    /// The sounds that come from moving on, not from something that happened: your steps, and your heart.
+    pub fn steps(&mut self, feel: &Feel, snd: &mut Sounds) {
+        if self.thump > 0.0 {
+            snd.play("heart", self.thump, 1.0);
+        }
+        if self.tread {
+            snd.play("step", feel.get("steps", "volume"), 1.0);
+        }
+        (self.thump, self.tread) = (0.0, false);
+    }
+
     /// The world jumped to another moment. Forgets what was in the air, and takes back blood that isn't there yet.
     pub fn jump(&mut self, sim: &Sim, feel: &Feel, look: (f32, f32), spilled: u64, time: f32) {
         for _ in 0..self.spilled.saturating_sub(spilled) {

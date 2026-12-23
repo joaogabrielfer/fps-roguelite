@@ -246,6 +246,7 @@ impl Photo {
             view.freeze = 0.0;
             let l = look(want);
             view.animate(sim, feel, l.0, l.1, 0.0, dt);
+            view.steps(feel, snd);
         }
         (self.done, self.when) = (want, when);
     }

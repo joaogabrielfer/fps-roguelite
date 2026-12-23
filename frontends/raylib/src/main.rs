@@ -666,13 +666,7 @@ fn play() -> Result<(), String> {
             snd.hum("scrape", s * 0.7, 0.7 + s * 0.6, dt);
             let dread = sim.run.as_ref().filter(|_| !over).and_then(|r| r.neighbour).map_or(0.0, |n| 1.0 / (1.0 + n.at.distance(sim.player.pos) / 10.0));
             snd.hum("dread", dread, 0.8 + dread * 0.5, dt);
-            if view.thump > 0.0 {
-                snd.play("heart", view.thump, 1.0);
-                view.thump = 0.0;
-            }
-            if std::mem::take(&mut view.tread) {
-                snd.play("step", feel.get("steps", "volume"), 1.0);
-            }
+            view.steps(&feel, &mut snd);
             if view.rumble.1 > 0.0 && keys.on_pad {
                 unsafe { ffi::SetGamepadVibration(0, view.rumble.0, view.rumble.0, view.rumble.1) };
                 view.rumble.1 = 0.0;
