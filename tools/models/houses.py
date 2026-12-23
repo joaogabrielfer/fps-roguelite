@@ -119,15 +119,6 @@ def anvil():
     return sculpt(g, 0.018, 620, smooth=30)
 
 
-def sign_workbench():
-    m = anvil().moved((0.10, -0.24, 0), None, 1.62)
-    # Standing on it, about to come down.
-    h = hammer((0.52, 0.62, 0.08), 36, 1.42)
-    h.mat = [{"steel": "silver", "steel2": "silver", "wood": "trimmed"}.get(q, q) for q in h.mat]
-    m = m + h
-    return m + chain(-1.05, 0.12, 1.55) + chain(1.02, 0.02, 1.55, -0.12)
-
-
 def skull(faces=1100):
     """A goat, dry and long in the face."""
     g = [(ball((0, 0.24, 0.0), (0.25, 0.22, 0.21)), "bone", 0), (stick((0, 0.12, 0.10), (0, -0.44, 0.22), 0.185, 0.095), "bone", 0.08), (ball((0, -0.47, 0.22), (0.125, 0.085, 0.09)), "bone", 0.04)]
@@ -175,7 +166,8 @@ def bottle(at, s=1.0, mat="bottle"):
     return lathe([(0.0, 0.001), (0.0, 0.13), (0.30, 0.13), (0.42, 0.055), (0.60, 0.05), (0.60, 0.07), (0.66, 0.07), (0.66, 0.001)], 9, mat, smooth=35).moved(at, None, s)
 
 
-def sign_shop():
+# These two hang in the shop itself.
+def sign_stall():
     """Scales: teeth on one side, something to drink on the other."""
     m = tube([(0, -1.0, 0), (0, 1.0, 0)], [0.085, 0.065], 8, "brass") + lathe([(-1.14, 0.001), (-1.14, 0.44), (-1.04, 0.42), (-0.94, 0.12), (-0.94, 0.001)], 12, "brass", smooth=30)
     m = m + tube(curve([(-1.16, 0.62, 0), (-0.55, 0.80, 0), (0, 0.74, 0), (0.55, 0.92, 0), (1.16, 0.84, 0)], 4), 0.068, 6, "gold") + sculpt([(ball((0, 0.98, 0), 0.16), "gold", 0)], 0.03, 90)
@@ -188,6 +180,32 @@ def sign_shop():
         m = m + small_tooth().moved((x, -0.36, z), turn(20, r, r * 0.4), 0.27)
     m = m + bottle((1.10, -0.26, 0.02), 1.15) + bottle((1.36, -0.24, 0.10), 0.75, "red")
     return m + chain(0, 1.12, 1.55)
+
+
+def sign_smith():
+    m = anvil().moved((0.10, -0.24, 0), None, 1.62)
+    # Standing on it, about to come down.
+    h = hammer((0.52, 0.62, 0.08), 36, 1.42)
+    h.mat = [{"steel": "silver", "steel2": "silver", "wood": "trimmed"}.get(q, q) for q in h.mat]
+    m = m + h
+    return m + chain(-1.05, 0.12, 1.55) + chain(1.02, 0.02, 1.55, -0.12)
+
+
+def sign_shop():
+    """Scales: teeth on one side, the smith's anvil and hammer on the other."""
+    m = tube([(0, -1.0, 0), (0, 1.0, 0)], [0.085, 0.065], 8, "brass") + lathe([(-1.14, 0.001), (-1.14, 0.44), (-1.04, 0.42), (-0.94, 0.12), (-0.94, 0.001)], 12, "brass", smooth=30)
+    m = m + tube(curve([(-1.16, 0.62, 0), (-0.55, 0.80, 0), (0, 0.74, 0), (0.55, 0.92, 0), (1.16, 0.84, 0)], 4), 0.068, 6, "gold") + sculpt([(ball((0, 0.98, 0), 0.16), "gold", 0)], 0.03, 90)
+    for x, y in ((-1.16, 0.62), (1.16, 0.84)):
+        low = y - 1.10
+        for a in (0.5, 2.6, 4.7):
+            m = m + tube([(x, y, 0), (x + math.cos(a) * 0.42, low, math.sin(a) * 0.42)], 0.020, 4, "gold", caps=False)
+        m = m + lathe([(low - 0.20, 0.001), (low - 0.18, 0.24), (low, 0.47), (low + 0.03, 0.47), (low - 0.02, 0.40), (low - 0.10, 0.001)], 12, "gold", smooth=30).moved((x, 0, 0))
+    for x, z, r in ((-1.30, 0.05, 30), (-1.02, -0.08, 160), (-1.14, 0.18, 80)):
+        m = m + small_tooth().moved((x, -0.36, z), turn(20, r, r * 0.4), 0.27)
+    m = m + anvil().moved((1.16, -0.02, 0.04), None, 0.92)
+    h = hammer((1.44, 0.46, 0.16), 32, 0.86)
+    h.mat = [{"steel": "silver", "steel2": "silver", "wood": "trimmed"}.get(q, q) for q in h.mat]
+    return m + h + chain(0, 1.12, 1.55)
 
 
 # ---------- behind the door ----------
@@ -264,15 +282,6 @@ def small_tooth():
     return m
 
 
-def inside_workbench():
-    m = table(2.9, 1.0, 1.0, -2.55) + vice((-0.62, 1.0, -2.32), 1.5) + anvil().moved((0.72, 1.26, -2.5), None, 0.72)
-    m = m + block((0, 2.12, -3.24), (2.7, 1.05, 0.08), "leather", None, 0.02)
-    for i, x in enumerate((-0.95, -0.35, 0.95)):
-        m = m + hammer((x, 2.12, -3.12), [8, -5, 176][i], 0.62)
-    m = m + around(0.24, 12, "iron", 0.045, (0.32, 2.2, -3.13)) + around(0.13, 10, "steel", 0.04, (0.32, 2.2, -3.11))
-    return m + light(0.12, 1.0, -2.75, 0.28) + light(1.32, 1.0, -2.35, 0.20)
-
-
 def inside_double():
     # What the other two have, side by side.
     m = big_mask(700).moved((-0.92, 2.02, -3.04), None, 0.80) + table(3.3, 0.85, 0.95, -2.6)
@@ -310,7 +319,9 @@ def inside_shop():
     m = m + big_mask(450, "trimmed", "red", "ribbon").moved((0.98, 1.98, -3.0), turn(z=-6), 0.42)
     for x, z, a in ((-0.5, -1.95, 30), (-0.28, -2.05, 120), (-0.42, -2.2, 70)):
         m = m + small_tooth().moved((x, 1.10, z), turn(80, a, 0), 0.13)
-    return m + light(-1.15, 1.02, -2.1, 0.34) + light(1.2, 1.02, -2.0, 0.22) + bottle((0.55, 1.02, -2.05), 0.6)
+    # And the smith's things on the other half.
+    m = m + anvil().moved((0.62, 1.28, -2.05), None, 0.62)
+    return m + light(-1.15, 1.02, -2.1, 0.34) + light(1.32, 1.02, -2.0, 0.22)
 
 
 def inside_onward():

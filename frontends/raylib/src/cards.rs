@@ -1275,7 +1275,6 @@ impl Deck {
             Ask::LevelUp => "Choose one".to_string(),
             Ask::Door(DoorKind::Part) => "Take a part".into(),
             Ask::Door(DoorKind::Mask) => "Something for your belt".into(),
-            Ask::Door(DoorKind::Workbench) => "Put one of these on".into(),
             Ask::Door(_) => "Take one".into(),
             Ask::Swap(new) => {
                 let name = run.and_then(|r| sim.data.parts.get(&r.weapon)?.get(new)).map_or(new, |p| &p.name);

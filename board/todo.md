@@ -2,58 +2,80 @@
 
 Everything asked for and not finished. What's done moves down until it has been played. `plan.html` (published as an artifact, João marks it and pastes a report) says in which order, and what is proposed for each.
 
-## Now
+## How to read this
 
-Asked on 2026-12-23, after playing. This list comes first.
+`[x]` built and checked, `[~]` being built, `[ ]` not started. "João" lines are what was asked, in their words. "Check" is how to know it works.
 
-- [ ] Inventory works with a real mouse
-- [ ] Grey room: a table for trying everything, the console with a manual, and the name of the second attack on screen all the time
-- [ ] Picture page: show the versions of an option side by side
-- [ ] Cane Field: something behind the cane
-- [ ] A part that will go into the sack shows that with a picture, not a line of text
-- [ ] More masks means each one is a bit slower to grow, only a bit
-- [ ] The weaponsmith you meet without choosing the shop still has the old screen
-- [ ] The throw is a weaker swing. Make it a bit better
-- [ ] Esc closes the stall or the smith and also opens the menu. It should do only one of the two
-- [ ] A better screen for selling
-- [ ] A better look for the bad half you get in some rooms
-- [ ] All your numbers in the inventory, with your level, and a way back to where nothing is picked
-- [ ] Small sounds for kills, quiet enough not to take over
-- [ ] Weather that changes during a run. About 75% of the time as in João's settings, sometimes no rain, sometimes more rain and puddles, rarely a storm. With a reason each time, and the music goes along
-- [ ] Candle: souls that fly into it, more of them and brighter when kills follow each other
-- [ ] Keep the comparisons of looks (concepts, how things are now) in the repo, for later: board/looks/
-- [ ] The order of the maps is different in every run, and many more maps, so each run feels like its own
-- [ ] A bit harder towards the last rooms, and a slightly faster candle
+## 1. What wasn't working (plan report, 2026-12-22)
 
-Before that:
+- [x] **Inventory with the mouse.** João: "it is not working for me". The mouse was put back in the middle of the window in every picture. Checked with a real, simulated mouse in the running game
+- [~] **Cane Field.** João: "it is just empty after the cane plantation stops. fix this somehow, be inteligent".
+  - Cane that goes on to the horizon over low hills, a dirt road, a sugar mill with a chimney, a chapel, palms, a few lit houses, all dark so the stall and the forge stay the brightest
+  - Check: pictures from the ground, from the hills and from a jump, no edge visible, benchmark not slower
+- [x] **Parts and the sack.** A part goes straight on the weapon if its place is empty, and into the sack if it's taken. One exception: with 3 parts on, a new one also goes into the sack, because João's rule is 3 parts at most. João hasn't said if that exception is right
 
-- [ ] Speed: 250 people at 150 fps on the laptop. Now 94 (34 before), and everything else is over 150. Numbers in speed.md
-- [ ] Going into a street before it is ready stops the picture for a moment, longer on the laptop
-- [ ] One-handed tricks: reloading and pumping the shotgun with one hand while the other holds the candle, something like it for the whip. Notes in handoff-parts.md
-- [ ] Say it on screen when a part went on, went into the sack or was lost (`Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
-- [ ] Nobody standing on roofs that you only reach at very high speed (the second room): check
-- [ ] A picture of every kind of item side by side
-- [ ] Sounds of the doors were never heard in the running game
-- [ ] Portuguese for everything, after those
-- [ ] Docs for modders, later
+## 2. To help with designing (plan report)
 
-Agreed, to build after the looks are settled:
+- [x] **Grey room table** (Tab): weapons with their second attacks, parts by place, masks with level and stitches, level-ups, enemies, health, candle, slow motion. Shows what is on you
+- [x] **Console** (the key left of 1) with completion, and its manual in docs/CONSOLE.md
+- [x] **Picture page**: every version of the option you're on hangs next to the page, click one to pick it
+- [~] **Which second attack is on**, always on screen. João: "maybe it should have a small indicator in the whole game". Its name at the bottom right next to the shells, and one sentence when it changes. Check: whip and shotgun, grey room and run
+- [~] **The page with looks** ("moodboard"): what kinds of things there are, what each looks like in the menus and in the street, and options to mark. Has to have: a question mark for a costume you don't know yet, special things as exceptions, the sugar cane juice as an item, the candle, longer runs, weather, one single file to download
+- [ ] **Keep these comparisons** in board/looks/, with the pictures, so we can look back
 
-- [ ] Item cards among the level-ups (one in six, no limit, never twice): Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt. The sugar cane juice becomes one too. Not Wet Boots. Careful with how many kinds of things there are
-- [ ] Better second attacks through parts and items: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp
-- [ ] Level-ups that aren't always the same
-- [ ] A question mark on a door that leads to a costume you don't know yet, and on other things you haven't met
+## 3. From the second list (2026-12-23), things to fix
 
-## To think through with João
+- [x] **Esc** closed the stall and also opened the menu. Now it does one thing. Check: with a real key in the running game
+- [x] **The lone weaponsmith is gone.** João: "I want the lone weapon smith room removed". That door had the old screen. The shop is now called "Shop and smith", with teeth and an anvil on its scales, and it comes a bit more often (55% instead of 45%), because it is the only place to change parts
+- [x] **Throw.** João: "just a weaker version of the swing. improve it a bit". Reaches 10 m instead of 8.5, ready again after 0.5 s instead of 0.9, takes all of your own speed. Standing still it still kills nobody
+- [x] **More masks grow slower**, "but not by that much": 12% more for each other mask
+- [x] **Last rooms and the candle a bit harder**: second act 20% more people (was 10%), 25% tougher (was 15%), hits 20% harder (was 15%). A full candle lasts 31 s in a full street (was 34)
 
-- The candle: giving wax away for a reward, things you only see with enough light, burning it faster for a boost, speed that depends on it, a build that swings up and down and one that hoards. On the page
-- Longer runs (25 to 30 minutes) as something you switch on, with stronger enemies and a stronger boss. Now a full run is 8 to 9 minutes. On the page
-- One file to download: everything inside the program, and it offers to write out data/ where you want it
+## 4. From the second list, things to build
 
-## Later, in this order
+- [~] **Part that goes into the sack**, João: "have some visual indicator for it, not some boring text". Pointing at one shows your sack next to the weapon, and the part drops into it. What's in the sack is seen too, and with a full sack the one that would be lost is marked red
+- [ ] **Selling.** João: "better interface for selling things". At the smith: a pan for teeth. Drag a part there or hold a button, the price is shown large before you let go. No more pressing twice
+- [ ] **The bad half of some doors**, João: "have better UI for the negative parts".
+  - A red ribbon with a picture and the name when it starts
+  - A small red tag with the picture stays on screen until it's over, instead of a line of red text
+  - The same tag on the screen where you choose the Royal card
+- [~] **Inventory**: all your numbers "like megabonk does", your level, and a way back to nothing picked
+- [x] **Small sounds for kills**: a tiny bell that climbs when kills follow each other. Settings in [ting] in data/sound.toml, and "Sound of kills" on the Feel page. Nobody has listened to it yet
+- [ ] **Weather that changes in a run.** João: 75% of the time as in their settings, "maybe it stopps rainign, maybe the puddles accumulate a bit more, maybe the rain increases, and rarely it could happen a storm, all gets dirty". Wants reasons for why and when, and "work together with the music".
+  - Changes slowly, never in the middle of a jump
+  - Reasons: how deep into the run, what happens in the room, luck
+  - The music goes along: quieter when it's dry, more drums in a storm
+  - An option to keep it always the same
+- [ ] **Souls into the candle.** João: "some kind of visual indicator of the candle receiving things", "almost like souls going into the candle", brighter the more kills follow each other, "just be careful to not make it annoying". The kill streak also feeds the candle a little more
+
+## 5. To think through with João, on the page first
+
+- **Candle.** Wax for a reward. Things you only see with enough light. Burning it faster for a boost, on a button or from an item. Speed that depends on it. One way to play where it swings up and down, one that hoards it
+- **Longer runs.** Now 8 to 9 minutes. 25 to 30 as difficulties you unlock, in a tree, with tougher enemies and boss, maybe more acts
+- **Maps.** "have runs' order of maps be random, and have a lot more maps so each run feels unique". Order: the rooms of an act already come in a new order, but there are only 3 maps in the first act and 2 in the second, so you see them again in the same run. First more maps, then no map twice in a run. Goes together with the map editor
+- **One file to download.** Everything inside the program, a tiny download, and it offers to write out data/ where you want it. Later, for giving it to others
+
+## 6. Agreed, after the looks are settled
+
+- **Item cards** among the level-ups: one in six, no limit, never the same twice. Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt, and the sugar cane juice. Not Wet Boots
+- **Better second attacks** through parts: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp. An item may give the plain version, a part the better one
+- **Level-ups that aren't always the same**
+- **One-handed tricks**: reloading and pumping with one hand while the other holds the candle. Notes in handoff-parts.md
+- **Messages for parts** on screen: went on, into the sack, lost (`Event::Fitted`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
+- **One of every item side by side** in one picture
+- **Portuguese** for everything, after those. Docs for modders later
+
+## 7. Small things left
+
+- Speed: 250 people at 150 fps on the laptop. Now 94 (34 before), everything else is over 150. speed.md
+- Going into a street before it is ready stops the picture for a moment, 0.26 s here, 1.4 s on two cores
+- Nobody should stand on roofs that you only reach at very high speed (the second room): check
+- Sounds of the doors were never heard in the running game
+
+## 8. Later, in this order
 
 - The revolver, the Judges (branch `judges`), the menu as a place with fixed cameras, the map editor
-- Builds with little movement, as rare exceptions
+- Ways to play with little movement, as rare exceptions (about 5% of builds)
 - Faint rain noise, a first explanation of ramming
 
 ## Done, waiting to be played

@@ -371,7 +371,8 @@ impl Doors {
                 light: [of(&main), of(&right)],
                 glass: glass.build(),
                 sign,
-                inside: models::thing(files, &format!("inside_{id}"))?,
+                // Without a name it's only a sign, not a door.
+                inside: if word("name").is_empty() { Shape::default().build() } else { models::thing(files, &format!("inside_{id}"))? },
                 name: word("name"),
                 line: word("line"),
                 cost: word("cost"),

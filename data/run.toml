@@ -20,7 +20,6 @@ harder = 1.2
 part = 1.0
 mask = 1.0
 vault = 0.6             # teeth
-workbench = 0.5         # only if you have a part in your sack
 double = 0.35           # two rewards, but the next room is
 double_more = 1.5       # this many times fuller
 cursed = 0.35           # three Royal cards, and something bad until the act is over
@@ -30,7 +29,7 @@ royal = 0.1
 # Now and then one of the doors leads to the stall and the smith instead of a reward.
 [shop]
 map = "cane_field"
-chance = 0.45
+chance = 0.55
 from = 1                # fights before the first one,
 rest = 2                # and between two of them
 things = 3              # on the counter,

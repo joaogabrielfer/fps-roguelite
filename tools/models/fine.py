@@ -102,10 +102,10 @@ NAMES = ["skin", "cheek", "brow", "nose", "lip", "cloth0", "cloth1", "cloth2", "
 PAINTS = {k: dict(zip(NAMES, re.findall(r'"(#\w+)"', c))) for k, c in re.findall(r'"(\w+)" => (\["#[^\]]+\])', RS)}
 FIXED = {n: c for names, c in re.findall(r'((?:"\w+"(?: \| )?)+) => of\("(#\w+)"', RS) for n in re.findall(r'"(\w+)"', names)}
 # In the world steel is as purple as the night. From close by it isn't.
-FIXED |= {"steel": "#6c7578", "steel2": "#454c50", "leather": "#5a2f1d", "leather2": "#8a4526", "cord": "#7a4a2c", "hair": "#1d1412", "trimmed": "#d6a03c", "veil": "#241628", "scale": "#3f7a4a", "scale2": "#c2a45a", "scale3": "#2c5a40"}
+FIXED |= {"burlap": "#a5814f", "steel": "#6c7578", "steel2": "#454c50", "leather": "#5a2f1d", "leather2": "#8a4526", "cord": "#7a4a2c", "hair": "#1d1412", "trimmed": "#d6a03c", "veil": "#241628", "scale": "#3f7a4a", "scale2": "#c2a45a", "scale3": "#2c5a40"}
 LIKE = dict(cloth0="#96262b", cloth1="#2f7f78", cloth2="#5b2244", trim="#d08e2c", skin="#c98a5c", lip="#96262b", nose="#96262b", cheek="#96262b")
 # How much it shines, and how much of it is metal.
-SHINE = {"trim": (0.80, 1.0), "brass": (0.85, 1.0), "steel": (0.8, 1.0), "steel2": (0.7, 1.0), "leather": (0.42, 0), "leather2": (0.45, 0), "teeth": (0.85, 0), "white": (0.75, 0), "bone": (0.6, 0), "ink": (0.35, 0), "lip": (0.92, 0), "red": (0.5, 0), "rope": (0.12, 0), "wood": (0.55, 0), "cloth0": (0.6, 0), "cloth1": (0.72, 0), "cloth2": (0.6, 0), "tooth": (0.8, 0), "hair": (0.85, 0), "veil": (0.75, 0), "scale": (0.85, 0), "scale2": (0.6, 0), "scale3": (0.85, 0), "trimmed": (0.7, 1.0), "ribbon": (0.4, 0), "ember": (0.3, 0)}
+SHINE = {"trim": (0.80, 1.0), "brass": (0.85, 1.0), "steel": (0.8, 1.0), "steel2": (0.7, 1.0), "leather": (0.42, 0), "leather2": (0.45, 0), "teeth": (0.85, 0), "white": (0.75, 0), "bone": (0.6, 0), "ink": (0.35, 0), "lip": (0.92, 0), "red": (0.5, 0), "rope": (0.12, 0), "burlap": (0.10, 0), "wood": (0.55, 0), "cloth0": (0.6, 0), "cloth1": (0.72, 0), "cloth2": (0.6, 0), "tooth": (0.8, 0), "hair": (0.85, 0), "veil": (0.75, 0), "scale": (0.85, 0), "scale2": (0.6, 0), "scale3": (0.85, 0), "trimmed": (0.7, 1.0), "ribbon": (0.4, 0), "ember": (0.3, 0)}
 
 def srgb(h):
     c = np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255

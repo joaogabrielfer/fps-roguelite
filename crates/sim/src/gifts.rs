@@ -53,7 +53,6 @@ pub enum Ask {
 pub enum Gift {
     Part,
     Mask,
-    Workbench,
     Royal,
     Swap(String),
 }
@@ -398,7 +397,6 @@ pub fn doors(sim: &mut Sim) {
         (DoorKind::Part, if part_ids(&data, r).is_empty() { 0.0 } else { d.part }),
         (DoorKind::Mask, if masks { d.mask } else { 0.0 }),
         (DoorKind::Vault, d.vault),
-        (DoorKind::Workbench, if r.sack.is_empty() { 0.0 } else { d.workbench }),
         (DoorKind::Double, if masks && !plain { d.double } else { 0.0 }),
         (DoorKind::Cursed, if r.curse.is_none() && !plain { d.cursed } else { 0.0 }),
     ];
@@ -441,7 +439,6 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         DoorKind::Part => r.gifts.push_back(Gift::Part),
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
         DoorKind::Vault => paid += data.run.teeth.vault,
-        DoorKind::Workbench => r.gifts.push_back(Gift::Workbench),
         DoorKind::Double => {
             r.gifts.extend([Gift::Part, Gift::Mask]);
             r.fuller = data.run.doors.double_more;
@@ -543,13 +540,6 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
     let (ask, cards) = match gift {
         Gift::Part => (Ask::Door(DoorKind::Part), some_parts(sim, 3)),
         Gift::Mask => (Ask::Door(DoorKind::Mask), some_masks(sim)),
-        Gift::Workbench => {
-            // A weaponsmith like the one in the cane, with the same table.
-            let r = sim.run.as_mut()?;
-            let cards: Vec<Card> = r.parts.iter().chain(&r.sack).map(|p| part(p, r)).collect();
-            r.at_work = !cards.is_empty();
-            (Ask::Smith, cards)
-        }
         Gift::Royal => {
             let r = sim.run.as_ref()?;
             let loads = r.gear.magazine > 0;

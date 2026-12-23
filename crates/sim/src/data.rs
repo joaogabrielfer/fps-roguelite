@@ -422,7 +422,6 @@ pub enum DoorKind {
     Part,
     Mask,
     Vault,
-    Workbench,
     Double,
     Cursed,
     /// The quiet room with the stall and the smith, instead of a reward.
@@ -436,7 +435,6 @@ pub struct DoorsDef {
     pub part: f32,
     pub mask: f32,
     pub vault: f32,
-    pub workbench: f32,
     pub double: f32,
     pub double_more: f32,
     pub cursed: f32,

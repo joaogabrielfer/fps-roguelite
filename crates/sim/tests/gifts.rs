@@ -181,7 +181,7 @@ fn a_part_for_a_taken_place_waits_in_the_sack_for_a_smith() {
     give(&mut s, Thing::Part("spinning_top".into()));
     assert_eq!(the(&s).parts.len(), 3);
     // A smith puts on what is in the sack.
-    out(&mut s, DoorKind::Workbench);
+    s = at_the_smiths(s);
     // Those on the weapon first, then the sack.
     assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Smith, 4));
     s.step(&Input::default(), &[Command::Pick(3)]);
@@ -197,7 +197,7 @@ fn a_fourth_part_asks_what_comes_off() {
     }
     give(&mut s, Thing::Part("spur".into()));
     assert_eq!((the(&s).parts.len(), the(&s).sack.clone()), (3, vec!["spur".to_string()]));
-    out(&mut s, DoorKind::Workbench);
+    s = at_the_smiths(s);
     s.step(&Input::default(), &[Command::Pick(3)]);
     wait(&mut s, 0.05);
     assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Swap("spur".into()), 3));
@@ -250,6 +250,15 @@ fn teeth_fly_to_you_and_buy_things() {
 }
 
 /// In the quiet room, behind a door you chose after the second room.
+/// The same run, standing at the smith's table.
+fn at_the_smiths(mut s: Sim) -> Sim {
+    out(&mut s, DoorKind::Shop);
+    s.player.pos = s.map_def().room.as_ref().unwrap().smith.unwrap().at + Vec3::new(0.0, 0.05, 1.5);
+    wait(&mut s, 0.1);
+    s.step(&Input::default(), &[Command::Talk]);
+    s
+}
+
 fn shop(weapon: &str) -> Sim {
     let mut s = cleared(weapon, 1);
     out(&mut s, DoorKind::Shop);

@@ -171,7 +171,7 @@ size = [3.8, 1.1, 1.0]
 look = "invisible"
 [[prop]]
 model = "sign"
-look = "shop"
+look = "stall"
 at = [0.0, 3.95, -5.5]
 size = [0.8, 0.8, 0.8]
 [[prop]]
@@ -192,7 +192,7 @@ yaw = 320.0
 look = "invisible"
 [[prop]]
 model = "sign"
-look = "workbench"
+look = "smith"
 at = [7.78, 4.15, -2.7]
 size = [0.8, 0.8, 0.8]
 yaw = 320.0

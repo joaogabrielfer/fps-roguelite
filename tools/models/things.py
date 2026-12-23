@@ -601,6 +601,37 @@ def drink():
     return m + sculpt([(ball((-0.24, 0.36, -0.10), (0.14, 0.14, 0.035)), "trim", 0), (ball((-0.24, 0.36, -0.135), (0.105, 0.105, 0.02)), "white", 0)], 0.012, 400)
 
 
+def sack():
+    """Open, so things can go in. The mouth is held by a rope."""
+    def body(u, w):
+        # Up the outside, over the rim and down inside.
+        a = u * TAU
+        out = w <= 0.72
+        k = w / 0.72 if out else 1 - (w - 0.72) / 0.28 * 0.75
+        y = -0.62 + k * 0.98
+        big = 0.10 + 0.50 * min(k * 5, 1) ** 0.55 * (1 - 0.30 * k ** 2)
+        neck = math.exp(-((k - 0.80) / 0.09) ** 2)
+        big = big * (1 - 0.24 * neck) + 0.10 * max(k - 0.86, 0) / 0.14
+        fold = 0.020 * math.sin(a * 9 + 2 * math.sin(k * 4)) * (0.35 + 1.6 * neck) + 0.018 * math.sin(a * 3 + k * 7)
+        sag = 0.05 * math.sin(a * 2 + 0.6) * (k > 0.86) * (k - 0.86) / 0.14
+        r = big + fold - (0 if out else 0.022)
+        return (r * math.cos(a), y + sag, r * math.sin(a) * 0.86)
+    m = sheet(body, 54, 34, lambda u, w: "veil" if w > 0.80 else "burlap", wrap=True, smooth=60)
+    at = -0.62 + 0.80 * 0.98
+    ring = [v(math.cos(a) * 0.375, at + 0.012 * math.sin(a * 3), math.sin(a) * 0.325) for a in np.linspace(0, TAU, 40)]
+    for d in (0.0, 0.042):
+        m = m + tube([p + v(0, d, 0) for p in ring], 0.024, 7, "rope", caps=False)
+    m = m + sculpt([(ball((0.06, at + 0.02, -0.35), (0.055, 0.05, 0.045)), "rope", 0)], 0.012, 220)
+    m = m + tube(curve([(0.05, at, -0.36), (-0.04, at - 0.16, -0.46), (-0.02, at - 0.34, -0.50)], 8), 0.019, 6, "rope") + tube(curve([(0.08, at, -0.36), (0.18, at - 0.12, -0.45), (0.17, at - 0.24, -0.50)], 8), 0.019, 6, "rope")
+    # Somebody mended it.
+    patch = lambda u, w: (lambda x, y: (x, y, -0.86 * math.sqrt(max(0.565 ** 2 - x * x, 0)) - 0.022 + 0.05 * (y + 0.2)))(-0.30 + 0.22 * u + 0.02 * w, -0.36 + 0.24 * w - 0.03 * u)
+    m = m + sheet(patch, 6, 6, "cloth0", smooth=60)
+    for i in range(5):
+        for a, b in (((i / 4, -0.07), (i / 4, 0.09)), ((i / 4, 0.91), (i / 4, 1.07))):
+            m = m + tube([v(*patch(*a)) + v(0, 0, -0.006), v(*patch(*b)) + v(0, 0, -0.012)], 0.007, 5, "white")
+    return m
+
+
 def stitch():
     m = lathe([(-0.30, 0.20), (-0.25, 0.20), (-0.24, 0.13), (0.24, 0.13), (0.25, 0.20), (0.30, 0.20), (0.30, 0.03)], 24, "wood", smooth=30) + tube([v(math.cos(a) * (0.165 + 0.01 * math.sin(a * 0.31)), -0.22 + 0.44 * a / (13 * TAU), math.sin(a) * 0.165) for a in np.linspace(0, 13 * TAU, 330)], 0.020, 5, "red")
     n = lathe([(-0.62, 0.001), (-0.40, 0.020), (0.30, 0.032), (0.42, 0.046), (0.56, 0.04), (0.60, 0.005)], 12, "bone", smooth=60) + sculpt([(box((0, 0.46, -0.04), (0.014, 0.06, 0.03), 0.006), "ink", 0)], 0.006, 90)
@@ -820,4 +851,4 @@ def laid_shotgun():
 
 
 # What fine.py makes besides the masks.
-FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, laid_whip, laid_shotgun]}
+FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, laid_whip, laid_shotgun]}
