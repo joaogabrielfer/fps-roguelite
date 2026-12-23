@@ -3,6 +3,7 @@
 // Finished builds don't open a black console behind the game. See windows.rs for where messages go instead.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod bag;
 mod cards;
 mod controls;
 mod feel;
@@ -21,6 +22,7 @@ mod view;
 #[cfg(windows)]
 mod windows;
 
+use bag::Bag;
 use cards::{Choice, Deck};
 use controls::Controls;
 use feel::{Feel, Settings, Verdict};
@@ -63,6 +65,7 @@ For tests, without showing a window:
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --over                  as if everyone in the room was dead
   --talk                  after opening the stall, with --room 5 and --from
+  --bag 0                 what you carry, pointing at the first thing. Or --bag none
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate";
@@ -85,6 +88,7 @@ struct Args {
     from: Option<[f32; 5]>,
     over: bool,
     talk: bool,
+    bag: Option<usize>,
     end: Option<sim::run::End>,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
@@ -140,6 +144,7 @@ fn args() -> Result<Args, String> {
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
             "--talk" => a.talk = true,
+            "--bag" => a.bag = Some(v()?.parse().unwrap_or(usize::MAX)),
             "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
             "--from" => {
                 let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -371,6 +376,8 @@ fn play() -> Result<(), String> {
     let mut behind = 0.0f32;
     let mut past = Past::default();
     let mut photo = Photo::new();
+    let mut bag = Bag::default();
+    let mut bag_new = false;
     let mut record = Replay::new(&map, seed);
     let mut data_changed = false;
     let mut seen = stamp(&root);
@@ -464,6 +471,63 @@ fn play() -> Result<(), String> {
                 photo.leave(&sim, &mut view, &feel, (yaw, pitch));
                 snd.slow = 1.0;
                 shown_again(&mut still, sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()));
+                keys.forget();
+                meter.clear();
+            }
+            continue;
+        }
+
+        // What you carry. Also while there are cards on the table, because that's when you want to know.
+        let playing = sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
+        let opened = keys.hit("bag") && playing && !menu.open && !bag.open && tip.is_none();
+        if opened {
+            bag.show(&sim, false);
+        }
+        if bag.open {
+            let fresh = std::mem::take(&mut bag_new) || opened;
+            let mouse = unsafe {
+                ffi::EnableCursor();
+                (ffi::GetMousePosition(), ffi::GetMouseDelta(), ffi::IsMouseButtonDown(0))
+            };
+            for name in ["wind", "scrape", "dread"] {
+                snd.hum(name, 0.0, 1.0, dt);
+            }
+            snd.music("band", feel.get("band", "volume") * 0.3, 1.0);
+            snd.music("night", feel.get("band", "night"), 1.0);
+            snd.update();
+            bag.update(&mut deck, &sim, &print, window.1);
+            let finish = view.on_stage(&mut g, &sim, &feel, window, bag.focus(), bag.turn, fresh, dt);
+            g.finish(&finish);
+            print.letters(&feel);
+            unsafe {
+                ffi::BeginDrawing();
+                ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
+            }
+            g.show(window, &finish);
+            let hud = Hud::new(window.0, window.1, &print);
+            let did = bag::Did {
+                mouse: (mouse.0.x, mouse.0.y),
+                mouse_moved: mouse.1.x != 0.0 || mouse.1.y != 0.0,
+                drag: mouse.2.then_some(mouse.1.x),
+                turn: keys.look().0,
+                step: bag::arrows(&keys),
+            };
+            bag.run(&hud, &did, &keys, &sim, &deck, dt);
+            unsafe { ffi::EndDrawing() };
+            if bag.sound {
+                snd.play("tick", 0.5, 1.0);
+            }
+            if (keys.hit("bag") || keys.hit("menu") || keys.hit("leave") && keys.on_pad) && !opened || unsafe { ffi::WindowShouldClose() } {
+                let back = bag.from_menu;
+                bag.close();
+                if back {
+                    menu.show();
+                } else {
+                    shown_again(&mut still, sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()));
+                    if sim.run.as_ref().is_some_and(|r| r.cards.is_empty()) {
+                        unsafe { ffi::DisableCursor() };
+                    }
+                }
                 keys.forget();
                 meter.clear();
             }
@@ -797,6 +861,7 @@ fn play() -> Result<(), String> {
         g.show(window, &finish);
         let hud = Hud::new(window.0, window.1, &print);
         let mut quit = false;
+        menu.in_run = sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
         if menu.open {
             let ask = menu.run(&hud, &Did { back, dt, ..did(&keys) }, &mut feel, &mut set, &keys, view.pic.fov);
             match ask {
@@ -849,6 +914,12 @@ fn play() -> Result<(), String> {
                     set.save(&root);
                     photo.enter(&sim, &past, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
                     unsafe { ffi::DisableCursor() };
+                }
+                Ask::Bag => {
+                    menu.open = false;
+                    bag.show(&sim, true);
+                    bag_new = true;
+                    keys.forget();
                 }
                 Ask::Quit => quit = true,
                 Ask::Sound => {
@@ -1125,6 +1196,14 @@ fn shots(
                 (hands.yaw, hands.pitch) = (yaw.to_radians(), pitch.to_radians());
                 sim.player.yaw = hands.yaw;
             }
+            if tick == 2 {
+                for card in args.give.iter().filter(|c| matches!(c.what, Thing::Stat(_))) {
+                    if let Some(r) = &mut sim.run {
+                        r.cards = vec![card.clone()];
+                    }
+                    sim::run::pick(sim, 0);
+                }
+            }
             if args.talk && tick == 20 {
                 todo.push(Command::Talk);
             }
@@ -1147,6 +1226,28 @@ fn shots(
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
         view.follow(sim, g);
+        if let Some(at) = args.bag {
+            let mut bag = Bag::default();
+            bag.show(sim, false);
+            bag.point(at);
+            for _ in 0..20 {
+                bag.update(deck, sim, print, size.1);
+            }
+            let finish = view.on_stage(g, sim, feel, size, bag.focus(), 0.0, true, 0.0);
+            g.finish(&finish);
+            unsafe { ffi::BeginTextureMode(target) };
+            g.show(size, &finish);
+            let hud = Hud::new(size.0, size.1, print);
+            bag.run(&hud, &bag::Did::default(), keys, sim, deck, 0.0);
+            unsafe {
+                ffi::EndTextureMode();
+                let mut img = ffi::LoadImageFromTexture(target.texture);
+                ffi::ImageFlipVertical(&mut img);
+                gfx::save_png(img, Path::new(&file))?;
+            }
+            println!("{file}: what you carry");
+            continue;
+        }
         view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
         print.letters(feel);
         let hud = Hud::new(size.0, size.1, print);
@@ -1155,6 +1256,7 @@ fn shots(
         if let Some(p) = args.menu {
             menu.go(p);
             menu.playing = sim.run.is_some();
+            menu.in_run = menu.playing;
             // Until everything hangs still. This goes to the hidden window.
             for _ in 0..150 {
                 menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);

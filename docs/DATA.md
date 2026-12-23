@@ -40,6 +40,7 @@ One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash
 
 - **A part** has a `place` on the weapon, and only one fits in each. `times` multiplies numbers of the weapon's `[attack]` and `set` replaces them, so many parts need no code. A part that does something new needs a line in the rules: look for `r.part("...")` in `crates/sim/src`.
 - **A mask** says what makes it grow (`by`) and what it does at level 1 and level 10 (`amounts`). Every mask and stitch does something of its own, so a new one needs code too: `r.power("...")` and `r.stitched("...")`.
+- A mask also hangs from your belt as `models/mask_ID.obj`, about 0.7 tall. Without one it only exists as a card. `build.py` makes them from the same shapes.
 - All of them need a picture called `art/ID.png`. `tools/models/things.py` has the shapes and `art.py` prints them.
 
 ## Acts, doors and the stall

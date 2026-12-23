@@ -250,6 +250,29 @@ pub struct Lens {
     pub you: bool,
 }
 
+/// What to look at on you, while the game waits.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Focus {
+    #[default]
+    You,
+    Belt,
+    /// The mask on this hook.
+    Mask(usize),
+    Weapon,
+}
+
+/// The camera in front of the stage: how you are turned, what it looks at, and from how far.
+#[derive(Clone, Copy)]
+struct Pose {
+    turn: f32,
+    at: Vec3,
+    far: f32,
+}
+
+/// Where a mask hangs around your body, in radians from the front, to your right.
+const HOOKS: [f32; 6] = [-0.62, 0.52, -1.45, 1.40, -2.3, 2.3];
+const BELT: f32 = 0.80;
+
 /// The candle is the clock, so it's big enough to read out of the corner of your eye.
 const TALL: f32 = 0.20;
 
@@ -266,6 +289,10 @@ pub struct View {
     splats: Vec<Mesh>,
     blob: Mesh,
     neighbour: Mesh,
+    /// The masks that can hang from your belt.
+    masks: BTreeMap<String, Mesh>,
+    stage: Mesh,
+    pose: Pose,
     before: HashMap<u32, (Vec3, f32)>,
     pub last_pos: Vec3,
     rng: Rng,
@@ -370,6 +397,9 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
+            masks: sim.data.masks.keys().filter_map(|id| Some((id.clone(), models::mask(files, id)?))).collect(),
+            stage: models::stage(),
+            pose: Pose { turn: 0.0, at: Vec3::Y, far: 9.0 },
             scenes: HashMap::from([(sim.map.clone(), scene)]),
             ahead: None,
             now: sim.map.clone(),
@@ -1152,7 +1182,7 @@ impl View {
             }
             g.probe(&self.light_of(ME));
             if lens.is_some_and(|l| l.you) {
-                self.you(g, sim, feel, feet, look, &mut loose);
+                self.you(g, sim, feel, &sim.player, feet, look, &mut loose, false);
             }
             for b in &self.bits {
                 // Right in front of your eyes they shrink, so blood never hides who is behind it.
@@ -1550,9 +1580,72 @@ impl View {
         }
     }
 
-    /// You, seen from outside.
-    fn you(&self, g: &Gfx, sim: &Sim, feel: &Feel, feet: Vec3, look: (f32, f32), loose: &mut Loose) {
-        let p = &sim.player;
+    /// You on your own little stage, for the screen that shows what you carry. `turn` is how far you turned yourself.
+    #[allow(clippy::too_many_arguments)]
+    pub fn on_stage(&mut self, g: &mut Gfx, sim: &Sim, feel: &Feel, window: (i32, i32), focus: Focus, turn: f32, new: bool, dt: f32) -> Finish {
+        self.time += dt;
+        let s = 1.95 / PERSON_HEIGHT;
+        let hook = |i: usize| HOOKS[i.min(HOOKS.len() - 1)];
+        // Turned so that what matters faces you.
+        let want = match focus {
+            Focus::You => Pose { turn: 0.42, at: Vec3::new(0.0, 1.24, 0.0), far: 5.1 },
+            Focus::Belt => Pose { turn: 0.0, at: Vec3::new(0.0, BELT * s, -0.3), far: 2.6 },
+            Focus::Mask(i) => Pose { turn: hook(i), at: Vec3::new(0.0, BELT * s + 0.08, -0.3), far: 1.9 },
+            Focus::Weapon => Pose { turn: 0.95, at: Vec3::new(-0.42, 1.25, -0.35), far: 3.1 },
+        };
+        let want = Pose { turn: want.turn + turn, ..want };
+        let k = if new || dt <= 0.0 { 1.0 } else { 1.0 - (-dt * 7.0).exp() };
+        let p = &mut self.pose;
+        *p = Pose { turn: p.turn + (want.turn - p.turn) * k, at: p.at.lerp(want.at, k), far: p.far + (want.far - p.far) * k };
+        let pose = *p;
+
+        surfaces(g, feel, &self.pic, window);
+        let aspect = g.width as f32 / g.height as f32;
+        let fov = 38.0f32;
+        let slope = (fov.to_radians() * 0.5).tan();
+        // The right side of the screen is for everything else, so you stand in the left part of it.
+        let aside = Vec3::NEG_X * slope * aspect * 0.60 * pose.far;
+        let eye = pose.at + aside + Vec3::new(0.0, 0.06 * pose.far, -pose.far);
+        let cam = Camera { at: eye, to: pose.at + aside, up: Vec3::Y, fov };
+        let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
+        let lit = self.level(sim) * self.breath(feel);
+        let look = (pose.turn, -0.04);
+        let mine = Vec3::Y * 1.35 + look_dir(look.0, 0.0) * 0.75 + Vec3::NEG_Z * 0.35;
+        let air = Air { candle: self.pic.air.candle * flicker * (0.35 + lit * 0.5), far: 60.0, ..self.pic.air };
+        // Standing still, whatever you were doing.
+        let mut calm = sim.player.clone();
+        (calm.vel, calm.sliding, calm.slamming, calm.on_ground) = (Vec3::ZERO, false, false, true);
+        g.begin(eye, mine, &air);
+        g.camera(&cam, 0.1, 60.0, |g| {
+            let warm = |k: f32| Probe { around: Vec3::new(0.24, 0.17, 0.20) * k, lamps: Vec3::new(0.40, 0.25, 0.12) * k, moon: 0.0 };
+            g.probe(&warm(0.75));
+            g.draw(&self.stage, Mat4::IDENTITY);
+            g.probe(&warm(1.35));
+            let mut loose = Loose::default();
+            self.you(g, sim, feel, &calm, Vec3::Y * 0.01, look, &mut loose, true);
+            g.loose(&loose);
+        });
+        g.end();
+        polish(feel, slope, self.time)
+    }
+
+    /// The masks on your belt. They get bigger as they grow.
+    fn belt(&self, g: &Gfx, sim: &Sim, body: Mat4, swing: f32) {
+        let Some(r) = &sim.run else { return };
+        for (i, m) in r.masks.iter().enumerate().take(HOOKS.len()) {
+            let Some(mesh) = self.masks.get(&m.id) else { continue };
+            let a = HOOKS[i];
+            let size = 0.36 + 0.012 * m.level as f32;
+            // Where the robe is at that angle, and a little out.
+            let out = Vec3::new(a.sin() * 0.46, BELT, -a.cos() * 0.39);
+            let turn = Quat::from_euler(EulerRot::YXZ, -a, 0.10 + swing.abs() * 0.12, swing * 0.10 + if i % 2 == 0 { 0.10 } else { -0.08 });
+            g.draw(mesh, body * Mat4::from_scale_rotation_translation(Vec3::splat(size), turn, out));
+        }
+    }
+
+    /// You, seen from outside. `posing` is for the stage, where nothing of the world is drawn.
+    #[allow(clippy::too_many_arguments)]
+    fn you(&self, g: &Gfx, sim: &Sim, feel: &Feel, p: &sim::player::Player, feet: Vec3, look: (f32, f32), loose: &mut Loose, posing: bool) {
         let Some(def) = sim.weapon() else { return };
         let whip = def.model == "whip";
         let who = self.people.last().unwrap();
@@ -1585,6 +1678,7 @@ impl View {
         }
         let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, look.0 + lean.y, lean.x, lean.z), feet + Vec3::Y * lift);
         g.draw(&who.body, base);
+        self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
         // The head looks where you look, however the body leans.
         let neck = base.transform_point3(NECK);
         let head = Quat::from_euler(EulerRot::YXZ, look.0, look.1 * 0.7, 0.0);
@@ -1619,6 +1713,10 @@ impl View {
         let aim = Quat::from_euler(EulerRot::YXZ, look.0, turn, 0.0);
         let to_world = Mat4::from_scale_rotation_translation(Vec3::splat(s * 1.12), aim, shoulder + aim * (at * s));
         self.held(g, feel, whip, to_world, hand, s * 1.12, loose);
+        if posing {
+            g.draw(&self.blob, models::lay(feet + Vec3::Y * 0.02, Vec3::Y, 0.0, 1.2));
+            return;
+        }
 
         let muzzle = to_world.transform_point3(if whip { Vec3::new(0.0, 0.03, -0.25) } else { Vec3::new(0.0, 0.045, -0.75) });
         let held = a.holding.and_then(|id| sim.enemy(id)).map(|e| (e.pos + Vec3::Y * 0.6, 1.0));

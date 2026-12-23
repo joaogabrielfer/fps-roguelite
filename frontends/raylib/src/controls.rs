@@ -232,6 +232,7 @@ impl Controls {
             Some(Button::Key(k)) => match k {
                 32 => "Space",
                 256 => "Esc",
+                258 => "Tab",
                 340 => "Shift",
                 341 => "Ctrl",
                 257 => "Enter",

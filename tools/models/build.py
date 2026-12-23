@@ -692,6 +692,9 @@ MODELS = {
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    # The masks on your belt are the same ones that are printed on the cards.
+    from things import MASKS
+    MODELS.update({f"mask_{k}": (f, 0.20) for k, f in MASKS.items()})
     for name, (make, reach) in MODELS.items():
         if not only or name in only:
             save(make(), os.path.join(OUT, name + ".obj"), reach)

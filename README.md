@@ -12,6 +12,8 @@ It needs Rust, `cmake`, `clang` and a C compiler. On Arch: `sudo pacman -S --nee
 
 It opens on a menu: pick a run with the whip or the shotgun, or the grey room. The controls are on screen for the first seconds, and in the menu (Esc). In the menu, **Feel** has versions of each camera, weapon and hit effect, and **Picture** has versions of the look: texture size, dirt, colours, screens and fonts. Mark the ones you like and press **Copy report**.
 
+**Tab** (View on a controller) shows what you carry in a run: you on a small stage, with your masks, parts and level-ups. It works while you choose a card too.
+
 **Photo mode** is P, or the camera in the menu. It goes back through the last minute, and you fly a camera through it: slow motion, a path for the camera, your own character in the picture. F films it to `save/` as a smooth 60 fps video with sound, if `ffmpeg` is installed.
 
 To change numbers, edit any file in `data/` while the game runs. Start with `data/run.toml` and `data/movement.toml`.

@@ -25,15 +25,18 @@ pub struct Palette {
 }
 
 fn palette(i: usize) -> Palette {
-    let p = [
+    paint([
         ["#f0dcae", "#d8402f", "#25507c", "#d8402f", "#b3202c", "#b8322e", "#a32a2d", "#c94a34", "#f2b632"],
         ["#e9a62b", "#c2352d", "#1e6b5a", "#e9a62b", "#7c1b3b", "#1f7a68", "#1a6a5c", "#2b8a70", "#f0d9a0"],
         ["#4aa08f", "#e8b33a", "#7a2348", "#d8563a", "#d8402f", "#5b2b6b", "#6b3379", "#4e2560", "#ef8a3c"],
         ["#d9694a", "#f1c94e", "#2b2050", "#f0dcae", "#2b2050", "#d9a03a", "#c78d2f", "#e3b04c", "#c2352d"],
         // You, in the sleeves you see on your own arms.
         ["#efe6cf", "#c23a2c", "#2f7f78", "#c98d2c", "#7a1d27", "#96262b", "#d9a03a", "#2f7f78", "#e8b84a"],
-    ][i % 5]
-        .map(hex);
+    ][i % 5])
+}
+
+fn paint(p: [&str; 9]) -> Palette {
+    let p = p.map(hex);
     Palette {
         skin: p[0],
         cheek: p[1],
@@ -43,6 +46,60 @@ fn palette(i: usize) -> Palette {
         cloth: [p[5], p[6], p[7]],
         trim: p[8],
     }
+}
+
+/// The colours of each mask on your belt: skin, cheek, brow, nose, lip, three cloths and the trim.
+fn mask_colours(id: &str) -> Palette {
+    paint(match id {
+        "buzzard" => ["#c9b08a", "#8a2a2a", "#2a2026", "#8f3a34", "#6a1f22", "#3a3140", "#2c2530", "#5a4a55", "#c98d2c"],
+        "eel" => ["#4f7f6a", "#c98d2c", "#24453c", "#4f7f6a", "#7a1d27", "#3c6a5c", "#3f7463", "#24453c", "#d9b44a"],
+        "fallen" => ["#d8ccb0", "#b0563c", "#8a7a62", "#d8ccb0", "#8a2f30", "#5a6f8a", "#5a6f8a", "#5a6f8a", "#dba63a"],
+        "toothless" => ["#d99a6a", "#b8483a", "#8a5a3a", "#c96a4a", "#a2332e", "#6a3a2a", "#6a3a2a", "#6a3a2a", "#c98d2c"],
+        "cheat" => ["#ead9b0", "#c23a2c", "#2b2050", "#ead9b0", "#a32a2d", "#96262b", "#2b2050", "#2f6f68", "#d9a03a"],
+        "bride" => ["#efe8dc", "#d98a8a", "#a89a90", "#efe8dc", "#a32a35", "#cfc4b8", "#cfc4b8", "#cfc4b8", "#d9c08a"],
+        "butcher" => ["#cf8a80", "#a83a34", "#8a4a44", "#cf8a80", "#7a1d22", "#a32a2d", "#a32a2d", "#a32a2d", "#c98d2c"],
+        "beggar" => ["#a5854f", "#8a5a3a", "#6a5030", "#a5854f", "#4a2b1d", "#7a4a3a", "#5a5a4a", "#6a4a35", "#8f7a3f"],
+        "runaway" => ["#b07a45", "#c23a2c", "#5a3018", "#b07a45", "#7a1d27", "#2f7f78", "#c23a2c", "#4e2560", "#e0b040"],
+        _ => return palette(4),
+    })
+}
+/// The mask on your belt, about 0.7 tall around its middle. A mask from a mod may not have a model.
+pub fn mask(files: &Files, id: &str) -> Option<Mesh> {
+    Some(Model::read(files, &format!("mask_{id}")).ok()?.mesh(&mask_colours(id)))
+}
+
+/// The little stage you stand on while the game waits: planks, a curtain, and candles along its foot.
+/// You stand on top at the middle, and look to -z.
+pub fn stage() -> Mesh {
+    let mut s = Shape::default();
+    let mut r = Rng::new(9);
+    for i in 0..34 {
+        let x = -9.0 + i as f32 * 0.55;
+        let c = shade(hex("#6d4327"), r.range(0.80, 1.12));
+        s.block(v(x, -0.12, 0.0), v(0.53, 0.12 + r.range(0.0, 0.012), 7.0), c, Paint::Wood);
+    }
+    s.block(v(0.0, -0.2, 0.0), v(24.0, 0.1, 7.0), hex("#1a0d10"), Paint::Plain);
+    // Folds, deeper towards the floor.
+    let n = 150;
+    let p = |i: usize, y: f32| {
+        let a = i as f32 / n as f32;
+        let fold = (a * 118.0).sin() * 0.16 + (a * 47.0 + 1.0).sin() * 0.10;
+        v(-10.0 + 20.0 * a, y, 2.15 + fold * (1.15 - y * 0.12))
+    };
+    for i in 0..n {
+        let deep = (p(i, 0.0).z + p(i + 1, 0.0).z) * 0.5 - 2.15;
+        let c = shade(hex("#7c2230"), 0.80 - deep * 1.5);
+        for (y0, y1) in [(0.0, 1.6), (1.6, 3.2), (3.2, 5.6)] {
+            s.poly(&[p(i, y0), p(i, y1), p(i + 1, y1), p(i + 1, y0)], v(0.0, 1.0, 20.0), c, Paint::Cloth);
+        }
+        // A border of gold at the bottom.
+        let q = |i: usize, y: f32| p(i, y) - Vec3::Z * 0.012;
+        s.poly(&[q(i, 0.10), q(i, 0.26), q(i + 1, 0.26), q(i + 1, 0.10)], v(0.0, 1.0, 20.0), shade(hex("#c08a34"), 0.9 - deep), Paint::Cloth);
+    }
+    for (x, z, size, level) in [(1.10, 1.0, 1.5, 0.7), (1.42, 0.75, 1.1, 0.35), (0.85, 1.25, 1.0, 1.0), (-0.80, 1.1, 1.2, 0.5)] {
+        candle(&mut s, v(x, 0.03, z), size, level);
+    }
+    s.build()
 }
 
 /// One papangu in four pieces, so it can be posed like a puppet. About 2.2 tall, looking to -z.
@@ -108,6 +165,8 @@ fn material(name: &str, p: &Palette) -> (Rgb, Paint) {
         "eye" => of("#ffd36a", Paint::Glow),
         "ember" => of("#ff7a30", Paint::Glow),
         "teeth" => of("#e9dcb4", Paint::Plain),
+        "white" => of("#ece4d0", Paint::Mask),
+        "red" => of("#a8302c", Paint::Cloth),
         "bone" | "tooth" => of("#e2d3ab", Paint::Mask),
         "glove" => of("#d9c8a6", Paint::Cloth),
         "seam" => of("#7d6a4e", Paint::Plain),

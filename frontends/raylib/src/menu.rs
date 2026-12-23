@@ -62,6 +62,8 @@ pub enum Ask {
     Quit,
     Sound,
     Photo,
+    /// What you carry.
+    Bag,
     /// A run with this weapon.
     Run(&'static str),
     Practice,
@@ -83,8 +85,9 @@ const CREAM: Rgb = [226, 214, 184];
 const BLUE: Rgb = [156, 180, 202];
 const ORANGE: Rgb = [224, 156, 98];
 
-const PLAY: [Booklet; 4] = [
+const PLAY: [Booklet; 5] = [
     Booklet("Go on", "go", ORANGE, "Back to where you were.", Goes::Asks(Ask::Resume)),
+    Booklet("Your things", "door_mask", CREAM, "You, your masks, the parts on your weapon and what you learned.", Goes::Asks(Ask::Bag)),
     Booklet("The whip", "whip", YELLOW, "Two acts, 8 fights. Kills feed the candle on your weapon. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
     Booklet("The shotgun", "shotgun", TEAL, "The same way through town, up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
@@ -101,12 +104,13 @@ const REST: [Booklet; 7] = [
 
 const SETTINGS: usize = 9;
 
-const KEYS: [(&str, &str); 14] = [
+const KEYS: [(&str, &str); 15] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
     ("slide", "Slide. In the air: slam"),
     ("attack", "Attack"),
     ("second", "Second attack"),
     ("reload", "Reload"),
+    ("bag", "What you carry, in a run"),
     ("try", "Next version of the second attack"),
     ("restart", "Time trial from the start (grey room)"),
     ("place", "Go to the next place (grey room)"),
@@ -123,6 +127,8 @@ pub struct Menu {
     pub page: Page,
     /// There is a game to go back to.
     pub playing: bool,
+    /// It is a run.
+    pub in_run: bool,
     row: usize,
     scroll: usize,
     /// The booklet picked: which string, and which one on it.
@@ -138,7 +144,7 @@ pub struct Menu {
 
 impl Menu {
     pub fn new() -> Menu {
-        Menu { open: false, page: Page::Home, playing: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 7]; 2], lift: [[0.0; 7]; 2], time: 0.0, age: 0.0 }
+        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 7]; 2], lift: [[0.0; 7]; 2], time: 0.0, age: 0.0 }
     }
     pub fn go(&mut self, p: Page) {
         (self.page, self.row, self.scroll, self.age) = (p, 0, 0, 0.0);
@@ -169,8 +175,13 @@ impl Menu {
 
     fn home(&mut self, hud: &Hud, d: &Did) -> Ask {
         let k = hud.h / 1080.0;
-        let play = if self.playing { &PLAY[..] } else { &PLAY[1..] };
-        let rows: [&[Booklet]; 2] = [play, &REST];
+        // "Your things" only while there are any.
+        let some: Vec<&Booklet> = PLAY.iter().filter(|b| match b.4 {
+            Goes::Asks(Ask::Resume) => self.playing,
+            Goes::Asks(Ask::Bag) => self.playing && self.in_run,
+            _ => true,
+        }).collect();
+        let rows: [Vec<&Booklet>; 2] = [some, REST.iter().collect()];
         let mut ask = Ask::Nothing;
         self.at.1 = self.at.1.min(rows[self.at.0].len() - 1);
         let was = self.at;
@@ -186,7 +197,7 @@ impl Menu {
         }
 
         rect(0.0, 0.0, hud.w, hud.h, INK, 0.52);
-        let fit = (hud.w / (1500.0 * k)).min(1.0);
+        let fit = (hud.w / ((rows[0].len() as f32 * 394.0 + 20.0) * k)).min(hud.w / (1690.0 * k)).min(1.0);
         // Height of the string at its ends, how far it hangs through, and the booklets on it.
         let strings = [(44.0 * k, 46.0 * k, 330.0 * k * fit, 440.0 * k * fit, 64.0 * k * fit), (606.0 * k, 34.0 * k, 204.0 * k * fit, 272.0 * k * fit, 34.0 * k * fit)];
         let mut hit = None;
@@ -222,7 +233,7 @@ impl Menu {
                 let t = (self.age - (i + s * 2) as f32 * 0.035).max(0.0);
                 let fall = if d.dt > 0.0 { (1.0 - t * 5.0).max(0.0).powi(3) * hud.h * 0.5 } else { 0.0 };
                 let (lift, angle) = (*lift, w.0 + if d.dt > 0.0 { air } else { rest });
-                turned(mid, up - fall, angle, 1.0 + lift * 0.07, || self.booklet(hud, &rows[s][i], mid - wide * 0.5, up - fall, wide, high, s, lift));
+                turned(mid, up - fall, angle, 1.0 + lift * 0.07, || self.booklet(hud, rows[s][i], mid - wide * 0.5, up - fall, wide, high, s, lift));
             }
         }
         if self.at != was {
@@ -231,7 +242,7 @@ impl Menu {
             ask = Ask::Sound;
         }
         // What the picked one is for.
-        let b = &rows[self.at.0][self.at.1];
+        let b = rows[self.at.0][self.at.1];
         let w = hud.width(b.3, 1) + 60.0 * k;
         hud.block((hud.w - w) * 0.5, hud.h - 76.0 * k, w, 50.0 * k, INK, 0.96);
         hud.write(b.3, (hud.w - w) * 0.5 + 30.0 * k, hud.h - 65.0 * k, 1, PAPER);

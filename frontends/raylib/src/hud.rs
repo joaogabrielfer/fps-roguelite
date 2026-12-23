@@ -110,7 +110,7 @@ impl<'a> Hud<'a> {
         self.print.write(s, x, y, self.size(k), Self::face(k, s), c, 1.0);
     }
     /// Text with a dark edge, readable over anything.
-    fn say(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
+    pub fn say(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
         let d = self.u as f32 * if k > 2 { 2.0 } else { 1.0 };
         for (dx, dy, a) in [(d, d, 0.9), (-d, 0.0, 0.5), (0.0, -d, 0.5), (d, 0.0, 0.5), (0.0, d * 2.0, 0.5)] {
             self.print.write(s, x + dx, y + dy, self.size(k), Self::face(k, s), INK, a);
@@ -125,7 +125,7 @@ impl<'a> Hud<'a> {
         self.print.surface("block", x, y, w, h, self.px(7.0).min(h * 0.30), c, a);
     }
     /// A printed bar, full up to `part`.
-    fn bar(&self, x: f32, y: f32, w: f32, h: f32, part: f32, c: Rgb) {
+    pub fn bar(&self, x: f32, y: f32, w: f32, h: f32, part: f32, c: Rgb) {
         let b = self.px(2.5);
         self.block(x - b, y - b, w + b * 2.0, h + b * 2.0, INK, 0.92);
         if part > 0.0 {
@@ -527,6 +527,13 @@ impl<'a> Hud<'a> {
         let px = if w > across { tall * across / w } else { tall };
         self.print.write(s, x, y + (tall - px) * 0.5, px, Face::Title, c, 1.0);
         self.print.width(s, px, Face::Title)
+    }
+
+    /// Digits around a point, as large as fits.
+    pub fn fit_mid(&self, s: &str, x: f32, y: f32, across: f32, tall: f32, c: Rgb) {
+        let w = self.print.width(s, tall, Face::Digits);
+        let px = if w > across { tall * across / w } else { tall };
+        self.print.write(s, x - self.print.width(s, px, Face::Digits) * 0.5, y + (tall - px) * 0.5, px, Face::Digits, c, 1.0);
     }
 
     /// Text on as many lines as it needs. Gives the height after it.

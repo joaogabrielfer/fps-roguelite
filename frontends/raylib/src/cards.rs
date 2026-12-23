@@ -74,7 +74,7 @@ impl Style {
 }
 
 /// The printed layers of one card.
-struct Printed {
+pub struct Printed {
     paper: ffi::RenderTexture2D,
     scene: ffi::RenderTexture2D,
     figure: ffi::RenderTexture2D,
@@ -154,7 +154,7 @@ fn drop_target(t: ffi::RenderTexture2D) {
     unsafe { ffi::UnloadRenderTexture(t) }
 }
 impl Printed {
-    fn drop(self) {
+    pub fn drop(self) {
         drop_target(self.paper);
         drop_target(self.scene);
         drop_target(self.figure);
@@ -295,23 +295,43 @@ impl Deck {
             self.fine = fine;
         }
         if self.back.is_none() && !now.is_empty() {
-            let q = fine as f32 / H;
-            let s = &self.style.back;
-            self.back = Some(printed(W * q, H * q, || {
-                print.layer("booklet", false, 6.0 * q, 6.0 * q, (W - 12.0) * q, (H - 12.0) * q, s.paper, 1.0);
-                print.layer("card_back", true, 0.0, 0.0, W * q, H * q, s.metal, 1.0);
-                print.layer("card_back", false, 0.0, 0.0, W * q, H * q, INK, 1.0);
-            }));
+            self.print_back(print);
         }
         // One a frame. They fall one after another, so each is ready in time.
         if let Some(c) = now.get(self.printed.len()) {
-            let c = self.print_card(sim, print, c);
+            let c = self.print_card(sim, print, c, self.fine);
             self.printed.push(c);
         }
     }
 
-    fn print_card(&self, sim: &Sim, print: &Print, card: &Card) -> Printed {
+    fn print_back(&mut self, print: &Print) {
         let q = self.fine as f32 / H;
+        let s = &self.style.back;
+        self.back = Some(printed(W * q, H * q, || {
+            print.layer("booklet", false, 6.0 * q, 6.0 * q, (W - 12.0) * q, (H - 12.0) * q, s.paper, 1.0);
+            print.layer("card_back", true, 0.0, 0.0, W * q, H * q, s.metal, 1.0);
+            print.layer("card_back", false, 0.0, 0.0, W * q, H * q, INK, 1.0);
+        }));
+    }
+    /// A card for somewhere else, this many pixels high.
+    pub fn print_small(&mut self, sim: &Sim, print: &Print, card: &Card, fine: i32) -> Printed {
+        if self.back.is_none() {
+            // It's also the shape of the shadow.
+            self.fine = fine;
+            self.print_back(print);
+        }
+        self.print_card(sim, print, card, fine)
+    }
+    /// Draws it around a point, hanging a little crooked.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_small(&self, card: &Printed, x: f32, y: f32, size: f32, roll: f32, lift: f32, alpha: f32, seed: f32) {
+        let t = self.time + seed * 1.9;
+        let sway = lift * 0.10;
+        self.draw_card(card, &Pose { x, y, size, turn: (t * 0.9).sin() * sway, lean: (t * 0.7).sin() * sway, roll }, lift * 0.5, 0.0, alpha, seed);
+    }
+
+    fn print_card(&self, sim: &Sim, print: &Print, card: &Card, fine: i32) -> Printed {
+        let q = fine as f32 / H;
         let Some(run) = &sim.run else { return self.blank() };
         let say = gifts::words(&sim.data, run, card);
         let look = match card.what {

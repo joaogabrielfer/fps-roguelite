@@ -75,7 +75,7 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **Build order:** grey room (movement, whip and shotgun, no systems), then a candle test (Reveller, Latecomer and Fire-Eater in the Bandstand and the Clothesline Yard, with candle, level-ups and the Neighbour), then one full run. The candle test asks one thing: do you want one more go?
 - **Photo mode, early,** to film the game while it's being made, and later for a trailer.
 - **Later, a map editor,** so maps are quicker to make and there can be more of them, and more different ones.
-- **Later, what you carry when you pause:** every perk, weapon and find of this run, next to a 3D model of your character.
+- **What you carry, when you pause:** every perk, weapon and find of this run, next to a 3D model of your character. A first version is in the game, on Tab.
 - **Later:** meta-progression across new maps, with Hades-style discovery, and more game modes: Boss night and Open fair, maybe One candle.
 
 ## Movement
