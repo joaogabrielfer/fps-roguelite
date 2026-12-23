@@ -311,6 +311,17 @@ pick = "light"
 2_light = { volume = 0.4 }
 3_strong = { volume = 1.0 }
 
+[kill_sound]
+name = "Sound of kills"
+about = "A tiny bell when somebody dies, a note higher for each one that follows soon."
+group = "Sound"
+order = 93
+pick = "small"
+[kill_sound.options]
+1_off = { volume = 0.0, bright = 0.0 }
+2_small = { volume = 1.0, bright = 0.0 }
+3_bright = { volume = 1.1, bright = 1.0 }
+
 [steps]
 name = "Your steps"
 about = "Boots on stone while you run."

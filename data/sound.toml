@@ -60,6 +60,14 @@ dip = 0.2
 heat = 0.06
 loud = 0.8
 vary = 0.08
+[ting]             # a tiny agogô bell for every kill, on top of the thud. The game makes it, there is no file
+loud = 0.45        # how loud. 0 turns it off
+notes = [0, 3, 5, 7, 10, 12]  # kills that follow each other go up these, in piano keys above a high D, then stay on the last one
+forget = 1.5       # seconds without a kill before it starts from the first note again
+most = 3           # how many can ring at once. More kills than that in one moment make no more bells
+less = 0.65        # each one that rings on top of others is this much as loud as the one before
+rest = 0.045       # seconds at least between two of them
+vary = 0.0         # it has a note, so it's never higher or lower than that
 [pop]              # on top of every kill, a note higher each time
 grid = 1
 vary = 0.0
