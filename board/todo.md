@@ -8,7 +8,7 @@ Everything asked for and not finished yet. A line goes away when it has been pla
 - [ ] Bench: slots easier to read, taken ones clearly different from free ones, pointing at a part lights its slot
 - [ ] Bench: a better looking weapon (steel, brass and cord have wrong colours)
 - [ ] Text on parts: much more contrast
-- [ ] Rarity: Worn bleaker, Worn, Fine and Royal much easier to tell apart, on level-ups and even more on parts
+- [ ] Rarity: easy to tell apart everywhere (level-ups and part tags done, Fine is a green board now)
 - [ ] Parts look different from hooks and drinks. No string over things that aren't cards: the stall is a table
 - [ ] Behind the cards: clear, but calm enough to read on
 - [ ] Stitches: always readable which mask it's for

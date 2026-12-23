@@ -46,7 +46,7 @@ def scene(samples):
     try:
         p = bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type = "OPTIX"; p.get_devices()
         for d in p.devices: d.use = d.type == "OPTIX"
-        sc.cycles.device = "GPU"
+        sc.cycles.device = "CPU" if "cpu" in sys.argv else "GPU"
     except Exception: pass
     sc.cycles.samples = 40 if small else samples; sc.cycles.use_denoising = True
     sc.render.film_transparent = True; sc.view_settings.view_transform = "Standard"
@@ -299,8 +299,8 @@ def patch():
 
 
 def tag(kind):
-    """What is written about something that isn't on a card. For a part: brown paper torn off a sack (Worn), a clean
-    ticket with a green rim (Fine), wine red board with a gold rim (Royal). For all else a little slate."""
+    """What is written about something that isn't on a card. For a part: brown paper torn off a sack (Worn), a green
+    board with a pale rim (Fine), wine red board with a gold rim (Royal). For all else a little slate."""
     sc = scene(260)
     x, y = grid()
     cut = np.maximum(np.abs(x - 320) * 0.72 + (572 - y) * 0.72 - 176, 0) - 40
@@ -328,13 +328,15 @@ def tag(kind):
         for cx in (34, 606): d = np.maximum(d, 24 - np.hypot(x - cx, y - 864))
         h = 16 + noise(x, y, 130, 4) * 4 + 1.6 * ramp(-14, 0, d)
         dirt = ramp(.2, .8, noise(x, y, 75, 5)) * .10 + .15 * ramp(40, 20, hole)
-        c = L("#e6d8b4") * (1 - dirt)[..., None]
-        green = np.clip(ramp(-20, -19, d) + np.exp(-((d + 26) / 1.6) ** 2), 0, 1)
+        # A green board. Light only on its rim, so it can't be taken for Worn's brown paper.
+        weave = .5 + .5 * np.sin(x * .9) * np.sin(y * .9)
+        c = L("#0f4a47") * ((1 - dirt) * (.86 + .2 * weave))[..., None]
+        light = np.clip(ramp(-20, -19, d) + np.exp(-((d + 26) / 1.6) ** 2), 0, 1)
         # Small teeth all the way around.
         teeth = (np.abs(((np.where(np.abs(y - 682) < 160, y, x) / 15) % 1) * 2 - 1) * 9 < (d + 19)) * (d > -19) * (d < -8)
-        c = c * (1 - green)[..., None] + L("#1f6b66") * green[..., None]
-        c = np.where((teeth > 0)[..., None], L("#e6d8b4") * .92, c)
-        c = c * (1 - .55 * rule * (d < -34))[..., None]
+        c = c * (1 - light)[..., None] + L("#dfe6cf") * light[..., None]
+        c = np.where((teeth > 0)[..., None], L("#0f4a47"), c)
+        k = (.6 * rule * (d < -34))[..., None]; c = c * (1 - k) + L("#dfe6cf") * k
     elif kind == 2:
         d = np.maximum(box(x, y, 44, 508, 596, 852, 10), cut + 8)
         # Scallops all around, each with a gold bead.
@@ -387,4 +389,4 @@ todo = [a for a in sys.argv if a in ("niche", "patch", "tag")] or ["niche", "pat
 if "niche" in todo: niche()
 if "patch" in todo: patch()
 if "tag" in todo:
-    for kind in range(4): tag(kind)
+    for kind in [int(a) for a in sys.argv if a in ("0", "1", "2", "3")] or range(4): tag(kind)

@@ -804,15 +804,15 @@ impl Deck {
         // The name, the words, and where it goes. Each on its own paper.
         let [title, ink, accent]: [Rgb; 3] = [
             [[30, 14, 8], [34, 18, 12], [96, 18, 12]],
-            [[18, 52, 50], [28, 20, 22], [16, 92, 86]],
+            [[226, 246, 214], [240, 240, 222], [150, 236, 208]],
             [[255, 216, 116], [250, 238, 212], [255, 216, 116]],
             [[250, 244, 226], [236, 234, 222], [255, 214, 120]],
         ][kind];
-        let map = part.and_then(|p| self.weapon_map(sim, fine, &p.place, [[92, 62, 38], [150, 136, 108], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
+        let map = part.and_then(|p| self.weapon_map(sim, fine, &p.place, [[92, 62, 38], [70, 124, 116], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
         let paper = printed(W * q, H * q, || {
             print.layer(&format!("real/tag_{kind}"), false, 0.0, 0.0, W * q, H * q, [255; 3], 1.0);
             let bold = |s: &str, y: f32, px: f32, f: Face, c: Rgb| {
-                if kind > 1 {
+                if kind > 0 {
                     middle(print, s, y + 2.5, px, f, [16, 6, 10], q);
                 }
                 middle(print, s, y, px, f, c, q);
@@ -837,7 +837,7 @@ impl Deck {
                 unsafe { ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: tw, height: -th }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
                 let mut px = 46.0;
                 px *= (204.0 / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
-                if kind > 1 {
+                if kind > 0 {
                     print.write(&p.place, 374.0 * q, (782.0 - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
                 }
                 print.write(&p.place, 374.0 * q, (782.0 - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
