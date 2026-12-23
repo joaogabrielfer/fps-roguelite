@@ -73,6 +73,7 @@ In this list, words in [brackets] can be left out. Yellow lines are yours, red o
 | --- | --- | --- |
 | `slow [speed]` | How fast time goes. 1 is normal, 0.3 is slow motion | `slow 0.3` |
 | `feel effect [version]` | Any option from the Feel and Picture pages | `feel dirt filthy` |
+| `weather what` | The weather of this street of a run, all at once. mine is as you picked it | `weather storm` |
 
 ## Numbers in data/
 

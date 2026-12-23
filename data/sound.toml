@@ -289,6 +289,8 @@ tuned = 1
 [dread]
 [night]
 loud = 0.7
+[rain]              # very faint. More rain is louder
+loud = 0.55
 
 # ---------- The band ----------
 # One piece of music in layers, the files band_pulse.ogg, band_drums.ogg and so on. They always run together, and each
@@ -357,6 +359,14 @@ guitars = { by = "heat", from = 0.15, full = 0.4 }
 heat = { by = "heat", from = 0.5, full = 0.75 }
 flow = { by = "flow", from = 0.15, full = 0.9 }
 near = { by = "near", from = 0.6, full = 4.0 }
+[band.storm]             # added to a fight in a storm, less of it in hard rain. See weather.toml
+drums = 0.2
+bass = 0.5
+heat = 0.35
+[band.dry]               # and on a dry night
+drums = -0.45
+street = 0.35
+flow = 0.2
 [band.won]
 street = 0.5
 [band.lost]

@@ -20,9 +20,10 @@ const ONCE: [&str; 73] = [
     "deal", "hover", "note", "read", "flip", "flip_worn", "flip_fine", "flip_royal", "take_worn", "take_fine", "take_royal", "take_mask", "take_stitch", "take_part", "take_hook", "take_drink", "leave",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
-/// The layers of the band, `band_pulse.ogg` and so on. The night is one more, it only has no beat.
-const LAYERS: [&str; 11] = ["pulse", "street", "drums", "bass", "guitars", "heat", "flow", "near", "menu", "stall", "night"];
-const NIGHT: usize = LAYERS.len() - 1;
+/// The layers of the band, `band_pulse.ogg` and so on. The night and the rain are two more, they only have no beat.
+const LAYERS: [&str; 12] = ["pulse", "street", "drums", "bass", "guitars", "heat", "flow", "near", "menu", "stall", "night", "rain"];
+const NIGHT: usize = LAYERS.len() - 2;
+const RAIN: usize = LAYERS.len() - 1;
 
 /// How long the little bell of a kill rings, in seconds.
 const TING: f32 = 0.18;
@@ -324,7 +325,9 @@ impl Player {
                     }
                 }
             }
-            self.goal[NIGHT] = asked.layers[NIGHT].get();
+            for i in [NIGHT, RAIN] {
+                self.goal[i] = asked.layers[i].get();
+            }
             self.all += (all_goal - self.all) * soon;
             self.speed += (speed_goal - self.speed) * slow;
             // The first moment of a step back is quick but not a click.
@@ -345,7 +348,7 @@ impl Player {
             for (i, piece) in band.iter().enumerate() {
                 let (now, goal) = (&mut self.now[i], self.goal[i]);
                 *now += (goal - *now) * if goal > *now { up } else { down };
-                if *now < 0.0002 || piece.is_empty() || i == NIGHT {
+                if *now < 0.0002 || piece.is_empty() || i >= NIGHT {
                     continue;
                 }
                 let x = read(piece, self.at);
@@ -367,9 +370,15 @@ impl Player {
                 }
                 *at += step * speed * p.pitch as f64;
             }
-            let night = if band[NIGHT].is_empty() { [0.0; 2] } else { read(&band[NIGHT], self.night) };
+            let mut around = [0.0; 2];
+            for i in [NIGHT, RAIN] {
+                if self.now[i] >= 0.0002 && band.get(i).is_some_and(|b| !b.is_empty()) {
+                    let x = read(&band[i], self.night);
+                    (around[0], around[1]) = (around[0] + x[0] * self.now[i], around[1] + x[1] * self.now[i]);
+                }
+            }
             for k in 0..2 {
-                s[k] += out[k] * self.all * (1.0 - self.pushed) * self.breath + notes[k] + night[k] * self.now[NIGHT];
+                s[k] += out[k] * self.all * (1.0 - self.pushed) * self.breath + notes[k] + around[k];
             }
             self.at += step * speed;
             self.night += step;
@@ -443,6 +452,9 @@ pub struct Scene {
     pub under: bool,
     pub volume: f32,
     pub night: f32,
+    /// How much rain falls, and how much of a storm it is: 1 is one, -1 is a dry night.
+    pub rain: f32,
+    pub storm: f32,
 }
 
 pub struct Sounds {
@@ -591,7 +603,7 @@ impl Sounds {
                 vec![]
             })
         };
-        let layers: Vec<_> = LAYERS.iter().map(|n| open(if *n == "night" { "night".into() } else { format!("band_{n}") })).collect();
+        let layers: Vec<_> = LAYERS.iter().map(|n| open(if matches!(*n, "night" | "rain") { n.to_string() } else { format!("band_{n}") })).collect();
         s.reading = Some(std::thread::spawn(move || {
             let each: Vec<_> = layers.into_iter().map(|f| std::thread::spawn(move || piece(&f))).collect();
             let layers: Vec<_> = each.into_iter().map(|t| t.join().ok().flatten()).collect();
@@ -857,7 +869,7 @@ impl Sounds {
 
         let table = self.table.get("band").and_then(|b| b.as_table());
         let mood = table.and_then(|b| b.get(scene.mood)?.as_table());
-        for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 != NIGHT) {
+        for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT) {
             let loud = mood.and_then(|l| l.get(*name)).map_or(0.0, |v| match v.as_table() {
                 None => number(v).unwrap_or(0.0),
                 // Louder with something: nothing at `from`, all of it at `full`.
@@ -874,12 +886,17 @@ impl Sounds {
                     get("loud", 1.0) * ((x - from) / (full - from).max(0.001)).clamp(0.0, 1.0)
                 }
             });
-            ASKED.layers[i].set(loud);
+            // A storm wakes the band up, and on a dry night it plays less.
+            let more = table.and_then(|b| b.get(if scene.storm > 0.0 { "storm" } else { "dry" })?.get(*name)).and_then(number).unwrap_or(0.0);
+            let fights = scene.mood == "fight";
+            ASKED.layers[i].set((loud + if fights { more * scene.storm.abs() } else { 0.0 }).max(0.0));
         }
         let crowd = (scene.people as f32 / get("crowd", 24.0)).min(1.0);
         let all = get("loud", 1.0) * (1.0 + get("crowd_louder", 0.0) * crowd) * (1.0 - (1.0 - get("tired_loud", 0.7)) * gone);
         ASKED.all.set(all * scene.volume * self.music * MIDDLE * if scene.under { get("under_loud", 0.7) } else { 1.0 });
-        ASKED.layers[NIGHT].set(scene.night * self.get("night", "loud", 1.0) * self.effects * MIDDLE);
+        ASKED.layers[RAIN].set(scene.rain.max(0.0).powf(0.8) * scene.night.min(1.0) * self.get("rain", "loud", 1.0) * self.effects * MIDDLE);
+        // The crickets don't like it.
+        ASKED.layers[NIGHT].set(scene.night * (1.0 - 0.75 * scene.storm.max(0.0)) * self.get("night", "loud", 1.0) * self.effects * MIDDLE);
         let open = if scene.under { get("under_top", 500.0) } else { 20000.0 };
         ASKED.top.set(open.min(20000.0 * (get("tired_top", 2500.0) / 20000.0).powf(gone)).max(50.0));
         ASKED.bottom.set(20.0 * (get("tired_bottom", 300.0) / 20.0).max(1.0).powf(gone));
@@ -1166,9 +1183,9 @@ mod tests {
     fn the_bells_stay_under_the_shots_and_the_music() {
         let mut s = filming(&["shot", "kill", "pop"]);
         // The band in a hot fight, eight seconds of it.
-        let layers: Vec<Piece> = LAYERS.iter().map(|n| piece(&std::fs::read(data().join(if *n == "night" { "sounds/night.ogg".into() } else { format!("sounds/band_{n}.ogg") })).unwrap()).unwrap()).collect();
+        let layers: Vec<Piece> = LAYERS.iter().map(|n| piece(&std::fs::read(data().join(if matches!(*n, "night" | "rain") { format!("sounds/{n}.ogg") } else { format!("sounds/band_{n}.ogg") })).unwrap()).unwrap()).collect();
         (s.heat, s.flow) = (0.7, 0.5);
-        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0 }, 0.016);
+        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0 }, 0.016);
         let mut music = vec![0.0; RATE as usize * 8 * 2];
         Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
         let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();

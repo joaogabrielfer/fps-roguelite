@@ -1,0 +1,36 @@
+# The weather of a run. Most of the time everything is as you picked it on the Picture page, and now and then something
+# else is added to it for one street. Water that fell stays on the ground for a while, so after hard rain you walk
+# through puddles, also in the next street. "Weather in a run" on the Picture page turns all this off.
+
+comes = 14.0          # seconds until most of a change is there
+dries = 55.0          # and until most of the water and mud is gone again
+after = [6, 25]       # it starts this many seconds into a fight, somewhere between the two
+
+# What each one adds to your numbers. They never go below 0. `chance` is for one street, `from` the first street of a run
+# it can come in, counted from 1. `storm` is for the sound: 1 is a storm, -1 is a dry night.
+[kinds.dry]           # the rain stops
+chance = 0.10
+from = 2
+rain = -2.0
+puddles = -1.0
+damp = -0.35
+storm = -1.0
+
+[kinds.rain]          # it rains more, and the water stays
+chance = 0.13
+from = 2
+rain = 0.55
+puddles = 0.36
+damp = 0.10
+storm = 0.45
+
+[kinds.storm]         # rare, and only deep in a run
+chance = 0.08
+from = 5
+rain = 1.15
+puddles = 0.50
+damp = 0.25
+dirt = 0.35
+gravel = 0.35
+dust = 0.35
+storm = 1.0

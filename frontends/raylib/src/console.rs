@@ -29,6 +29,7 @@ enum Arg {
     Enemy,
     Door,
     Offer,
+    Sky,
     Place,
     Effect,
     /// A version of the effect before it.
@@ -62,7 +63,7 @@ const OFFERS: [&str; 6] = ["part", "mask", "vault", "double", "cursed", "smith"]
 const SHELVES: [&str; 9] = ["masks", "stitches", "parts", "levels", "seconds", "enemies", "places", "doors", "effects"];
 const RANKS: [&str; 3] = ["worn", "fine", "royal"];
 
-pub const WORDS: [Word; 34] = [
+pub const WORDS: [Word; 35] = [
     w("help", &[Arg::Command], 0, "help [command]", "Every command, or more about one", "help give"),
     w("list", &[Arg::Shelf], 1, "list what", "Everything of a kind there is, with what it does", "list masks"),
     w("status", &[], 0, "status", "What you have on right now", "status"),
@@ -90,6 +91,7 @@ pub const WORDS: [Word; 34] = [
     w("again", &[], 0, "again", "The run or the time trial from the start", "again"),
     w("slow", &[Arg::Number(&["1", "0.3", "0.1", "2"])], 0, "slow [speed]", "How fast time goes. 1 is normal, 0.3 is slow motion", "slow 0.3"),
     w("feel", &[Arg::Effect, Arg::Version], 1, "feel effect [version]", "Any option from the Feel and Picture pages", "feel dirt filthy"),
+    w("weather", &[Arg::Sky], 1, "weather what", "The weather of this street of a run, all at once. mine is as you picked it", "weather storm"),
     w("get", &[Arg::Path], 1, "get number", "What a number in data/ is", "get run.candle.seconds"),
     w("set", &[Arg::Path, Arg::Now], 2, "set number value", "Changes a number in data/ until you close the game. The files stay as they are", "set run.candle.seconds 60"),
     w("changed", &[], 0, "changed", "Every number you changed with set, ready to copy", "changed"),
@@ -110,6 +112,7 @@ pub enum Act {
     Set(String, Value),
     Undo,
     Slow(f32),
+    Weather(String),
     Grey,
     Clean,
     Copy,
@@ -406,6 +409,10 @@ pub fn read(line: &str, now: &Now) -> Result<(Vec<Act>, String), String> {
             let c = if a[0] == "smith" { Command::Smith } else { Command::Offer(kind(a[0]).ok_or("There is no such door")?) };
             only_run(vec![Act::Do(c), Act::Close], "There you go".into())
         }
+        "weather" => {
+            crate::weather::Weather::default().set(sim, a[0])?;
+            only_run(vec![Act::Weather(a[0].into())], format!("The weather: {}", a[0]))
+        }
         "grey" => Ok((vec![Act::Grey, Act::Close], "The grey room".into())),
         "place" => {
             let p = sim.map_def().place.iter().find(|p| p.id == a[0]).ok_or_else(|| format!("Places here: {}", sim.map_def().place.iter().map(|p| p.id.as_str()).collect::<Vec<_>>().join(", ")))?;
@@ -481,6 +488,7 @@ pub fn hints(line: &str, now: &Now) -> Vec<Hint> {
             Arg::Weapon => sim.data.weapons.iter().map(|(id, w)| pair(id, &w.name)).collect(),
             Arg::Enemy => sim.data.enemies.keys().map(|id| pair(id, "")).collect(),
             Arg::Offer => OFFERS.iter().map(|d| pair(d, "")).collect(),
+            Arg::Sky => std::iter::once("mine").chain(now.sim.data.raw.get("weather").and_then(|t| t.get("kinds")?.as_table()).into_iter().flatten().map(|k| k.0.as_str())).map(|d| pair(d, "")).collect(),
             Arg::Door => DOORS.iter().map(|d| pair(d, "")).collect(),
             Arg::Place => sim.map_def().place.iter().map(|p| pair(&p.id, &p.name)).collect(),
             Arg::Effect => now.feel.list.iter().map(|e| (e.id.clone(), format!("{}, now {}", e.name, e.options[e.pick].0))).collect(),

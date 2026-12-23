@@ -1,5 +1,6 @@
 Every sound here was mixed for this game by tools/sounds/mix.py out of the recordings below. The music (band_*.ogg)
 was written for this game too, and tools/sounds/music.py plays it with the same recordings.
+The rain (rain.ogg) is made of nothing but noise, by tools/sounds/rain.py.
 
 From OpenGameArt.org, all CC0 (public domain, no credit needed, but thank you):
 

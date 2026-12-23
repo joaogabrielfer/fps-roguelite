@@ -91,6 +91,8 @@ pub struct Feel {
     pub list: Vec<Effect>,
     /// What is decided and can't be picked any more, by the same names.
     fixed: Table,
+    /// What the weather adds right now, see weather.rs.
+    pub sky: crate::weather::Sky,
 }
 
 impl Feel {
@@ -140,7 +142,7 @@ impl Feel {
             });
         }
         list.sort_by_key(|e| e.order);
-        Ok(Feel { list, fixed })
+        Ok(Feel { list, fixed, sky: Default::default() })
     }
 
     pub fn keep(&self, s: &mut Settings) {
@@ -161,10 +163,14 @@ impl Feel {
 
     /// One number of the version that is on. 0 if there is no such number.
     pub fn get(&self, id: &str, key: &str) -> f32 {
-        match self.value(id, key) {
+        let picked = match self.value(id, key) {
             Some(Value::Float(f)) => *f as f32,
             Some(Value::Integer(i)) => *i as f32,
             _ => 0.0,
+        };
+        match self.sky.add(id, key) {
+            0.0 => picked,
+            more => (picked + more).max(0.0),
         }
     }
 

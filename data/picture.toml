@@ -69,6 +69,15 @@ pick = "drizzle"
 3_steady = { amount = 0.8 }
 4_hard = { amount = 1.6 }
 
+[weather]
+name = "Weather in a run"
+about = "Now and then the rain stops, or it pours. Most of the time everything stays as you picked it here."
+order = 103
+pick = "changes"
+[weather.options]
+1_changes = { on = 1 }
+"2_always the same" = { on = 0 }
+
 [dirt]
 name = "Dirt"
 about = "Soot, rain streaks, mud and mould on everything, most of it in corners and folds."

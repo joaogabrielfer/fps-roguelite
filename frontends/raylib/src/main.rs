@@ -33,6 +33,7 @@ mod smith;
 mod sound;
 mod tryout;
 mod view;
+mod weather;
 #[cfg(windows)]
 mod windows;
 
@@ -88,6 +89,7 @@ For tests, without showing a window:
   --over                  as if everyone in the room was dead
   --doors mask,part       and these are the ways out
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
+  --weather storm         dry, rain or storm. Without it a picture has your own settings
   --take part             choosing what is behind such a door
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
@@ -130,6 +132,7 @@ struct Args {
     doors: Vec<sim::data::DoorKind>,
     talk: bool,
     curse: Option<usize>,
+    weather: Option<String>,
     take: Option<sim::data::DoorKind>,
     shop: bool,
     bag: Option<String>,
@@ -202,6 +205,7 @@ fn args() -> Result<Args, String> {
                 let k = v()?;
                 a.take = Some(serde_json::from_value(k.as_str().into()).map_err(|_| format!("no door \"{k}\""))?);
             }
+            "--weather" => a.weather = Some(v()?),
             "--curse" => a.curse = v()?.parse().ok(),
             "--talk" => a.talk = true,
             "--shop" => a.shop = true,
@@ -393,6 +397,7 @@ fn play() -> Result<(), String> {
     let (map, seed) = watch.as_ref().map_or(("grey_room".into(), 1), |w| (w.map.clone(), w.seed));
     let mut sim = Sim::new(data.clone(), &map, seed)?;
     let mut feel = Feel::load(&data.raw, &set)?;
+    let mut weather = weather::Weather::default();
     for (k, v) in &args.feel {
         let i = feel.list.iter().position(|e| e.id == *k).ok_or(format!("no effect \"{k}\""))?;
         let to = feel.list[i].options.iter().position(|o| o.0 == *v).ok_or(format!("{k} has no option \"{v}\""))?;
@@ -705,6 +710,7 @@ fn play() -> Result<(), String> {
                         renew = true;
                     }
                     Act::Slow(v) => pace = v,
+                    Act::Weather(name) => _ = weather.set(&sim, &name),
                     Act::Grey => again = Some(String::new()),
                     Act::Clean => view.clean(),
                     Act::Copy => unsafe { ffi::SetClipboardText(gfx::text(&console.text()).as_ptr()) },
@@ -1137,6 +1143,9 @@ fn play() -> Result<(), String> {
             meter.clear();
         }
         parts.was("sound");
+        weather.update(&sim, feel.get("weather", "on") > 0.0, if choosing || menu.open { 0.0 } else { dt });
+        // In the menu you see what you pick, and nothing on top of it.
+        feel.sky = if menu.open { weather::Sky::default() } else { weather.now };
         view.follow(&sim, &mut g);
         parts.was("streets getting ready");
 
@@ -1512,6 +1521,9 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         // "far" is as it was mixed.
         volume: (feel.get("band", "volume") / 0.7).min(1.4),
         night: feel.get("band", "night"),
+        // Quiet from the grey room on, and only what falls can be heard.
+        rain: feel.get("rain", "amount"),
+        storm: feel.sky.storm,
     }
 }
 
@@ -1626,6 +1638,11 @@ fn shots(
             deck.update(sim, print, fine, size.1, 1.0 / 60.0);
             meter.add(1.0 / 60.0);
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
+        }
+        if let Some(name) = &args.weather {
+            let mut w = weather::Weather::default();
+            w.set(sim, name)?;
+            feel.sky = w.now;
         }
         view.follow(sim, g);
         if let Some(at) = &args.bag {
