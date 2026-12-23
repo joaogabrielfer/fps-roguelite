@@ -194,6 +194,22 @@ impl Run {
         self.most_health = (data.run.body.health + self.get(Stat::Health)) * if self.stitched("till_death") { 0.5 } else { 1.0 };
         self.health = self.health.min(self.most_health);
     }
+    /// What masks always add to a hit, when you move this fast.
+    fn lifted(&self, mut d: f32, speed: f32) -> f32 {
+        d *= 1.0 + self.power("toothless") * (self.teeth / 10) as f32;
+        d *= 1.0 + self.power("bride") * (1.0 - self.health / self.most_health.max(1.0)).clamp(0.0, 1.0);
+        d *= 1.0 + self.power("runaway") * (speed - 8.0).clamp(0.0, 30.0);
+        if self.stitched("till_death") {
+            d *= 1.6;
+        }
+        d
+    }
+    fn crit_chance(&self, data: &Data) -> f32 {
+        data.run.level.crit_chance + self.get(Stat::CritChance) + self.power("cheat")
+    }
+    fn crit_damage(&self, data: &Data) -> f32 {
+        data.run.level.crit_damage + self.get(Stat::CritDamage)
+    }
     /// What the next level of a mask takes.
     pub fn needs(&self, data: &Data, m: &Worn) -> f32 {
         data.masks.get(&m.id).map_or(1.0, |d| d.first + d.more * (m.level - 1) as f32)
@@ -870,21 +886,15 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
     if r.masks.is_empty() {
         return (damage, crit);
     }
-    let l = &sim.data.run.level;
     let (mut d, mut crit) = (damage, crit);
-    let much = l.crit_damage + r.get(Stat::CritDamage);
+    let much = r.crit_damage(&sim.data);
     if !crit && fresh && r.stitched("first_impression") {
         (d, crit) = (d * much, true);
     }
-    if crit && r.stitched("double_or_nothing") && sim.rng.unit() < l.crit_chance + r.get(Stat::CritChance) + r.power("cheat") {
+    if crit && r.stitched("double_or_nothing") && sim.rng.unit() < r.crit_chance(&sim.data) {
         d *= much;
     }
-    d *= 1.0 + r.power("toothless") * (r.teeth / 10) as f32;
-    d *= 1.0 + r.power("bride") * (1.0 - r.health / r.most_health.max(1.0)).clamp(0.0, 1.0);
-    d *= 1.0 + r.power("runaway") * (speed - 8.0).clamp(0.0, 30.0);
-    if r.stitched("till_death") {
-        d *= 1.6;
-    }
+    d = r.lifted(d, speed);
     if r.stitched("held_breath") && r.air > 1.5 {
         d *= 3.0;
         r.air = 0.0;
@@ -923,6 +933,122 @@ pub fn shatter(sim: &mut Sim) {
         let at = sim.player.middle(&sim.data.movement);
         blast(sim, at, 4.2, 30.0);
     }
+}
+
+// --- You in numbers ------------------------------------------------------------
+
+/// One number that describes you right now.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Line {
+    /// "Attack", "Second attack: kick", "Body", "Candle" or "Luck".
+    pub group: String,
+    pub name: &'static str,
+    pub now: String,
+    /// How much it differs from the start of the run, like "+4" or "-0.1". Empty when it doesn't.
+    pub change: String,
+    /// Whether the change is for the better. None without a change.
+    pub good: Option<bool>,
+}
+
+/// A number before it is put into words.
+struct Measure {
+    group: String,
+    name: &'static str,
+    value: f32,
+    unit: &'static str,
+    /// Written after the value, but not part of the change, like " of 120".
+    after: String,
+    /// A bigger number is better.
+    more: bool,
+}
+
+fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
+    let mut out: Vec<Measure> = vec![];
+    let mut add = |group: &str, name: &'static str, value: f32, unit: &'static str| {
+        out.push(Measure { group: group.into(), name, value, unit, after: String::new(), more: true });
+    };
+    let gear = &r.gear;
+    // A hit that isn't critical, while you stand still.
+    let hit = |damage: f32| r.lifted(damage * (1.0 + r.get(Stat::Damage)), 0.0);
+    let (a, attack) = (&gear.attack, "Attack");
+    add(attack, "Damage", hit(a.damage), "");
+    if a.sweet_from.is_some() {
+        add(attack, "Damage at the tip", hit(a.damage * a.sweet_damage), "");
+    }
+    if a.pellets > 1 {
+        add(attack, if gear.magazine > 0 { "Pellets" } else { "Cords" }, a.pellets as f32, "");
+    }
+    add(attack, "Attacks a second", r.rate() / a.cooldown.max(0.01), "");
+    add(attack, "Reach", a.range, " m");
+    add(attack, "Shove", a.push, "");
+    add(attack, "Critical chance", r.crit_chance(data) * 100.0, "%");
+    add(attack, "Critical damage", r.crit_damage(data) * 100.0, "%");
+    if gear.magazine > 0 {
+        add(attack, "Shells", gear.magazine as f32, "");
+        add(attack, "Reload time", gear.reload, " s");
+    }
+    if let Some(a) = &gear.second {
+        let second = second_name.map_or("Second attack".to_string(), |n| format!("Second attack: {n}"));
+        add(&second, "Damage", hit(a.damage), "");
+        add(&second, "Attacks a second", r.rate() / a.cooldown.max(0.01), "");
+        add(&second, "Reach", a.range, " m");
+        add(&second, "Shove", a.push, "");
+    }
+    add("Body", "Health", r.health.ceil(), "");
+    if r.shield > 0.0 {
+        add("Body", "Shield", r.shield.ceil(), "");
+    }
+    add("Body", "Health per kill", if r.curse == Some(Curse::DryMouth) { 0.0 } else { data.run.body.kill }, "");
+    add("Body", "Running speed", r.legs.run.speed, " m/s");
+    let c = &data.run.candle;
+    let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };
+    add("Candle", "Wax left", r.wax * 100.0, "%");
+    add("Candle", "Full candle lasts", c.seconds / (draught * (1.0 + c.faster * r.fights as f32)), " s");
+    add("Candle", "Wax per kill", c.kill * (1.0 + r.get(Stat::Wax)) * 100.0, "%");
+    let luck = r.get(Stat::Luck) / data.run.level.luck.max(0.1);
+    add("Luck", "Luck", r.get(Stat::Luck), "");
+    add("Luck", "Royal card chance", (data.run.level.royal * (1.0 + luck)).min(1.0) * 100.0, "%");
+    add("Luck", "Mask hooks", r.hooks as f32, "");
+    for m in &mut out {
+        m.more = m.name != "Reload time";
+        if m.name == "Health" {
+            m.after = format!(" of {:.0}", r.most_health);
+        }
+    }
+    out
+}
+
+/// Everything that describes you right now, and how it changed since the run began.
+pub fn numbers(sim: &Sim) -> Vec<Line> {
+    let data = &sim.data;
+    let Some(r) = &sim.run else { return vec![] };
+    let Some(start) = crate::run::blank(sim, &r.weapon) else { return vec![] };
+    let second = crate::weapon::second_name(data, &sim.seconds, &r.weapon);
+    let before = measure(data, &start, second);
+    measure(data, r, second)
+        .into_iter()
+        .map(|m| {
+            let old = before.iter().find(|b| b.group == m.group && b.name == m.name);
+            // Health changes by what fits into you, not by what you lost.
+            let (now, was) = if m.name == "Health" { (r.most_health, start.most_health) } else { (m.value, old.map_or(0.0, |b| b.value)) };
+            // What is left of the candle goes up and down all the time.
+            let by = if m.name == "Wax left" { 0.0 } else { now - was };
+            let small = |v: f32| (v - v.round()).abs() >= 0.05;
+            let places = if m.value.abs() >= 20.0 || !small(m.value) && !small(was) { 0 } else if m.value.abs() >= 3.0 { 1 } else { 2 };
+            // No zero hanging at the end.
+            let places = if places == 2 && !small(m.value * 10.0) && !small(was * 10.0) { 1 } else { places };
+            let written = format!("{:.places$}", by.abs());
+            let changed = written.chars().any(|c| c.is_ascii_digit() && c != '0');
+            let sign = if by > 0.0 { "+" } else { "-" };
+            Line {
+                now: format!("{:.places$}{}{}", m.value, m.unit, m.after),
+                change: if changed { format!("{sign}{written}{}", if m.unit == "%" { "%" } else { "" }) } else { String::new() },
+                good: changed.then_some((by > 0.0) == m.more),
+                group: m.group,
+                name: m.name,
+            }
+        })
+        .collect()
 }
 
 // --- The grey room -------------------------------------------------------------

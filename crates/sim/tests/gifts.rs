@@ -1,6 +1,6 @@
 //! What a run gives you: doors, masks, parts, teeth and the stall. And the way to all of it.
 
-use sim::data::DoorKind;
+use sim::data::{DoorKind, Stat};
 use sim::enemy::{Act, Enemy};
 use sim::gifts::{Ask, Curse, Thing, Tooth, at_smith, at_stall, bench, everything, fit, goes, grow, words};
 use sim::nav::Nav;
@@ -594,4 +594,42 @@ fn the_same_seed_offers_the_same() {
     assert_eq!(offered(5), offered(5));
     assert!((6..12).any(|i| offered(5) != offered(i)));
     assert!(offered(5).0.windows(2).all(|w| w[0] != w[1]), "never the same room twice in a row");
+}
+
+/// One number on your sheet: what it says, and whether that is better.
+fn number(s: &Sim, group: &str, name: &str) -> (String, String, Option<bool>) {
+    let l = sim::gifts::numbers(s).into_iter().find(|l| l.group.starts_with(group) && l.name == name).unwrap_or_else(|| panic!("no {group}, {name}"));
+    (l.now, l.change, l.good)
+}
+
+#[test]
+fn your_numbers_are_the_ones_the_rules_use() {
+    for weapon in ["whip", "shotgun"] {
+        let mut s = cleared(weapon, 0);
+        assert!(sim::gifts::numbers(&s).iter().all(|l| l.change.is_empty() && l.good.is_none()), "{weapon}: nothing changed yet");
+        sim::gifts::try_out(&mut s, &Thing::Stat(Stat::Damage), 2);
+        sim::gifts::try_out(&mut s, &Thing::Stat(Stat::Rate), 2);
+        sim::gifts::try_out(&mut s, &Thing::Mask("cheat".into()), 0);
+        let (now, change, good) = number(&s, "Attack", "Damage");
+        assert_eq!(good, Some(true));
+        assert!(change.starts_with('+'));
+        // The least a hit is worth is one that isn't critical.
+        let damage = s.weapon().unwrap().attack.damage;
+        let hit = (0..200).map(|_| sim::run::worth(&mut s, u32::MAX, damage).0).fold(f32::MAX, f32::min);
+        assert!((now.parse::<f32>().unwrap() - hit).abs() < 0.51, "{weapon}: {now} on the sheet, {hit} in a fight");
+        let a = s.weapon().unwrap().attack.cooldown;
+        let every: f32 = number(&s, "Attack", "Attacks a second").0.parse().unwrap();
+        assert!((every - the(&s).rate() / a).abs() < 0.02);
+        assert_eq!(number(&s, "Attack", "Critical chance").2, Some(true));
+        assert_eq!(number(&s, "Second attack", "Damage").2, Some(true));
+    }
+}
+
+#[test]
+fn a_worse_number_says_so() {
+    let mut s = cleared("shotgun", 0);
+    sim::gifts::try_out(&mut s, &Thing::Stitch { mask: "bride".into(), name: "till_death".into() }, 1);
+    let (now, change, good) = number(&s, "Body", "Health");
+    assert!(now.ends_with(" of 50"), "{now}");
+    assert_eq!((change.as_str(), good), ("-50", Some(false)));
 }

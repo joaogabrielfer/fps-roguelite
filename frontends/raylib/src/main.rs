@@ -790,7 +790,7 @@ fn play() -> Result<(), String> {
             }
             // Back to everything first, if you hold something. Tab closes it all.
             let back = keys.hit("menu") || keys.hit("leave") && keys.on_pad || mouse.4;
-            let held = back && bag.put_back();
+            let held = back && bag.back();
             if (keys.hit("bag") || back && !held && !mouse.4) && !opened || unsafe { ffi::WindowShouldClose() } {
                 let back = bag.from_menu;
                 bag.close();
