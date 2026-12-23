@@ -203,7 +203,7 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
-- **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack grabs an enemy, who hangs in front of you and follows where you look. Let go and they fly that way, harder the faster you move. How fast they fly decides how much it hurts them and whoever they hit, so a throw at full speed takes out a row, and a throw from standing doesn't kill. Cracking the floor while falling gives a small hop. It teaches distance.
+- **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy. How fast they fly afterwards decides how much it hurts them and whoever they hit, so speed takes out a row and standing still doesn't kill. What you do with them is still being tried, see [Not decided yet](#not-decided-yet). Cracking the floor while falling gives a small hop. It teaches distance.
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
 - **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
@@ -388,6 +388,9 @@ Two on the way, then the King.
 - **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
 - All numbers of the candle test: the candle, health, level-ups and damage are second guesses, fitted to João's own runs
 - The revolver's parts
+- **The second attacks.** The first ones of the whip and the shotgun weren't good enough. Three versions each are in the game, and V switches between them while you play:
+  - Whip: *swing* them through the crowd and let go, *yank* (you fly at each other and they bounce on where you look), or the old *throw*
+  - Shotgun: a *kick* that turns people into cannonballs, loads a shell for each one they hit and sends fireballs back, a *firework* that sticks and goes off, or the old shove with the *stock*
 - **The menus, waiting for João's verdict.** The main menu is cordel booklets hanging on strings, and the end of a run is a printed sheet
 - **Backlog, if speed should matter even more:** your own speed adds damage to every hit, and small flames on roofs and ledges that burn for a short while and refill the candle, as reasons to go places. João likes both, but later
 - **Backlog:** a second level for other things you pin, not only perks. João likes the idea, but later
@@ -409,3 +412,4 @@ Two on the way, then the King.
 | 2026-12-22 | First pictures of the candle test: too clean. The dirt comes back without the shaking, with better models, picture options and font options in the menu, and menus that look designed |
 | 2026-12-23 | João played the candle test. In: the picture and feel as they left them, a candle that burns with the crowd and can be read at a glance, explanations that stop the game, less slam and jump spam but more speed from other places, a whip that grabs and throws, damage numbers, cards with polish, real sounds, photo mode. Planned: a map editor, and an inventory with your character when you pause |
 | 2026-12-23 | Movement in fights: ram people into each other, and enemies who cut you off. Damage from speed and flames on roofs go to the backlog. The whip's throw hurts by how fast they fly. The feel and picture settings in the game are the ones João likes most |
+| 2026-12-23 | On a controller, cards are chosen by moving to one and pressing A. New second attacks for the whip and the shotgun are being tried. Next is the full run |

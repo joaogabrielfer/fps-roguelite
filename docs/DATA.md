@@ -30,6 +30,8 @@ Start with it using `--weapon ID`. The keys 1 and 2 only know the whip and the s
 
 ## People who fly into each other
 
+A weapon can have several versions of its second attack: `[second]` is the normal one, called `second_name` in the menu, and every `[others.NAME]` is another. Players switch with V. A grab can `flail` (people are hit by the one you hold), `meet` (you fly at each other) or do neither (a plain throw). A cone can `flings` (they count as thrown), `loads` (shells for everyone the thrown one hits) and `returns` (sends balls of fire back). A line with a `fuse` sticks and goes off.
+
 One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash]` in `movement.toml`. It turns speed into damage for the one who flies and for whoever they hit. `[ram]` is what you do to people by sliding or landing into them. How much more those kills feed the candle is `crash` under `[candle]` in `run.toml`.
 
 ## A new enemy

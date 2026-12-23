@@ -99,6 +99,7 @@ damage = 1.6            # for every m/s above that
 back = 0.7              # part of it that the one who flies takes when it hits somebody. A wall does all of it
 keeps = 0.85            # part of the speed left after each one it hits
 passes = 0.65           # and this part goes to them, so fast throws knock over whole rows
+most = 34.0             # nobody is knocked faster than this
 bounce = 0.3            # how much comes back from a wall
 
 [slope]

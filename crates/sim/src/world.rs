@@ -30,6 +30,8 @@ pub enum Command {
     Room(u32),
     /// Takes a level-up card. The first is 0.
     Pick(usize),
+    /// Chooses the second attack of a weapon, by its name in the weapon's file.
+    Second { weapon: String, name: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -67,6 +69,14 @@ pub enum Event {
     Ram { enemy: u32, at: Vec3, speed: f32 },
     /// Somebody who was flying hit another one, or a wall or the floor.
     Crash { enemy: u32, at: Vec3, speed: f32, into: Option<u32> },
+    /// Somebody you sent flying hit somebody, and that put a shell in.
+    Loaded,
+    /// Something burning sticks to somebody.
+    Lit { enemy: u32 },
+    /// You sent a ball of fire back.
+    Returned { at: Vec3 },
+    /// You and the one you caught hit each other in the middle.
+    Met { enemy: u32, at: Vec3 },
     Reloading,
     Reloaded,
     Gate { index: usize, seconds: f32 },
@@ -133,6 +143,10 @@ pub struct Sim {
     pub balls: Vec<Ball>,
     pub run: Option<Run>,
     pub lap: Lap,
+    /// The second attacks you chose, by weapon.
+    pub seconds: std::collections::BTreeMap<String, String>,
+    /// Those weapons with it built in.
+    kit: std::collections::BTreeMap<String, Weapon>,
     pub rng: Rng,
     /// What happened in the last step.
     pub events: Vec<Event>,
@@ -158,6 +172,8 @@ impl Sim {
             balls: vec![],
             run: None,
             lap: Lap::default(),
+            seconds: Default::default(),
+            kit: Default::default(),
             rng: Rng::new(seed),
             events: vec![],
             next_id: 1,
@@ -184,6 +200,7 @@ impl Sim {
         self.bag.retain(|a| data.weapons.contains_key(&a.weapon));
         self.solid = solid;
         self.data = data;
+        self.fit();
         run::refresh(self);
         Ok(())
     }
@@ -192,8 +209,13 @@ impl Sim {
     pub fn weapon(&self) -> Option<&Weapon> {
         match &self.run {
             Some(r) => Some(&r.gear),
-            None => self.data.weapons.get(&self.arms.weapon),
+            None => self.kit.get(&self.arms.weapon).or(self.data.weapons.get(&self.arms.weapon)),
         }
+    }
+    /// Puts the chosen second attacks on the weapons.
+    fn fit(&mut self) {
+        let all = self.seconds.keys().filter_map(|w| Some((w.clone(), weapon::chosen(&self.data, &self.seconds, w)?)));
+        self.kit = all.collect();
     }
     /// How you move right now.
     pub fn movement(&self) -> &Movement {
@@ -251,6 +273,7 @@ impl Sim {
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor, hunt);
         self.thrown();
+        self.fuses();
         self.make_room();
         self.course();
         if self.player.pos.y < floor {
@@ -266,6 +289,12 @@ impl Sim {
         match c {
             Command::Run(w) => run::start(self, w),
             Command::Pick(i) => run::pick(self, *i),
+            Command::Second { weapon, name } => {
+                self.let_go();
+                self.seconds.insert(weapon.clone(), name.clone());
+                self.fit();
+                run::refresh(self);
+            }
             Command::Room(n) if self.run.is_some() => run::enter(self, *n, 0.0),
             Command::Room(_) => {}
             Command::Restart if self.run.is_some() => {
@@ -328,6 +357,7 @@ impl Sim {
     }
 
     fn let_go(&mut self) {
+        self.arms.meeting = 0.0;
         if let Some(e) = self.arms.holding.take().and_then(|id| self.enemy_mut(id)) {
             e.grabbed = false;
         }
@@ -411,6 +441,9 @@ impl Sim {
             if h.crit {
                 run::crit_kill(self, at, h.damage);
             }
+            if let Some((_, wide, damage)) = self.enemy_mut(id).and_then(|e| e.fuse.take()) {
+                run::blast(self, at, wide, damage);
+            }
             if let Some(a) = swallowed {
                 run::blast(self, at, a.swallow, a.swallow_damage);
             }
@@ -480,8 +513,9 @@ impl Sim {
                 .min_by(|a, b| a.length().total_cmp(&b.length()));
             let dir = other.map_or(straight, |to| to.normalize_or(straight));
             let weight = data.enemies[&e.kind].weight;
+            let most = data.movement.crash.most;
             let e = self.enemy_mut(id).unwrap();
-            e.vel = (dir * push.length() * shove + Vec3::Y * d.lift) / weight;
+            e.vel = (dir * (push.length() * shove).min(most) + Vec3::Y * d.lift) / weight;
             e.on_ground = false;
             e.down = e.down.max(d.down);
             e.since_ram = 0.0;
@@ -539,13 +573,45 @@ impl Sim {
             let mut seen = t.thrown_hits.clone();
             seen.push(from);
             self.events.push(Event::Crash { enemy: from, at, speed, into: Some(id) });
-            let push = flat(vel) * c.passes + Vec3::Y * 4.0;
+            // They go as fast as the hardest hit makes them. Many hits at once don't add up.
+            let go = (flat(vel) * c.passes).clamp_length_max(c.most);
+            let weight = data.enemies[&self.enemy(id).unwrap().kind].weight;
+            let now = self.enemy(id).unwrap().vel;
+            let push = if flat(now).dot(go.normalize_or_zero()) < go.length() / weight { (go + Vec3::Y * 4.0) - now * weight } else { Vec3::ZERO };
+            let loads = self.enemy(from).map_or(0, |e| e.loads);
+            if loads > 0 {
+                let most = self.weapon().map_or(0, |w| w.magazine);
+                if self.arms.loaded < most {
+                    self.arms.loaded = (self.arms.loaded + loads).min(most);
+                    self.events.push(Event::Loaded);
+                }
+            }
             self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: true });
             if let Some(e) = self.enemy_mut(id).filter(|e| !e.thrown) {
                 e.fling();
+                e.loads = loads;
                 e.thrown_hits = seen;
             }
             self.hurt(from, Hurt { damage: damage * c.back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+        }
+    }
+
+    /// What burns on people goes off.
+    fn fuses(&mut self) {
+        let mut off = vec![];
+        for e in self.enemies.iter_mut().filter(|e| e.alive()) {
+            if let Some(f) = &mut e.fuse {
+                f.0 -= DT;
+                if f.0 <= 0.0 {
+                    off.push((e.id, f.1, f.2));
+                    e.fuse = None;
+                }
+            }
+        }
+        for (id, wide, damage) in off {
+            let Some(e) = self.enemy(id) else { continue };
+            let at = e.middle(&self.data.enemies[&e.kind]);
+            run::blast(self, at, wide, damage);
         }
     }
 

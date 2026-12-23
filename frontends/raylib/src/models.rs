@@ -741,6 +741,7 @@ pub struct Held {
     pub whip: Mesh,
     pub shotgun: Mesh,
     pub pump: Mesh,
+    pub boot: Mesh,
     pub plate: Mesh,
     pub cage: Mesh,
     /// One unit tall when it is full.
@@ -751,7 +752,7 @@ pub struct Held {
 impl Held {
     pub fn new(files: &Files) -> Result<Held, String> {
         let t = |n| thing(files, n);
-        Ok(Held { whip: t("whip")?, shotgun: t("shotgun")?, pump: t("pump")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
+        Ok(Held { whip: t("whip")?, shotgun: t("shotgun")?, pump: t("pump")?, boot: t("boot")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
     }
 }
 

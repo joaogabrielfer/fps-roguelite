@@ -43,6 +43,11 @@ pub struct Settings {
     /// Explanations that stop the game were turned off, and which ones were already seen.
     pub no_tips: bool,
     pub seen: Vec<String>,
+    /// The second attack chosen for each weapon.
+    pub seconds: BTreeMap<String, String>,
+    /// What there is to choose: the weapon, its name, and the attacks.
+    #[serde(skip)]
+    pub choices: Vec<(String, String, Vec<String>)>,
     pub feel: BTreeMap<String, (String, Verdict)>,
 }
 

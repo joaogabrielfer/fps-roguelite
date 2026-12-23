@@ -122,9 +122,12 @@ pub struct Deck {
     lean: Vec<(f32, f32)>,
     lift: Vec<f32>,
     over: Option<usize>,
+    /// The one you moved to with the arrows or the stick. The mouse takes over again when it moves.
+    at: Option<usize>,
     /// Where the mouse was when they fell, and whether it has moved since.
     mouse: Option<(f32, f32)>,
     moved: bool,
+    last: (f32, f32),
     leaving: Vec<Leaving>,
     poses: Vec<Pose>,
     /// Name, volume and pitch of what should be heard now.
@@ -190,8 +193,10 @@ impl Deck {
             lean: vec![],
             lift: vec![],
             over: None,
+            at: None,
             mouse: None,
             moved: false,
+            last: (0.0, 0.0),
             leaving: vec![],
             poses: vec![],
             sounds: vec![],
@@ -243,7 +248,7 @@ impl Deck {
             self.lean = vec![(0.0, 0.0); now.len()];
             self.lift = vec![0.0; now.len()];
             self.poses.clear();
-            self.over = None;
+            (self.over, self.at) = (None, None);
             (self.mouse, self.moved) = (None, false);
         } else {
             // A sound for each one that lands and each one that turns.
@@ -475,7 +480,21 @@ impl Deck {
         hud.string(&sag);
         let x0 = hud.w * 0.5 - (wide * n as f32 + gap * (n - 1) as f32) * 0.5;
         let middle = |i: usize| x0 + i as f32 * (wide + gap) + wide * 0.5;
-        let over = (0..n).find(|&i| age > READY && (mouse.0 - middle(i)).abs() < wide * 0.5 && mouse.1 > line - hud.px(16.0) && mouse.1 < line + high);
+        // Arrows only point at a card. Taking it is another button.
+        let step = c.nudge.0 + unsafe { ffi::IsKeyPressed(262) as i32 - ffi::IsKeyPressed(263) as i32 };
+        if step != 0 && age > READY * 0.5 {
+            self.at = Some(match self.at.or(self.over) {
+                Some(i) => (i as i32 + step).rem_euclid(n as i32) as usize,
+                None => if step > 0 { 0 } else { n - 1 },
+            });
+            self.last = mouse;
+        }
+        if (mouse.0 - self.last.0).hypot(mouse.1 - self.last.1) > hud.px(3.0) {
+            self.at = None;
+            self.last = mouse;
+        }
+        let points = self.at.is_some();
+        let over = self.at.or((0..n).filter(|_| !c.on_pad).find(|&i| age > READY && (mouse.0 - middle(i)).abs() < wide * 0.5 && mouse.1 > line - hud.px(16.0) && mouse.1 < line + high));
         if over != self.over {
             if over.is_some() {
                 self.sounds.push(("hover", 0.35, 1.0));
@@ -487,7 +506,7 @@ impl Deck {
                 let on = over == Some(i);
                 let top = sag(middle(i));
                 let ease = 1.0 - (-dt * 14.0).exp();
-                let want = if on {
+                let want = if on && !points {
                     ((mouse.0 - middle(i)) / wide * 0.62, -(mouse.1 - line - high * 0.5) / high * 0.62)
                 } else {
                     let t = self.time + i as f32 * 1.9;
@@ -526,7 +545,7 @@ impl Deck {
             let (x, y) = p.at(W * 0.5, 10.0, -10.0);
             hud.pin(x, y, k);
             // The key for it.
-            let key = c.name(&format!("card{}", i + 1));
+            let key = if !c.on_pad { c.name(&format!("card{}", i + 1)) } else if self.over == Some(i) { "A".into() } else { continue };
             let (r, y) = (hud.px(19.0) * k, line + high + hud.px(27.0) * k);
             let a = ((age - READY) * 6.0).clamp(0.0, 1.0);
             let paper = if self.over == Some(i) { [255, 214, 110] } else { [206, 190, 156] };
@@ -545,7 +564,8 @@ impl Deck {
             let from = *self.mouse.get_or_insert(mouse);
             self.moved |= (mouse.0 - from.0).hypot(mouse.1 - from.1) > hud.px(6.0);
         }
-        over.filter(|_| click && (self.moved || age > 1.0))
+        let take = points && age > READY && unsafe { ffi::IsKeyPressed(257) || ffi::IsGamepadButtonPressed(0, 7) };
+        over.filter(|_| take || click && !points && (self.moved || age > 1.0))
     }
 }
 

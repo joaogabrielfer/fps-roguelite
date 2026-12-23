@@ -70,6 +70,10 @@ pub struct Enemy {
     /// It does at least this much to them until it touches the floor.
     pub thrown_least: f32,
     pub thrown_hits: Vec<u32>,
+    /// Loads your weapon for everyone it hits.
+    pub loads: u32,
+    /// Something burning on it: seconds left, how wide it goes off and how much it hurts.
+    pub fuse: Option<(f32, f32, f32)>,
     /// The speed it just lost against a wall or the floor.
     pub crash: f32,
     /// Seconds since you ran into it.
@@ -103,6 +107,8 @@ impl Enemy {
             thrown: false,
             thrown_least: 0.0,
             thrown_hits: vec![],
+            loads: 0,
+            fuse: None,
             crash: 0.0,
             since_ram: 9.0,
             crowd: false,
@@ -118,6 +124,7 @@ impl Enemy {
     pub fn fling(&mut self) {
         self.thrown = true;
         self.thrown_least = 0.0;
+        self.loads = 0;
         self.thrown_hits.clear();
     }
     pub fn middle(&self, def: &Def) -> Vec3 {
@@ -351,6 +358,8 @@ pub struct Ball {
     pub damage: f32,
     pub burst: f32,
     pub age: f32,
+    /// Sent back by you. It only hurts them.
+    pub yours: bool,
 }
 
 /// How hard balls are pulled down. Less than you, so they hang in the air and can be read.
@@ -378,6 +387,8 @@ pub fn fight(sim: &mut Sim) {
         let d = |i: usize| sim.enemies[i].pos.distance_squared(feet);
         d(*a).total_cmp(&d(*b)).then(a.cmp(b))
     });
+    let alive = sim.enemies.iter().filter(|e| e.alive()).count();
+    let last = alive <= data.run.room.last && sim.run.as_ref().is_some_and(|r| r.coming() == 0);
     let mut harm: Vec<(f32, Vec3)> = vec![];
     let mut knocked: Vec<(u32, Hurt)> = vec![];
     for i in order {
@@ -397,7 +408,12 @@ pub fn fight(sim: &mut Sim) {
         let near = |reach: f32| far < reach && rise < def.height * 0.85 && rise > -1.7;
         let next = match e.act {
             Act::None => {
-                let start = busy < limit && e.on_ground && e.hop.is_none() && far >= a.from && far <= a.range + if a.kind == BlowKind::Claw { 5.0 } else { 0.0 } && {
+                let start = busy < limit && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
+                    BlowKind::Claw => a.range + 5.0,
+                    // The last ones come to you, so you don't have to look for them.
+                    BlowKind::Spit if last => a.range.min(7.0),
+                    _ => a.range,
+                } && {
                     let eye = e.pos + Vec3::Y * def.height * 0.8;
                     let look = middle - eye;
                     let sees = || sim.solid.ray(eye, look.normalize_or_zero(), look.length()).1.is_none();
@@ -441,7 +457,7 @@ pub fn fight(sim: &mut Sim) {
                     let goal = meet(e.pos, &sim.player, a.lead, a.speed, LOB, 3.0);
                     let goal = goal.with_y(goal.y.min(e.pos.y.max(goal.y - 2.0)));
                     let vel = lob(from, goal, a.speed);
-                    sim.balls.push(Ball { at: from, vel, damage: a.damage, burst: a.burst, age: 0.0 });
+                    sim.balls.push(Ball { at: from, vel, damage: a.damage, burst: a.burst, age: 0.0, yours: false });
                     sim.events.push(Event::Spat { enemy: e.id, at: from });
                     Act::Rest(a.rest)
                 }
@@ -495,13 +511,26 @@ fn fly(sim: &mut Sim) {
     let middle = sim.player.middle(&sim.data.movement);
     let mut landed = vec![];
     let solid = sim.solid.clone();
+    let bodies: Vec<(Vec3, f32, f32)> = sim
+        .enemies
+        .iter()
+        .filter(|e| e.alive())
+        .map(|e| {
+            let d = &sim.data.enemies[&e.kind];
+            (e.middle(d), d.width * 0.5, d.height * 0.5)
+        })
+        .collect();
     sim.balls.retain_mut(|b| {
         b.age += DT;
         b.vel.y -= BALL_PULL * DT;
         let d = b.vel * DT;
         let t = solid.trace(b.at, d, Vec3::splat(0.15)).t;
         b.at += d * t;
-        let touches = (b.at - middle).abs().cmple(half + Vec3::splat(0.3)).all();
+        let touches = if b.yours {
+            bodies.iter().any(|(at, r, h)| flat(*at - b.at).length() < r + 0.4 && (b.at.y - at.y).abs() < h + 0.3)
+        } else {
+            (b.at - middle).abs().cmple(half + Vec3::splat(0.3)).all()
+        };
         if t < 1.0 || touches || b.age > 6.0 {
             landed.push(*b);
             return false;
@@ -509,6 +538,10 @@ fn fly(sim: &mut Sim) {
         true
     });
     for b in landed {
+        if b.yours {
+            crate::run::blast(sim, b.at, b.burst * 1.4, b.damage * 2.5);
+            continue;
+        }
         sim.events.push(Event::Burst { at: b.at, wide: b.burst, yours: false });
         let gap = ((b.at - middle).abs() - half).max(Vec3::ZERO).length();
         if gap < b.burst {

@@ -361,6 +361,7 @@ fn a_crack_with_the_tip_also_hurts_those_next_to_it() {
 /// Turns by this many degrees over half a second while holding somebody, then lets go.
 fn swing(degrees: f32, speed: f32, extra: &str) -> (Sim, Vec<Event>) {
     let mut s = game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -6.0]\n{extra}"));
+    choose(&mut s, "whip", "throw");
     let e = run(&mut s, 0.3, 0.0, Input::SECOND);
     assert!(e.iter().any(|e| matches!(e, Event::Caught { .. })), "{e:?}");
     for t in 1..=60 {
@@ -380,12 +381,116 @@ fn swing(degrees: f32, speed: f32, extra: &str) -> (Sim, Vec<Event>) {
 #[test]
 fn the_whip_pulls_somebody_in_and_throws_them_where_you_look() {
     let mut s = with_dummy(-7.5);
+    choose(&mut s, "whip", "throw");
     run(&mut s, 0.7, 0.0, Input::SECOND);
     assert!((s.enemies[0].pos.z + 3.6).abs() < 0.5, "{}", s.enemies[0].pos);
     // They come along when you turn, and fly that way: here to the left.
     let (s, _) = swing(90.0, 0.0, "");
     let at = s.enemies[0].pos;
     assert!(at.x < -6.5 && at.z.abs() < 2.0, "{at}");
+}
+
+fn choose(s: &mut Sim, weapon: &str, name: &str) {
+    s.step(&Input::default(), &[Command::Second { weapon: weapon.into(), name: name.into() }]);
+}
+
+fn people(at: &[[f32; 2]]) -> String {
+    let one = |p: &[f32; 2]| format!("[[enemy]]\nkind = \"dummy\"\nat = [{:.2}, 0.0, {:.2}]\n", p[0], p[1]);
+    format!("{FLAT}\n{}", at.iter().map(one).collect::<String>())
+}
+
+#[test]
+fn whoever_hangs_on_the_whip_knocks_over_those_you_swing_them_into() {
+    // One ahead, and people on the left. A slow turn is a push, a fast one hurts.
+    let turn = |seconds: f32| {
+        let mut s = game(&people(&[[0.0, -6.0], [-4.4, -1.0], [-4.4, 1.0]]));
+        run(&mut s, 0.4, 0.0, Input::SECOND);
+        let mut all = vec![];
+        let n = (seconds * HZ as f32) as u32;
+        for t in 1..=n {
+            let yaw = 3.0 * t as f32 / n as f32;
+            s.step(&Input { yaw, buttons: Input::SECOND, ..Default::default() }, &[]);
+            s.check().unwrap();
+            all.extend(s.events.clone());
+        }
+        assert!(s.arms.holding.is_some());
+        all
+    };
+    let of = |e: &[Event], who: u32| hits(e).iter().filter(|h| h.0 == who).map(|h| h.1).sum::<f32>();
+    let (slow, fast) = (turn(2.5), turn(0.45));
+    assert!(of(&fast, 2) > 12.0 && of(&fast, 3) > 12.0, "{:?}", hits(&fast));
+    assert!(of(&slow, 2) < of(&fast, 2) * 0.6, "{:?}", hits(&slow));
+    // It costs the one on the line much less.
+    assert!(of(&fast, 1) < of(&fast, 2) + of(&fast, 3));
+}
+
+#[test]
+fn a_yank_makes_you_both_meet_in_the_middle_and_they_fly_on() {
+    let mut s = game(&people(&[[0.0, -11.0]]));
+    choose(&mut s, "whip", "yank");
+    let e = run(&mut s, 1.0, 0.0, Input::SECOND);
+    let met = e.iter().find_map(|e| if let Event::Met { at, .. } = e { Some(at.z) } else { None }).expect("they never met");
+    assert!((-8.5..-3.0).contains(&met), "{met}");
+    assert!(s.enemies[0].pos.z < -13.0, "{}", s.enemies[0].pos);
+}
+
+#[test]
+fn a_kick_sends_them_into_others_and_each_one_loads_a_shell() {
+    let mut s = game(&people(&[[0.0, -2.2], [0.0, -6.0], [0.2, -7.4]]));
+    s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+    run(&mut s, 0.5, 0.0, 0);
+    s.arms.loaded = 2;
+    let e = run(&mut s, 0.9, 0.0, Input::SECOND);
+    let loads = e.iter().filter(|e| **e == Event::Loaded).count() as u32;
+    assert!(loads >= 2 && s.arms.loaded == 2 + loads, "{loads}");
+}
+
+#[test]
+fn a_firework_sticks_and_goes_off_later_or_when_they_die() {
+    let shoot = |health: f32| {
+        let mut s = game(&people(&[[0.0, -9.0], [2.0, -9.0]]));
+        choose(&mut s, "shotgun", "firework");
+        s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+        run(&mut s, 0.5, 0.0, 0);
+        s.enemies[0].health = health;
+        let mut at = None;
+        for t in 0..2 * HZ {
+            s.step(&Input { buttons: if t < 9 { Input::SECOND } else { 0 }, ..Default::default() }, &[]);
+            if at.is_none() && s.events.iter().any(|e| matches!(e, Event::Burst { yours: true, .. })) {
+                at = Some(t as f32 / HZ as f32);
+                assert_eq!(hits(&s.events).iter().filter(|h| h.0 == 2 && h.1 > 30.0).count(), 1);
+            }
+        }
+        at.expect("it never went off")
+    };
+    assert!((0.95..1.2).contains(&shoot(50.0)), "{}", shoot(50.0));
+}
+
+#[test]
+fn hitting_many_at_once_never_makes_anyone_faster_than_the_limit() {
+    let mut all = vec![];
+    for i in 0..30 {
+        all.push([(i % 6) as f32 * 0.7 - 1.7, -4.0 - (i / 6) as f32 * 0.8]);
+    }
+    let mut s = game(&people(&all));
+    s.player.vel = Vec3::new(0.0, 0.0, -30.0);
+    let most = s.data.movement.crash.most * 1.3;
+    for _ in 0..2 * HZ {
+        s.step(&Input { buttons: Input::SLIDE, ..Default::default() }, &[]);
+        assert!(s.enemies.iter().all(|e| e.vel.length() < most), "{:?}", s.enemies.iter().map(|e| e.vel.length()).fold(0.0, f32::max));
+    }
+}
+
+#[test]
+fn grabbing_somebody_who_flies_ends_the_flight() {
+    let wall = "[[box]]\nat = [0.0, 2.0, -9.0]\nsize = [10.0, 4.0, 1.0]\n";
+    let mut s = game(&format!("{}{wall}", people(&[[0.0, -6.0]])));
+    s.enemies[0].fling();
+    s.enemies[0].vel = Vec3::new(0.0, 2.0, 0.0);
+    run(&mut s, 0.2, 0.0, Input::SECOND);
+    assert!(s.arms.holding.is_some());
+    let e = run(&mut s, 2.0, 1.0, Input::SECOND);
+    assert!(!e.iter().any(|e| matches!(e, Event::Crash { into: None, .. })), "{e:?}");
 }
 
 fn hits(e: &[Event]) -> Vec<(u32, f32)> {

@@ -101,12 +101,13 @@ const REST: [Booklet; 7] = [
 
 const SETTINGS: usize = 9;
 
-const KEYS: [(&str, &str); 13] = [
+const KEYS: [(&str, &str); 14] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
     ("slide", "Slide. In the air: slam"),
     ("attack", "Attack"),
     ("second", "Second attack"),
     ("reload", "Reload"),
+    ("try", "Next version of the second attack"),
     ("restart", "Time trial from the start (grey room)"),
     ("place", "Go to the next place (grey room)"),
     ("crowd", "Add 20 runners (grey room)"),
@@ -323,7 +324,7 @@ impl Menu {
         // The rows this page has: places in the list of effects, or numbers of settings.
         let list: Vec<usize> = match self.page.lab() {
             Some(lab) => (0..feel.list.len()).filter(|i| feel.list[*i].lab == lab).collect(),
-            None => (0..SETTINGS).collect(),
+            None => (0..SETTINGS + set.choices.len()).collect(),
         };
         let foot = y + high - q(if self.page.lab().is_some() { 206.0 } else { 60.0 });
         let fit = (((foot - top) / line) as usize).clamp(3, list.len().max(3));
@@ -365,7 +366,7 @@ impl Menu {
                 (e.name.clone(), e.options[e.pick].0.clone(), e.verdict)
             } else {
                 let (n, v) = setting(i, set, base_fov, by);
-                (n.to_string(), v, Verdict::None)
+                (n, v, Verdict::None)
             };
             if on {
                 hud.block(left - q(16.0), y, right - left + q(32.0), line, INK, 1.0);
@@ -436,7 +437,20 @@ fn arrow(x: f32, y: f32, r: f32, c: Rgb, a: f32) {
     crate::gfx::triangle([(x + r, y), (x - r * 0.7, y - r.abs()), (x - r * 0.7, y + r.abs())], c, a);
 }
 
-fn setting(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str, String) {
+fn setting(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (String, String) {
+    if let Some((id, name, all)) = i.checked_sub(SETTINGS).and_then(|i| set.choices.get(i)) {
+        let now = set.seconds.get(id).and_then(|s| all.iter().position(|a| a == s)).unwrap_or(0);
+        let to = (now as i32 + by).rem_euclid(all.len() as i32) as usize;
+        if by != 0 {
+            set.seconds.insert(id.clone(), all[to].clone());
+        }
+        return (format!("{name}, second attack"), all[to].clone());
+    }
+    let (n, v) = plain(i, set, base_fov, by);
+    (n.into(), v)
+}
+
+fn plain(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str, String) {
     let step = |v: &mut f32, d: f32, lo: f32, hi: f32| {
         if by != 0 {
             *v = ((*v + d * by as f32) / d).round() * d;

@@ -1,0 +1,534 @@
+# The grey room. `at` is the middle of the bottom of each piece.
+# x is right, y is up, and you start looking towards -z.
+
+name = "Grey room"
+floor = -20.0
+
+[spawn]
+at = [0.0, 0.0, 34.0]
+yaw = 0.0
+
+# --- Ground and edges ---
+[[box]]
+id = "ground"
+at = [0.0, -2.0, -30.0]
+size = [180.0, 2.0, 170.0]
+look = "ground"
+[[box]]
+id = "edge_left"
+at = [-91.0, 0.0, -30.0]
+size = [2.0, 90.0, 174.0]
+look = "invisible"
+[[box]]
+id = "edge_right"
+at = [91.0, 0.0, -30.0]
+size = [2.0, 90.0, 174.0]
+look = "invisible"
+[[box]]
+id = "edge_front"
+at = [0.0, 0.0, -116.0]
+size = [184.0, 90.0, 2.0]
+look = "invisible"
+[[box]]
+id = "edge_back"
+at = [0.0, 0.0, 56.0]
+size = [184.0, 90.0, 2.0]
+look = "invisible"
+[[box]]
+id = "sky"
+at = [0.0, 88.0, -30.0]
+size = [184.0, 2.0, 174.0]
+look = "invisible"
+[[box]]
+at = [-89.0, 0.0, -30.0]
+size = [2.0, 7.0, 170.0]
+look = "wall"
+[[box]]
+at = [89.0, 0.0, -30.0]
+size = [2.0, 7.0, 170.0]
+look = "wall"
+[[box]]
+at = [0.0, 0.0, -114.0]
+size = [176.0, 7.0, 2.0]
+look = "wall"
+[[box]]
+at = [0.0, 0.0, 54.0]
+size = [176.0, 7.0, 2.0]
+look = "wall"
+
+# --- The yard in the middle: weapons and jumps ---
+[[box]]
+id = "step_low"
+at = [-12.0, 0.0, 14.0]
+size = [5.0, 0.45, 5.0]
+look = "block"
+[[box]]
+id = "step_jump"
+at = [-12.0, 0.0, 6.0]
+size = [5.0, 1.4, 5.0]
+look = "block"
+[[box]]
+id = "step_slide_jump"
+at = [-12.0, 0.0, -2.0]
+size = [5.0, 2.8, 5.0]
+look = "block"
+[[box]]
+id = "step_perfect"
+at = [-12.0, 0.0, -10.0]
+size = [5.0, 6.4, 5.0]
+look = "block"
+[[box]]
+id = "step_tower"
+at = [-12.0, 0.0, -20.0]
+size = [6.0, 10.4, 6.0]
+look = "tall"
+[[box]]
+id = "tunnel_roof"
+at = [13.0, 1.2, 12.0]
+size = [6.0, 1.6, 10.0]
+look = "block"
+[[box]]
+at = [9.5, 0.0, 12.0]
+size = [1.0, 2.8, 10.0]
+look = "block"
+[[box]]
+at = [16.5, 0.0, 12.0]
+size = [1.0, 2.8, 10.0]
+look = "block"
+[[ramp]]
+id = "yard_kicker"
+at = [0.0, 0.0, -28.0]
+size = [10.0, 3.2, 8.0]
+up = "-z"
+look = "ramp"
+[[ramp]]
+id = "yard_catch"
+at = [0.0, 0.0, -46.0]
+size = [10.0, 3.0, 12.0]
+up = "+z"
+look = "ramp"
+
+# --- The course, left side: up a hill, down a hill, over a gap ---
+[[ramp]]
+id = "hill_up"
+at = [-34.0, 0.0, 4.0]
+size = [16.0, 9.0, 28.0]
+up = "-z"
+look = "ramp"
+[[box]]
+id = "hill_top"
+at = [-34.0, 0.0, -14.0]
+size = [16.0, 9.0, 8.0]
+look = "block"
+[[ramp]]
+id = "hill_down"
+at = [-34.0, 0.0, -30.0]
+size = [16.0, 9.0, 24.0]
+up = "+z"
+look = "ramp"
+[[ramp]]
+id = "kicker"
+at = [-34.0, 0.0, -60.0]
+size = [16.0, 3.2, 9.0]
+up = "-z"
+look = "ramp"
+[[ramp]]
+id = "catch"
+at = [-34.0, 0.0, -75.5]
+size = [16.0, 2.6, 12.0]
+up = "+z"
+look = "ramp"
+
+# --- Far side: bounce over the wall ---
+[[box]]
+id = "far_wall"
+at = [-2.0, 0.0, -100.0]
+size = [3.0, 7.0, 26.0]
+look = "tall"
+[[box]]
+id = "far_wall_step"
+at = [-6.0, 0.0, -108.5]
+size = [5.0, 2.7, 7.0]
+look = "block"
+[[box]]
+id = "far_wall_step_2"
+at = [-2.0, 0.0, -84.0]
+size = [3.0, 4.6, 6.0]
+look = "tall"
+[[ramp]]
+id = "far_ramp"
+at = [16.0, 0.0, -100.0]
+size = [16.0, 8.0, 22.0]
+up = "+x"
+look = "ramp"
+[[box]]
+id = "far_deck"
+at = [33.0, 0.0, -100.0]
+size = [18.0, 8.0, 22.0]
+look = "block"
+
+# --- Right side: long drop, waves, finish ---
+[[ramp]]
+id = "drop"
+at = [33.0, 0.0, -78.5]
+size = [18.0, 5.0, 21.0]
+up = "-z"
+look = "ramp"
+[[ramp]]
+id = "wave_1_up"
+at = [33.0, 0.0, -50.0]
+size = [18.0, 2.4, 8.0]
+up = "-z"
+look = "ramp"
+[[ramp]]
+id = "wave_1_down"
+at = [33.0, 0.0, -58.0]
+size = [18.0, 2.4, 8.0]
+up = "+z"
+look = "ramp"
+[[ramp]]
+id = "wave_2_up"
+at = [33.0, 0.0, -26.0]
+size = [18.0, 2.4, 8.0]
+up = "-z"
+look = "ramp"
+[[ramp]]
+id = "wave_2_down"
+at = [33.0, 0.0, -34.0]
+size = [18.0, 2.4, 8.0]
+up = "+z"
+look = "ramp"
+[[box]]
+id = "low_gate"
+at = [33.0, 1.25, 0.0]
+size = [18.0, 4.0, 2.0]
+look = "tall"
+
+# --- The street corner: a sketch of the real look ---
+[[ramp]]
+id = "street_hill"
+at = [66.0, 0.0, -6.0]
+size = [10.0, 5.0, 40.0]
+up = "-z"
+look = "cobble"
+[[box]]
+id = "street_top"
+at = [66.0, 0.0, -36.0]
+size = [10.0, 5.0, 20.0]
+look = "cobble"
+[[box]]
+id = "street_side"
+at = [77.0, 0.0, -36.0]
+size = [12.0, 5.0, 10.0]
+look = "cobble"
+
+[[prop]]
+model = "house"
+look = "ochre"
+at = [57.5, 0.0, 8.0]
+size = [7.0, 8.5, 9.0]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [57.5, 0.0, -1.5]
+size = [7.0, 10.0, 9.0]
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [57.5, 0.0, -11.0]
+size = [7.0, 11.5, 9.0]
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [57.5, 0.0, -20.5]
+size = [7.0, 12.5, 9.0]
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [57.5, 0.0, -30.0]
+size = [7.0, 14.0, 9.0]
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [57.5, 0.0, -40.5]
+size = [7.0, 15.0, 11.0]
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [74.5, 0.0, 8.0]
+size = [7.0, 9.0, 9.0]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [74.5, 0.0, -1.5]
+size = [7.0, 8.0, 9.0]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [74.5, 0.0, -11.0]
+size = [7.0, 11.0, 9.0]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [74.5, 0.0, -23.25]
+size = [7.0, 13.0, 14.5]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [66.0, 0.0, -50.5]
+size = [9.0, 16.0, 10.0]
+yaw = -90.0
+solid = true
+[[prop]]
+model = "church"
+look = "white"
+at = [79.0, 0.0, -46.5]
+size = [11.0, 17.0, 15.9]
+yaw = -90.0
+solid = true
+
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [61.0, 7.0, 10.0]
+to = [71.0, 7.4, 6.0]
+[[prop]]
+model = "bunting"
+at = [61.0, 8.6, 1.0]
+to = [71.0, 7.2, -4.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [61.0, 9.6, -9.0]
+to = [71.0, 9.6, -13.0]
+[[prop]]
+model = "bunting"
+at = [61.0, 11.0, -18.0]
+to = [71.0, 11.4, -24.0]
+[[prop]]
+model = "candle"
+at = [61.6, 0.6, 9.5]
+[[prop]]
+model = "candle"
+at = [70.4, 2.0, -2.0]
+[[prop]]
+model = "candle"
+at = [61.6, 3.9, -17.0]
+[[prop]]
+model = "candle"
+at = [70.0, 5.0, -31.5]
+
+# --- Lamps, so you know where you are ---
+[[prop]]
+model = "lamp"
+at = [-6.5, 0.0, 26.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [9.0, 0.0, 20.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-24.0, 0.0, 34.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-24.5, 0.0, -6.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-24.5, 0.0, -44.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-44.0, 0.0, -70.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-20.0, 0.0, -88.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-6.0, 0.0, -60.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [8.0, 0.0, -60.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [22.0, 0.0, -80.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [44.0, 0.0, -44.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [22.0, 0.0, -16.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [44.0, 0.0, 8.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [22.0, 0.0, 26.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [52.0, 0.0, 34.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [80.0, 0.0, 24.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-60.0, 0.0, 10.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-60.0, 0.0, -50.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [4.0, 0.0, -88.0]
+yaw = 0.0
+
+# --- Who stands where ---
+[[enemy]]
+id = "yard_1"
+kind = "dummy"
+at = [-3.0, 0.0, 8.0]
+yaw = 180.0
+[[enemy]]
+id = "yard_2"
+kind = "dummy"
+at = [0.0, 0.0, 6.0]
+yaw = 180.0
+[[enemy]]
+id = "yard_3"
+kind = "dummy"
+at = [0.0, 0.0, 3.0]
+yaw = 180.0
+[[enemy]]
+id = "yard_4"
+kind = "dummy"
+at = [3.5, 0.0, 8.0]
+yaw = 180.0
+[[enemy]]
+id = "yard_5"
+kind = "dummy"
+at = [4.5, 0.0, 0.0]
+yaw = 180.0
+[[enemy]]
+id = "yard_hang_1"
+kind = "hanging"
+at = [-5.5, 2.4, -17.0]
+[[enemy]]
+id = "yard_hang_2"
+kind = "hanging"
+at = [-5.0, 6.0, -22.0]
+[[enemy]]
+id = "yard_hang_3"
+kind = "hanging"
+at = [-12.0, 9.5, -30.0]
+[[enemy]]
+id = "far_1"
+kind = "dummy"
+at = [-16.0, 0.0, -100.0]
+yaw = 90.0
+[[enemy]]
+id = "far_2"
+kind = "dummy"
+at = [-10.0, 0.0, -100.0]
+yaw = 90.0
+[[enemy]]
+id = "far_hang"
+kind = "hanging"
+at = [-7.0, 3.6, -97.0]
+[[enemy]]
+id = "deck_1"
+kind = "dummy"
+at = [33.0, 8.0, -96.0]
+yaw = 90.0
+[[enemy]]
+id = "wave_hang"
+kind = "hanging"
+at = [33.0, 4.0, -42.0]
+[[enemy]]
+id = "street_1"
+kind = "dummy"
+at = [66.0, 5.0, -33.0]
+yaw = 180.0
+[[enemy]]
+id = "street_2"
+kind = "dummy"
+at = [64.0, 0.0, 17.0]
+yaw = 180.0
+
+# --- Places you can jump to ---
+[[place]]
+id = "yard"
+name = "Yard"
+at = [0.0, 0.0, 34.0]
+[[place]]
+id = "course"
+name = "Course"
+at = [-34.0, 0.0, 34.0]
+[[place]]
+id = "street"
+name = "Street"
+at = [66.0, 0.0, 30.0]
+[[place]]
+id = "wall"
+name = "Bounce wall"
+at = [-28.0, 0.0, -100.0]
+yaw = -90.0
+
+[course]
+start = { at = [-34.0, 0.0, 34.0], yaw = 0.0 }
+[[course.gate]]
+id = "start"
+at = [-34.0, 0.0, 30.0]
+size = [16.0, 12.0, 14.0]
+[[course.gate]]
+id = "hill"
+at = [-34.0, 0.0, -40.0]
+size = [15.0, 40.0, 5.0]
+[[course.gate]]
+id = "corner"
+at = [-30.0, 0.0, -101.0]
+size = [36.0, 40.0, 24.0]
+[[course.gate]]
+id = "wall"
+at = [8.0, 0.0, -100.0]
+size = [5.0, 60.0, 28.0]
+[[course.gate]]
+id = "deck"
+at = [33.0, 5.0, -90.0]
+size = [22.0, 50.0, 8.0]
+[[course.gate]]
+id = "low_gate"
+at = [33.0, 0.0, 0.0]
+size = [18.0, 1.25, 2.0]
+[[course.gate]]
+id = "finish"
+at = [33.0, 0.0, 22.0]
+size = [20.0, 40.0, 6.0]

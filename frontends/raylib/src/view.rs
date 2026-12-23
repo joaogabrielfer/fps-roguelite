@@ -515,8 +515,31 @@ impl View {
                 }
                 // It starts with your click, so the crack in it comes with the hit.
                 Event::Attack { second } if whip => snd.play(if *second { "swing" } else { "whip" }, 1.0, 1.0),
+                Event::Attack { second: true } if sim.weapon().and_then(|w| w.second.as_ref()).is_some_and(|s| s.fuse > 0.0) => snd.play("rocket", 1.0, 1.0),
                 Event::Attack { second: true } => snd.play("swing", 1.2, 0.85),
                 Event::Caught { .. } => snd.play("caught", 1.0, 1.0),
+                Event::Loaded => snd.play("shell", 0.8, 1.0),
+                Event::Lit { .. } => snd.play("fuse", 0.9, 1.0),
+                Event::Returned { at } => {
+                    snd.play("sweet", 1.0, 1.2);
+                    self.freeze = self.freeze.max(0.03);
+                    self.shake = self.shake.max(0.6);
+                    for _ in 0..12 {
+                        self.puff(*at, 6.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow) = (hex("#ffd070"), true);
+                    }
+                }
+                Event::Met { at, .. } => {
+                    snd.play("ram", 1.0, 0.95);
+                    self.shake = self.shake.max(1.0);
+                    self.freeze = self.freeze.max(0.035);
+                    self.fov_extra += feel.get("perfect_sign", "kick") * 0.7;
+                    self.rumble = (1.0, 0.14);
+                    for _ in 0..12 {
+                        self.puff(*at, 6.0);
+                    }
+                }
                 Event::Threw { .. } => snd.play("throw", 1.0, 1.0),
                 Event::Hit { damage, sweet, at, crit, enemy } => {
                     let sum = feel.get("numbers", "total") > 0.0;
@@ -1165,7 +1188,17 @@ impl View {
     /// Balls of fire, and where each one comes down.
     fn dangers(&self, sim: &Sim, k: f32, loose: &mut Loose) {
         let (hot, pink, dark) = (hex("#ff5a70"), hex("#ffb0b8"), hex("#c02048"));
+        // What burns on people. It flickers faster and faster.
+        for e in &sim.enemies {
+            let Some((left, ..)) = e.fuse else { continue };
+            let d = &sim.data.enemies[&e.kind];
+            let at = e.pos + e.vel * (k - 1.0) * DT + Vec3::Y * d.height * 0.72;
+            let on = (self.time * (14.0 + 26.0 * (1.0 - left).max(0.0))).sin() > 0.0;
+            loose.stick(at - Vec3::Y * 0.3, at + Vec3::Y * 0.14, 0.05, 0.05, hex("#a83028"), Paint::Plain);
+            loose.cube(at + Vec3::Y * 0.2, if on { 0.17 } else { 0.09 }, self.time * 12.0, hex("#ffe0a0"), Paint::Glow);
+        }
         for b in &sim.balls {
+            let (hot, pink, dark) = if b.yours { (hex("#ffc040"), hex("#fff0c0"), hex("#d08020")) } else { (hot, pink, dark) };
             let at = b.at + b.vel * (k - 1.0) * DT;
             let r = 0.24 + (self.time * 30.0).sin() * 0.03;
             loose.cube(at, r, self.time * 9.0, hot, Paint::Glow);
@@ -1176,7 +1209,7 @@ impl View {
                 loose.cube(was, r * (1.0 - i as f32 * 0.17), self.time * 5.0 + i as f32, if i < 3 { hot } else { dark }, Paint::Glow);
             }
             let (mut p, mut v) = (b.at, b.vel);
-            for _ in 0..90 {
+            for _ in 0..if b.yours { 0 } else { 90 } {
                 let d = v * 0.05;
                 let h = sim.solid.trace(p, d, Vec3::splat(0.15));
                 if h.t < 1.0 {
@@ -1577,6 +1610,7 @@ impl View {
         let mut turn = Vec3::new(self.sway.1 * 0.8, self.sway.0 * 0.9, 0.0); // pitch, yaw, roll
         turn.z = (feel.get("weapon_slide", "roll") * sl).to_radians();
         let mut hand = Mat4::IDENTITY;
+        let kick_soon = def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
         if whip {
             turn.x += 0.35;
             // Back, then through, then home.
@@ -1603,7 +1637,12 @@ impl View {
             at.z += back * 0.13;
             at.y += back * 0.025;
             turn.x += back * 0.26;
-            if a.since_second < 0.3 {
+            if kick_soon {
+                // Out of the way of the boot.
+                let q = (a.since_second / 0.34 * PI).sin();
+                at += Vec3::new(0.09, 0.02, 0.05) * q;
+                turn.z -= q * 0.35;
+            } else if a.since_second < 0.3 && def.second.as_ref().is_some_and(|s| s.fuse <= 0.0) {
                 // The shove.
                 let q = (a.since_second / 0.3 * PI).sin();
                 at += Vec3::new(-0.12, 0.05, -0.3) * q;
@@ -1620,6 +1659,15 @@ impl View {
                 hand = Mat4::from_translation(Vec3::new(0.0, 0.0, ((a.since_attack - 0.2) / 0.3 * PI).sin() * 0.13));
             }
         }
+        // The boot comes from below, straight ahead, and goes back.
+        let kick = def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
+        let leg = kick.then(|| {
+            let t = a.since_second;
+            let out = if t < 0.05 { t / 0.05 } else if t < 0.13 { 1.0 } else { (1.0 - (t - 0.13) / 0.21).max(0.0) };
+            let out = out * out * (3.0 - 2.0 * out);
+            let at = Vec3::new(0.02 - 0.06 * out, -0.85 + 0.63 * out, 0.02 - 0.42 * out);
+            frame * Mat4::from_scale(Vec3::splat(TINY)) * Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, 0.10, -0.55 + 0.67 * out, 0.12), at) * Mat4::from_scale(Vec3::splat(1.25))
+        });
         let local = Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, turn.y, turn.x, turn.z), at);
         let to_world = frame * Mat4::from_scale(Vec3::splat(TINY)) * local;
 
@@ -1681,6 +1729,9 @@ impl View {
         g.in_front(if whip { 0.5 } else { 0.7 });
         g.camera(&cam, 0.004, 40.0, |g| {
             self.held(g, feel, whip, to_world, hand, TINY, &mut loose);
+            if let Some(leg) = leg {
+                g.draw(&self.held.boot, leg);
+            }
             g.loose(&loose);
         });
     }

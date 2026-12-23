@@ -121,7 +121,7 @@ impl Run {
 /// Starts a new run with a weapon.
 pub fn start(sim: &mut Sim, weapon: &str) {
     let data = sim.data.clone();
-    let Some(gear) = data.weapons.get(weapon) else { return };
+    let Some(gear) = crate::weapon::chosen(&data, &sim.seconds, weapon) else { return };
     let d = &data.run;
     sim.arms = crate::weapon::Arms::new(weapon, &data);
     sim.bag.clear();
@@ -153,7 +153,7 @@ pub fn start(sim: &mut Sim, weapon: &str) {
         wave: 0,
         queue: vec![],
         next_out: 0.0,
-        gear: Arc::new(gear.clone()),
+        gear: Arc::new(gear),
         legs: Arc::new(data.movement.clone()),
         nav: Arc::default(),
         field: Arc::default(),
@@ -191,8 +191,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
 pub fn refresh(sim: &mut Sim) {
     let data = sim.data.clone();
     let Some(r) = &mut sim.run else { return };
-    let Some(w) = data.weapons.get(&r.weapon) else { return };
-    let mut w = w.clone();
+    let Some(mut w) = crate::weapon::chosen(&data, &sim.seconds, &r.weapon) else { return };
     let reach = 1.0 + r.get(Stat::Reach);
     for a in std::iter::once(&mut w.attack).chain(&mut w.second) {
         a.range *= reach;
@@ -305,8 +304,19 @@ pub fn blast(sim: &mut Sim, at: Vec3, wide: f32, damage: f32) {
         .filter(|(_, d)| d.length() < wide)
         .collect();
     for (id, d) in near {
-        let push = flat(d).normalize_or_zero() * 7.0 + Vec3::Y * 5.0;
+        let push = flat(d).normalize_or_zero() * 11.0 + Vec3::Y * 6.0;
         sim.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: false });
+        if let Some(e) = sim.enemy_mut(id).filter(|e| !e.thrown) {
+            e.fling();
+        }
+    }
+    // It never hurts you. It throws you up.
+    let to = sim.player.middle(&data.movement) - at;
+    if to.length() < wide && !sim.player.on_ground {
+        let up = (1.0 - to.length() / wide * 0.5) * 9.0;
+        sim.player.push(flat(to).normalize_or_zero() * 5.0, data.movement.run.soft_cap);
+        sim.player.vel.y = sim.player.vel.y.max(up);
+        sim.player.slamming = false;
     }
 }
 

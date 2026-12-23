@@ -1,0 +1,335 @@
+# The feel lab. Every effect has a few versions, picked in the game with the arrow keys or in the menu.
+# None of this changes the rules: how far you move, when you hit and how you aim stay the same.
+# `pick` is what you start with. Add a version by adding an [effect.options.name].
+
+# ---------- Camera ----------
+[strafe_tilt]
+name = "Tilt when you move sideways"
+about = "Quake's lean. The camera rolls a little towards the side you move to."
+group = "Camera"
+order = 1
+pick = "strong"
+[strafe_tilt.options]
+1_off = { degrees = 0.0, speed = 8.0 }
+2_light = { degrees = 1.3, speed = 8.0 }
+3_strong = { degrees = 3.5, speed = 10.0 }
+4_slow = { degrees = 2.4, speed = 3.0 }
+5_opposite = { degrees = -1.6, speed = 8.0 }
+
+[turn_tilt]
+name = "Lean into fast turns"
+about = "Like a motorbike: turning while fast rolls the camera into the turn."
+group = "Camera"
+order = 2
+pick = "strong"
+[turn_tilt.options]
+1_off = { degrees = 0.0 }
+2_light = { degrees = 2.0 }
+3_strong = { degrees = 5.0 }
+
+[slide_camera]
+name = "Camera while sliding"
+about = "How you see that you're on the ground."
+group = "Camera"
+order = 3
+pick = "snap"
+[slide_camera.options]
+1_low = { roll = 0.0, shake = 0.0, drop_speed = 16.0 }
+2_lean = { roll = 3.0, shake = 0.0, drop_speed = 16.0 }
+3_rough = { roll = 1.0, shake = 0.35, drop_speed = 16.0 }
+4_snap = { roll = 4.5, shake = 0.1, drop_speed = 40.0 }
+
+[landing_dip]
+name = "Dip when you land"
+about = "The view sinks and comes back. Harder falls sink more."
+group = "Camera"
+order = 4
+pick = "springy"
+[landing_dip.options]
+1_off = { metres = 0.0, stiff = 14.0, pitch = 0.0 }
+2_light = { metres = 0.14, stiff = 16.0, pitch = 0.0 }
+3_heavy = { metres = 0.34, stiff = 11.0, pitch = 2.0 }
+4_springy = { metres = 0.22, stiff = 16.0, pitch = 0.5, loose = 0.35 }
+
+[speed_view]
+name = "Wider view at high speed"
+about = "The view opens up as you go faster than running."
+group = "Camera"
+order = 5
+pick = "light"
+[speed_view.options]
+1_off = { degrees = 0.0 }
+2_light = { degrees = 8.0 }
+3_strong = { degrees = 20.0 }
+
+[walk_bob]
+name = "Bob while running"
+about = "The view goes up and down with your steps."
+group = "Camera"
+order = 6
+pick = "light"
+[walk_bob.options]
+1_off = { up = 0.0, side = 0.0, roll = 0.0, rate = 11.0 }
+2_light = { up = 0.025, side = 0.0, roll = 0.0, rate = 11.0 }
+3_steps = { up = 0.05, side = 0.025, roll = 0.3, rate = 13.0 }
+4_wobbly = { up = 0.06, side = 0.06, roll = 0.9, rate = 8.0 }
+
+[jump_nod]
+name = "Nod when you jump and fall"
+about = "The view looks a hair up while rising and down while falling."
+group = "Camera"
+order = 7
+pick = "off"
+[jump_nod.options]
+1_off = { degrees = 0.0 }
+2_light = { degrees = 1.2 }
+3_strong = { degrees = 3.0 }
+
+[slam_camera]
+name = "Camera while slamming"
+about = "What the drop feels like."
+group = "Camera"
+order = 8
+pick = "rattle"
+[slam_camera.options]
+1_nothing = { fov = 0.0, shake = 0.0, hit = 0.0 }
+2_pull = { fov = 9.0, shake = 0.0, hit = 0.5 }
+3_rattle = { fov = 5.0, shake = 0.5, hit = 1.0 }
+4_thud = { fov = 0.0, shake = 0.0, hit = 1.4 }
+
+[shake]
+name = "Shake on big hits"
+about = "Kills, shotgun blasts and hard landings. It only turns the view, never moves it."
+group = "Camera"
+order = 9
+pick = "light"
+[shake.options]
+1_off = { degrees = 0.0, fade = 7.0 }
+2_light = { degrees = 0.8, fade = 8.0 }
+3_strong = { degrees = 2.2, fade = 5.5 }
+
+# ---------- Weapon in your hand ----------
+[weapon_sway]
+name = "Weapon follows your turning"
+about = "It trails behind the view, or runs ahead of it."
+group = "Weapon"
+order = 20
+pick = "trails"
+[weapon_sway.options]
+1_stiff = { amount = 0.0, speed = 12.0 }
+2_trails = { amount = 1.0, speed = 12.0 }
+3_heavy = { amount = 2.2, speed = 6.0 }
+4_leads = { amount = -0.8, speed = 12.0 }
+
+[weapon_bob]
+name = "Weapon moves with your steps"
+about = "Only the weapon, the view stays still."
+group = "Weapon"
+order = 21
+pick = "swing"
+[weapon_bob.options]
+1_still = { side = 0.0, up = 0.0, rate = 11.0 }
+2_swing = { side = 0.012, up = 0.010, rate = 11.0 }
+3_wide = { side = 0.030, up = 0.022, rate = 10.0 }
+4_bounce = { side = 0.0, up = 0.024, rate = 13.0 }
+
+[weapon_slide]
+name = "Weapon while sliding"
+about = "How you hold it down there."
+group = "Weapon"
+order = 22
+pick = "sideways"
+[weapon_slide.options]
+1_same = { roll = 0.0, lift = 0.0, back = 0.0 }
+2_sideways = { roll = 32.0, lift = 0.03, back = 0.0 }
+3_tucked = { roll = 10.0, lift = -0.05, back = 0.12 }
+
+[recoil]
+name = "Recoil"
+about = "What a shot does to the weapon and the view. Your aim always comes back by itself."
+group = "Weapon"
+order = 23
+pick = "weapon and view"
+[recoil.options]
+1_small = { weapon = 0.5, view = 0.0 }
+2_weapon = { weapon = 1.2, view = 0.0 }
+"3_weapon and view" = { weapon = 1.2, view = 2.2 }
+4_huge = { weapon = 2.2, view = 5.0 }
+
+[whip_trail]
+name = "How the whip looks"
+about = "The line it draws when it cracks."
+group = "Weapon"
+order = 24
+pick = "rope"
+[whip_trail.options]
+1_thin = { thick = 0.6, time = 0.10, curl = 0.5, tip = 0.0 }
+2_rope = { thick = 1.0, time = 0.16, curl = 1.0, tip = 1.0 }
+3_ribbon = { thick = 2.2, time = 0.24, curl = 1.4, tip = 1.0 }
+
+# ---------- Hits ----------
+[hit_stop]
+name = "Short freeze on hits"
+about = "The game holds still for a moment. In thousandths of a second."
+group = "Hits"
+order = 40
+pick = "kills"
+[hit_stop.options]
+1_off = { hit = 0.0, sweet = 0.0, kill = 0.0 }
+2_kills = { hit = 0.0, sweet = 25.0, kill = 45.0 }
+3_everything = { hit = 25.0, sweet = 50.0, kill = 80.0 }
+4_long = { hit = 40.0, sweet = 90.0, kill = 140.0 }
+
+[hit_marker]
+name = "Mark when you hit"
+about = "Something at the crosshair."
+group = "Hits"
+order = 41
+pick = "cross"
+[hit_marker.options]
+1_nothing = { size = 0.0, number = 0.0 }
+2_cross = { size = 1.0, number = 0.0 }
+3_big = { size = 1.9, number = 0.0 }
+4_numbers = { size = 0.8, number = 1.0 }
+
+[hurt_look]
+name = "Enemies when hit"
+about = "How they show it."
+group = "Hits"
+order = 42
+pick = "flash and flinch"
+[hurt_look.options]
+1_flinch = { flash = 0.0, flinch = 1.0 }
+2_flash = { flash = 1.0, flinch = 0.0 }
+"3_flash and flinch" = { flash = 0.8, flinch = 1.0 }
+"4_thrown about" = { flash = 0.4, flinch = 2.4 }
+
+[blood]
+name = "Blood"
+about = "Flat shapes that stay on the floor, and pieces."
+group = "Hits"
+order = 43
+pick = "absurd"
+[blood.options]
+1_some = { splats = 1.0, pieces = 5.0, size = 0.9 }
+"2_a lot" = { splats = 3.0, pieces = 14.0, size = 1.4 }
+3_absurd = { splats = 8.0, pieces = 40.0, size = 2.1 }
+
+# ---------- Speed ----------
+[speed_lines]
+name = "Lines at the edges when fast"
+about = "Starts well above running speed."
+group = "Speed"
+order = 60
+pick = "light"
+[speed_lines.options]
+1_off = { amount = 0.0, from = 18.0 }
+2_light = { amount = 0.35, from = 18.0 }
+3_strong = { amount = 1.0, from = 14.0 }
+
+[slide_dust]
+name = "Dust while sliding"
+about = "Behind and beside you."
+group = "Speed"
+order = 62
+pick = "dust"
+[slide_dust.options]
+1_nothing = { rate = 0.0, spark = 0.0 }
+2_dust = { rate = 40.0, spark = 0.0 }
+3_sparks = { rate = 60.0, spark = 1.0 }
+
+[perfect_sign]
+name = "Perfect landing sign"
+about = "How you know you timed it."
+group = "Speed"
+order = 63
+pick = "bell and edge"
+[perfect_sign.options]
+1_bell = { sound = 1.0, edge = 0.0, kick = 0.0 }
+"2_bell and edge" = { sound = 1.0, edge = 0.55, kick = 0.0 }
+"3_bell and push" = { sound = 1.0, edge = 0.0, kick = 14.0 }
+4_all = { sound = 1.0, edge = 0.7, kick = 14.0 }
+
+[crosshair]
+name = "Crosshair"
+about = "The last one changes when the whip's tip would hit."
+group = "Speed"
+order = 64
+pick = "reach"
+[crosshair.options]
+1_dot = { dot = 1.0, cross = 0.0, reach = 0.0 }
+2_cross = { dot = 0.0, cross = 1.0, reach = 0.0 }
+3_reach = { dot = 1.0, cross = 0.0, reach = 1.0 }
+
+[candle_low]
+name = "Candle nearly out"
+about = "How you notice it without looking at it. The light, the edges of the view and a heart that beats faster."
+group = "Speed"
+order = 65
+pick = "pulse"
+[candle_low.options]
+1_off = { light = 0.0, edge = 0.0, sound = 0.0, sputter = 0.0 }
+"2_soft pulse" = { light = 0.5, edge = 0.35, sound = 0.5, sputter = 0.0 }
+3_pulse = { light = 1.0, edge = 0.8, sound = 1.0, sputter = 0.0 }
+4_sputter = { light = 0.0, edge = 0.45, sound = 0.0, sputter = 1.0 }
+5_both = { light = 1.0, edge = 0.8, sound = 1.0, sputter = 1.0 }
+
+[numbers]
+name = "Damage numbers"
+about = "How much each hit did, where it landed. The strong part of the whip is gold, critical hits are orange. \"Add up\" keeps one number for each enemy."
+group = "Hits"
+order = 49
+pick = "big"
+[numbers.options]
+1_off = { size = 0.0, pop = 0.0, total = 0.0 }
+2_small = { size = 0.6, pop = 0.3, total = 0.0 }
+3_big = { size = 1.0, pop = 1.0, total = 0.0 }
+"4_add up" = { size = 1.0, pop = 0.8, total = 1.0 }
+
+[number_type]
+name = "Damage number letters"
+about = "What the numbers are written in."
+group = "Hits"
+order = 50
+pick = "sign painter"
+[number_type.options]
+"1_sign painter" = { font = "Shrikhand", size = 1.0 }
+2_poster = { font = "GravitasOne", size = 0.95 }
+3_brush = { font = "Knewave", size = 1.0 }
+4_woodcut = { font = "Piedra", size = 1.1 }
+5_pixel = { font = "VT323", size = 1.35 }
+
+# ---------- Sound ----------
+[wind]
+name = "Wind sound"
+about = "Louder and higher the faster you go."
+group = "Sound"
+order = 90
+pick = "light"
+[wind.options]
+1_off = { volume = 0.0 }
+2_light = { volume = 0.4 }
+3_strong = { volume = 1.0 }
+
+[steps]
+name = "Your steps"
+about = "Boots on stone while you run."
+group = "Sound"
+order = 91
+pick = "quiet"
+[steps.options]
+1_off = { volume = 0.0 }
+2_quiet = { volume = 0.8 }
+3_loud = { volume = 1.8 }
+
+[band]
+name = "The party far away"
+about = "Drums and a tune from some streets away. Louder with more people around you, slower when your candle runs out."
+group = "Sound"
+order = 92
+pick = "far"
+[band.options]
+1_off = { volume = 0.0, night = 0.0 }
+"2_only the night" = { volume = 0.0, night = 1.0 }
+3_far = { volume = 0.7, night = 1.0 }
+4_near = { volume = 1.5, night = 0.8 }

@@ -301,6 +301,7 @@ fn play() -> Result<(), String> {
         return shots(&args, todo, watch, &mut sim, &mut view, &mut g, &mut feel, &mut set, &keys, &mut snd, &mut print, &mut deck, size);
     }
 
+    set.choices = choices(&sim);
     let ghost_file = root.join("save/ghost_grey_room.json");
     let mut laps = Laps { run: Ghost { map: map.clone(), ..Default::default() }, best: load_ghost(&ghost_file, &map) };
     sim.lap.best = laps.best.as_ref().map(|b| b.ticks);
@@ -439,6 +440,7 @@ fn play() -> Result<(), String> {
                 match reload(&root, &mut sim, &mut view, &mut g, &mut print, &set) {
                     Ok((f, k)) => {
                         (feel, keys) = (f, k);
+                        set.choices = choices(&sim);
                         deck.reload(&sim.data.raw);
                         snd.reload(&sim.data.raw);
                         // The old minute wouldn't go the same way with new numbers.
@@ -577,11 +579,23 @@ fn play() -> Result<(), String> {
                     toast = (l[place].name.clone(), false, 0.5);
                 }
             }
+            if keys.hit("try") && !choosing && !over
+                && let Some((id, _, all)) = set.choices.iter().find(|c| c.0 == sim.arms.weapon)
+            {
+                let now = set.seconds.get(id).and_then(|s| all.iter().position(|a| a == s)).unwrap_or(0);
+                let next = &all[(now + 1) % all.len()];
+                set.seconds.insert(id.clone(), next.clone());
+                toast = (format!("Second attack: {next}"), false, 0.0);
+            }
+            if watching.is_none() {
+                todo.extend(wanted(&set, &sim));
+            }
             if keys.hit("overlay") {
                 set.overlay ^= true;
             }
             let n = feel.list.len();
-            let by = if choosing { 0 } else { keys.hit("effect_down") as usize + keys.hit("effect_up") as usize * (n - 1) };
+            // Not from a pad: its arrows are too easy to touch while playing.
+            let by = if choosing || keys.on_pad { 0 } else { keys.hit("effect_down") as usize + keys.hit("effect_up") as usize * (n - 1) };
             if by > 0 {
                 // The first press only shows which one it is.
                 if effect_age < 2.2 {
@@ -589,7 +603,7 @@ fn play() -> Result<(), String> {
                 }
                 effect_age = 0.0;
             }
-            let turn = if choosing { 0 } else { keys.hit("option_right") as i32 - keys.hit("option_left") as i32 };
+            let turn = if choosing || keys.on_pad { 0 } else { keys.hit("option_right") as i32 - keys.hit("option_left") as i32 };
             if turn != 0 {
                 feel.change(effect, turn);
                 effect_age = 0.0;
@@ -699,6 +713,7 @@ fn play() -> Result<(), String> {
             data_changed = false;
             todo.clear();
             if !w.is_empty() {
+                todo.extend(wanted(&set, &sim));
                 todo.push(Command::Run(w));
                 view.before_tick(&sim);
                 record.add(&Input::default(), &todo);
@@ -736,7 +751,7 @@ fn play() -> Result<(), String> {
         let hud = Hud::new(window.0, window.1, &print);
         let mut quit = false;
         if menu.open {
-            let ask = menu.run(&hud, &Did { back, dt, ..did() }, &mut feel, &mut set, &keys, view.pic.fov);
+            let ask = menu.run(&hud, &Did { back, dt, ..did(&keys) }, &mut feel, &mut set, &keys, view.pic.fov);
             match ask {
                 Ask::Resume => {
                     menu.open = false;
@@ -771,6 +786,7 @@ fn play() -> Result<(), String> {
                     extra.extend(crowd_line(&sim, &meter).or(crowd_note.clone()));
                     extra.push(format!("candle test: {} runs today, {} in all", runs.len() - old_runs, runs.len()));
                     extra.extend(runs.iter().rev().take(12).map(Gone::line));
+                    extra.extend(set.choices.iter().map(|(id, name, all)| format!("{name}, second attack: {}", set.seconds.get(id).unwrap_or(&all[0]))));
                     extra.push(if keys.on_pad { "with a controller" } else { "with mouse and keyboard" }.into());
                     let text = feel.report(&changed, &extra);
                     let _ = std::fs::create_dir_all(root.join("save"));
@@ -800,6 +816,8 @@ fn play() -> Result<(), String> {
             let (m, click) = unsafe { (ffi::GetMousePosition(), ffi::IsMouseButtonPressed(0)) };
             if let Some(i) = deck.draw(&hud, &keys, (m.x, m.y), click && tip.is_none(), dt) {
                 todo.push(Command::Pick(i));
+                // The same button also jumps.
+                keys.forget();
             }
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
             if let Some(age) = tip {
@@ -830,6 +848,19 @@ fn play() -> Result<(), String> {
     feel.keep(&mut set);
     set.save(&root);
     Ok(())
+}
+
+/// Every weapon with more than one second attack, and their names.
+fn choices(sim: &Sim) -> Vec<(String, String, Vec<String>)> {
+    let all = sim.data.weapons.iter().filter(|(_, w)| !w.others.is_empty());
+    all.map(|(id, w)| (id.clone(), w.name.clone(), std::iter::once(w.second_name.clone()).chain(w.others.keys().cloned()).collect())).collect()
+}
+
+/// What has to be changed in the game so it has the second attacks you chose.
+fn wanted(set: &Settings, sim: &Sim) -> Vec<Command> {
+    let pick = |from: &std::collections::BTreeMap<String, String>, id: &str, all: &[String]| from.get(id).filter(|n| all.contains(n)).unwrap_or(&all[0]).clone();
+    let differs = set.choices.iter().filter(|(id, _, all)| pick(&set.seconds, id, all) != pick(&sim.seconds, id, all));
+    differs.map(|(id, _, all)| Command::Second { weapon: id.clone(), name: pick(&set.seconds, id, all) }).collect()
 }
 
 /// Saves what is on the screen, and says so.
@@ -906,17 +937,17 @@ fn near_enemy(sim: &Sim, degrees: f32) -> bool {
     })
 }
 
-fn did() -> Did {
+fn did(keys: &Controls) -> Did {
     unsafe {
         let hit = |k: i32| ffi::IsKeyPressed(k) || ffi::IsKeyPressedRepeat(k);
         let pad = |b: i32| ffi::IsGamepadAvailable(0) && ffi::IsGamepadButtonPressed(0, b);
         let m = ffi::GetMousePosition();
         let d = ffi::GetMouseDelta();
         Did {
-            up: hit(265) || pad(1),
-            down: hit(264) || pad(3),
-            left: hit(263) || pad(4),
-            right: hit(262) || pad(2),
+            up: hit(265) || keys.nudge.1 < 0,
+            down: hit(264) || keys.nudge.1 > 0,
+            left: hit(263) || keys.nudge.0 < 0,
+            right: hit(262) || keys.nudge.0 > 0,
             enter: hit(257) || pad(7),
             verdict: if hit(49) || pad(8) {
                 Some(Verdict::Like)

@@ -134,6 +134,7 @@ pub struct Crash {
     pub back: f32,
     pub keeps: f32,
     pub passes: f32,
+    pub most: f32,
     pub bounce: f32,
 }
 
@@ -200,6 +201,12 @@ pub struct Weapon {
     pub draw: f32,
     pub attack: Attack,
     pub second: Option<Attack>,
+    /// Other second attacks to choose from, by name.
+    #[serde(default)]
+    pub others: BTreeMap<String, Attack>,
+    /// What the second attack that comes with it is called there.
+    #[serde(default)]
+    pub second_name: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -258,6 +265,22 @@ pub struct Attack {
     pub drag: f32,
     /// Part of your own speed that goes into a throw.
     pub own_speed: f32,
+    /// Whoever you hold hurts those you swing them into, by how fast they swing.
+    pub flail: bool,
+    /// The one you catch and you fly at each other this fast, and they bounce off you in the middle.
+    pub meet: f32,
+    /// Damage is multiplied by this for somebody who is flying.
+    pub air_damage: f32,
+    /// Whoever it hits flies, and hurts those they hit.
+    pub flings: bool,
+    /// Shells loaded for everyone that somebody it sent flying hits.
+    pub loads: u32,
+    /// Balls of fire it reaches fly back this fast.
+    pub returns: f32,
+    /// Leaves something burning on whoever it hits. It goes off after this many seconds, or at once if they die.
+    pub fuse: f32,
+    pub blast: f32,
+    pub blast_damage: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]

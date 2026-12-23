@@ -563,6 +563,37 @@ def pump():
     return m + h.moved((0.0, -0.008, -0.445), turn(z=-62) @ turn(y=14))
 
 
+def boot():
+    """Your leg, stretched out along -z with the sole ahead and the toes up. The knee is at the origin."""
+    p = curve([(0, -0.02, 0.16), (0, 0.0, 0.0), (0, 0.004, -0.16), (0, 0.0, -0.30)], 5)
+    k = len(p)
+    m = tube(p, [0.098 - 0.030 * (i / (k - 1)) + 0.006 * math.sin(i * 2.4) for i in range(k)], 10, "sleeve", flat=0.92)
+    # Bells below the knee, as on the street.
+    for i in range(7):
+        a = i / 7 * TAU
+        m = m + sculpt([(ball((math.cos(a) * 0.082, math.sin(a) * 0.076 + 0.002, -0.145), (0.017, 0.017, 0.017)), "brass", 0)], 0.006, 40)
+    m = m + tube([(0, 0.004, -0.120), (0, 0.004, -0.170)], [0.080, 0.078], 10, "leather2")
+    m = m + sculpt([
+        (stick((0, 0.0, -0.20), (0, -0.004, -0.42), 0.070, 0.062), "leather", 0),
+        (box((0, 0.045, -0.462), (0.047, 0.112, 0.036), 0.024), "leather", 0.030),
+        (ball((0, 0.150, -0.462), (0.053, 0.052, 0.045)), "leather2", 0.012),
+        (ball((0, -0.046, -0.450), (0.052, 0.046, 0.050)), "leather2", 0.010),
+    ], 0.0055, 520, smooth=35)
+    # The sole and its heel, with nails in it.
+    m = m + block((0, 0.062, -0.507), (0.098, 0.262, 0.020), "ink", bevel=0.012)
+    m = m + block((0, -0.040, -0.524), (0.092, 0.074, 0.026), "leather2", bevel=0.008)
+    for x in (-0.026, 0.026):
+        for y in (-0.056, -0.024, 0.052, 0.092, 0.132, 0.168):
+            z = -0.540 if y < 0 else -0.520
+            m = m + tube([(x, y, z + 0.004), (x, y, z - 0.004)], 0.006, 6, "steel")
+    # A cuff, folded over, and laces.
+    m = m + tube([(0, 0.002, -0.205), (0, 0.002, -0.236)], [0.079, 0.073], 12, "trimmed")
+    for i in range(5):
+        z = -0.265 - i * 0.034
+        m = m + tube([(-0.036, 0.057 + i * 0.004, z), (0.036, 0.059 + i * 0.004, z - 0.016)], 0.0052, 5, "rope")
+    return m
+
+
 # ---------- the candle ----------
 
 def wax():
@@ -655,7 +686,7 @@ MODELS = {
     "body_0": (body_0, 0.35), "body_1": (body_1, 0.35), "body_2": (body_2, 0.35),
     "head_0": (head_0, 0.22), "head_1": (head_1, 0.22), "head_2": (head_2, 0.22),
     "arm_0": (lambda: arm(0), 0.20), "arm_1": (lambda: arm(1), 0.20), "arm_2": (lambda: arm(2), 0.20),
-    "whip": (whip, 0.07), "shotgun": (shotgun, 0.07), "pump": (pump, 0.07),
+    "whip": (whip, 0.07), "shotgun": (shotgun, 0.07), "pump": (pump, 0.07), "boot": (boot, 0.08),
     "wax": (wax, 0.10), "plate": (plate, 0.10), "neighbour": (neighbour, 0.16),
 }
 

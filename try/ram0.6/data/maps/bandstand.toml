@@ -1,0 +1,322 @@
+# The Bandstand. A square with a stage in the middle, at the heights every room uses: 1.4, 2.8 and 6.4 m.
+# `at` is the middle of the bottom of each piece. x is right, y is up, -z is ahead.
+
+name = "The Bandstand"
+floor = -20.0
+
+[spawn]
+at = [-3.0, 0.0, 19.0]
+yaw = 0.0
+
+[room]
+# Where enemies come out.
+door = [[-27.0, 0.0, -15.0], [27.0, 0.0, -15.0], [-27.0, 0.0, 14.0], [27.0, 0.0, 14.0], [-31.5, 0.0, -3.0], [31.5, 0.0, -9.0], [6.0, 0.0, -15.5], [-10.0, 0.0, -15.5]]
+exit = [
+    { at = [-32.5, 0.0, -3.0], size = [4.0, 5.0, 4.4] },
+    { at = [32.5, 0.0, -9.0], size = [4.0, 5.0, 4.4] },
+]
+[[room.wave]]
+when = 0
+who = { reveller = 8 }
+[[room.wave]]
+when = 3
+who = { reveller = 6, latecomer = 3 }
+[[room.wave]]
+when = 4
+who = { reveller = 6, latecomer = 3, fire_eater = 2 }
+
+# --- Ground and edges ---
+[[box]]
+at = [0.0, -2.0, 0.0]
+size = [90.0, 2.0, 70.0]
+look = "cobble"
+[[box]]
+at = [-36.0, 0.0, 0.0]
+size = [1.0, 40.0, 70.0]
+look = "invisible"
+[[box]]
+at = [36.0, 0.0, 0.0]
+size = [1.0, 40.0, 70.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, -26.0]
+size = [80.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, 22.0]
+size = [80.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 38.0, 0.0]
+size = [80.0, 1.0, 70.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, 25.5]
+size = [80.0, 40.0, 7.0]
+look = "invisible"
+
+# --- The stage, its ramp and its roof ---
+[[box]]
+at = [0.0, 0.0, 0.0]
+size = [15.0, 2.8, 12.0]
+look = "block"
+[[ramp]]
+at = [-10.5, 0.0, 0.0]
+size = [6.0, 2.8, 6.0]
+up = "+x"
+look = "ramp"
+[[box]]
+at = [-3.5, 2.8, -3.5]
+size = [0.3, 3.2, 0.3]
+look = "post"
+[[box]]
+at = [-3.5, 2.8, 3.5]
+size = [0.3, 3.2, 0.3]
+look = "post"
+[[box]]
+at = [3.5, 2.8, -3.5]
+size = [0.3, 3.2, 0.3]
+look = "post"
+[[box]]
+at = [3.5, 2.8, 3.5]
+size = [0.3, 3.2, 0.3]
+look = "post"
+[[box]]
+at = [0.0, 6.0, 0.0]
+size = [8.0, 0.4, 8.0]
+look = "roof"
+
+# --- Four blocks to jump on ---
+[[box]]
+at = [-20.25, 0.0, -11.25]
+size = [10.5, 1.4, 4.5]
+look = "block"
+[[box]]
+at = [-20.25, 0.0, 11.25]
+size = [10.5, 1.4, 4.5]
+look = "block"
+[[box]]
+at = [20.25, 0.0, -11.25]
+size = [10.5, 1.4, 4.5]
+look = "block"
+[[box]]
+at = [20.25, 0.0, 11.25]
+size = [10.5, 1.4, 4.5]
+look = "block"
+
+# --- Houses. The gaps are the ways out ---
+[[prop]]
+model = "house"
+look = "ochre"
+at = [-33.5, 0.0, -14.8]
+size = [7.0, 11.5, 6.4]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-33.5, 0.0, -8.4]
+size = [7.0, 9.5, 6.4]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [-33.5, 0.0, 3.9]
+size = [7.0, 9.0, 9.4]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [-33.5, 0.0, 13.3]
+size = [7.0, 12.5, 9.4]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [33.5, 0.0, -14.6]
+size = [7.0, 9.5, 6.8]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [33.5, 0.0, -2.67]
+size = [7.0, 9.0, 8.27]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [33.5, 0.0, 5.6]
+size = [7.0, 11.0, 8.27]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [33.5, 0.0, 13.87]
+size = [7.0, 10.0, 8.27]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [-25.71, 0.0, -21.5]
+size = [7.0, 11.5, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [-17.14, 0.0, -21.5]
+size = [7.0, 12.5, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [-8.57, 0.0, -21.5]
+size = [7.0, 9.5, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [0.0, 0.0, -21.5]
+size = [7.0, 11.0, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [8.57, 0.0, -21.5]
+size = [7.0, 10.0, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [17.14, 0.0, -21.5]
+size = [7.0, 11.0, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [25.71, 0.0, -21.5]
+size = [7.0, 11.5, 8.57]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-25.87, 0.0, 21.5]
+size = [7.0, 9.0, 8.27]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [-17.6, 0.0, 21.5]
+size = [7.0, 11.5, 8.27]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [-9.33, 0.0, 21.5]
+size = [7.0, 11.0, 8.27]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [3.05, 0.0, 21.5]
+size = [7.0, 12.0, 7.7]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [10.75, 0.0, 21.5]
+size = [7.0, 10.5, 7.7]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [18.45, 0.0, 21.5]
+size = [7.0, 12.0, 7.7]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [26.15, 0.0, 21.5]
+size = [7.0, 10.0, 7.7]
+yaw = 90.0
+solid = true
+
+# --- Light ---
+[[prop]]
+model = "lamp"
+at = [-13.0, 0.0, 8.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [13.0, 0.0, 8.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-13.0, 0.0, -8.5]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [13.0, 0.0, -8.5]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [-28.5, 0.0, 3.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [28.5, 0.0, -3.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [2.0, 0.0, 16.5]
+yaw = 0.0
+[[prop]]
+model = "bunting"
+at = [-3.9, 6.2, -3.9]
+to = [-29.0, 8.0, -13.0]
+look = "lights"
+[[prop]]
+model = "bunting"
+at = [3.9, 6.2, -3.9]
+to = [29.0, 8.0, -14.0]
+look = "lights"
+[[prop]]
+model = "bunting"
+at = [-3.9, 6.2, 3.9]
+to = [-29.0, 8.0, 13.0]
+look = "lights"
+[[prop]]
+model = "bunting"
+at = [3.9, 6.2, 3.9]
+to = [29.0, 8.0, 14.0]
+look = "lights"
+[[prop]]
+model = "bunting"
+at = [0.0, 6.2, 3.9]
+to = [-2.0, 8.0, 17.5]
+look = "lights"
+[[prop]]
+model = "candle"
+at = [-6.8, 2.8, 5.3]
+[[prop]]
+model = "candle"
+at = [6.8, 2.8, -5.3]

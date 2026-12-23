@@ -1,0 +1,110 @@
+# How you move. Save this file while the game is running and it changes right away.
+# Metres, seconds, and metres per second.
+
+[body]
+width = 0.8
+height = 1.8
+slide_height = 1.0
+eye = 1.62
+slide_eye = 0.78
+step = 0.5              # steps up to this height are climbed without jumping
+ledge = 0.35            # coming down this far below an edge still puts you on top
+
+[run]
+speed = 8.5
+accel = 95.0            # how fast you reach running speed
+brake = 60.0            # how fast you stop
+over_speed_drag = 6.0   # speed lost per second while running faster than `speed`
+turn = 7.0              # radians per second you can turn while running fast
+soft_cap = 32.0         # every gain shrinks towards this speed
+
+[air]
+gravity = 26.0
+accel = 34.0            # only up to running speed
+turn = 4.4              # radians per second you can steer. Never adds speed
+brake = 22.0            # holding back
+
+[jump]
+speed = 9.0             # about 1.5 m high
+from_slide = 12.5       # about 3 m high
+slide_gain = 2.5        # and this much faster, after
+slide_first = 0.2       # sliding this long
+buffer = 0.12           # a jump pressed this early still happens
+coyote = 0.1            # a jump this late after an edge still happens
+
+[slide]
+boost = 4.0
+boost_below = 14.0      # no boost above this speed
+free_speed = 8.5        # faster than this, a slide loses `drag` of the rest per second
+drag = 0.45
+drag_min = 1.1
+turn = 2.4
+crawl = 4.0             # slowest speed while low
+hold_grace = 0.15       # slide and attack stay held this long after letting go
+
+[slam]
+speed = 20.0
+gravity = 1.7           # falls this many times harder
+damage = 40.0
+bounce_min = 13.0       # upwards speed after landing on an enemy, at least
+bounce_keep = 0.62      # or this part of the fall
+bounce_gain = 2.0       # and this much forward speed
+reach = 1.0             # how close you have to land
+
+[landing]
+window = 0.12           # how early or late a press can be and still be perfect
+perfect_speed = 0.28    # part of the fall that becomes speed when you press slide in time
+held_speed = 0.14       # and when slide is just held
+jump_height = 0.32      # part of the fall that becomes height when you jump in time
+jump_min_fall = 14.0    # softer landings than this give no extra height
+low = 1.5               # falling less far than this, in metres, is worth nothing
+full = 2.5              # and from here on it counts completely
+max_fall = 48.0
+# The same trick over and over wears off. Falling back down from your own jump pays less each time.
+again = 0.7             # part of the last one that the next one pays
+least = 0.35            # but never less than this
+drop = 1.0              # ending this much lower than you jumped from is a real fall, which always pays in full
+fresh_slide = 0.45      # sliding this long makes it pay in full again,
+fresh_run = 1.0         # and so does being on the ground this long. Bouncing on enemies and awnings does it at once
+
+# Jump against a wall while you're in the air to kick off it. Once for each wall until you land.
+[wall]
+reach = 0.45            # how close the wall has to be
+up = 9.5
+out = 7.0               # speed away from it, at least
+keep = 0.95             # part of your speed that stays, even when you flew straight into it
+gain = 2.0              # and this much more
+memory = 0.2            # seconds after hitting a wall in which your speed from before still counts
+
+# Sliding or landing into people at speed knocks them away, into each other if there is anyone to hit.
+[ram]
+from = 11.0             # you have to slide at least this fast. A run alone isn't enough, a run and a slide is
+least = 4.0             # damage
+damage = 1.4            # and this much more for every m/s above that
+push = 1.15             # they fly this many times as fast as you
+lift = 4.0
+reach = 0.7             # how close you have to pass
+keeps = 0.95            # part of your speed left after each one
+again = 0.6             # seconds before the same one can be hit again
+down = 1.1              # seconds on the floor
+help = 25.0             # they fly at somebody else if there is one within this many degrees
+land_from = 10.0        # a landing on a slam or a slide has to be this hard
+land_push = 0.95        # part of the fall that becomes their speed, all around you
+land_reach = 2.4
+
+# Anyone who flies hurts whoever they hit, and themselves. Thrown by the whip, rammed or knocked over: all the same.
+[crash]
+from = 8.0              # slower than this hurts nobody
+damage = 1.6            # for every m/s above that
+back = 0.7              # part of it that the one who flies takes when it hits somebody. A wall does all of it
+keeps = 0.85            # part of the speed left after each one it hits
+passes = 0.65           # and this part goes to them, so fast throws knock over whole rows
+most = 34.0             # nobody is knocked faster than this
+bounce = 0.3            # how much comes back from a wall
+
+[slope]
+slide_pull = 0.62       # how much of gravity a slide feels on a slope
+run_pull = 0.25
+jump_lift = 0.6         # running up a slope adds this part of your climb to a jump
+max_degrees = 50.0
+launch = 4.0            # upwards speed you must lose at the top of a slope to fly off it

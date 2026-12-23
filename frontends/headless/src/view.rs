@@ -111,11 +111,13 @@ pub fn map(g: &Game, cell: f32, radius: f32) -> Value {
     let s = &g.sim;
     let c = s.player.pos;
     let n = (radius / cell).round().clamp(2.0, 60.0) as i32;
+    // From under the lid that keeps you inside a room.
+    const TOP: f32 = 36.0;
     let mut rows = vec![];
     for j in -n..=n {
         let mut row = String::new();
         for i in -n..=n {
-            let at = Vec3::new(c.x + i as f32 * cell, 80.0, c.z + j as f32 * cell);
+            let at = Vec3::new(c.x + i as f32 * cell, TOP, c.z + j as f32 * cell);
             let ch = if i == 0 && j == 0 {
                 'P'
             } else if let Some(e) = s.enemies.iter().find(|e| {
@@ -127,7 +129,7 @@ pub fn map(g: &Game, cell: f32, radius: f32) -> Value {
             } else {
                 match s.solid.ray(at, Vec3::NEG_Y, 120.0) {
                     (_, None) => ' ',
-                    (d, _) => match 80.0 - d {
+                    (d, _) => match TOP - d {
                         h if h < 0.3 => '.',
                         h if h < 9.5 => char::from_digit(h.round().max(1.0) as u32, 10).unwrap_or('9'),
                         _ => '+',

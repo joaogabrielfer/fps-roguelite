@@ -56,7 +56,7 @@ Ready-made steps press the same buttons for you:
 | `throw` | `enemy`, `yaw`. Whip only |
 | `slam_on` | `enemy` |
 | `land` | `with` slide, jump or nothing. `error_ms` is a mistake on purpose, negative is early. `slam` |
-| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}`, `{"run":"whip"}`, `{"room":2}`, `{"pick":0}` |
+| `command` | `{"weapon":"shotgun"}`, `{"crowd":20}`, `"restart"`, `{"place":"street"}`, `{"run":"whip"}`, `{"room":2}`, `{"pick":0}`, `{"second":{"weapon":"whip","name":"yank"}}` (the names are in the weapon's file) |
 
 `enemy` is an id or `"nearest"`. The `skill` of a game adds aiming and timing errors to ready-made steps, so "new" plays like somebody new.
 

@@ -10,8 +10,8 @@ use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 40] = [
-    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "kill", "ram", "crash", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
+const ONCE: [&str; 43] = [
+    "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "kill", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "open", "known", "gone", "pulled", "won", "lost",
     "deal", "flip", "pick", "hover",
 ];

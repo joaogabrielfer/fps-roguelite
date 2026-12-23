@@ -1,0 +1,68 @@
+name = "Whip"
+model = "whip"
+draw = 0.2
+second_name = "swing"   # what [second] is called in the menu. The others are at the end
+
+# A crack in a straight line. The tip is where it hurts.
+[attack]
+shape = "line"
+damage = 28.0           # one crack for a reveller in the first rooms
+range = 9.0
+thickness = 0.5
+pierce = true
+windup = 0.07
+cooldown = 0.42
+sweet_from = 6.0        # the last three metres
+sweet_damage = 2.5
+snap = 1.6              # and a hit there cracks: everyone this close to it is hurt too
+snap_damage = 0.5       # with this part of the damage
+close_until = 2.5
+close_damage = 0.6
+push = 4.0
+lift = 2.0
+floor_hop = 5.5         # cracking the floor while you fall, once until you land
+
+# Catches somebody, and now they are the end of your whip. Swing them through the others, let go to throw them.
+# The faster you turn and move, the harder everyone gets hit. See [crash] in movement.toml.
+[second]
+shape = "grab"
+range = 10.0
+thickness = 0.8
+windup = 0.05
+cooldown = 0.35
+hold = 3.0
+reel = 4.4              # how far in front of you they hang
+drag = 11.0             # how quickly they follow. Heavy ones are slower
+flail = true
+damage = 6.0            # to the one you throw, when you let go
+push = 19.0
+lift = 3.5
+own_speed = 0.8         # part of your own speed that goes into the throw
+
+# You pull at each other and meet in the middle, where they bounce off you and fly on the way you look.
+[others.yank]
+shape = "grab"
+range = 13.0
+thickness = 0.9
+windup = 0.04
+cooldown = 0.45
+meet = 19.0             # how fast you both fly
+damage = 12.0
+push = 14.0
+lift = 4.0
+own_speed = 0.8
+
+# The first version: catch, aim, let go. No swinging.
+[others.throw]
+shape = "grab"
+range = 8.5
+thickness = 0.6
+windup = 0.05
+cooldown = 0.9
+hold = 1.6
+reel = 3.6
+drag = 9.0
+damage = 6.0
+push = 16.0
+lift = 3.5
+own_speed = 0.8

@@ -20,6 +20,10 @@ pub struct Controls {
     hit: BTreeMap<String, bool>,
     /// Presses the rules haven't seen yet. A tap shorter than a frame must still count.
     waiting: u8,
+    /// Which way the left stick was pushed last frame.
+    pushed: (i32, i32),
+    /// One step in a menu, from the arrows of the pad or a push of the stick: right and down are 1.
+    pub nudge: (i32, i32),
     pub mouse_scale: f32,
     pub stick: Stick,
     /// Whether the last thing touched was a controller.
@@ -113,6 +117,8 @@ impl Controls {
             held: BTreeMap::new(),
             hit: BTreeMap::new(),
             waiting: 0,
+            pushed: (0, 0),
+            nudge: (0, 0),
             mouse_scale: num("mouse", "degrees_per_dot", 0.05),
             stick: Stick {
                 dead: num("stick", "dead", 0.14),
@@ -151,6 +157,19 @@ impl Controls {
             self.hit.insert(action.clone(), tapped || (down && !was));
             self.held.insert(action.clone(), down);
         }
+        let (sx, sy) = self.stick(0, 1.0);
+        let way = |v: f32, was: i32| if v.abs() > if was != 0 { 0.35 } else { 0.6 } { v.signum() as i32 } else { 0 };
+        let now = (way(sx, self.pushed.0), way(sy, self.pushed.1));
+        let new = |a: i32, b: i32| if a != b { a } else { 0 };
+        self.nudge = (new(now.0, self.pushed.0), new(now.1, self.pushed.1));
+        self.pushed = now;
+        if pad {
+            let hit = |k: i32| unsafe { ffi::IsGamepadButtonPressed(0, k) } as i32;
+            self.nudge.0 += hit(2) - hit(4);
+            self.nudge.1 += hit(3) - hit(1);
+            self.on_pad |= self.nudge != (0, 0);
+        }
+        self.nudge = (self.nudge.0.clamp(-1, 1), self.nudge.1.clamp(-1, 1));
         for (a, b) in ACTIONS {
             if self.hit(a) {
                 self.waiting |= b;

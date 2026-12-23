@@ -30,7 +30,8 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
         while g.sim.tick < end && fault.is_none() {
             g.forget();
             if room && g.sim.run.as_ref().is_none_or(|r| matches!(r.phase, sim::run::Phase::Over(_))) {
-                fault = g.tick(&[Command::Run(["whip", "shotgun"][r.next_u32() as usize % 2].into())]).err();
+                let second = any_second(&g, &mut r);
+                fault = g.tick(&[second, Command::Run(["whip", "shotgun"][r.next_u32() as usize % 2].into())]).err();
                 // Not always from the first room, or the last ones are never seen.
                 let n = r.next_u32() % g.sim.data.run.length;
                 fault = fault.or(g.tick(&[Command::Room(n)]).err());
@@ -65,6 +66,13 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
     }))
 }
 
+/// Any version of any second attack.
+fn any_second(g: &Game, r: &mut Rng) -> Command {
+    let all: Vec<_> = g.sim.data.weapons.iter().flat_map(|(id, w)| w.others.keys().chain([&w.second_name]).map(move |n| (id, n))).collect();
+    let (weapon, name) = all[r.next_u32() as usize % all.len()];
+    Command::Second { weapon: weapon.clone(), name: name.clone() }
+}
+
 /// A second or so of playing.
 fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
     match way {
@@ -81,8 +89,9 @@ fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
             }
             if r.unit() < 0.1 {
                 let places: Vec<_> = g.sim.map_def().place.iter().map(|p| p.id.clone()).collect();
-                let c = match r.next_u32() % 5 {
+                let c = match r.next_u32() % 6 {
                     0 => Command::Crowd(20),
+                    5 => any_second(g, r),
                     1 => Command::ClearCrowd,
                     2 => Command::Weapon(["whip", "shotgun"][r.next_u32() as usize % 2].into()),
                     3 if !places.is_empty() => Command::Place(places[r.next_u32() as usize % places.len()].clone()),

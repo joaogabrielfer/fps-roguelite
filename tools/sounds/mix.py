@@ -270,6 +270,15 @@ def weapons():
     rack = rec("Rack.mp3")
     wood = fall(rec("wood_03.ogg"), 20)
     save("reload", mix((shells[0], -6, 0.02), (wood, -16, 0.03), (shells[1], -5, 0.27), (wood, -16, 0.29), (shells[2], -5, 0.50), (rack, 0, 0.72), (tone(0.12, 190, 90, 30, 28), -8, 1.0)), -19)
+    save("shell", mix((pitch(shells[1], 1.12), -4, 0), (wood, -14, 0.02), (tone(0.10, 660, 520, 26, 8), -16, 0.0)), -17)
+    # Something that burns down: a match, then hissing that rises.
+    t = np.arange(int(1.0 * R)) / R
+    hiss = band(noise("fuse", 1.0), 1800, 11000) * (0.25 + 0.75 * t) * (0.75 + 0.25 * np.sign(np.sin(TAU * (9 + 14 * t) * t)))
+    save("fuse", mix((fall(band(rec("bfh1_hit_06.ogg"), 200), 22), -2, 0), (hiss, -9, 0.02), (band(rec("fire-1.wav", 1.0, 1.0), 900), -6, 0.0)), -20)
+    # The rocket leaves.
+    up = np.arange(int(0.45 * R)) / R
+    whine = np.sin(TAU * np.cumsum(900 + 2600 * up / 0.45) / R) * np.exp(-up * 6)
+    save("rocket", room(mix((fall(band(rec("cannon_02.ogg", 0, 0.6), 80, 5000), 12), 0, 0), (fall(band(noise("rocket", 0.45), 600, 8000), 7), -6, 0), (whine, -17, 0.01)), "rocket", 0.6, 4000, -18), -13)
 
 
 # ---------- bodies ----------

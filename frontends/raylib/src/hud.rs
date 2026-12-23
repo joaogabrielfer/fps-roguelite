@@ -517,7 +517,7 @@ impl<'a> Hud<'a> {
         let lines = [
             format!("{} jump   {} slide, and slam in the air", c.name("jump"), c.name("slide")),
             "Press slide right as you land: the fall becomes speed. Press jump: it becomes height.".into(),
-            format!("{} attack   {} second attack (whip: hold to catch, let go to throw)", c.name("attack"), c.name("second")),
+            format!("{} attack   {} second attack (whip: hold to catch, swing them, let go)   {} other second attacks", c.name("attack"), c.name("second"), c.name("try")),
             if c.on_pad {
                 format!("{} other weapon   {} time trial   {} adds 20 runners", c.name("swap"), c.name("restart"), c.name("crowd"))
             } else {

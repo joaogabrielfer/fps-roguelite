@@ -1,0 +1,25 @@
+# Still running to catch the parade. Straight line, no brakes. They come in rows.
+name = "Latecomer"
+model = "latecomer"
+mind = "chase"
+health = 20.0
+width = 0.65
+height = 1.75
+weight = 0.8
+speed = 7.0
+accel = 50.0
+stop_at = 7.0
+climb = 3.7
+row = 3
+
+[attack]
+kind = "rush"
+from = 3.0
+range = 15.0
+reach = 0.6             # how close they have to pass
+windup = 0.55
+rest = 1.3
+damage = 7.20           # to you, and to anyone else in the way
+speed = 14.0
+lead = 0.9              # runs to where you'll be, if you keep going like that
+time = 1.5

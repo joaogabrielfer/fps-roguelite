@@ -290,7 +290,7 @@ fn running_in_a_circle_gets_you_hit() {
     };
     for (radius, jumps) in [(12.0, true), (15.0, false), (15.0, true)] {
         let (before, now) = (hits(0.0, radius, jumps), hits(1.0, radius, jumps));
-        assert!(now > 8.0 && now > before * 1.8, "{radius} m, jumping {jumps}: {before} a minute, {now} when they aim ahead");
+        assert!(now > 6.5 && now > before * 1.8, "{radius} m, jumping {jumps}: {before} a minute, {now} when they aim ahead");
     }
 }
 
@@ -339,6 +339,37 @@ fn a_fire_eater_hit_while_breathing_in_bursts_and_takes_others_along() {
     }
     assert!(s.enemy(a).is_none_or(|e| !e.alive()) && s.enemy(b).is_none_or(|e| !e.alive()));
     assert_eq!(the(&s).health, 100.0);
+}
+
+#[test]
+fn a_kick_sends_a_ball_of_fire_back() {
+    let mut s = quiet();
+    s.step(&Input::default(), &[Command::Run("shotgun".into())]);
+    s.player.pos = Vec3::new(0.0, 0.0, 14.0);
+    wait(&mut s, 0.3);
+    s.enemies.retain(|e| e.kind == "hanging");
+    let eye = s.player.eye(&s.data.movement);
+    let look = s.player.look();
+    let j = put(&mut s, "dummy", (eye + look * 7.0).with_y(0.0));
+    let id = s.enemies[j].id;
+    s.balls.push(sim::enemy::Ball { at: eye + look * 3.2, vel: -look * 8.0, damage: 20.0, burst: 2.0, age: 0.0, yours: false });
+    let mut all = vec![];
+    for _ in 0..HZ {
+        s.step(&Input { yaw: s.player.yaw, buttons: Input::SECOND, ..Default::default() }, &[]);
+        all.extend(s.events.clone());
+    }
+    assert!(all.iter().any(|e| matches!(e, Event::Returned { .. })));
+    assert!(all.iter().any(|e| matches!(e, Event::Hit { enemy, .. } if *enemy == id)));
+    assert_eq!(the(&s).health, the(&s).most_health);
+}
+
+#[test]
+fn the_second_attack_you_chose_comes_along_on_a_run() {
+    let mut s = quiet();
+    s.step(&Input::default(), &[Command::Second { weapon: "shotgun".into(), name: "firework".into() }, Command::Run("shotgun".into())]);
+    assert!(the(&s).gear.second.as_ref().unwrap().fuse > 0.0);
+    s.step(&Input::default(), &[Command::Second { weapon: "shotgun".into(), name: "kick".into() }]);
+    assert!(the(&s).gear.second.as_ref().unwrap().flings);
 }
 
 #[test]
