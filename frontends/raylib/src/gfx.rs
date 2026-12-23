@@ -864,6 +864,13 @@ pub fn rect(x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32) {
 pub fn ring(x: f32, y: f32, r: f32, thick: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawRing(ffi::Vector2 { x, y }, r - thick, r, 0.0, 360.0, 24, rgba(c, a)) }
 }
+pub fn disc(x: f32, y: f32, r: f32, c: Rgb, a: f32) {
+    unsafe { ffi::DrawCircleSector(ffi::Vector2 { x, y }, r, 0.0, 360.0, 32, rgba(c, a)) }
+}
+/// Light around a point that fades out.
+pub fn glow(x: f32, y: f32, r: f32, c: Rgb, a: f32) {
+    unsafe { ffi::DrawCircleGradient(ffi::Vector2 { x, y }, r, rgba(c, a), rgba(c, 0.0)) }
+}
 /// A piece of a ring. Degrees, clockwise from the right.
 pub fn arc(x: f32, y: f32, r: f32, thick: f32, from: f32, to: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawRing(ffi::Vector2 { x, y }, r - thick * 0.5, r + thick * 0.5, from, to, 16, rgba(c, a)) }

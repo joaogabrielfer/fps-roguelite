@@ -6,7 +6,7 @@ use crate::gfx::{Rgb, arc, rect, ring, stroke};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
 use sim::data::DoorKind;
-use sim::gifts::{Thing, at_stall};
+use sim::gifts::{Detail, Thing, at_stall};
 use sim::replay::Ghost;
 use sim::run::{End, Phase, Stop};
 use sim::world::Timed;
@@ -22,6 +22,9 @@ pub const DIM: Rgb = [176, 160, 160];
 pub const BLOOD: Rgb = [168, 40, 34];
 /// In range, but not where it hits hardest.
 const NEAR: Rgb = [235, 130, 110];
+
+/// For what stands next to the thing itself.
+pub const QUIET: Rgb = [178, 158, 134];
 
 pub struct Hud<'a> {
     pub w: f32,
@@ -135,6 +138,47 @@ impl<'a> Hud<'a> {
         if part > 0.0 {
             self.block(x, y, (w * part.min(1.0)).max(b * 2.0), h, c, 1.0);
         }
+    }
+
+    /// What there is to know about something, one after another and around the middle. Gives how high it is.
+    pub fn facts(&self, all: &[Detail], mid: f32, y: f32, wide: f32, most: usize) -> f32 {
+        let gap = self.width(" ", 1);
+        let mut lines: Vec<(f32, Vec<(f32, &str, Rgb)>)> = vec![(0.0, vec![])];
+        for d in all {
+            let good = match d.good {
+                Some(true) => GOLD,
+                Some(false) => RED,
+                None => PAPER,
+            };
+            let words: Vec<(&str, Rgb)> = d.head.split(' ').map(|w| (w, QUIET)).chain(d.text.split(' ').map(|w| (w, good))).filter(|w| !w.0.is_empty()).collect();
+            let long: f32 = words.iter().map(|w| self.width(w.0, 1) + gap).sum();
+            // Kept together when it fits on a line.
+            let last = lines.last().map_or(0.0, |l| l.0);
+            if last > 0.0 && last + gap * 5.0 + long > wide {
+                lines.push((0.0, vec![]));
+            }
+            for (i, (w, c)) in words.into_iter().enumerate() {
+                let n = self.width(w, 1);
+                let at = lines.last().map_or(0.0, |l| l.0);
+                let mut from = at + if at == 0.0 { 0.0 } else if i == 0 { gap * 5.0 } else { gap };
+                if from + n > wide {
+                    lines.push((0.0, vec![]));
+                    from = 0.0;
+                }
+                if let Some(l) = lines.last_mut() {
+                    l.1.push((from, w, c));
+                    l.0 = from + n;
+                }
+            }
+        }
+        lines.truncate(most);
+        let step = self.px(15.0);
+        for (i, (long, words)) in lines.iter().enumerate() {
+            for (x, w, c) in words {
+                self.say(w, mid - long * 0.5 + x, y + i as f32 * step, 1, *c);
+            }
+        }
+        lines.len() as f32 * step
     }
 
     /// A gold tooth and how many, around the middle.

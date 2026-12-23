@@ -1344,6 +1344,13 @@ fn shots(
                 menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
             }
         }
+        if args.menu.is_none() {
+            // What the mouse is on takes a moment to light up. This goes to the hidden window.
+            for _ in 0..2 {
+                deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
+                deck.update(sim, print, fine, size.1, 0.0);
+            }
+        }
         unsafe {
             ffi::BeginTextureMode(target);
             ffi::ClearBackground(gfx::rgba([0; 3], 1.0));

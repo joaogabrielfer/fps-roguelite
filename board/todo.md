@@ -34,6 +34,7 @@ Everything asked for and not finished yet. A line goes away when it has been pla
 - [ ] Sounds and music: made, still to be checked and put in
 - [ ] A picture of every kind of item side by side
 - [ ] Docs for modders
+- [ ] At the end of this run: everything a new thread has to know in one file (board/handoff.md), to go on inside the T3 project
 
 ## To say yes or no to
 

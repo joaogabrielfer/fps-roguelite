@@ -765,7 +765,7 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
                 // What it's called, before and after, and whether more is better.
                 for (head, from, to, more) in [
                     ("Damage", x.damage, y.damage, true),
-                    ("Pellets", x.pellets as f32, y.pellets as f32, true),
+                    (if a.magazine > 0 { "Pellets" } else { "Cords" }, x.pellets.max(1) as f32, y.pellets.max(1) as f32, true),
                     ("Reach", x.range, y.range, true),
                     ("Seconds between attacks", x.cooldown, y.cooldown, false),
                     ("Spread", x.spread, y.spread, false),
