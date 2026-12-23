@@ -477,6 +477,8 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
             "cart" => cart(s, p, &mut r),
             // These move, so view.rs and doors.rs draw them.
             "person" | "sign" => {}
+            // Outside the walls, built by `land`.
+            m if m.starts_with("far_") => {}
             "church_front" => church_front(s, &mut g, p),
             "candle" => {
                 candle(s, p.at, 1.6, 0.8);
@@ -1139,7 +1141,7 @@ pub fn candle(s: &mut Shape, at: Vec3, size: f32, level: f32) {
 }
 
 /// Everything too far away to reach: sky, stars, hills, and the town on them.
-pub fn sky(air: &Air) -> Mesh {
+pub fn sky(air: &Air, hills: bool) -> Mesh {
     let mut s = Shape::default();
     let (rows, cols) = (8, 24);
     let p = |i: usize, j: usize| {
@@ -1164,6 +1166,10 @@ pub fn sky(air: &Air) -> Mesh {
         let c = d * 98.0;
         let bright = r.range(0.35, 1.0) * ((e - 0.2) * 1.6).min(1.0);
         s.poly(&[c - u, c + w, c + u, c - w], Vec3::ZERO, mix(air.top, hex("#fff0d0"), bright), Paint::Flat);
+    }
+    // A map with land of its own has its own horizon.
+    if !hills {
+        return s.build();
     }
     // Two rows of hills. The near one has a town on it.
     let ink = hex("#120c22");
@@ -1232,6 +1238,390 @@ pub fn sky(air: &Air) -> Mesh {
         }
     }
     s.build()
+}
+
+/// The middle of the land outside the walls.
+const MIDDLE: Vec3 = Vec3::new(0.0, 0.0, 1.0);
+
+/// How high the land is, and what lies on it.
+struct Land {
+    hills: Vec<(Vec3, f32, f32)>,
+    roads: Vec<Vec<Vec3>>,
+    /// Places the cane stays out of.
+    bare: Vec<(Vec3, f32)>,
+}
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn blend(a: Rgb, b: Rgb, t: f32) -> Rgb {
+    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t.clamp(0.0, 1.0)) as u8)
+}
+
+impl Land {
+    /// Flat near the walls, then rolling, then a ring of hills that hides where it ends.
+    fn high(&self, x: f32, z: f32) -> f32 {
+        let (dx, dz) = (x - MIDDLE.x, z - MIDDLE.z);
+        let (far, a) = ((dx * dx + dz * dz).sqrt(), dz.atan2(dx));
+        let roll = 3.0 + (x * 0.047 + 1.0).sin() * (z * 0.052).cos() * 2.6 + ((x + z) * 0.081).sin() * 1.3;
+        let rim = 17.0 + (a * 3.0 + 1.0).sin() * 4.5 + (a * 7.0 + 2.0).sin() * 2.5 + (a * 13.0).sin() * 1.0;
+        let mut y = roll * smooth(62.0, 105.0, far) + rim * smooth(125.0, 195.0, far);
+        for &(at, wide, high) in &self.hills {
+            y += high * (1.0 - smooth(0.0, wide, v(x - at.x, 0.0, z - at.z).length()));
+        }
+        y
+    }
+    fn on(&self, x: f32, z: f32, up: f32) -> Vec3 {
+        v(x, self.high(x, z) + up, z)
+    }
+    /// A point on a ring around the walls. Near ones are square like the walls, far ones round.
+    fn ring(&self, a: f32, r: f32) -> (f32, f32) {
+        let (s, c) = a.sin_cos();
+        let square = (c.powi(8) + s.powi(8)).powf(-0.125);
+        let k = square + (1.0 - square) * smooth(45.0, 110.0, r);
+        (MIDDLE.x + c * r * k, MIDDLE.z + s * r * k)
+    }
+    fn road_near(&self, p: Vec3) -> f32 {
+        let mut best = f32::MAX;
+        for road in &self.roads {
+            for w in road.windows(2) {
+                let d = w[1] - w[0];
+                let t = ((p - w[0]).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+                best = best.min((p - w[0] - d * t).length());
+            }
+        }
+        best
+    }
+}
+
+fn flat_tri(s: &mut Shape, p: [Vec3; 3], c: Rgb) {
+    s.tri(p, p[0] - Vec3::Y, c, Paint::Far);
+}
+
+fn flat_quad(s: &mut Shape, p: [Vec3; 4], c: Rgb) {
+    s.poly(&p, p[0] - Vec3::Y, c, Paint::Far);
+}
+
+/// The sugar country outside the walls. Only maps with a `far_land` prop have it.
+pub fn land(list: &[PropDef]) -> Option<Shape> {
+    list.iter().find(|p| p.model == "far_land")?;
+    let mut land = Land { hills: vec![], roads: vec![], bare: vec![] };
+    let mut roads: BTreeMap<&str, Vec<Vec3>> = BTreeMap::new();
+    for p in list {
+        match p.model.as_str() {
+            "far_hill" => land.hills.push((p.at, p.size.x.max(1.0), p.size.y)),
+            "far_road" => roads.entry(p.look.as_str()).or_default().push(p.at),
+            "far_mill" => land.bare.push((p.at, 17.0)),
+            "far_chapel" => land.bare.push((p.at, 9.0)),
+            "far_house" => land.bare.push((p.at, 7.0)),
+            "far_palm" => land.bare.push((p.at, 1.5)),
+            _ => {}
+        }
+    }
+    // Soft bends through the points.
+    for points in roads.values() {
+        let at = |i: isize| points[i.clamp(0, points.len() as isize - 1) as usize];
+        let mut line = vec![];
+        for i in 0..points.len() as isize - 1 {
+            let (a, b, c, d) = (at(i - 1), at(i), at(i + 1), at(i + 2));
+            let n = (b.distance(c) / 2.5).ceil().max(1.0) as usize;
+            for k in 0..n {
+                let t = k as f32 / n as f32;
+                line.push(0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t));
+            }
+        }
+        line.extend(points.last());
+        land.roads.push(line);
+    }
+    let mut s = Shape::default();
+    let mut r = Rng::new(41);
+    ground(&mut s, &land, &mut r);
+    for road in &land.roads {
+        track(&mut s, &land, road);
+    }
+    fields(&mut s, &land, &mut r);
+    for p in list {
+        let foot = land.on(p.at.x, p.at.z, 0.0);
+        match p.model.as_str() {
+            "far_mill" => mill(&mut s, foot),
+            "far_chapel" => chapel(&mut s, foot),
+            "far_house" => cottage(&mut s, foot, &mut r),
+            "far_palm" => palm(&mut s, foot, p.size.y.max(6.0), &mut r),
+            _ => {}
+        }
+    }
+    // A few windows very far off, on the last hills.
+    for _ in 0..16 {
+        let (a, far) = (r.range(0.0, TAU), r.range(135.0, 175.0));
+        let at = land.on(MIDDLE.x + a.cos() * far, MIDDLE.z + a.sin() * far, 0.9);
+        for k in 0..1 + r.next_u32() % 3 {
+            let at = at + v(-a.sin(), 0.0, a.cos()) * (k as f32 * 2.2) + v(a.cos(), 0.0, a.sin()) * -0.5;
+            lit(&mut s, at, v(-a.sin(), 0.0, a.cos()), 0.55, 0.45, hex("#c98a58"));
+        }
+    }
+    Some(s)
+}
+
+fn ground(s: &mut Shape, land: &Land, r: &mut Rng) {
+    let rings = [40.0, 44.0, 49.0, 55.0, 62.0, 70.0, 79.0, 89.0, 100.0, 112.0, 126.0, 141.0, 157.0, 175.0, 195.0, 220.0, 260.0];
+    let n = 112;
+    for (j, w) in rings.windows(2).enumerate() {
+        for i in 0..n {
+            let p = |i: usize, far: f32| {
+                let (x, z) = land.ring(i as f32 / n as f32 * TAU, far);
+                // A little under the earth inside, so the two never fight.
+                land.on(x, z, if far < 44.0 { -0.06 } else { 0.0 })
+            };
+            let q = [p(i, w[0]), p(i + 1, w[0]), p(i + 1, w[1]), p(i, w[1])];
+            // Patches of young cane, old cane and ploughed red earth.
+            let m = (q[0] + q[2]) * 0.5;
+            let patch = (m.x * 0.061 + (m.z * 0.043).sin() * 2.0).sin() + (m.z * 0.057 - m.x * 0.021).sin();
+            let c = if patch > 0.7 {
+                hex("#4c2830")
+            } else if patch > -0.3 {
+                hex("#27262c")
+            } else {
+                hex("#333030")
+            };
+            // Right behind the walls it's the same red as inside.
+            let c = blend(hex("#4a222c"), c, smooth(0.0, 3.0, j as f32));
+            let c = blend(c, hex("#1c1830"), r.range(0.0, 0.25) + smooth(8.0, 14.0, j as f32) * 0.3);
+            flat_quad(s, q, c);
+        }
+    }
+}
+
+/// A dirt road with two ruts. The strips lie side by side, never on each other.
+fn track(s: &mut Shape, land: &Land, road: &[Vec3]) {
+    let side = |i: usize| {
+        let d = road[(i + 1).min(road.len() - 1)] - road[i.saturating_sub(1)];
+        v(-d.z, 0.0, d.x).normalize_or(Vec3::X)
+    };
+    let strips = [(-2.6, "#4c2630"), (-1.45, "#2a1620"), (-0.75, "#64383e"), (0.75, "#2a1620"), (1.45, "#4c2630")];
+    let ends = [-1.45, -0.75, 0.75, 1.45, 2.6];
+    for i in 0..road.len() - 1 {
+        for (k, &(from, c)) in strips.iter().enumerate() {
+            let p = |i: usize, o: f32| {
+                let q = road[i] + side(i) * o;
+                // Higher further off, where the eye can't tell two close things apart.
+                land.on(q.x, q.z, 0.06 + (q - MIDDLE).length() * 0.002)
+            };
+            flat_quad(s, [p(i, from), p(i, ends[k]), p(i + 1, ends[k]), p(i + 1, from)], blend(hex("#46202a"), hex(c), 0.1 + i as f32 / 12.0));
+        }
+    }
+}
+
+/// Cane as rows of pointed tufts around the walls, so you always see them from the front.
+fn fields(s: &mut Shape, land: &Land, r: &mut Rng) {
+    let greens = ["#2f4434", "#40502f", "#545638", "#2a3c38", "#605a3a"].map(hex);
+    let rows = [39.6, 41.6, 43.8, 46.4, 49.5, 53.0, 57.5, 63.0, 69.5, 77.0, 85.5, 95.0, 106.0, 119.0, 134.0];
+    for (j, &row) in rows.iter().enumerate() {
+        let wide = 0.42 + (row - 40.0) * 0.022;
+        // Young cane, seen from above the older one.
+        let low = if j % 3 == 1 { 0.82 } else { 1.0 };
+        let n = (row * 7.4 / wide) as usize;
+        for i in 0..n {
+            let a = i as f32 / n as f32 * TAU;
+            let far = row + r.range(-0.7, 0.7) + if i % 2 == 0 { 0.2 } else { -0.2 };
+            let (x, z) = land.ring(a, far);
+            let at = v(x, 0.0, z);
+            // Gaps for the roads, the houses, the rooms behind the ways out, and some fields left bare.
+            let patch = (x * 0.061 + (z * 0.043).sin() * 2.0).sin() + (z * 0.057 - x * 0.021).sin();
+            if land.road_near(at) < 3.0 + wide * 0.5
+                || land.bare.iter().any(|b| v(x - b.0.x, 0.0, z - b.0.z).length() < b.1)
+                || (x.abs() < 23.0 && z > -44.0 && z < -33.0)
+            {
+                continue;
+            }
+            let (nx, nz) = land.ring(a + 0.01, far);
+            let along = v(nx - x, 0.0, nz - z).normalize_or(Vec3::X);
+            let foot = |o: f32| land.on(x + along.x * o, z + along.z * o, -0.2);
+            // A ploughed field only has its furrows.
+            if far > 60.0 && patch > 0.7 {
+                let p = |o: f32, k: f32| {
+                    let q = land.ring(a, row + k);
+                    land.on(q.0 + along.x * o, q.1 + along.z * o, 0.25)
+                };
+                flat_quad(s, [p(-wide * 0.6, 0.0), p(wide * 0.6, 0.0), p(wide * 0.6, 1.6), p(-wide * 0.6, 1.6)], hex("#301a26"));
+                continue;
+            }
+            let tall = r.range(2.0, 3.3) * low * (1.0 + (x * 0.13).sin() * (z * 0.11).sin() * 0.15);
+            let c = greens[r.next_u32() as usize % greens.len()];
+            let c = blend(c, hex("#1a1a30"), smooth(60.0, 150.0, far) * 0.55 + if j % 2 == 0 { 0.0 } else { 0.22 });
+            let lean = along * r.range(-0.5, 0.5) * wide;
+            let front = (MIDDLE - at).normalize_or_zero();
+            let turn = if r.unit() < 0.5 { -1.0 } else { 1.0 };
+            if row < 48.0 {
+                // Close enough to see the stalks: two thin ones with bent leaves.
+                for k in [-0.5f32, 0.5] {
+                    let base = foot(k * wide * 0.7) + front * k * 0.3;
+                    let h = tall * r.range(0.75, 1.1);
+                    let top = base + Vec3::Y * h * 0.8 + lean;
+                    let w = along * 0.035;
+                    flat_quad(s, [base - w, base + w, top + w, top - w], shade(c, 0.75));
+                    for (i, up) in [0.35, 0.62, 0.95].into_iter().enumerate() {
+                        let side = along * if i % 2 == 0 { turn } else { -turn };
+                        let from = base.lerp(top, up) + front * 0.04 * i as f32;
+                        let mid = from + side * r.range(0.2, 0.45) + Vec3::Y * r.range(0.25, 0.55);
+                        let end = mid + side * r.range(0.25, 0.5) - Vec3::Y * r.range(0.1, 0.55);
+                        flat_tri(s, [from - Vec3::Y * 0.09, from + Vec3::Y * 0.09, mid], c);
+                        flat_tri(s, [mid + Vec3::Y * 0.05, mid - Vec3::Y * 0.07, end], shade(c, 1.15));
+                    }
+                }
+                // The dark thick of it behind.
+                let back = |o: f32| foot(o) - front * 0.35;
+                let (a0, b0) = (back(-wide * 0.6), back(wide * 0.6));
+                flat_tri(s, [a0, b0, back(0.0) + Vec3::Y * tall * r.range(0.45, 0.75) + lean], shade(c, 0.5));
+                continue;
+            }
+            // Further off, a ragged clump: a body and two uneven points.
+            let (a0, b0) = (foot(-wide * 0.62), foot(wide * 0.62));
+            let mid = foot(0.0) + Vec3::Y * tall * 0.68 + lean * 0.4;
+            let (a1, b1) = (mid - along * wide * 0.6, mid + along * wide * 0.6);
+            flat_quad(s, [a0, b0, b1, a1], shade(c, 0.72));
+            flat_tri(s, [a1, mid, a1 + Vec3::Y * tall * r.range(0.15, 0.42) + lean], c);
+            flat_tri(s, [mid, b1, b1 + Vec3::Y * tall * r.range(0.1, 0.36) - lean], shade(c, 0.9));
+            // A long leaf hanging out to one side.
+            if far < 100.0 {
+                let from = foot(0.0) + Vec3::Y * tall * r.range(0.45, 0.75) + front * 0.12;
+                let end = from + along * turn * (wide * 1.3 + 0.25) + Vec3::Y * r.range(-0.1, 0.7);
+                flat_tri(s, [from - Vec3::Y * 0.12, from + Vec3::Y * 0.12, end], shade(c, 1.2));
+            }
+        }
+    }
+}
+
+/// The moon's side of a wall is brighter.
+fn moonlit(c: Rgb, n: Vec3) -> Rgb {
+    shade(c, 0.62 + 0.5 * n.dot(v(-0.5, 0.4, -0.76).normalize()).max(0.0))
+}
+
+/// A lit window. `along` goes along the wall.
+fn lit(s: &mut Shape, at: Vec3, along: Vec3, wide: f32, high: f32, c: Rgb) {
+    let w = along * wide * 0.5;
+    s.poly(&[at - w, at + w, at + w + Vec3::Y * high, at - w + Vec3::Y * high], at - Vec3::Y, c, Paint::Glow);
+}
+
+/// A house with a tiled roof, its front towards the walls. Returns where its front is and which way is along it.
+fn hall(s: &mut Shape, at: Vec3, long: f32, deep: f32, high: f32, roof: f32, wall: Rgb) -> (Vec3, Vec3, Vec3) {
+    let to = MIDDLE - at;
+    let front = v(to.x, 0.0, to.z).normalize_or(Vec3::Z);
+    let along = v(front.z, 0.0, -front.x);
+    let k = |x: f32, y: f32, z: f32| at + along * x + Vec3::Y * y + front * z;
+    let (l, d) = (long * 0.5, deep * 0.5);
+    let tiles = hex("#5a2c30");
+    for (n, a, b) in [(front, (-l, d), (l, d)), (-front, (l, -d), (-l, -d)), (along, (l, d), (l, -d)), (-along, (-l, -d), (-l, d))] {
+        flat_quad(s, [k(a.0, -2.0, a.1), k(b.0, -2.0, b.1), k(b.0, high, b.1), k(a.0, high, a.1)], moonlit(wall, n));
+    }
+    let (e, o) = (0.5, d + 0.5);
+    for side in [1.0, -1.0] {
+        let n = (front * side + Vec3::Y).normalize();
+        flat_quad(s, [k(-l - e, high - 0.1, o * side), k(l + e, high - 0.1, o * side), k(l, high + roof, 0.0), k(-l, high + roof, 0.0)], moonlit(tiles, n));
+    }
+    for side in [1.0f32, -1.0] {
+        flat_tri(s, [k(l * side, high, d), k(l * side, high, -d), k(l * side, high + roof, 0.0)], moonlit(wall, along * side));
+    }
+    (k(0.0, 0.0, d + 0.12), along, front)
+}
+
+fn cottage(s: &mut Shape, at: Vec3, r: &mut Rng) {
+    let wall = hex(["#6c5a68", "#75584c", "#5c6070"][r.next_u32() as usize % 3]);
+    let (face, along, _) = hall(s, at, 6.5, 4.5, 2.8, 1.8, wall);
+    lit(s, face + along * 1.4 + Vec3::Y * 1.0, along, 0.8, 1.0, hex("#f0a860"));
+    lit(s, face - along * 1.1, along, 1.0, 2.0, hex("#8a4a38"));
+}
+
+/// The sugar mill: the boiling house with the fire in it, the big house, and the chimney.
+fn mill(s: &mut Shape, at: Vec3) {
+    let (face, along, front) = hall(s, at, 18.0, 8.0, 5.0, 3.4, hex("#554458"));
+    // Open arches, lit red by the furnaces.
+    for i in 0..5 {
+        let q = face + along * (i as f32 * 3.2 - 6.4);
+        lit(s, q, along, 1.7, 2.4, hex("#b8602e"));
+        flat_tri(s, [q - along * 0.85 + Vec3::Y * 2.4 + front * 0.05, q + along * 0.85 + Vec3::Y * 2.4 + front * 0.05, q + Vec3::Y * 3.2 + front * 0.05], hex("#3a2030"));
+    }
+    let house = at + along * 14.5 - front * 1.0;
+    let (face, side, _) = hall(s, house, 8.0, 6.0, 6.2, 2.4, hex("#776a78"));
+    for (x, y, on) in [(-2.4, 3.9, true), (0.0, 3.9, false), (2.4, 3.9, true), (-2.4, 1.2, false), (2.4, 1.2, false)] {
+        lit(s, face + side * x + Vec3::Y * y, side, 0.9, 1.3, if on { hex("#e8b068") } else { hex("#2c2438") });
+    }
+    // The chimney, square and tapering, with a lip and the glow of the fire in its mouth.
+    let foot = at - along * 13.0 - front * 1.5;
+    let brick = hex("#7a4448");
+    let square = |s: &mut Shape, y0: f32, y1: f32, w0: f32, w1: f32, c: Rgb| {
+        for (n, t) in [(front, along), (along, -front), (-front, -along), (-along, front)] {
+            let p = |y: f32, w: f32, side: f32| foot + (n + t * side) * w * 0.5 + Vec3::Y * y;
+            flat_quad(s, [p(y0, w0, -1.0), p(y0, w0, 1.0), p(y1, w1, 1.0), p(y1, w1, -1.0)], moonlit(c, n));
+        }
+    };
+    square(s, -2.0, 6.0, 3.8, 3.4, shade(brick, 0.85));
+    square(s, 6.0, 25.0, 2.7, 1.8, brick);
+    square(s, 25.0, 25.7, 2.5, 2.5, shade(brick, 0.8));
+    s.tube::<6>(foot + Vec3::Y * 25.6, foot + Vec3::Y * 26.3, 0.85, 0.55, hex("#e07038"), Paint::Glow);
+    // Thin smoke, leaning with the wind.
+    for i in 0..7 {
+        let t = i as f32;
+        let q = foot + Vec3::Y * (27.0 + t * 1.5 - t * t * 0.06) + along * (t * t * 0.28 + t * 0.6);
+        let (w, h) = (along * (0.8 + t * 0.34), Vec3::Y * (0.5 + t * 0.17));
+        flat_quad(s, [q - w, q - h + front * 0.05 * t, q + w, q + h], blend(hex("#4a3450"), hex("#62406a"), t / 6.0));
+    }
+}
+
+/// A small white chapel with one tower and a cross.
+fn chapel(s: &mut Shape, at: Vec3) {
+    let white = hex("#aaa2bc");
+    let (face, along, front) = hall(s, at, 5.0, 8.0, 4.6, 2.4, white);
+    let n = front;
+    // The front rises above the roof.
+    let k = |x: f32, y: f32, o: f32| face + along * x + Vec3::Y * y + front * o;
+    s.poly(&[k(-2.6, 4.4, 0.55), k(2.6, 4.4, 0.55), k(0.0, 7.6, 0.55)], k(0.0, 0.0, 0.0), moonlit(white, n), Paint::Far);
+    flat_quad(s, [k(-2.6, -2.0, 0.55), k(2.6, -2.0, 0.55), k(2.6, 4.4, 0.55), k(-2.6, 4.4, 0.55)], moonlit(white, n));
+    for (a, b) in [((0.0, 7.5), (0.0, 9.1)), ((-0.55, 8.55), (0.55, 8.55))] {
+        s.limb(k(a.0, a.1, 0.55), k(b.0, b.1, 0.55), 0.11, 0.11, hex("#c8bcc8"), Paint::Far);
+    }
+    lit(s, k(0.0, 0.0, 0.65), along, 1.3, 2.3, hex("#d8904c"));
+    lit(s, k(0.0, 4.0, 0.65), along, 0.8, 0.8, hex("#e8b870"));
+    // The tower at its side.
+    let foot = at + along * 3.7 + front * 3.2;
+    let block = |s: &mut Shape, y0: f32, y1: f32, w: f32, c: Rgb| {
+        for (n, t) in [(front, along), (along, -front), (-front, -along), (-along, front)] {
+            let p = |y: f32, side: f32| foot + (n + t * side) * w * 0.5 + Vec3::Y * y;
+            flat_quad(s, [p(y0, -1.0), p(y0, 1.0), p(y1, 1.0), p(y1, -1.0)], moonlit(c, n));
+        }
+    };
+    block(s, -2.0, 8.4, 2.4, white);
+    block(s, 8.4, 8.7, 2.8, shade(white, 0.8));
+    let top = foot + Vec3::Y * 11.4;
+    for (n, t) in [(front, along), (along, -front), (-front, -along), (-along, front)] {
+        let p = |side: f32| foot + (n + t * side) * 1.2 + Vec3::Y * 8.7;
+        flat_tri(s, [p(-1.0), p(1.0), top], moonlit(hex("#5a3048"), n));
+    }
+    lit(s, foot + front * 1.3 + Vec3::Y * 6.6, along, 0.5, 1.0, hex("#2c2438"));
+}
+
+/// An imperial palm: a tall pale straight trunk, a green neck and long leaves.
+fn palm(s: &mut Shape, at: Vec3, tall: f32, r: &mut Rng) {
+    let trunk = hex("#64586c");
+    s.tube::<6>(at - Vec3::Y, at + Vec3::Y * tall * 0.3, 0.34, 0.40, trunk, Paint::Far);
+    s.tube::<6>(at + Vec3::Y * tall * 0.3, at + Vec3::Y * tall * 0.84, 0.40, 0.22, shade(trunk, 1.1), Paint::Far);
+    let top = at + Vec3::Y * tall;
+    s.tube::<6>(at + Vec3::Y * tall * 0.84, top, 0.27, 0.15, hex("#34483c"), Paint::Far);
+    let size = tall * 0.27;
+    let turn = r.range(0.0, 1.0);
+    for i in 0..11 {
+        let a = (i as f32 + turn) / 11.0 * TAU;
+        let out = v(a.cos(), 0.0, a.sin());
+        let side = v(out.z, 0.0, -out.x);
+        let up = r.range(0.15, 0.85);
+        let c = if i % 2 == 0 { hex("#1f2c30") } else { hex("#2b3a34") };
+        let mid = top + out * size * 0.55 + Vec3::Y * size * up * 0.7;
+        let end = top + out * size + Vec3::Y * size * (up - 0.55);
+        flat_tri(s, [top, mid + side * size * 0.17, mid - side * size * 0.17], c);
+        flat_tri(s, [mid + side * size * 0.17, mid - side * size * 0.17, end], c);
+        flat_tri(s, [mid - side * size * 0.17, mid - Vec3::Y * size * 0.22 + out * 0.2, end], shade(c, 0.85));
+    }
 }
 
 /// Your arms, and the candle.

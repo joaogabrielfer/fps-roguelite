@@ -131,6 +131,7 @@ struct Stain {
 struct Scene {
     level: Mesh,
     sky: Mesh,
+    land: Option<Mesh>,
     light: Light,
     /// The light on the map, as a picture.
     dots: (usize, Vec<u8>),
@@ -145,6 +146,7 @@ impl Scene {
 /// A map worked out, but not on the graphics card yet. Any thread can do this part.
 struct Plan {
     shape: Shape,
+    land: Option<Shape>,
     light: Light,
     dots: (usize, Vec<u8>),
 }
@@ -160,10 +162,11 @@ impl Plan {
         stops.brushes.extend(glow.stops);
         let light = Light::new(night, stops, glow.lamps);
         let dots = light.bake(&mut s, quietly);
-        Plan { shape: s, light, dots }
+        Plan { shape: s, land: models::land(&def.prop), light, dots }
     }
     fn build(self, air: &Air) -> Scene {
-        Scene { level: self.shape.build(), sky: models::sky(air), light: self.light, dots: self.dots }
+        let sky = models::sky(air, self.land.is_none());
+        Scene { level: self.shape.build(), sky, land: self.land.map(Shape::build), light: self.light, dots: self.dots }
     }
 }
 
@@ -1222,6 +1225,9 @@ impl View {
             g.baked(true);
             g.draw(&scene.level, Mat4::IDENTITY);
             g.baked(false);
+            if let Some(land) = &scene.land {
+                g.draw(land, Mat4::IDENTITY);
+            }
             self.doors.draw(g, sim, eye);
             // Only where nothing stands in front of it.
             g.behind(|| g.draw(&scene.sky, Mat4::from_translation(eye)));

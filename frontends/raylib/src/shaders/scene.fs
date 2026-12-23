@@ -127,6 +127,12 @@ void main() {
     float fog = 1.0 - exp(-pow(far / fogFar, 2.0));
     vec3 behind = sky(normalize(vec3(way.x, 0.0, way.z) + vec3(1e-5)));
     if (kind == 3) { result = vec4(mix(c, behind, fog * 0.6), color.a); return; }
+    if (kind == 15) {
+        // Land far away keeps its colour and fades into the air.
+        float k = smoothstep(35.0, 230.0, length(way.xz)) * 0.72;
+        result = vec4(mix(c, behind * 0.86, k), 1.0);
+        return;
+    }
     if (kind == 8) {
         // A soft shadow, one metre across.
         float k = 1.0 - smoothstep(0.12, 0.5, length(local.xz));
