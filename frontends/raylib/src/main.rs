@@ -6,6 +6,7 @@
 mod bag;
 mod bench;
 mod cards;
+mod console;
 mod controls;
 mod crowd;
 mod doors;
@@ -28,11 +29,13 @@ mod photo;
 mod print;
 mod smith;
 mod sound;
+mod tryout;
 mod view;
 #[cfg(windows)]
 mod windows;
 
 use bag::Bag;
+use console::{Act, Console, Now};
 use cards::{Choice, Deck, Picks};
 use controls::Controls;
 use feel::{Feel, Settings, Verdict};
@@ -51,10 +54,12 @@ use sim::gifts::Thing;
 use sim::run::{Card, Phase};
 use sim::{Command, DT, Data, Event, Input, Sim};
 use sound::Sounds;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime};
+use tryout::Table;
 use view::View;
 
 const USAGE: &str = "\
@@ -85,6 +90,8 @@ For tests, without showing a window:
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
                           for these arrows, one after the other
+  --table masks           the table of the grey room at weapons, parts, masks, level-ups, enemies or you
+  --console 'give eel;ma' the console, after these lines and while writing the last one
   --crowd 80              with this many people running after you
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
@@ -118,6 +125,8 @@ struct Args {
     talk: bool,
     shop: bool,
     bag: Option<String>,
+    table: Option<String>,
+    console: Option<String>,
     end: Option<sim::run::End>,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
@@ -182,6 +191,8 @@ fn args() -> Result<Args, String> {
             "--talk" => a.talk = true,
             "--shop" => a.shop = true,
             "--bag" => a.bag = Some(v()?),
+            "--table" => a.table = Some(v()?),
+            "--console" => a.console = Some(v()?),
             "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
             "--from" => {
                 let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -475,6 +486,10 @@ fn play() -> Result<(), String> {
     let mut photo = Photo::new();
     let mut bag = Bag::default();
     let mut bag_new = false;
+    let (mut table, mut console) = (Table::default(), Console::default());
+    // Numbers the console changed, how fast time goes, and whether it helped in this run.
+    let mut tweaks: BTreeMap<String, toml::Value> = BTreeMap::new();
+    let (mut pace, mut helped) = (1.0f32, false);
     let mut record = Replay::new(&map, seed);
     let mut data_changed = false;
     let changed = watch_files(&root);
@@ -593,15 +608,152 @@ fn play() -> Result<(), String> {
         }
 
         // What you carry. Also while there are cards on the table, because that's when you want to know.
-        let playing = sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
+        let playing = sim.in_run() && sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
+        // The console and the table of the grey room lie over everything, and nothing moves under them.
+        let calm = !menu.open && !bag.open && watching.is_none();
+        let mut laid = false;
+        if keys.hit("console") && calm && !console.open {
+            console.show();
+            laid = !table.open;
+        } else if keys.hit("bag") && calm && !console.open && !table.open && !sim.in_run() {
+            table.show();
+            laid = true;
+        }
+        if console.open || table.open {
+            if laid {
+                // Only once: this also puts the mouse in the middle.
+                unsafe { ffi::EnableCursor() };
+            }
+            let typing = console.open;
+            let (m, d, click, wheel) = unsafe { (ffi::GetMousePosition(), ffi::GetMouseDelta(), ffi::IsMouseButtonPressed(0), ffi::GetMouseWheelMove()) };
+            let mut acts = if typing { console.read(&Now { sim: &sim, feel: &feel, changed: &tweaks }, wheel) } else { vec![] };
+            for name in ["wind", "scrape", "dread"] {
+                snd.hum(name, 0.0, 1.0, dt);
+            }
+            snd.band(&sound::Scene { under: true, ..scene(&sim, &feel) }, dt);
+            snd.update();
+            table.update(&sim, &fine, window.1, dt);
+            view.follow(&sim, &mut g);
+            view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), 1.0, None, window, None);
+            let finish = view.finish(&sim, &feel);
+            g.finish(&finish);
+            print.letters(&feel);
+            unsafe {
+                ffi::BeginDrawing();
+                ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
+            }
+            g.show(window, &finish);
+            let hud = Hud::new(window.0, window.1, &print);
+            view_hud(&hud, &sim, &feel, &view, None, &meter, &set, Some(&keys));
+            if table.open {
+                let enter = !typing && !laid && unsafe { ffi::IsKeyPressed(257) || ffi::IsGamepadAvailable(0) && ffi::IsGamepadButtonPressed(0, 7) };
+                let did = tryout::Did { mouse: (m.x, m.y), moved: !typing && (d.x, d.y) != (0.0, 0.0), click: click && !typing, enter, step: if typing { (0, 0) } else { bag::arrows(&keys) } };
+                acts.extend(table.draw(&hud, &keys, did, &sim, pace));
+            }
+            if console.open {
+                console.draw(&hud, &Now { sim: &sim, feel: &feel, changed: &tweaks }, dt);
+            }
+            if keys.hit("picture") {
+                toast = save_picture(&root);
+            }
+            unsafe { ffi::EndDrawing() };
+            for (name, volume, pitch) in table.sounds.drain(..) {
+                snd.play(name, volume, pitch);
+            }
+            let leave = !laid && if typing { keys.hit("console") || keys.hit("menu") } else { keys.hit("bag") || keys.hit("menu") || keys.hit("leave") && keys.on_pad };
+            if leave {
+                acts.push(Act::Close);
+            }
+
+            let mut cmds = vec![];
+            let mut renew = false;
+            for a in acts {
+                match a {
+                    Act::Do(c) => {
+                        helped |= sim.in_run();
+                        cmds.push(c);
+                    }
+                    Act::Second(weapon, name) => {
+                        set.seconds.insert(weapon, name);
+                    }
+                    Act::Feel(i, to) => feel.pick(i, to),
+                    Act::Set(path, v) => {
+                        tweaks.insert(path, v);
+                        renew = true;
+                    }
+                    Act::Undo => {
+                        tweaks.clear();
+                        renew = true;
+                    }
+                    Act::Slow(v) => pace = v,
+                    Act::Grey => again = Some(String::new()),
+                    Act::Clean => view.clean(),
+                    Act::Copy => unsafe { ffi::SetClipboardText(gfx::text(&console.text()).as_ptr()) },
+                    Act::Wipe => console.wipe(),
+                    Act::Close if typing => console.close(),
+                    Act::Close => table.close(),
+                }
+            }
+            if renew {
+                helped = true;
+                feel.keep(&mut set);
+                match reload(&root, &tweaks, &mut sim, &mut view, &mut g, &mut print, &set) {
+                    Ok((f, k)) => {
+                        (feel, keys) = (f, k);
+                        set.choices = choices(&sim);
+                        deck.reload(&sim.data.raw);
+                        snd.reload(&sim.data.raw);
+                        past.forget();
+                        data_changed = true;
+                    }
+                    Err(e) => {
+                        // What was wrong is one of these, and the last good numbers are still in use.
+                        tweaks.clear();
+                        console.fault(&format!("That doesn't work: {e}\nAll changed numbers were forgotten."));
+                    }
+                }
+            }
+            cmds.extend(wanted(&set, &sim));
+            if !cmds.is_empty() {
+                // One moment of the game for all of it, so you see it at once.
+                let input = Input { yaw, pitch, ..Default::default() };
+                view.before_tick(&sim);
+                record.add(&input, &cmds);
+                past.note(&sim, &view, &input, &cmds);
+                sim.step(&input, &cmds);
+                if cmds.iter().any(|c| matches!(c, Command::Place(_) | Command::Restart | Command::Run(_) | Command::Room(_))) {
+                    (yaw, pitch) = (sim.player.yaw, 0.0);
+                    view.last_pos = sim.player.pos;
+                }
+                view.after_tick(&sim, &feel, &mut snd);
+                panels.note(&sim);
+            }
+            if !console.open && !table.open {
+                shown_again(&mut still, sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()));
+                if sim.run.as_ref().is_none_or(|r| r.cards.is_empty()) {
+                    unsafe { ffi::DisableCursor() };
+                }
+                feel.keep(&mut set);
+                set.save(&root);
+                meter.clear();
+            }
+            keys.forget();
+            if unsafe { ffi::WindowShouldClose() } {
+                break;
+            }
+            continue;
+        }
         let opened = keys.hit("bag") && playing && !menu.open && !bag.open && tip.is_none();
         if opened {
             bag.show(&sim, false);
         }
         if bag.open {
             let fresh = std::mem::take(&mut bag_new) || opened;
+            if fresh {
+                // Only once: every call also puts the mouse back in the middle.
+                unsafe { ffi::EnableCursor() };
+            }
             let mouse = unsafe {
-                ffi::EnableCursor();
                 (ffi::GetMousePosition(), ffi::GetMouseDelta(), ffi::IsMouseButtonDown(0), ffi::IsMouseButtonPressed(0), ffi::IsMouseButtonPressed(1))
             };
             for name in ["wind", "scrape", "dread"] {
@@ -629,6 +781,9 @@ fn play() -> Result<(), String> {
                 stage: view.places_on_stage(),
             };
             bag.run(&hud, &did, &keys, &sim, &deck, dt);
+            if keys.hit("picture") {
+                toast = save_picture(&root);
+            }
             unsafe { ffi::EndDrawing() };
             if bag.sound {
                 snd.play("tick", 0.5, 1.0);
@@ -656,7 +811,7 @@ fn play() -> Result<(), String> {
         // Edited files take effect at once.
         if changed.try_iter().count() > 0 {
             feel.keep(&mut set);
-            match reload(&root, &mut sim, &mut view, &mut g, &mut print, &set) {
+            match reload(&root, &tweaks, &mut sim, &mut view, &mut g, &mut print, &set) {
                 Ok((f, k)) => {
                     (feel, keys) = (f, k);
                     set.choices = choices(&sim);
@@ -695,14 +850,16 @@ fn play() -> Result<(), String> {
 
         // The same button leaves a page of the menu, and then the menu.
         // The stall and the smith close with it too.
+        let mut left = false;
         if keys.hit("menu") && !menu.open && choosing && sim.run.as_ref().is_some_and(|r| matches!(r.ask, sim::gifts::Ask::Stall | sim::gifts::Ask::Smith)) {
             if !deck.smith.back() {
                 todo.push(Command::Leave);
             }
+            left = true;
             keys.forget();
         }
         let back = keys.hit("menu") && menu.open && menu.page != Page::Home;
-        if keys.hit("menu") && !back {
+        if keys.hit("menu") && !back && !left {
             if menu.open {
                 menu.open = false;
                 menu.playing = true;
@@ -774,7 +931,7 @@ fn play() -> Result<(), String> {
             if over && shown > 0.8 && (keys.hit("jump") || keys.hit("restart")) {
                 again = Some(sim.arms.weapon.clone());
             }
-            let grey = sim.run.is_none();
+            let grey = !sim.in_run();
             for (k, w) in [("whip", "whip"), ("shotgun", "shotgun")] {
                 if keys.hit(k) && grey {
                     todo.push(Command::Weapon(w.into()));
@@ -843,7 +1000,7 @@ fn play() -> Result<(), String> {
             if view.freeze > 0.0 {
                 view.freeze -= dt;
             } else if tip.is_none() {
-                behind += dt;
+                behind += dt * pace;
             }
             let walk = keys.walk();
             let began = Instant::now();
@@ -880,7 +1037,7 @@ fn play() -> Result<(), String> {
                     toast = (t.0, t.1, -0.6);
                 }
                 if let Some(Event::Over { end }) = sim.events.iter().find(|e| matches!(e, Event::Over { .. }))
-                    && let Some(r) = sim.run.as_ref().filter(|_| watching.is_none())
+                    && let Some(r) = sim.run.as_ref().filter(|_| watching.is_none() && !helped)
                 {
                     let kept = (r.teeth as f32 * if *end == sim::run::End::Won { 1.0 } else { sim.data.run.teeth.keep }).round() as u32;
                     runs.push(Gone { teeth: kept, weapon: r.weapon.clone(), room: r.fights + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
@@ -907,7 +1064,7 @@ fn play() -> Result<(), String> {
                 meter.rules_ms = meter.rules_ms * 0.95 + began.elapsed().as_secs_f32() * 1000.0 / ran as f32 * 0.05;
             }
             // Everything stands still while you choose.
-            view.animate(&sim, &feel, yaw, pitch, walk.0, if choosing || over { 0.0 } else { dt });
+            view.animate(&sim, &feel, yaw, pitch, walk.0, if choosing || over { 0.0 } else { dt * pace });
             let v = sim.player.vel.length();
             let k = ((v - 9.0) / 28.0).clamp(0.0, 1.0);
             snd.hum("wind", k * k.sqrt() * feel.get("wind", "volume"), 0.7 + k * 0.9, dt);
@@ -946,6 +1103,7 @@ fn play() -> Result<(), String> {
             record = Replay::new(&map, seed);
             sim.lap.best = laps.best.as_ref().map(|b| b.ticks);
             data_changed = false;
+            helped = !tweaks.is_empty();
             todo.clear();
             if !w.is_empty() {
                 todo.extend(wanted(&set, &sim));
@@ -992,7 +1150,7 @@ fn play() -> Result<(), String> {
         g.show(window, &finish);
         let hud = Hud::new(window.0, window.1, &print);
         let mut quit = false;
-        menu.in_run = sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
+        menu.in_run = sim.in_run() && sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
         if menu.open {
             let ask = menu.run(&hud, &Did { back, dt, ..did(&keys) }, &mut feel, &mut set, &keys, view.pic.fov);
             match ask {
@@ -1081,7 +1239,7 @@ fn play() -> Result<(), String> {
                 }
                 Ask::Nothing => {}
             }
-        } else if sim.run.is_some() {
+        } else if sim.in_run() {
             view_hud(&hud, &sim, &feel, &view, None, &meter, &set, Some(&keys));
             let (m, click) = unsafe { (ffi::GetMousePosition(), ffi::IsMouseButtonPressed(0)) };
             if let Some(c) = deck.draw(&hud, &keys, (m.x, m.y), &sim, click && tip.is_none(), dt) {
@@ -1188,7 +1346,7 @@ fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost
     hud.ammo(sim);
     hud.run(sim, view, keys, set.overlay);
     view.doors.notes(hud, sim, view);
-    if set.overlay && sim.run.is_none() {
+    if set.overlay && !sim.in_run() {
         hud.overlay(sim, view, ghost.filter(|_| set.ghost), meter);
     }
 }
@@ -1199,8 +1357,15 @@ fn crowd_line(sim: &Sim, meter: &Meter) -> Option<String> {
     (n > 0).then(|| format!("{n} runners: {fps:.0} fps, slowest {slow:.0}"))
 }
 
-fn reload(root: &Path, sim: &mut Sim, view: &mut View, g: &mut Gfx, print: &mut Print, set: &Settings) -> Result<(Feel, Controls), String> {
-    let data = Arc::new(Data::load(root)?);
+fn reload(root: &Path, tweaks: &BTreeMap<String, toml::Value>, sim: &mut Sim, view: &mut View, g: &mut Gfx, print: &mut Print, set: &Settings) -> Result<(Feel, Controls), String> {
+    let mut data = Data::load(root)?;
+    if !tweaks.is_empty() {
+        for (path, v) in tweaks {
+            console::put(&mut data.raw, path, v)?;
+        }
+        data = Data::from_table(data.raw, data.mods)?;
+    }
+    let data = Arc::new(data);
     let feel = Feel::load(&data.raw, set)?;
     let keys = Controls::load(&data.raw)?;
     view::Picture::load(&data.raw)?;
@@ -1464,8 +1629,36 @@ fn shots(
             println!("{file}: what you carry");
             continue;
         }
+        let mut table = Table::default();
+        if let Some(t) = &args.table {
+            table.show();
+            if !table.named(t) {
+                return Err(format!("no shelf \"{t}\""));
+            }
+        }
+        let mut console = Console::default();
+        let none = BTreeMap::new();
+        if let Some(t) = &args.console {
+            let mut all: Vec<&str> = t.split(';').collect();
+            let last = all.pop().unwrap_or_default();
+            for l in all {
+                let acts = console.enter(l.trim(), &Now { sim, feel, changed: &none });
+                let cmds: Vec<Command> = acts.into_iter().filter_map(|a| if let Act::Do(c) = a { Some(c) } else { None }).collect();
+                sim.step(&hands, &cmds);
+            }
+            // With nothing after the last ; it stays closed.
+            console.open = !last.is_empty() || !t.contains(';');
+            console.typed(last);
+        }
         view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
         print.letters(feel);
+        if table.open {
+            for _ in 0..20 {
+                table.update(sim, fine, size.1, 0.05);
+            }
+            let hud = Hud::new(size.0, size.1, print);
+            table.draw(&hud, keys, tryout::Did::default(), sim, 1.0);
+        }
         let hud = Hud::new(size.0, size.1, print);
         let mut finish = view.finish(sim, feel);
         finish.hush = deck.hush(feel);
@@ -1504,10 +1697,16 @@ fn shots(
             deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
             panels.draw(&hud);
             hud.over(sim, keys, 5, 9.0);
+            if table.open {
+                table.draw(&hud, keys, tryout::Did { mouse: args.mouse, moved: true, ..Default::default() }, sim, 1.0);
+            }
+            if console.open {
+                console.draw(&hud, &Now { sim, feel, changed: &none }, 1.0);
+            }
             if args.tip {
                 hud.tip(keys, 9.0);
             }
-            if tick < 240 && sim.run.is_none() {
+            if tick < 240 && !sim.in_run() {
                 hud.hints(keys, 1.0);
             }
         }

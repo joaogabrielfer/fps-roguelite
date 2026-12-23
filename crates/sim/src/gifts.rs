@@ -975,11 +975,8 @@ pub fn have(r: &Run, c: &Card) -> u32 {
     }
 }
 
-/// Gives you anything in the grey room, without asking: a full belt gets another hook, and the oldest part or stitch makes room.
+/// Gives you anything to try out, without asking: a full belt gets another hook, and the oldest part or stitch makes room.
 pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
-    if sim.in_run() {
-        return;
-    }
     let data = sim.data.clone();
     let there = match what {
         Thing::Stat(s) => data.run.cards.contains_key(s),
@@ -1043,10 +1040,10 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
     refresh(sim);
 }
 
-/// Takes one thing off again in the grey room. For a card that is all of its kind.
+/// Takes one thing off again, for trying things out. For a card that is all of its kind.
 pub fn take_back(sim: &mut Sim, what: &Thing) {
     let data = sim.data.clone();
-    let Some(r) = sim.run.as_mut().filter(|r| r.practice) else { return };
+    let Some(r) = &mut sim.run else { return };
     match what {
         Thing::Stat(s) => {
             r.taken.retain(|c| c.what != *what);
@@ -1066,10 +1063,10 @@ pub fn take_back(sim: &mut Sim, what: &Thing) {
     refresh(sim);
 }
 
-/// Makes a mask as old as you like, in the grey room.
+/// Makes a mask as old as you like, for trying things out.
 pub fn set_level(sim: &mut Sim, mask: &str, level: u32) {
     let data = sim.data.clone();
-    let Some(r) = sim.run.as_mut().filter(|r| r.practice) else { return };
+    let Some(r) = &mut sim.run else { return };
     let Some(m) = r.masks.iter_mut().find(|m| m.id == mask) else { return };
     (m.level, m.got) = (level.clamp(1, data.run.masks.levels.max(1)), 0.0);
     r.weigh(&data);

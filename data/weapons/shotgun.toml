@@ -3,7 +3,7 @@ model = "shotgun"
 magazine = 6
 reload = 1.1
 draw = 0.25
-second_name = "kick"    # what [second] is called in the menu. The others are at the end
+second_name = "kick"    # what [second] is called. Others would be [others.NAME]
 places = ["Muzzle", "Barrel", "Underside", "Trigger", "Stock"]
 
 [attack]
@@ -24,6 +24,7 @@ recoil_cap = 18.0       # and less and less towards this speed
 
 # A boot. Whoever it hits flies, and everyone they hit puts a shell in. It also kicks balls of fire back.
 [second]
+text = "A boot. They fly, and everyone they hit loads a shell. It also kicks fire back"
 shape = "cone"
 angle = 95.0
 range = 3.2
@@ -38,34 +39,3 @@ run_up_most = 2.2       # but never more than this many parts
 flings = true
 loads = 1
 returns = 26.0
-
-# A firework that sticks to whoever it hits and goes off a moment later. Kill them and it goes off at once.
-[others.firework]
-shape = "line"
-pellets = 1
-range = 40.0
-thickness = 0.4
-damage = 5.0
-cost = 1
-windup = 0.05
-cooldown = 0.5
-push = 3.0
-fuse = 1.0
-blast = 3.8
-blast_damage = 34.0
-run_up = 0.05
-run_up_most = 1.0
-
-# The first version: a shove with the stock.
-[others.stock]
-shape = "cone"
-angle = 80.0
-range = 2.8
-damage = 15.0
-windup = 0.05
-cooldown = 0.6
-push = 13.0
-lift = 5.0
-own_speed = 0.8
-run_up = 0.11
-run_up_most = 2.2

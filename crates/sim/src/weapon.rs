@@ -64,6 +64,13 @@ pub fn chosen(data: &Data, seconds: &std::collections::BTreeMap<String, String>,
     Some(w)
 }
 
+/// What the second attack is called that a weapon has now.
+pub fn second_name<'a>(data: &'a Data, seconds: &'a std::collections::BTreeMap<String, String>, weapon: &str) -> Option<&'a str> {
+    let w = data.weapons.get(weapon)?;
+    let other = seconds.get(weapon).filter(|s| w.others.contains_key(*s));
+    Some(other.unwrap_or(&w.second_name)).filter(|_| w.second.is_some()).map(String::as_str)
+}
+
 /// Runs the weapon for one step. `pressed` holds the buttons that went down just now.
 pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let data = sim.data.clone();

@@ -48,7 +48,7 @@ pub enum Command {
     /// At the smith's: a part for a few teeth, from the weapon or the sack.
     Sell(String),
 
-    // Only without a run, to try things out in the grey room. The first one puts you in `Phase::Practice`.
+    // To try things out, in the grey room or in the middle of a run. Without a run the first one puts you in `Phase::Practice`.
     /// Gives you anything there is, at once. `rank` is only for cards: 0 Worn, 1 Fine, 2 Royal.
     Try {
         what: gifts::Thing,
@@ -61,7 +61,21 @@ pub enum Command {
     MaskLevel { mask: String, level: u32 },
     /// This part of your full health, up to 1.
     Health(f32),
-    /// Takes everything off again.
+    /// The candle at this part of its size.
+    Candle(f32),
+    /// Exactly this many teeth.
+    Teeth(u32),
+    /// This many of a kind of enemy, around you.
+    Add { kind: String, count: u32 },
+    /// Everyone here dies, and nobody else comes. In a run that ends the room.
+    Kill,
+    /// Nothing hurts you and the candle doesn't burn.
+    Safe(bool),
+    /// The next level-up, now. Only in a run.
+    LevelUp,
+    /// What is behind the doors, once the room is over.
+    Doors(Vec<crate::data::DoorKind>),
+    /// Takes everything off again, in the grey room.
     Bare,
 
     /// Chooses the second attack of a weapon, by its name in the weapon's file.
@@ -167,6 +181,7 @@ pub enum Event {
     Over { end: End },
 }
 
+#[derive(Default)]
 pub struct Hurt {
     pub damage: f32,
     pub push: Vec3,
@@ -208,6 +223,8 @@ pub struct Sim {
     pub seconds: std::collections::BTreeMap<String, String>,
     /// Those weapons with it built in.
     kit: std::collections::BTreeMap<String, Weapon>,
+    /// For trying things out: nothing hurts you and the candle doesn't burn.
+    pub safe: bool,
     pub rng: Rng,
     /// What happened in the last step.
     pub events: Vec<Event>,
@@ -236,6 +253,7 @@ impl Sim {
             lap: Lap::default(),
             seconds: Default::default(),
             kit: Default::default(),
+            safe: false,
             rng: Rng::new(seed),
             events: vec![],
             next_id: 1,
@@ -384,8 +402,36 @@ impl Sim {
             Command::TakeBack(what) => gifts::take_back(self, what),
             Command::MaskLevel { mask, level } => gifts::set_level(self, mask, *level),
             Command::Health(part) => {
-                if let Some(r) = self.run.as_mut().filter(|r| r.practice && part.is_finite()) {
+                if let Some(r) = self.run.as_mut().filter(|_| part.is_finite()) {
                     r.health = (r.most_health * part.min(1.0)).max(1.0);
+                }
+            }
+            Command::Candle(part) => {
+                if let Some(r) = self.run.as_mut().filter(|_| part.is_finite()) {
+                    r.wax = part.clamp(0.0, r.most_wax);
+                }
+            }
+            Command::Teeth(n) => {
+                if let Some(r) = &mut self.run {
+                    r.teeth = *n;
+                }
+            }
+            Command::Add { kind, count } => self.surround(kind, *count),
+            Command::Kill => {
+                run::empty(self);
+                let all: Vec<u32> = self.enemies.iter().filter(|e| e.alive()).map(|e| e.id).collect();
+                for id in all {
+                    let damage = self.enemy(id).map_or(0.0, |e| e.health);
+                    self.hurt(id, Hurt { damage, ..Default::default() });
+                }
+            }
+            Command::Safe(yes) => self.safe = *yes,
+            Command::LevelUp => run::level_up(self),
+            Command::Doors(all) => {
+                if let Some(r) = self.run.as_mut().filter(|r| !r.practice && !all.is_empty()) {
+                    for (i, d) in r.doors.iter_mut().enumerate() {
+                        *d = all[i % all.len()];
+                    }
                 }
             }
             Command::Bare => {
@@ -430,24 +476,8 @@ impl Sim {
                 gifts::change_weapon(self);
             }
             Command::Crowd(n) => {
-                let Some(kind) = ["runner", "dummy"].into_iter().find(|k| self.data.enemies.contains_key(*k)) else {
-                    return;
-                };
-                let d = &self.data.enemies[kind];
-                let half = Vec3::new(d.width, d.height, d.width) * 0.5;
-                for _ in 0..(*n).min(500) {
-                    for _ in 0..20 {
-                        let (s, c) = libm::sincosf(self.rng.range(0.0, std::f32::consts::TAU));
-                        let r = self.rng.range(8.0, 24.0);
-                        let at = self.player.pos + Vec3::new(s * r, half.y + 0.5, c * r);
-                        // Not inside a wall, and not on the other side of one.
-                        let to = at - self.player.middle(&self.data.movement);
-                        if self.solid.trace(at - to, to, half * 0.5).t >= 1.0 && self.solid.inside(at, half).is_none() {
-                            let id = self.add_enemy(kind, at - Vec3::Y * half.y, 0.0);
-                            self.enemy_mut(id).unwrap().crowd = true;
-                            break;
-                        }
-                    }
+                if let Some(kind) = ["runner", "dummy"].into_iter().find(|k| self.data.enemies.contains_key(*k)) {
+                    self.surround(kind, *n);
                 }
             }
             Command::ClearCrowd => {
@@ -464,6 +494,26 @@ impl Sim {
                 let s = self.map_def().course.as_ref().map_or(self.map_def().spawn, |c| c.start);
                 self.lap.running = false;
                 self.go(s.at, s.yaw);
+            }
+        }
+    }
+
+    /// Puts this many of them around you, where there is room.
+    fn surround(&mut self, kind: &str, n: u32) {
+        let Some(d) = self.data.enemies.get(kind) else { return };
+        let half = Vec3::new(d.width, d.height, d.width) * 0.5;
+        for _ in 0..n.min(500) {
+            for _ in 0..20 {
+                let (s, c) = libm::sincosf(self.rng.range(0.0, std::f32::consts::TAU));
+                let r = self.rng.range(8.0, 24.0);
+                let at = self.player.pos + Vec3::new(s * r, half.y + 0.5, c * r);
+                // Not inside a wall, and not on the other side of one.
+                let to = at - self.player.middle(&self.data.movement);
+                if self.solid.trace(at - to, to, half * 0.5).t >= 1.0 && self.solid.inside(at, half).is_none() {
+                    let id = self.add_enemy(kind, at - Vec3::Y * half.y, 0.0);
+                    self.enemy_mut(id).unwrap().crowd = true;
+                    break;
+                }
             }
         }
     }

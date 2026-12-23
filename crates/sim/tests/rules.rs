@@ -404,6 +404,7 @@ fn whoever_hangs_on_the_whip_knocks_over_those_you_swing_them_into() {
     // One ahead, and people on the left. A slow turn is a push, a fast one hurts.
     let turn = |seconds: f32| {
         let mut s = game(&people(&[[0.0, -6.0], [-4.4, -1.0], [-4.4, 1.0]]));
+        choose(&mut s, "whip", "swing");
         run(&mut s, 0.4, 0.0, Input::SECOND);
         let mut all = vec![];
         let n = (seconds * HZ as f32) as u32;
@@ -464,8 +465,14 @@ fn a_run_up_makes_the_second_attack_hurt_more() {
 
 #[test]
 fn a_firework_sticks_and_goes_off_later_or_when_they_die() {
+    // No weapon has one now, but a mod can.
     let shoot = |health: f32| {
         let mut s = game(&people(&[[0.0, -9.0], [2.0, -9.0]]));
+        let mut raw = s.data.raw.clone();
+        let fire: toml::Table = "pellets = 1\nrange = 40.0\nthickness = 0.4\ndamage = 5.0\ncost = 1\nwindup = 0.05\ncooldown = 0.5\nfuse = 1.0\nblast = 3.8\nblast_damage = 34.0".parse().unwrap();
+        let others = toml::Table::from_iter([("firework".to_string(), toml::Value::Table(fire))]);
+        raw["weapons"]["shotgun"].as_table_mut().unwrap().insert("others".into(), others.into());
+        s.set_data(Arc::new(Data::from_table(raw, vec![]).unwrap())).unwrap();
         choose(&mut s, "shotgun", "firework");
         s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
         run(&mut s, 0.5, 0.0, 0);
@@ -502,6 +509,7 @@ fn hitting_many_at_once_never_makes_anyone_faster_than_the_limit() {
 fn grabbing_somebody_who_flies_ends_the_flight() {
     let wall = "[[box]]\nat = [0.0, 2.0, -9.0]\nsize = [10.0, 4.0, 1.0]\n";
     let mut s = game(&format!("{}{wall}", people(&[[0.0, -6.0]])));
+    choose(&mut s, "whip", "swing");
     s.enemies[0].fling();
     s.enemies[0].vel = Vec3::new(0.0, 2.0, 0.0);
     run(&mut s, 0.2, 0.0, Input::SECOND);

@@ -522,9 +522,41 @@ fn things_work_in_the_grey_room_as_on_a_run() {
     // A run starts with nothing.
     s.step(&Input::default(), &[Command::Run("whip".into())]);
     assert!(s.in_run() && the(&s).parts.is_empty() && the(&s).masks.is_empty());
+    // The console does the same in the middle of one, and it stays a run.
     tried(&mut s, Thing::Mask("eel".into()), 0);
     s.step(&Input::default(), &[Command::Bare]);
-    assert!(s.in_run() && the(&s).masks.is_empty(), "and none of this works on one");
+    assert!(s.in_run() && the(&s).mask("eel").is_some());
+}
+
+#[test]
+fn what_the_console_does_to_a_run() {
+    let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+    let now = |s: &mut Sim, c: Command| s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[c]);
+    now(&mut s, Command::Run("shotgun".into()));
+    wait(&mut s, 1.5);
+    now(&mut s, Command::Add { kind: "reveller".into(), count: 6 });
+    assert!(s.enemies.iter().filter(|e| e.alive()).count() >= 5);
+    now(&mut s, Command::Add { kind: "nobody".into(), count: 6 });
+    // Safe: nothing hurts and nothing burns.
+    now(&mut s, Command::Safe(true));
+    now(&mut s, Command::Candle(0.5));
+    s.harm(500.0, Vec3::ZERO);
+    let (health, wax) = (the(&s).health, the(&s).wax);
+    wait(&mut s, 1.0);
+    assert_eq!((the(&s).health, the(&s).wax), (health, wax));
+    now(&mut s, Command::Teeth(77));
+    assert_eq!(the(&s).teeth, 77);
+    // Everyone gone ends the room, and then the doors can be changed.
+    now(&mut s, Command::Kill);
+    while s.run.as_ref().is_some_and(|r| r.waits()) {
+        now(&mut s, Command::Pick(0));
+    }
+    wait(&mut s, 0.5);
+    assert_eq!(the(&s).phase, Phase::Clear);
+    now(&mut s, Command::Doors(vec![DoorKind::Shop]));
+    assert!(!the(&s).doors.is_empty() && the(&s).doors.iter().all(|d| *d == DoorKind::Shop));
+    now(&mut s, Command::LevelUp);
+    assert_eq!(the(&s).cards.len(), 3);
 }
 
 #[test]

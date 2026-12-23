@@ -57,6 +57,8 @@ fn key_code(n: &str) -> Option<Button> {
             "ENTER" => 257,
             "TAB" => 258,
             "BACKSPACE" => 259,
+            // The one left of 1. On a Brazilian keyboard that is the apostrophe.
+            "GRAVE" => 96,
             "RIGHT" => 262,
             "LEFT" => 263,
             "DOWN" => 264,
@@ -233,6 +235,7 @@ impl Controls {
                 32 => "Space",
                 256 => "Esc",
                 258 => "Tab",
+                96 => "' or `",
                 340 => "Shift",
                 341 => "Ctrl",
                 257 => "Enter",

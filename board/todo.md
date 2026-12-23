@@ -4,36 +4,57 @@ Everything asked for and not finished. What's done moves down until it has been 
 
 ## Now
 
+Asked on 2026-12-23, after playing. This list comes first.
+
+- [ ] Inventory works with a real mouse
+- [ ] Grey room: a table for trying everything, the console with a manual, and the name of the second attack on screen all the time
+- [ ] Picture page: show the versions of an option side by side
+- [ ] Cane Field: something behind the cane
+- [ ] A part that will go into the sack shows that with a picture, not a line of text
+- [ ] More masks means each one is a bit slower to grow, only a bit
+- [ ] The weaponsmith you meet without choosing the shop still has the old screen
+- [ ] The throw is a weaker swing. Make it a bit better
+- [ ] Esc closes the stall or the smith and also opens the menu. It should do only one of the two
+- [ ] A better screen for selling
+- [ ] A better look for the bad half you get in some rooms
+- [ ] All your numbers in the inventory, with your level, and a way back to where nothing is picked
+- [ ] Small sounds for kills, quiet enough not to take over
+- [ ] Weather that changes during a run. About 75% of the time as in João's settings, sometimes no rain, sometimes more rain and puddles, rarely a storm. With a reason each time, and the music goes along
+- [ ] Candle: souls that fly into it, more of them and brighter when kills follow each other
+- [ ] Keep the comparisons of looks (concepts, how things are now) in the repo, for later: board/looks/
+- [ ] The order of the maps is different in every run, and many more maps, so each run feels like its own
+- [ ] A bit harder towards the last rooms, and a slightly faster candle
+
+Before that:
+
 - [ ] Speed: 250 people at 150 fps on the laptop. Now 94 (34 before), and everything else is over 150. Numbers in speed.md
-- [ ] Laptop: the game itself ran at 10 fps while the benchmark was smooth. Fixed what does that (speed.md), João has to say if it is gone
 - [ ] Going into a street before it is ready stops the picture for a moment, longer on the laptop
 - [ ] One-handed tricks: reloading and pumping the shotgun with one hand while the other holds the candle, something like it for the whip. Notes in handoff-parts.md
 - [ ] Say it on screen when a part went on, went into the sack or was lost (`Event::Fitted`, `CameOff`, `Stowed`, `Lost`, `Sold`, `NoRoom`)
-- [ ] Is a weaponsmith easy enough to find, now that only they swap parts? `[shop]` and `workbench` in data/run.toml
-- [ ] Second attacks: take out the shotgun's firework and stock. Keep the kick, and all three of the whip
-- [ ] Switching second attacks in a run, through parts or other items. Each must be better than the default one. João hasn't picked how yet, see plan.html
-- [ ] Grey room: a proper screen for trying things out. Second attacks (now only V and a line at the bottom, João didn't notice them), cards, masks, stitches, parts, hooks, drinks and people. Always show what is active. The rules can do most of it already, see handoff-rules.md
-- [ ] A debug console for changing all of that by typing, also in a run. The same list as the grey room's screen
-- [ ] Is it hard enough now? A careful bot wins 25% of its runs (75% before). `more` and `attackers_more` in data/run.toml
 - [ ] Nobody standing on roofs that you only reach at very high speed (the second room): check
-- [ ] Picture page: a preview of what each option changes
-- [ ] Portuguese for everything
 - [ ] A picture of every kind of item side by side
 - [ ] Sounds of the doors were never heard in the running game
-- [ ] Docs for modders
+- [ ] Portuguese for everything, after those
+- [ ] Docs for modders, later
 
-## To say yes or no to
+Agreed, to build after the looks are settled:
 
-- [ ] Items as cards among the level-ups: rarer than the normal ones, never the strongest, and clearly another kind of card. Nothing built, see plan.html
-- [ ] Ideas for level-ups that aren't always the same
-- [ ] Items for second attacks, and the whip that swings an enemy like a wrecking ball
+- [ ] Item cards among the level-ups (one in six, no limit, never twice): Firecracker String, Church Key, Paper Umbrella, Loose Tooth, Candle Stub, Marching Drum, Rooster, Rum Cake, Rope Belt. The sugar cane juice becomes one too. Not Wet Boots. Careful with how many kinds of things there are
+- [ ] Better second attacks through parts and items: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp
+- [ ] Level-ups that aren't always the same
+- [ ] A question mark on a door that leads to a costume you don't know yet, and on other things you haven't met
 
-## Later
+## To think through with João
 
-- The Judges (branch `judges`), the map editor, the revolver
-- Builds with less movement
-- The menu as a place with fixed cameras, the first run as the tutorial, time trials there
-- Sound of rain, a first explanation of ramming
+- The candle: giving wax away for a reward, things you only see with enough light, burning it faster for a boost, speed that depends on it, a build that swings up and down and one that hoards. On the page
+- Longer runs (25 to 30 minutes) as something you switch on, with stronger enemies and a stronger boss. Now a full run is 8 to 9 minutes. On the page
+- One file to download: everything inside the program, and it offers to write out data/ where you want it
+
+## Later, in this order
+
+- The revolver, the Judges (branch `judges`), the menu as a place with fixed cameras, the map editor
+- Builds with little movement, as rare exceptions
+- Faint rain noise, a first explanation of ramming
 
 ## Done, waiting to be played
 

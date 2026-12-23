@@ -482,6 +482,14 @@ pub fn empty(sim: &mut Sim) {
     }
 }
 
+/// A level-up right now, for testing.
+pub(crate) fn level_up(sim: &mut Sim) {
+    if let Some(r) = sim.run.as_mut().filter(|r| !r.practice) {
+        (r.level, r.owed) = (r.level + 1, r.owed + 1);
+        deal(sim);
+    }
+}
+
 /// Puts cards on the table if a level-up is waiting.
 fn deal(sim: &mut Sim) {
     let data = sim.data.clone();
@@ -588,6 +596,9 @@ pub fn blast(sim: &mut Sim, at: Vec3, wide: f32, damage: f32) {
 impl Sim {
     /// Something hurt you.
     pub fn harm(&mut self, damage: f32, from: Vec3) {
+        if self.safe {
+            return;
+        }
         let mercy = self.data.run.body.mercy;
         let harder = self.data.run.room.harder;
         let act = self.act().harder;
@@ -672,7 +683,9 @@ pub fn step(sim: &mut Sim) {
             // Nobody around, nothing burns. So looking for the last ones costs nearly nothing.
             let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };
             let faster = draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
-            r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
+            if !sim.safe {
+                r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
+            }
             if let Some(room) = room {
                 let more = d.room.crowd(r.fights) * act * r.fuller;
                 if r.queue.is_empty() && room.wave.get(r.wave).is_some_and(|w| alive <= (w.when as f32 * more) as usize) {
@@ -787,7 +800,7 @@ fn neighbour(sim: &mut Sim) {
     let to = feet - n.at;
     let speed = d.speed + d.faster * n.age;
     n.at += to.normalize_or_zero() * speed * DT;
-    if flat(to).length() < d.reach && to.y.abs() < 1.8 {
+    if flat(to).length() < d.reach && to.y.abs() < 1.8 && !sim.safe {
         let from = n.at;
         r.health = (r.health - d.damage).max(0.0);
         r.since_hurt = 0.0;

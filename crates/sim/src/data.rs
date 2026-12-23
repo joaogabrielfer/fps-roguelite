@@ -230,6 +230,8 @@ pub enum Shape {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Attack {
+    /// What it does, in one sentence. Second attacks have one.
+    pub text: String,
     pub shape: Shape,
     pub damage: f32,
     pub range: f32,

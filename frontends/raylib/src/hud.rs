@@ -625,17 +625,18 @@ impl<'a> Hud<'a> {
         let lines = [
             format!("{} jump   {} slide, and slam in the air", c.name("jump"), c.name("slide")),
             "Press slide right as you land: the fall becomes speed. Press jump: it becomes height.".into(),
-            format!("{} attack   {} second attack (whip: hold to catch, swing them, let go)   {} other second attacks", c.name("attack"), c.name("second"), c.name("try")),
+            format!("{} attack   {} second attack", c.name("attack"), c.name("second")),
+            format!("{} table: put anything on you, take it off, change the second attack", c.name("bag")),
             if c.on_pad {
                 format!("{} other weapon   {} time trial   {} adds 20 runners", c.name("swap"), c.name("restart"), c.name("crowd"))
             } else {
                 "1 whip   2 shotgun   T time trial   G next place   C adds 20 runners   X removes them".into()
             },
-            format!("{} menu. Arrows switch effects while you play", c.name("menu")),
+            if c.on_pad { format!("{} menu", c.name("menu")) } else { "Esc menu   the key left of 1 is the console   Arrows switch effects while you play".into() },
         ];
         let y = self.h * 0.16;
         for (i, l) in lines.iter().enumerate() {
-            self.say(l, self.px(16.0), y + i as f32 * self.px(16.0), 1, if i == 1 { GOLD } else { PAPER });
+            self.say(l, self.px(16.0), y + i as f32 * self.px(16.0), 1, if i == 1 || i == 3 { GOLD } else { PAPER });
         }
     }
 

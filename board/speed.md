@@ -19,7 +19,7 @@ About 10 fps in the game, smooth in the benchmark. Four times a second the game 
 
 Slow like that is normal in Windows for a folder inside WSL, or with an antivirus. Now it looks on the side, and nothing waits for it.
 Also, the fps in the corner could never say less than 10. Now it can.
-**Not confirmed on the laptop yet.** To check: "Copy report" in the menu, after playing. It now has a line "while playing" that says where the time goes. `game --really 20` prints the same.
+**Confirmed by João on the laptop (2026-12-22): fine now.** To see it again: "Copy report" in the menu, after playing. It now has a line "while playing" that says where the time goes. `game --really 20` prints the same.
 
 Still there: going into a street before it's ready stops the picture for a moment (0.26 s here, 1.4 s on two cores). Only when you're faster than the preparation.
 
