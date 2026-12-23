@@ -406,7 +406,7 @@ def arm(kind):
 # The grip is at the origin and the weapon points to -z.
 
 def grip(at, left=False, wide=0.024):
-    """A gloved hand closed around a rod along z, with a lace cuff and a sleeve."""
+    """A gloved hand closed around a rod along z with its lace cuff, and the sleeve behind it as a second piece."""
     g = lambda x, y, z: v(x, y, z)
     parts = [
         (ball(g(0.030, -0.050, 0.004), (0.036, 0.046, 0.066)), "glove", 0),
@@ -454,14 +454,13 @@ def grip(at, left=False, wide=0.024):
     # Buttons along the cuff.
     for i in range(3):
         c = rings[1 + i] + (up * 0.75 - side * 0.66) * rad[1 + i] * 1.02
-        m = m + sculpt([(ball(c, 0.0095), "brass", 0)], 0.003, 40)
-    m = m + s
-    return (m.mirrored() if left else m).moved(at)
+        s = s + sculpt([(ball(c, 0.0095), "brass", 0)], 0.003, 40)
+    return [(k.mirrored() if left else k).moved(at) for k in (m, s)]
 
 
 def whip(held=True):
     on = lambda z: v(0.0, 0.004 - (z - 0.16) * 0.07, z)
-    m = grip((0, 0, 0)) if held else Mesh()
+    (mine, sleeve), m = grip((0, 0, 0)) if held else (Mesh(), Mesh()), Mesh()
     zs = np.linspace(0.19, -0.27, 24)
     m = m + tube([on(z) for z in zs], [0.0215 - 0.004 * (i / 23) + 0.0022 * math.sin(i / 23 * math.pi) for i in range(24)], 12, "wood")
     # Leather strips plaited over the front half.
@@ -497,17 +496,18 @@ def whip(held=True):
         q = [p, p + v(math.cos(a) * 0.02, -l * 0.5, 0.008), p + v(math.cos(a) * 0.016, -l, -0.006)]
         t = v(0.0, 0, 0.0085)
         m = m + Mesh([q[0] - t, q[0] + t, q[1] + t * 1.2, q[1] - t * 1.2, q[2] + t * 0.4, q[2] - t], [(0, 1, 2), (0, 2, 3), (3, 2, 4), (3, 4, 5)], ["trimmed", "sleeve", "lace", "ribbon"][i], 10)
-    return m
+    return [("hand", mine), ("sleeve", sleeve), ("handle", m)]
 
 
 def shotgun(held=True):
-    m = grip((0, -0.052, 0.030)) if held else Mesh()
+    (mine, sleeve), m = grip((0, -0.052, 0.030)) if held else (Mesh(), Mesh()), Mesh()
+    barrels = Mesh()
     for d in (-1, 1):
         x = d * 0.0335
         rings = [(-0.02, 0.0365), (-0.05, 0.0365), (-0.09, 0.0345), (-0.30, 0.0330), (-0.301, 0.0365), (-0.325, 0.0365), (-0.326, 0.0325),
                  (-0.60, 0.0310), (-0.722, 0.0305), (-0.724, 0.0350), (-0.748, 0.0350), (-0.748, 0.0262), (-0.62, 0.0250)]
         mats = ["steel"] * 4 + ["brass", "brass"] + ["steel"] * 3 + ["brass", "brass", "ink"]
-        m = m + lathe(rings, 14, mats, "z").moved((x, 0.045, 0))
+        barrels = barrels + lathe(rings, 14, mats, "z").moved((x, 0.045, 0))
         # A hammer like a bird's head.
         p = curve([(x * 0.9, 0.050, 0.055), (x * 0.95, 0.088, 0.074), (x * 0.95, 0.118, 0.072), (x * 0.95, 0.128, 0.050)], 4)
         m = m + tube(p, list(np.linspace(0.013, 0.0055, len(p))), 6, "steel2", flat=0.75)
@@ -522,8 +522,8 @@ def shotgun(held=True):
         for z in (-0.028, 0.064):
             m = m + tube([c + v(0, 0.016, z), c + v(d * 0.006, 0.016, z)], 0.0055, 6, "steel2")
     # The rib between the barrels, and a tooth to aim with.
-    m = m + block((0, 0.0745, -0.385), (0.017, 0.010, 0.70), "steel2", bevel=0.003)
-    m = m + sculpt([(ball((0, 0.090, -0.722), (0.0055, 0.011, 0.008)), "tooth", 0)], 0.002, 50)
+    barrels = barrels + block((0, 0.0745, -0.385), (0.017, 0.010, 0.70), "steel2", bevel=0.003)
+    barrels = barrels + sculpt([(ball((0, 0.090, -0.722), (0.0055, 0.011, 0.008)), "tooth", 0)], 0.002, 50)
     # Body.
     m = m + sculpt([
         (box((0, 0.010, 0.020), (0.051, 0.050, 0.085), 0.012), "steel", 0),
@@ -535,6 +535,7 @@ def shotgun(held=True):
     m = m + tube(p, 0.0050, 6, "brass", caps=False)
     for z in (-0.008, 0.018):
         m = m + tube(curve([(0, -0.038, z), (0, -0.056, z - 0.006), (0, -0.070, z + 0.004)], 3), 0.0040, 5, "steel2")
+    body, m = m, Mesh()
     # The stock: carved wood, cracked once and tied with wire.
     p = curve([(0, 0.018, 0.085), (0, -0.006, 0.150), (0, -0.040, 0.230), (0, -0.075, 0.330), (0, -0.100, 0.440)], 5)
     k = len(p)
@@ -547,7 +548,7 @@ def shotgun(held=True):
     # Marks, one for each parade.
     for i in range(6):
         m = m + block((-0.0365, 0.004 - i * 0.0045, 0.118 + i * 0.013), (0.004, 0.020, 0.0035), "ink", turn(x=-20), 0.001)
-    return m
+    return [("hand", mine), ("sleeve", sleeve), ("barrels", barrels), ("body", body), ("stock", m)]
 
 
 def pump(held=True):
@@ -558,12 +559,42 @@ def pump(held=True):
     m = tube([(0, 0.002, z) for z in zs], [f(z) + (0.0032 if i % 2 else 0) for i, z in enumerate(zs)], 14, "wood", flat=0.94)
     m = m + tube([(0, 0.002, -0.335), (0, 0.002, -0.348)], 0.047, 14, "brass") + tube([(0, 0.002, -0.562), (0, 0.002, -0.576)], 0.044, 14, "brass")
     if not held:
-        return m
+        return [("wood", m)]
     # The same hand from below: turned, and closed around something thicker.
-    h = grip((0, 0, 0), True)
-    h.pos = h.pos * v(1.28, 1.28, 1.12)
-    return m + h.moved((0.0, -0.008, -0.445), turn(z=-62) @ turn(y=14))
+    out = [("wood", m)]
+    for name, h in zip(("hand", "sleeve"), grip((0, 0, 0), True)):
+        h.pos = h.pos * v(1.28, 1.28, 1.12)
+        out.append((name, h.moved((0.0, -0.008, -0.445), turn(z=-62) @ turn(y=14))))
+    return out
 
+
+def candle_hand():
+    """Your left hand with a candlestick. The plate goes on top of it, at the origin."""
+    # The rod in the hand points ahead. Here it points up, and the arm comes from below.
+    hand, sleeve = (h.moved((0, -0.118, 0), turn(y=-16) @ turn(x=74)) for h in grip((0, 0, 0), True))
+    m = lathe([(-0.205, 0.0), (-0.204, 0.040), (-0.190, 0.044), (-0.180, 0.024), (-0.160, 0.022), (-0.070, 0.022), (-0.052, 0.034), (-0.040, 0.022), (-0.010, 0.030), (0.0, 0.0)], 10, "brass", smooth=50)
+    return [("hand", hand), ("sleeve", sleeve), ("stick", m)]
+
+
+def sleeve(top):
+    """Half an arm for when you're seen from outside: one long, from the shoulder or the elbow at the origin to -z."""
+    r = random.Random(4 + top)
+    rad = [0.105, 0.112, 0.108, 0.100, 0.104, 0.096, 0.100, 0.092, 0.086] if top else [0.086, 0.096, 0.092, 0.098, 0.090, 0.092, 0.080, 0.070, 0.058]
+    m = tube([(0, 0, -i / 8) for i in range(9)], rad, 10, lambda u, w: ["sleeve", "sleeve", "lace", "trimmed", "sleeve", "sleeve", "ribbon", "sleeve"][min(int(w * 8), 7)], smooth=30)
+    # Strips of cloth, like on the rest of you.
+    for row in range(2 if top else 1):
+        z = -(0.34 + 0.34 * row)
+        for i in range(9):
+            a = i / 9 * TAU + row * 0.3
+            c, s = math.cos(a), math.sin(a)
+            o, t = v(c * 0.10, s * 0.10, z), v(-s, c, 0) * 0.030
+            l = r.uniform(0.20, 0.30)
+            q = [o - t, o + t, o + v(c * 0.045, s * 0.045, -l * 0.6) + t, o + v(c * 0.045, s * 0.045, -l * 0.6) - t, o + v(c * 0.030, s * 0.030, -l)]
+            k = ["trimmed", "ribbon", "lace", "sleeve"][(i + row) % 4]
+            m = m + Mesh(q, [(0, 1, 2), (0, 2, 3), (3, 2, 4)], k, 10)
+    if top:
+        m = m + sculpt([(ball((0, 0, 0), (0.135, 0.130, 0.20)), "sleeve", 0), (ball((0, 0.03, 0.05), (0.11, 0.10, 0.12)), "sleeve", 0.02)], 0.02, 160, rough=lambda p: 0.006 * np.sin(p[..., 0] * 60) * np.sin(p[..., 1] * 50 + p[..., 2] * 30))
+    return m
 
 def boot():
     """Your leg, stretched out along -z with the sole ahead and the toes up. The knee is at the origin."""
@@ -688,7 +719,7 @@ MODELS = {
     "body_0": (body_0, 0.35), "body_1": (body_1, 0.35), "body_2": (body_2, 0.35),
     "head_0": (head_0, 0.22), "head_1": (head_1, 0.22), "head_2": (head_2, 0.22),
     "arm_0": (lambda: arm(0), 0.20), "arm_1": (lambda: arm(1), 0.20), "arm_2": (lambda: arm(2), 0.20),
-    "whip": (whip, 0.07), "shotgun": (shotgun, 0.07), "pump": (pump, 0.07), "boot": (boot, 0.08),
+    "whip": (whip, 0.07), "shotgun": (shotgun, 0.07), "pump": (pump, 0.07), "boot": (boot, 0.08), "candle_hand": (candle_hand, 0.07), "arm_top": (lambda: sleeve(True), 0.12), "arm_low": (lambda: sleeve(False), 0.12),
     "wax": (wax, 0.10), "plate": (plate, 0.10), "neighbour": (neighbour, 0.16),
 }
 
@@ -697,6 +728,9 @@ if __name__ == "__main__":
     # The masks on your belt are the same ones that are printed on the cards.
     from things import MASKS
     MODELS.update({f"mask_{k}": (f, 0.20) for k, f in MASKS.items()})
+    # Parts for the weapon in your hand.
+    from mounted import HAND
+    MODELS.update({k: (f, 0.07) for k, f in HAND.items()})
     for name, (make, reach) in MODELS.items():
         if not only or name in only:
             save(make(), os.path.join(OUT, name + ".obj"), reach)

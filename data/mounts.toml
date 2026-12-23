@@ -2,6 +2,9 @@
 #
 # [WEAPON.places] is where each place is, in metres: `hand` in your hand (x right, y up, the weapon points to -z) and
 # `laid` when it lies in front of you (the end that hurts is at -x, y up, -z comes closer). `mark` is where a label points then.
+# `point` is the same in your hand, counted from the place. When you look at a place in the inventory you turn by `show`
+# degrees, and `tall` metres are in the picture.
+# A new place only needs a line here and parts that say `place = "ITS NAME"` in data/parts.
 #
 # [WEAPON.PART]
 #   hand = [...]    models for your hand, data/models/FILE.obj. Several are fine
@@ -19,11 +22,11 @@
 # ---------- shotgun ----------
 
 [shotgun.places]
-Muzzle = { hand = [0.0, 0.045, -0.748], laid = [-0.750, 0.046, 0.0] }
-Barrel = { hand = [0.0, 0.045, -0.400], laid = [-0.400, 0.046, 0.0], mark = [-0.24, 0.050, 0.0] }
-Trigger = { hand = [0.0, 0.0, 0.020], laid = [0.020, 0.0, 0.0], mark = [0.005, -0.055, 0.0] }
-Stock = { hand = [0.0, 0.0, 0.090], laid = [0.095, 0.0, 0.0], mark = [0.32, -0.080, 0.0] }
-Underside = { hand = [0.0, 0.002, -0.455], laid = [-0.455, -0.004, 0.0] }
+Muzzle = { hand = [0.0, 0.045, -0.748], laid = [-0.750, 0.046, 0.0], point = [0.0, 0.0, -0.08], show = -6.0, tall = 0.78 }
+Barrel = { hand = [0.0, 0.045, -0.400], laid = [-0.400, 0.046, 0.0], mark = [-0.24, 0.050, 0.0], show = 6.0, tall = 1.0 }
+Trigger = { hand = [0.0, 0.0, 0.020], laid = [0.020, 0.0, 0.0], mark = [0.005, -0.055, 0.0], point = [-0.04, 0.03, -0.01], show = 12.0, tall = 0.72 }
+Stock = { hand = [0.0, 0.0, 0.090], laid = [0.095, 0.0, 0.0], mark = [0.32, -0.080, 0.0], point = [0.0, -0.08, 0.20], show = 17.0, tall = 0.95 }
+Underside = { hand = [0.0, 0.002, -0.455], laid = [-0.455, -0.004, 0.0], point = [0.0, -0.05, -0.02], show = 3.0, tall = 0.86 }
 Candle = { hand = [0.0, 0.092, -0.140] }
 
 [shotgun.kickback]
@@ -80,9 +83,9 @@ laid = [{ file = "on_skid_plate" }]
 # ---------- whip ----------
 
 [whip.places]
-Handle = { hand = [0.0, 0.0, 0.0], laid = [0.0, 0.0, 0.0], mark = [0.02, 0.012, 0.0] }
-Cord = { hand = [0.0, 0.034, -0.270], laid = [0.0, 0.0, 0.0], mark = [-0.58, -0.140, 0.0] }
-Tip = { hand = [0.0, 0.0, 0.0], laid = [-1.215, -0.073, 0.0] }
+Handle = { hand = [0.0, 0.0, 0.0], laid = [0.0, 0.0, 0.0], mark = [0.02, 0.012, 0.0], point = [0.0, 0.01, -0.13], show = 12.0, tall = 0.8 }
+Cord = { hand = [0.0, 0.034, -0.270], laid = [0.0, 0.0, 0.0], mark = [-0.58, -0.140, 0.0], show = 6.0, tall = 1.05 }
+Tip = { hand = [0.0, 0.0, 0.0], laid = [-1.215, -0.073, 0.0], show = 3.0, tall = 0.8 }
 
 [whip.riding_crop]
 hand = [{ file = "on_riding_crop", turn = [0.0, 0.0, 55.0] }]

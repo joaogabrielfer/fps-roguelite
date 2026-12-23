@@ -73,6 +73,8 @@ For tests, without showing a window:
   --talk                  after opening the stall, with --room 5 and --from
   --bag 0                 what you carry, pointing at the first thing. Or --bag none
   --end won               with the run over: killed, unmasked or won
+  --act attack:0.1        this long after pressing a button: attack, second, reload or jump
+  --look-at Barrel        with --bag, a place of the weapon
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate
   --benchmark             all of the benchmark, like in the menu under Settings, and print the results";
@@ -110,6 +112,8 @@ struct Args {
     speed_test: Option<u32>,
     benchmark: bool,
 }
+    act: Option<(u8, f32)>,
+    look_at: Option<String>,
 
 /// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
 fn cards_named(list: &str) -> Result<Vec<Card>, String> {
@@ -180,6 +184,13 @@ fn args() -> Result<Args, String> {
             "--speed-test" => a.speed_test = v()?.parse().ok(),
             _ => return Err(USAGE.into()),
         }
+            "--look-at" => a.look_at = Some(v()?),
+            "--act" => {
+                let s = v()?;
+                let (what, t) = s.split_once(':').ok_or("--act wants BUTTON:SECONDS")?;
+                let b = match what { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, _ => return Err(format!("no button \"{what}\"")) };
+                a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
+            }
     }
     Ok(a)
 }
@@ -1334,7 +1345,7 @@ fn shots(
             for _ in 0..20 {
                 bag.update(deck, sim, print, fine, size);
             }
-            let finish = view.on_stage(g, sim, feel, size, bag.focus(), 0.0, true, 0.0);
+            let finish = view.on_stage(g, sim, feel, size, args.look_at.clone().map_or(bag.focus(), view::Focus::Place), 0.0, true, 0.0);
             g.finish(&finish);
             unsafe { ffi::BeginTextureMode(target) };
             g.show(size, &finish);

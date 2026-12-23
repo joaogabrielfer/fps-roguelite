@@ -164,3 +164,12 @@ pick = "soft"
 1_soft = { blur = 1.0, dark = 0.52 }
 2_dark = { blur = 0.0, dark = 0.30 }
 3_clear = { blur = 0.0, dark = 0.75 }
+
+[candle]
+name = "Your candle"
+about = "In your other hand, so you see all of your weapon. You put it on the barrels to reload. Or always on the weapon, as before."
+order = 113
+pick = "in the other hand"
+[candle.options]
+"1_in the other hand" = { hand = 1 }
+"2_on the weapon" = { hand = 0 }

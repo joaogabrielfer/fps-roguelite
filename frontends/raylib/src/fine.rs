@@ -287,14 +287,6 @@ impl Fine {
         }
         Ok(())
     }
-    /// Where a point of a model ends up in `several`'s measure, when it lies there unturned.
-    pub fn place(&self, name: &str, at: [f32; 3]) -> Option<Vec3> {
-        self.has(name);
-        let models = self.models.borrow();
-        let m = models.get(name)?.as_ref()?;
-        let p = (Vec3::from_array(at) - m.mid) / m.half;
-        Some(Vec3::new(-p.x, p.y, p.z))
-    }
 }
 
 /// Puts what a frame shows onto the picture, held like this.

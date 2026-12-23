@@ -23,6 +23,8 @@ use std::sync::mpsc::{Receiver, channel};
 use toml::{Table, Value};
 
 pub struct Picture {
+mod hand;
+
     fine: i32,
     palette: Vec<f32>,
     pub air: Air,
@@ -251,7 +253,7 @@ pub struct Lens {
 }
 
 /// What to look at on you, while the game waits.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum Focus {
     #[default]
     You,
@@ -261,6 +263,8 @@ pub enum Focus {
     Weapon,
 }
 
+    /// One place of the weapon, like "Barrel".
+    Place(String),
 /// The camera in front of the stage: how you are turned, what it looks at, and from how far.
 #[derive(Clone, Copy)]
 struct Pose {
@@ -288,6 +292,7 @@ pub struct View {
     held: Held,
     splats: Vec<Mesh>,
     blob: Mesh,
+    kit: hand::Kit,
     neighbour: Mesh,
     /// The masks that can hang from your belt.
     masks: BTreeMap<String, Mesh>,
@@ -297,6 +302,9 @@ pub struct View {
     pub last_pos: Vec3,
     rng: Rng,
     pub time: f32,
+    stage_places: Vec<(String, (f32, f32))>,
+    /// How much one place of the weapon is looked at, 0 to 1.
+    looked_at: f32,
     // Camera
     eye: f32,
     step_up: f32,
@@ -397,6 +405,8 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
+            stage_places: vec![],
+            looked_at: 0.0,
             masks: sim.data.masks.keys().filter_map(|id| Some((id.clone(), models::mask(files, id)?))).collect(),
             stage: models::stage(),
             pose: Pose { turn: 0.0, at: Vec3::Y, far: 9.0 },
@@ -404,6 +414,7 @@ impl View {
             ahead: None,
             now: sim.map.clone(),
             lit: HashMap::new(),
+            kit: hand::Kit::new(sim, files)?,
             pic,
             people: models::people(files)?,
             held: Held::new(files)?,
@@ -483,6 +494,7 @@ impl View {
     /// The map or the look changed on disk.
     pub fn rebuild(&mut self, sim: &Sim, g: &mut Gfx, files: &Files) -> Result<(), String> {
         self.ahead = None;
+        self.kit = hand::Kit::new(sim, files)?;
         (self.people, self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
         self.pic = Picture::load(&sim.data.raw)?;
         self.scenes.clear();
@@ -1627,412 +1639,6 @@ impl View {
         if let Some(h) = hit {
             let size = d.width * 1.5 * (1.0 - far / 16.0);
             g.draw(&self.blob, models::lay(at + Vec3::Y * (0.3 - far) + h.n * 0.03, h.n, 0.0, size));
-        }
-    }
-
-    /// You on your own little stage, for the screen that shows what you carry. `turn` is how far you turned yourself.
-    #[allow(clippy::too_many_arguments)]
-    pub fn on_stage(&mut self, g: &mut Gfx, sim: &Sim, feel: &Feel, window: (i32, i32), focus: Focus, turn: f32, new: bool, dt: f32) -> Finish {
-        self.time += dt;
-        let s = 1.95 / PERSON_HEIGHT;
-        let hook = |i: usize| HOOKS[i.min(HOOKS.len() - 1)];
-        // Turned so that what matters faces you.
-        let want = match focus {
-            Focus::You => Pose { turn: 0.42, at: Vec3::new(0.0, 1.24, 0.0), far: 5.1 },
-            Focus::Belt => Pose { turn: 0.0, at: Vec3::new(0.0, BELT * s, -0.3), far: 2.6 },
-            Focus::Mask(i) => Pose { turn: hook(i), at: Vec3::new(0.0, BELT * s + 0.08, -0.3), far: 1.9 },
-            Focus::Weapon => Pose { turn: 0.95, at: Vec3::new(-0.42, 1.25, -0.35), far: 3.1 },
-        };
-        let want = Pose { turn: want.turn + turn, ..want };
-        let k = if new || dt <= 0.0 { 1.0 } else { 1.0 - (-dt * 7.0).exp() };
-        let p = &mut self.pose;
-        *p = Pose { turn: p.turn + (want.turn - p.turn) * k, at: p.at.lerp(want.at, k), far: p.far + (want.far - p.far) * k };
-        let pose = *p;
-
-        surfaces(g, feel, &self.pic, window);
-        let aspect = g.width as f32 / g.height as f32;
-        let fov = 38.0f32;
-        let slope = (fov.to_radians() * 0.5).tan();
-        // The right side of the screen is for everything else, so you stand in the left part of it.
-        let aside = Vec3::NEG_X * slope * aspect * 0.60 * pose.far;
-        let eye = pose.at + aside + Vec3::new(0.0, 0.06 * pose.far, -pose.far);
-        let cam = Camera { at: eye, to: pose.at + aside, up: Vec3::Y, fov };
-        let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
-        let lit = self.level(sim) * self.breath(feel);
-        let look = (pose.turn, -0.04);
-        let mine = Vec3::Y * 1.35 + look_dir(look.0, 0.0) * 0.75 + Vec3::NEG_Z * 0.35;
-        let air = Air { candle: self.pic.air.candle * flicker * (0.35 + lit * 0.5), far: 60.0, ..self.pic.air };
-        // Standing still, whatever you were doing.
-        let mut calm = sim.player.clone();
-        (calm.vel, calm.sliding, calm.slamming, calm.on_ground) = (Vec3::ZERO, false, false, true);
-        g.begin(eye, mine, &air);
-        g.camera(&cam, 0.1, 60.0, |g| {
-            let warm = |k: f32| Probe { around: Vec3::new(0.24, 0.17, 0.20) * k, lamps: Vec3::new(0.40, 0.25, 0.12) * k, moon: 0.0 };
-            g.probe(&warm(0.75));
-            g.draw(&self.stage, Mat4::IDENTITY);
-            g.probe(&warm(1.35));
-            let mut loose = Loose::default();
-            self.you(g, sim, feel, &calm, Vec3::Y * 0.01, look, &mut loose, true);
-            g.loose(&loose);
-        });
-        g.end();
-        polish(feel, slope, self.time)
-    }
-
-    /// The masks on your belt. They get bigger as they grow.
-    fn belt(&self, g: &Gfx, sim: &Sim, body: Mat4, swing: f32) {
-        let Some(r) = &sim.run else { return };
-        for (i, m) in r.masks.iter().enumerate().take(HOOKS.len()) {
-            let Some(mesh) = self.masks.get(&m.id) else { continue };
-            let a = HOOKS[i];
-            let size = 0.36 + 0.012 * m.level as f32;
-            // Where the robe is at that angle, and a little out.
-            let out = Vec3::new(a.sin() * 0.46, BELT, -a.cos() * 0.39);
-            let turn = Quat::from_euler(EulerRot::YXZ, -a, 0.10 + swing.abs() * 0.12, swing * 0.10 + if i % 2 == 0 { 0.10 } else { -0.08 });
-            g.draw(mesh, body * Mat4::from_scale_rotation_translation(Vec3::splat(size), turn, out));
-        }
-    }
-
-    /// You, seen from outside. `posing` is for the stage, where nothing of the world is drawn.
-    #[allow(clippy::too_many_arguments)]
-    fn you(&self, g: &Gfx, sim: &Sim, feel: &Feel, p: &sim::player::Player, feet: Vec3, look: (f32, f32), loose: &mut Loose, posing: bool) {
-        let Some(def) = sim.weapon() else { return };
-        let whip = def.model == "whip";
-        let who = self.people.last().unwrap();
-        let s = 1.95 / PERSON_HEIGHT;
-        let t = (self.time * self.pic.poses).floor() / self.pic.poses;
-        // The body follows where you go, the arms where you aim.
-        let go = flat(p.vel);
-        let turned = if go.length() > 2.0 { angle_diff(sim::angles_to(go).0, look.0) } else { 0.0 };
-        // Running backwards isn't running the other way.
-        let back = turned.abs() > 1.9;
-        let twist = if back { turned - PI * turned.signum() } else { turned };
-        let mut lean = Vec3::new(0.0, twist.clamp(-0.9, 0.9) * 0.5, 0.0);
-        let (mut lift, mut left) = (0.0, ((t * 1.6).sin() * 0.1 + 0.15, 0.1));
-        if p.sliding {
-            lean.x = 0.95;
-            lift = 0.12;
-            left = (-0.4, 1.1);
-        } else if p.slamming {
-            lean.x = -0.5;
-            left = (0.3, 2.5);
-        } else if !p.on_ground {
-            lean.x = (-go.length() / 60.0).max(-0.35);
-            left = (0.2, 1.3 + (t * 9.0).sin() * 0.15);
-        } else if go.length() > 1.0 {
-            let a = t * 13.0;
-            lift = a.sin().abs() * 0.14;
-            lean.x = if back { 0.10 } else { -0.20 };
-            lean.z = a.sin() * 0.10;
-            left = (a.sin() * 0.9, 0.05);
-        }
-        let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, look.0 + lean.y, lean.x, lean.z), feet + Vec3::Y * lift);
-        g.draw(&who.body, base);
-        self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
-        // The head looks where you look, however the body leans.
-        let neck = base.transform_point3(NECK);
-        let head = Quat::from_euler(EulerRot::YXZ, look.0, look.1 * 0.7, 0.0);
-        g.draw(&who.head, Mat4::from_scale_rotation_translation(Vec3::splat(s), head, neck));
-        let arm = |mirror: f32, (swing, raise): (f32, f32), long: f32| {
-            let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
-            base * Mat4::from_scale_rotation_translation(Vec3::new(mirror, long, 1.0), q, Vec3::new(SHOULDER.x * mirror, SHOULDER.y, SHOULDER.z))
-        };
-        g.draw(&who.arm, arm(-1.0, left, 1.0));
-        g.draw(&who.arm, arm(1.0, (-0.25, 0.1), 0.55));
-
-        // The same hand and weapon as in your own eyes, held out from the shoulder.
-        let a = &sim.arms;
-        let mut turn = look.1 * 0.8;
-        let mut at = Vec3::new(-0.12, -0.12, -0.78);
-        let mut hand = Mat4::IDENTITY;
-        if whip {
-            let t = a.since_attack.min(a.since_second);
-            if t < 0.35 {
-                turn += if t < 0.05 { 1.3 } else { -0.9 * (1.0 - (t - 0.05) / 0.30) };
-            }
-        } else {
-            at.z += self.weapon_kick * 0.2;
-            turn += self.weapon_kick * 0.5;
-            if a.reloading > 0.0 && def.reload > 0.0 {
-                let q = 1.0 - a.reloading / def.reload;
-                turn -= (q * PI).sin() * 0.5;
-                hand = Mat4::from_translation(Vec3::new(0.0, 0.0, (q * PI * 4.0).sin().max(0.0) * 0.1));
-            }
-        }
-        let shoulder = base.transform_point3(SHOULDER);
-        let aim = Quat::from_euler(EulerRot::YXZ, look.0, turn, 0.0);
-        let to_world = Mat4::from_scale_rotation_translation(Vec3::splat(s * 1.12), aim, shoulder + aim * (at * s));
-        self.held(g, feel, whip, to_world, hand, s * 1.12, loose);
-        if posing {
-            g.draw(&self.blob, models::lay(feet + Vec3::Y * 0.02, Vec3::Y, 0.0, 1.2));
-            return;
-        }
-
-        let muzzle = to_world.transform_point3(if whip { Vec3::new(0.0, 0.03, -0.25) } else { Vec3::new(0.0, 0.045, -0.75) });
-        let held = a.holding.and_then(|id| sim.enemy(id)).map(|e| (e.pos + Vec3::Y * 0.6, 1.0));
-        let crack = self.cracks.iter().rev().find(|c| c.whip && c.age < 0.22).map(|c| (c.to, c.age / 0.22));
-        if let Some((to, q)) = held.or(crack).filter(|_| whip) {
-            let end = muzzle.lerp(to, (q * 3.2).min(1.0));
-            let wave = (1.0 - q * 2.0).max(0.0) * 0.5;
-            let mut last = muzzle;
-            for i in 1..=18 {
-                let u = i as f32 / 18.0;
-                let n = muzzle.lerp(end, u) + Vec3::Y * ((u * 9.0 - q * 14.0).sin() * wave * u * (1.0 - u) * 3.0);
-                let thin = 0.028 * (1.0 - u * 0.7);
-                loose.stick(last, n, thin, thin, hex("#6a3c22"), Paint::Plain);
-                last = n;
-            }
-            if q >= 0.3 && held.is_none() {
-                loose.cube(end, 0.12 * (1.0 - q), self.time * 9.0, hex("#ffe0a0"), Paint::Glow);
-            }
-        }
-        if !whip {
-            for c in self.cracks.iter().filter(|c| !c.whip && c.age < 0.06) {
-                let (a, b) = (muzzle.lerp(c.to, (c.age * 8.0).min(0.7)), muzzle.lerp(c.to, (0.3 + c.age * 9.0).min(1.0)));
-                loose.stick(a, b, 0.012, 0.004, hex("#ffe0a0"), Paint::Glow);
-            }
-            if a.since_attack < 0.05 {
-                // Two stars through each other, so it looks like fire from every side.
-                let (x, y, z) = (aim * Vec3::X, aim * Vec3::Y, aim * Vec3::NEG_Z);
-                for i in 0..9 {
-                    let ang = i as f32 / 9.0 * TAU + a.since_attack * 40.0;
-                    let r = if i % 2 == 0 { 0.42 } else { 0.24 };
-                    let out = |a: f32| x * a.cos() + y * a.sin();
-                    loose.tri([muzzle, muzzle + out(ang) * r + z * 0.18, muzzle + out(ang + 0.55) * r * 0.35], hex("#ffd070"), Paint::Glow);
-                }
-                for turned in [x, y] {
-                    loose.tri([muzzle + turned * 0.09, muzzle - turned * 0.09, muzzle + z * 0.85], hex("#fff2c8"), Paint::Glow);
-                }
-            }
-        }
-        let (far, hit) = sim.solid.ray(feet + Vec3::Y * 0.3, Vec3::NEG_Y, 14.0);
-        if let Some(h) = hit {
-            g.draw(&self.blob, models::lay(feet + Vec3::Y * (0.3 - far) + h.n * 0.03, h.n, 0.0, 1.2 * (1.0 - far / 16.0)));
-        }
-    }
-
-    /// The weapon with the candle on it. `size` is how big `to_world` makes things.
-    #[allow(clippy::too_many_arguments)]
-    fn held(&self, g: &Gfx, feel: &Feel, whip: bool, to_world: Mat4, hand: Mat4, size: f32, loose: &mut Loose) {
-        let (full, breath) = (self.wax, self.breath(feel));
-        let (foot, wide, fat, high) = self.stand(whip);
-        g.draw(if whip { &self.held.whip } else { &self.held.shotgun }, to_world);
-        let stand = to_world * Mat4::from_translation(foot);
-        g.draw(&self.held.plate, stand * Mat4::from_scale(Vec3::splat(0.34 * wide)));
-        g.draw(&self.held.cage, stand * Mat4::from_scale(Vec3::new(0.62 * wide, (0.010 + TALL) * wide, 0.62 * wide)));
-        g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(fat, high, fat)));
-        if full > 0.0 {
-            // Fed, it leaps. Nearly out, it shrinks and grows with the light.
-            let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (0.6 + 0.4 * breath.min(3.0));
-            let grow = 0.44 * (0.42 + 0.58 * (full * 1.6).min(1.0)) * wild;
-            let lean = Quat::from_rotation_z((self.time * 7.0).sin() * 0.12 - self.sway.0 * 1.5);
-            g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.30 + grow * 0.3, grow, 0.30 + grow * 0.3) * wide, lean, Vec3::Y * high));
-        }
-        if self.dying > 0.0 || full <= 0.0 {
-            // Smoke from a wick that wants to go out.
-            for i in 0..22 {
-                let t = (self.time * 0.45 + i as f32 / 22.0).fract();
-                let wave = (t * 8.0 - self.time * 3.0).sin() * 0.020 * t;
-                let at = stand.transform_point3(Vec3::new(wave, high + 0.035 + t * 0.17, wave * 0.6));
-                let r = size * (0.0025 + 0.0045 * t) * (1.0 - t).sqrt() * (0.5 + 0.5 * self.dying.max((full <= 0.0) as u32 as f32));
-                loose.cube(at, r, t * 5.0 + i as f32, hex("#b9aebb"), Paint::Glow);
-            }
-        }
-        if !whip {
-            g.draw(&self.held.pump, to_world * hand);
-        }
-    }
-
-    /// Where the candle stands on a weapon, how wide its cage is, and how fat and high the wax is right now.
-    fn stand(&self, whip: bool) -> (Vec3, f32, f32, f32) {
-        let foot = if whip { Vec3::new(0.0, 0.028, -0.18) } else { Vec3::new(0.0, 0.092, -0.14) };
-        let wide = if whip { 0.95 } else { 0.76 };
-        // Fed, it swells for a moment.
-        (foot, wide, 0.50 * wide * (1.0 + self.flare * 0.22), (0.010 + self.wax * TALL) * wide * (1.0 + self.flare * 0.08))
-    }
-
-    /// Your hand and weapon. Drawn very small right in front of the eye, so walls never cut through it.
-    #[allow(clippy::too_many_arguments)]
-    fn weapon(&self, g: &mut Gfx, sim: &Sim, feel: &Feel, eye: Vec3, fwd: Vec3, up: Vec3, aspect: f32) {
-        const TINY: f32 = 0.08;
-        let a = &sim.arms;
-        let Some(def) = sim.weapon() else { return };
-        let whip = def.model == "whip";
-        let right = fwd.cross(up);
-        let frame = Mat4::from_cols(right.extend(0.0), up.extend(0.0), (-fwd).extend(0.0), eye.extend(1.0));
-
-        let bob = |key: &str| feel.get("weapon_bob", key) * self.moving;
-        let step = self.stride * feel.get("weapon_bob", "rate");
-        let sl = self.weapon_slide;
-        let mut at = if whip { Vec3::new(0.27, -0.235, -0.72) } else { Vec3::new(0.25, -0.275, -0.64) };
-        at.x += bob("side") * step.sin() + self.sway.0 * 0.5;
-        at.y += bob("up") * (step * 2.0).sin() - self.sway.1 * 0.4 + feel.get("weapon_slide", "lift") * sl;
-        at.z += feel.get("weapon_slide", "back") * sl;
-        at.y -= (sim.player.vel.y / 40.0).clamp(-0.5, 0.5) * 0.06 + self.dip * 0.3;
-        let mut turn = Vec3::new(self.sway.1 * 0.8, self.sway.0 * 0.9, 0.0); // pitch, yaw, roll
-        turn.z = (feel.get("weapon_slide", "roll") * sl).to_radians();
-        let mut hand = Mat4::IDENTITY;
-        let kick_soon = def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
-        if whip {
-            turn.x += 0.35;
-            // Back, then through, then home.
-            let t = a.since_attack.min(a.since_second);
-            let w = def.attack.windup.max(0.02);
-            let swing = if t < w {
-                t / w * 0.9
-            } else if t < w + 0.09 {
-                0.9 - (t - w) / 0.09 * 2.0
-            } else {
-                -1.1 * (1.0 - ((t - w - 0.09) / 0.22).min(1.0))
-            };
-            if t < 0.6 {
-                turn.x += swing * 0.95;
-                at.z += swing.max(0.0) * 0.12 + swing.min(0.0) * 0.2;
-                at.y += swing.abs() * 0.05;
-            }
-            if a.holding.is_some() {
-                at += Vec3::new(0.0, 0.03, -0.1);
-                turn.x -= 0.4;
-            }
-        } else {
-            let back = self.weapon_kick;
-            at.z += back * 0.13;
-            at.y += back * 0.025;
-            turn.x += back * 0.26;
-            if kick_soon {
-                // Out of the way of the boot.
-                let q = (a.since_second / 0.34 * PI).sin();
-                at += Vec3::new(0.09, 0.02, 0.05) * q;
-                turn.z -= q * 0.35;
-            } else if a.since_second < 0.3 && def.second.as_ref().is_some_and(|s| s.fuse <= 0.0) {
-                // The shove.
-                let q = (a.since_second / 0.3 * PI).sin();
-                at += Vec3::new(-0.12, 0.05, -0.3) * q;
-                turn.y += q * 1.0;
-            }
-            if a.reloading > 0.0 && def.reload > 0.0 {
-                let q = 1.0 - a.reloading / def.reload;
-                let dip = (q * PI).sin().powf(0.6);
-                at.y -= dip * 0.1;
-                turn.x -= dip * 0.55;
-                turn.z += dip * 0.5;
-                hand = Mat4::from_translation(Vec3::new(0.0, 0.0, (q * PI * 4.0).sin().max(0.0) * 0.1));
-            } else if a.since_attack > 0.2 && a.since_attack < 0.5 {
-                hand = Mat4::from_translation(Vec3::new(0.0, 0.0, ((a.since_attack - 0.2) / 0.3 * PI).sin() * 0.13));
-            }
-        }
-        // The boot comes from below, straight ahead, and goes back.
-        let kick = def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
-        let leg = kick.then(|| {
-            let t = a.since_second;
-            let out = if t < 0.05 { t / 0.05 } else if t < 0.13 { 1.0 } else { (1.0 - (t - 0.13) / 0.21).max(0.0) };
-            let out = out * out * (3.0 - 2.0 * out);
-            let at = Vec3::new(0.02 - 0.06 * out, -0.85 + 0.63 * out, 0.02 - 0.42 * out);
-            frame * Mat4::from_scale(Vec3::splat(TINY)) * Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, 0.10, -0.55 + 0.67 * out, 0.12), at) * Mat4::from_scale(Vec3::splat(1.25))
-        });
-        let local = Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, turn.y, turn.x, turn.z), at);
-        let to_world = frame * Mat4::from_scale(Vec3::splat(TINY)) * local;
-
-        let mut loose = Loose::default();
-        let hold = a.holding.and_then(|id| sim.enemy(id));
-        let muzzle = to_world.transform_point3(if whip { Vec3::new(0.0, 0.03, -0.25) } else { Vec3::new(0.0, 0.045, -0.75) });
-        if whip {
-            let thick = feel.get("whip_trail", "thick").max(0.2);
-            let curl = feel.get("whip_trail", "curl");
-            let time = feel.get("whip_trail", "time").max(0.05);
-            let crack = self.cracks.iter().rev().find(|c| c.whip && c.age < time);
-            if let Some(e) = hold {
-                let d = &sim.data.enemies[&e.kind];
-                self.rope(&mut loose, muzzle, self.near(eye, e.pos + Vec3::Y * d.height * 0.25, fwd, up), up, right, 0.02, 0.0, 1.0, thick, false);
-            } else if let Some(c) = crack {
-                let q = c.age / time;
-                let reach = (q * 3.2).min(1.0);
-                let to = self.near(eye, c.to, fwd, up);
-                let end = muzzle.lerp(to, reach);
-                let bend = (1.0 - q * 2.2).max(0.0) * curl * 0.045;
-                self.rope(&mut loose, muzzle, end, up, right, bend, c.side, q, thick, reach >= 1.0 && feel.get("whip_trail", "tip") > 0.0);
-            } else {
-                // Coiled at your side.
-                let mut last = muzzle;
-                for i in 1..=16 {
-                    let u = i as f32 / 16.0;
-                    let ang = u * 9.0 + 0.6;
-                    let r = 0.10 * (1.0 - u * 0.25);
-                    let q = Vec3::new(-0.02 + ang.sin() * r * 0.35, -0.1 - (1.0 - ang.cos()) * r, -0.2 + ang.sin() * r);
-                    let n = to_world.transform_point3(q);
-                    loose.stick(last, n, 0.010 * TINY * thick, 0.010 * TINY * thick, hex("#5a3420"), Paint::Plain);
-                    last = n;
-                }
-            }
-        } else {
-            for c in self.cracks.iter().filter(|c| !c.whip && c.age < 0.06) {
-                let to = self.near(eye, c.to, fwd, up);
-                let (a, b) = (muzzle.lerp(to, 0.15 + c.age * 8.0), muzzle.lerp(to, 0.45 + c.age * 9.0));
-                loose.stick(a, b, 0.0006, 0.0002, hex("#ffe0a0"), Paint::Glow);
-            }
-            if a.since_attack < 0.05 && self.cracks.iter().any(|c| !c.whip && c.age < 0.06) {
-                for i in 0..7 {
-                    let ang = i as f32 / 7.0 * PI * 2.0 + self.time * 50.0;
-                    let r = 0.13 * TINY * if i % 2 == 0 { 1.4 } else { 0.8 };
-                    let s = (right * ang.cos() + up * ang.sin()) * r;
-                    let t = (right * (ang + 0.5).cos() + up * (ang + 0.5).sin()) * r * 0.35;
-                    loose.tri([muzzle, muzzle + s, muzzle + t], hex("#ffd070"), Paint::Glow);
-                }
-            }
-        }
-        let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(self.pic.weapon_fov, aspect) };
-        // Everything here is tiny, so the flame's light is the same strength on all of it.
-        let full = self.wax;
-        let breath = self.breath(feel);
-        let (foot, _, _, high) = self.stand(whip);
-        let flame = foot + Vec3::new(-0.03, high + 0.03, 0.0);
-        g.candle(to_world.transform_point3(flame), 0.75 * (1.0 + self.flare * 0.8) * breath.min(1.7) * if full > 0.0 { 0.2 + 0.8 * self.level(sim) } else { 0.10 });
-        g.probe(&self.light_of(ME));
-        g.in_front(if whip { 0.5 } else { 0.7 });
-        g.camera(&cam, 0.004, 40.0, |g| {
-            self.held(g, feel, whip, to_world, hand, TINY, &mut loose);
-            if let Some(leg) = leg {
-                g.draw(&self.held.boot, leg);
-            }
-            g.loose(&loose);
-        });
-    }
-
-    /// A point in the world, moved close to the eye and to where the weapon's narrower view needs it,
-    /// so a rope from your hand really ends on what it hit.
-    fn near(&self, eye: Vec3, at: Vec3, fwd: Vec3, up: Vec3) -> Vec3 {
-        let right = fwd.cross(up);
-        let d = at - eye;
-        let z = d.dot(fwd).max(0.3);
-        let (x, y) = (d.dot(right) / z, d.dot(up) / z);
-        let k = self.lens;
-        // Further things end further away, but never far enough to look flat.
-        let deep = 0.12 + (z / 30.0).min(1.0) * 0.2;
-        eye + (fwd + right * x * k + up * y * k) * deep
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn rope(&self, l: &mut Loose, a: Vec3, b: Vec3, up: Vec3, right: Vec3, bend: f32, side: f32, age: f32, thick: f32, tip: bool) {
-        let n = 18;
-        let mut last = a;
-        let c = hex("#5a3420");
-        for i in 1..=n {
-            let t = i as f32 / n as f32;
-            let wave = (t * PI).sin() * bend;
-            let p = a.lerp(b, t) + up * wave + right * side * (t * PI * 2.0).sin() * bend * 0.8;
-            let r = |t: f32| 0.0011 * thick * (1.0 - t * 0.65);
-            l.stick(last, p, r(t - 1.0 / n as f32), r(t), if i % 2 == 0 { c } else { shade(c, 1.35) }, Paint::Plain);
-            last = p;
-        }
-        if tip && age < 0.7 {
-            // The crack itself, a small star.
-            let r = 0.006 * (1.0 - age);
-            for i in 0..4 {
-                let ang = i as f32 * PI * 0.5 + 0.4;
-                let d = right * ang.cos() + up * ang.sin();
-                let e = right * (ang + PI * 0.5).cos() + up * (ang + PI * 0.5).sin();
-                l.tri([last + d * r * 1.8, last + e * r * 0.3, last - e * r * 0.3], hex("#fff0c0"), Paint::Glow);
-            }
         }
     }
 

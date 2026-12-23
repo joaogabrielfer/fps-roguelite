@@ -195,6 +195,7 @@ fn material(name: &str, p: &Palette) -> (Rgb, Paint) {
     }
 }
 
+        "veil" => of("#2c1836", Paint::Cloth),
 /// A model from data/models, before it has colours.
 pub struct Model {
     materials: Vec<String>,
@@ -205,11 +206,13 @@ pub struct Model {
 impl Model {
     pub fn read(files: &Files, name: &str) -> Result<Model, String> {
         let file = format!("models/{name}.obj");
+    /// Pieces with a name, and the corner each begins with.
+    pieces: Vec<(String, usize)>,
         let bytes = files.read(&file)?;
         let bad = |i: usize| format!("data/{file}, line {}: not understood", i + 1);
         let text = std::str::from_utf8(&bytes).map_err(|_| bad(0))?;
         let (mut place, mut way) = (vec![], vec![]);
-        let mut m = Model { materials: vec![], corners: vec![] };
+        let mut m = Model { materials: vec![], corners: vec![], pieces: vec![] };
         let mut now = 0;
         for (i, l) in text.lines().enumerate() {
             let mut w = l.split_ascii_whitespace();
@@ -238,6 +241,7 @@ impl Model {
                     for t in w {
                         // place, place/x/direction or place//direction, counted from 1.
                         let nth = |t: Option<&str>| t.and_then(|t| t.parse::<usize>().ok()).and_then(|k| k.checked_sub(1));
+                Some("o") => m.pieces.push((w.next().unwrap_or_default().into(), m.corners.len())),
                         let p = nth(t.split('/').next()).and_then(|k| place.get(k)).ok_or_else(|| bad(i))?;
                         let n = nth(t.split('/').nth(2)).and_then(|k| way.get(k)).copied();
                         face.push((p.0, n.unwrap_or(Vec3::Y), p.1, now));
@@ -258,9 +262,12 @@ impl Model {
     fn mesh(&self, p: &Palette) -> Mesh {
         let looks: Vec<(Rgb, Paint)> = self.materials.iter().map(|n| material(n, p)).collect();
         let mut s = Shape::default();
-        for (at, n, open, m) in &self.corners {
+        for (at, n, open, m) in &self.corners[from..to] {
             s.corner_of_model(*at, *n, looks[*m].0, *open, looks[*m].1);
         }
+        self.some(p, 0, self.corners.len())
+    }
+    fn some(&self, p: &Palette, from: usize, to: usize) -> Mesh {
         s.build()
     }
 }
@@ -301,6 +308,16 @@ pub struct Look {
     pub color: Rgb,
     pub paint: Paint,
     /// Colour of the edge along the top, so you can see where things end.
+/// The same in its pieces, so that some can be left out.
+pub fn pieces(files: &Files, name: &str) -> Result<Vec<(String, Mesh)>, String> {
+    let mut m = Model::read(files, name)?;
+    if m.pieces.is_empty() {
+        m.pieces.push((String::new(), 0));
+    }
+    let end = |i: usize| m.pieces.get(i + 1).map_or(m.corners.len(), |p| p.1);
+    Ok(m.pieces.iter().enumerate().map(|(i, (n, from))| (n.clone(), m.some(&palette(0), *from, end(i)))).collect())
+}
+
     pub trim: Option<Rgb>,
 }
 
@@ -974,9 +991,13 @@ pub fn sky(air: &Air) -> Mesh {
 
 /// Your hands and what they hold. The grip is at the origin and the weapon points to -z.
 pub struct Held {
-    pub whip: Mesh,
-    pub shotgun: Mesh,
-    pub pump: Mesh,
+    pub whip: Vec<(String, Mesh)>,
+    pub shotgun: Vec<(String, Mesh)>,
+    pub pump: Vec<(String, Mesh)>,
+    /// Your other hand with a candlestick. The plate goes on top, at the origin.
+    pub candle: Vec<(String, Mesh)>,
+    /// Your arms from outside, above and below the elbow. Each is one long, to -z.
+    pub arm: [Mesh; 2],
     pub boot: Mesh,
     pub plate: Mesh,
     pub cage: Mesh,
@@ -987,8 +1008,8 @@ pub struct Held {
 
 impl Held {
     pub fn new(files: &Files) -> Result<Held, String> {
-        let t = |n| thing(files, n);
-        Ok(Held { whip: t("whip")?, shotgun: t("shotgun")?, pump: t("pump")?, boot: t("boot")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
+        let (t, p) = (|n| thing(files, n), |n| pieces(files, n));
+        Ok(Held { whip: p("whip")?, shotgun: p("shotgun")?, pump: p("pump")?, candle: p("candle_hand")?, arm: [t("arm_top")?, t("arm_low")?], boot: t("boot")?, plate: t("plate")?, cage: cage(), wax: t("wax")?, flame: flame() })
     }
 }
 

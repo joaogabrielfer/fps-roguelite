@@ -35,15 +35,23 @@ pub struct Piece {
     pub jump: f32,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Place {
     #[serde(default)]
     pub hand: [f32; 3],
     #[serde(default)]
     pub laid: [f32; 3],
-    /// Where a label points, if not there.
+    /// Where a label points on the table, if not there.
     pub mark: Option<[f32; 3]>,
+    /// And in your hand: how far that is from the place.
+    #[serde(default)]
+    pub point: [f32; 3],
+    /// How far you turn to show this place, in degrees, and how many metres of the world are in the picture then.
+    #[serde(default)]
+    pub show: f32,
+    #[serde(default = "one")]
+    pub tall: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
