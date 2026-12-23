@@ -13,9 +13,13 @@ gear = ["LEFT_SHIFT"]
 gear2 = ["Q"]
 reload = ["R"]
 menu = ["ESCAPE", "F1"]
-overlay = ["F2"]
+overlay = ["F2"]       # also hides the list in photo mode
 full = ["F11"]
 picture = ["F10"] # raylib keeps F12 for itself
+photo = ["P"]
+photo_left = ["Q"]      # tilts the camera in photo mode
+photo_right = ["E"]
+photo_film = ["F"]      # plays it and saves a video. Needs ffmpeg
 whip = ["ONE"]
 shotgun = ["TWO"]
 restart = ["T"]
@@ -52,6 +56,7 @@ card2 = ["UP"]
 card3 = ["RIGHT"]
 card4 = ["DOWN"]
 card5 = ["Y"]
+photo_film = ["Y"]
 
 [mouse]
 degrees_per_dot = 0.05

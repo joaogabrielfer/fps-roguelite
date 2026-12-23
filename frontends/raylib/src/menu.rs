@@ -61,6 +61,7 @@ pub enum Ask {
     Resume,
     Quit,
     Sound,
+    Photo,
     /// A run with this weapon.
     Run(&'static str),
     Practice,
@@ -88,18 +89,19 @@ const PLAY: [Booklet; 4] = [
     Booklet("The shotgun", "shotgun", TEAL, "Candle test. The same 8 rooms, up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
 ];
-const REST: [Booklet; 6] = [
+const REST: [Booklet; 7] = [
     Booklet("Feel", "feel", BLUE, "How the camera, the weapon and the hits feel. Try the versions and mark the ones you like.", Goes::To(Page::Feel)),
     Booklet("Picture", "picture", ORANGE, "How everything looks: dirt, dots, colours, old screens and letters.", Goes::To(Page::Picture)),
     Booklet("Settings", "settings", CREAM, "Mouse, stick, sound and the window.", Goes::To(Page::Settings)),
     Booklet("Controls", "controls", YELLOW, "What every button does.", Goes::To(Page::Controls)),
+    Booklet("Photo mode", "photo", PINK, "Go back through the last minute and film it: free camera, slow motion, a path to follow.", Goes::Asks(Ask::Photo)),
     Booklet("Copy report", "report", TEAL, "Copies what you marked and how your runs went, ready to paste.", Goes::Asks(Ask::Copy)),
     Booklet("Leave", "leave", BLUE, "Close the game. It's still Tuesday.", Goes::Asks(Ask::Quit)),
 ];
 
 const SETTINGS: usize = 9;
 
-const KEYS: [(&str, &str); 12] = [
+const KEYS: [(&str, &str); 13] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
     ("slide", "Slide. In the air: slam"),
     ("attack", "Attack"),
@@ -112,6 +114,7 @@ const KEYS: [(&str, &str); 12] = [
     ("overlay", "Speed and timing on or off"),
     ("full", "Full screen"),
     ("picture", "Save a picture"),
+    ("photo", "Photo mode"),
 ];
 
 pub struct Menu {
@@ -124,9 +127,9 @@ pub struct Menu {
     /// The booklet picked: which string, and which one on it.
     at: (usize, usize),
     /// Angle and speed of every booklet.
-    swing: [[(f32, f32); 6]; 2],
+    swing: [[(f32, f32); 7]; 2],
     /// How much each is lifted, 0 to 1.
-    lift: [[f32; 6]; 2],
+    lift: [[f32; 7]; 2],
     time: f32,
     /// Seconds since this page opened.
     age: f32,
@@ -134,7 +137,7 @@ pub struct Menu {
 
 impl Menu {
     pub fn new() -> Menu {
-        Menu { open: false, page: Page::Home, playing: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 6]; 2], lift: [[0.0; 6]; 2], time: 0.0, age: 0.0 }
+        Menu { open: false, page: Page::Home, playing: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 7]; 2], lift: [[0.0; 7]; 2], time: 0.0, age: 0.0 }
     }
     pub fn go(&mut self, p: Page) {
         (self.page, self.row, self.scroll, self.age) = (p, 0, 0, 0.0);

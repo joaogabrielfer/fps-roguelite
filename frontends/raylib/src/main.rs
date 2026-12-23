@@ -7,12 +7,14 @@ mod cards;
 mod controls;
 mod feel;
 mod files;
+mod film;
 mod gfx;
 mod hud;
 mod light;
 mod menu;
 mod models;
 mod patterns;
+mod photo;
 mod print;
 mod sound;
 mod view;
@@ -26,6 +28,7 @@ use files::Files;
 use gfx::Gfx;
 use hud::{Hud, Meter};
 use menu::{Ask, Did, Menu, Page};
+use photo::{Past, Photo};
 use print::Print;
 use glam::{EulerRot, Quat};
 use raylib::ffi;
@@ -325,6 +328,8 @@ fn play() -> Result<(), String> {
     let mut again: Option<String> = None;
     let mut place = 0;
     let mut behind = 0.0f32;
+    let mut past = Past::default();
+    let mut photo = Photo::new();
     let mut record = Replay::new(&map, seed);
     let mut data_changed = false;
     let mut seen = stamp(&root);
@@ -360,6 +365,70 @@ fn play() -> Result<(), String> {
         toast.2 += dt;
         effect_age += dt;
 
+        let entered = keys.hit("photo") && !menu.open && !photo.on;
+        if entered {
+            photo.enter(&sim, &past, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
+            unsafe { ffi::DisableCursor() };
+        }
+        if photo.on {
+            let mouse = unsafe { ffi::GetMouseDelta() };
+            // A film has its own clock.
+            let dt = if photo.film.is_some() { 1.0 / film::RATE } else { dt };
+            let scale = ((keys.mouse_scale * set.sensitivity).to_radians(), keys.stick.turn.to_radians() * 0.5 * set.stick, if set.invert { -1.0 } else { 1.0 });
+            let shown = photo.frame(&keys, (mouse.x, mouse.y), unsafe { ffi::GetMouseWheelMove() }, scale, &past, &mut view, &feel, &mut snd, dt);
+            for name in ["wind", "scrape", "dread"] {
+                snd.hum(name, 0.0, 1.0, dt);
+            }
+            snd.music("band", feel.get("band", "volume") * 0.6, 1.0, dt);
+            snd.music("night", feel.get("band", "night"), 1.0, dt);
+            snd.update();
+            let world = photo.sim.as_ref().unwrap_or(&sim);
+            view.follow(world, &mut g);
+            view.draw(&mut g, world, &feel, &set, shown.look, shown.k, None, window, shown.lens.as_ref());
+            let mut finish = view.finish(world, &feel);
+            if shown.lens.is_some() {
+                (finish.edge[3], finish.lines) = (0.0, 0.0);
+            }
+            finish.wash = finish.wash.map(|w| w * photo.brightness());
+            g.finish(&finish);
+            print.letters(&feel);
+            unsafe {
+                ffi::BeginDrawing();
+                ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
+            }
+            g.show(window, &finish);
+            let hud = Hud::new(window.0, window.1, &print);
+            match photo.screen {
+                1 => hud.numbers(&feel, &view),
+                2 => view_hud(&hud, world, &feel, &view, None, &meter, &set),
+                _ => {}
+            }
+            if shown.save {
+                // Before anything of the mode itself is on it.
+                toast = save_picture(&root);
+            }
+            if let Some((what, bad)) = photo.roll(&root.join("save"), &mut snd) {
+                toast = (what, bad, -2.0);
+            }
+            photo.draw(&hud, &keys, &past);
+            if toast.2 < 2.0 && !photo.playing {
+                hud.toast(&toast.0, toast.1, 0.06);
+            }
+            unsafe { ffi::EndDrawing() };
+            if keys.hit("photo") && !entered || keys.hit("menu") || unsafe { ffi::WindowShouldClose() } {
+                if photo.film.is_some() {
+                    photo.playing = false;
+                    photo.roll(&root.join("save"), &mut snd);
+                }
+                photo.leave(&sim, &mut view, &feel, (yaw, pitch));
+                snd.slow = 1.0;
+                shown_again(&mut still, sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()));
+                keys.forget();
+                meter.clear();
+            }
+            continue;
+        }
+
         // Edited files take effect at once.
         if looked.elapsed().as_secs_f32() > 0.25 {
             looked = Instant::now();
@@ -372,6 +441,8 @@ fn play() -> Result<(), String> {
                         (feel, keys) = (f, k);
                         deck.reload(&sim.data.raw);
                         snd.reload(&sim.data.raw);
+                        // The old minute wouldn't go the same way with new numbers.
+                        past.forget();
                         effect = effect.min(feel.list.len() - 1);
                         data_changed = true;
                         toast = ("Numbers changed".into(), false, 0.0);
@@ -552,6 +623,7 @@ fn play() -> Result<(), String> {
                 };
                 view.before_tick(&sim);
                 record.add(&input, &cmds);
+                past.note(&sim, &view, &input, &cmds);
                 sim.step(&input, &cmds);
                 ran += 1;
                 if cmds.iter().any(|c| matches!(c, Command::Place(_) | Command::Restart)) || sim.events.iter().any(|e| matches!(e, Event::Fell | Event::Room { .. })) {
@@ -624,6 +696,7 @@ fn play() -> Result<(), String> {
         }
         if let Some(w) = again.take() {
             tip = None;
+            past.forget();
             // A new game each time, with its own luck and its own recording.
             let seed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64);
             sim = Sim::new(sim.data.clone(), &map, seed)?;
@@ -644,7 +717,7 @@ fn play() -> Result<(), String> {
         }
         view.follow(&sim, &mut g);
 
-        view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window);
+        view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window, None);
         let mut finish = view.finish(&sim, &feel);
         if menu.open || over {
             // It warned you. Now it's only in the way of reading.
@@ -712,6 +785,14 @@ fn play() -> Result<(), String> {
                     toast = ("Report copied. It's also in save/feel-report.txt".into(), false, -2.0);
                     snd.play("perfect", 0.5, 1.0);
                 }
+                Ask::Photo => {
+                    menu.open = false;
+                    menu.playing = true;
+                    feel.keep(&mut set);
+                    set.save(&root);
+                    photo.enter(&sim, &past, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
+                    unsafe { ffi::DisableCursor() };
+                }
                 Ask::Quit => quit = true,
                 Ask::Sound => {
                     snd.play("tick", 0.5, 1.0);
@@ -740,17 +821,7 @@ fn play() -> Result<(), String> {
             hud.toast(&toast.0, toast.1, if menu.open { 0.862 } else { 0.66 });
         }
         if keys.hit("picture") {
-            let n = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-            let file = root.join(format!("save/picture-{n}.png"));
-            let _ = std::fs::create_dir_all(root.join("save"));
-            let img = unsafe {
-                ffi::rlDrawRenderBatchActive();
-                ffi::LoadImageFromScreen()
-            };
-            toast = match gfx::save_png(img, &file) {
-                Ok(()) => (format!("Saved save/picture-{n}.png"), false, 0.0),
-                Err(e) => (e, true, 0.0),
-            };
+            toast = save_picture(&root);
         }
         unsafe {
             ffi::EndDrawing();
@@ -765,6 +836,28 @@ fn play() -> Result<(), String> {
     feel.keep(&mut set);
     set.save(&root);
     Ok(())
+}
+
+/// Saves what is on the screen, and says so.
+fn save_picture(root: &Path) -> (String, bool, f32) {
+    let n = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let _ = std::fs::create_dir_all(root.join("save"));
+    let img = unsafe {
+        ffi::rlDrawRenderBatchActive();
+        ffi::LoadImageFromScreen()
+    };
+    match gfx::save_png(img, &root.join(format!("save/picture-{n}.png"))) {
+        Ok(()) => (format!("Saved save/picture-{n}.png"), false, 0.0),
+        Err(e) => (e, true, 0.0),
+    }
+}
+
+/// The mouse after photo mode: free if there are cards to choose, and its jump isn't you looking around.
+fn shown_again(still: &mut i32, choosing: bool) {
+    if choosing {
+        unsafe { ffi::EnableCursor() };
+    }
+    *still = 2;
 }
 
 fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings) {
@@ -858,7 +951,7 @@ fn portraits(args: &Args, name: &str, files: &Files, pic: &view::Picture, g: &mu
     for (turn, file) in &args.shots {
         let at = mid + Quat::from_euler(EulerRot::YXZ, turn.to_radians(), -0.15, 0.0) * sim::Vec3::new(0.0, 0.0, -far);
         view::surfaces(g, feel, pic, size);
-        g.begin(at, &gfx::Air { candle: 0.0, far: 1000.0, ..pic.air });
+        g.begin(at, at, &gfx::Air { candle: 0.0, far: 1000.0, ..pic.air });
         let cam = gfx::Camera { at, to: mid, up: sim::Vec3::Y, fov: 45.0 };
         g.camera(&cam, far as f64 * 0.05, far as f64 * 4.0, |g| {
             g.probe(&light::Probe { around: sim::Vec3::splat(0.35), lamps: sim::Vec3::new(0.55, 0.38, 0.2), moon: 1.0 });
@@ -943,7 +1036,7 @@ fn shots(
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
         view.follow(sim, g);
-        view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size);
+        view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
         print.letters(feel);
         let hud = Hud::new(size.0, size.1, print);
         let finish = view.finish(sim, feel);
@@ -1025,7 +1118,7 @@ fn speed_test(
             ticks += 1;
         }
         view.animate(sim, feel, yaw, 0.0, 0.0, dt);
-        view.draw(g, sim, feel, set, (yaw, 0.0), behind / DT, None, size);
+        view.draw(g, sim, feel, set, (yaw, 0.0), behind / DT, None, size, None);
         let finish = view.finish(sim, feel);
         g.finish(&finish);
         unsafe { ffi::BeginDrawing() };

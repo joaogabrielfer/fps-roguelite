@@ -30,7 +30,9 @@ fn palette(i: usize) -> Palette {
         ["#e9a62b", "#c2352d", "#1e6b5a", "#e9a62b", "#7c1b3b", "#1f7a68", "#1a6a5c", "#2b8a70", "#f0d9a0"],
         ["#4aa08f", "#e8b33a", "#7a2348", "#d8563a", "#d8402f", "#5b2b6b", "#6b3379", "#4e2560", "#ef8a3c"],
         ["#d9694a", "#f1c94e", "#2b2050", "#f0dcae", "#2b2050", "#d9a03a", "#c78d2f", "#e3b04c", "#c2352d"],
-    ][i % 4]
+        // You, in the sleeves you see on your own arms.
+        ["#efe6cf", "#c23a2c", "#2f7f78", "#c98d2c", "#7a1d27", "#96262b", "#d9a03a", "#2f7f78", "#e8b84a"],
+    ][i % 5]
         .map(hex);
     Palette {
         skin: p[0],
@@ -82,6 +84,10 @@ pub fn people(files: &Files) -> Result<Vec<Person>, String> {
             all.push(Person { body: body.mesh(&p), head: head.mesh(&p), arm: arm.mesh(&p) });
         }
     }
+    // And you, last.
+    let p = palette(COLOURS);
+    let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));
+    all.push(Person { body: mesh("body_0")?, head: mesh("head_0")?, arm: mesh("arm_0")? });
     Ok(all)
 }
 

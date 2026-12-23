@@ -338,6 +338,27 @@ def pic_controls():
     return woodcut(m.moved((0, 0, 0), turn(z=10)), 0, 4, lines=36, seed=9)
 
 
+def pic_photo():
+    # A lambe-lambe: the wooden box camera of the photographers on the square.
+    m = block((0, 0.62, 0.02), (0.56, 0.52, 0.50), "wood", None, 0.02) + block((0, 0.62, -0.25), (0.44, 0.40, 0.05), "steel2", None, 0.01)
+    for d in (-1, 1):
+        m = m + block((d * 0.285, 0.62, 0.02), (0.02, 0.07, 0.52), "brass", None, 0.005) + block((d * 0.22, 0.62, -0.235), (0.05, 0.53, 0.05), "brass", None, 0.005)
+    ring = lambda r0, r1, z0, z1, mat: tube([(0, 0.62, z0), (0, 0.62, z1)], [r0, r1], 26, mat)
+    m = m + ring(0.17, 0.17, -0.26, -0.32, "brass") + ring(0.135, 0.145, -0.32, -0.47, "steel") + ring(0.165, 0.165, -0.45, -0.52, "brass") + ring(0.125, 0.125, -0.51, -0.525, "ink")
+    m = m + sculpt([(ball((0.045, 0.67, -0.525), (0.035, 0.030, 0.012)), "white", 0)], 0.006, 200)
+    # The cloth he hides under.
+    n_, w_ = 26, 10
+    def cloth(u, w):
+        a = (u - 0.5) * math.pi * 1.25
+        fall = w * 0.62
+        r = 0.31 + 0.10 * w + 0.025 * math.sin(u * 40) * w
+        return (math.sin(a) * r, 0.90 - (1 - math.cos(a)) * 0.10 - fall * (0.35 + 0.65 * abs(math.sin(a))), 0.10 + math.cos(a) * r * 0.9 + 0.10 * w)
+    m = m + sheet(cloth, n_, w_, "cloth2", smooth=40) + block((0, 0.90, 0.10), (0.60, 0.03, 0.42), "cloth2", None, 0.01)
+    for x, z in ((-0.42, -0.30), (0.42, -0.30), (0.0, 0.55)):
+        m = m + tube([(x * 0.35, 0.36, z * 0.35), (x, -0.62, z)], [0.036, 0.026], 8, "wood")
+    return woodcut(m, 28, 6, lines=34, seed=21, light=(-0.6, 0.6, -0.55))
+
+
 def pic_report():
     m = block((0, 0, 0), (1.0, 0.66, 0.03), "bone", None, 0.01)
     for d in (-1, 1):

@@ -20,6 +20,8 @@ const MUSIC: [&str; 2] = ["night", "band"];
 struct Sound {
     /// Every take, with its voices.
     takes: Vec<Vec<ffi::Sound>>,
+    /// The same as numbers, for films. Left and right.
+    plain: Vec<Vec<[f32; 2]>>,
     /// The take that played last, and the voice each take plays next.
     last: usize,
     next: Vec<usize>,
@@ -52,31 +54,44 @@ pub struct Sounds {
     rng: Rng,
     pub volume: f32,
     set: f32,
+    /// Slow motion also sounds slow.
+    pub slow: f32,
+    /// While filming, sounds go in here instead, at this many seconds.
+    pub film: Option<Vec<[f32; 2]>>,
+    pub at: f32,
     /// What couldn't be read, to show once.
     pub fault: Option<String>,
 }
 
+/// Samples per second in the files and in films.
+pub const RATE: u32 = 44100;
+
 /// The loudness that `limit` has turned everything down to, as bits, because it runs beside the game.
 static DOWN: AtomicU32 = AtomicU32::new(0x3f80_0000);
+
+/// One step of `limit`: how far down now.
+fn calm(s: &mut [f32], down: &mut f32) {
+    let top = s[0].abs().max(s[1].abs());
+    let want = if top > 0.92 { 0.92 / top } else { 1.0 };
+    // At once down, slowly back up: about a sixth of a second.
+    *down = if want < *down { want } else { *down + (want - *down) * 0.00013 };
+    s[0] *= *down;
+    s[1] *= *down;
+}
 
 /// When a lot happens at once it gets turned down for a moment instead of crackling.
 unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
     let all = unsafe { std::slice::from_raw_parts_mut(data as *mut f32, frames as usize * 2) };
     let mut down = f32::from_bits(DOWN.load(Ordering::Relaxed));
     for s in all.chunks_exact_mut(2) {
-        let top = s[0].abs().max(s[1].abs());
-        let want = if top > 0.92 { 0.92 / top } else { 1.0 };
-        // At once down, slowly back up: about a sixth of a second.
-        down = if want < down { want } else { down + (want - down) * 0.00013 };
-        s[0] *= down;
-        s[1] *= down;
+        calm(s, &mut down);
     }
     DOWN.store(down.to_bits(), Ordering::Relaxed);
 }
 
 impl Sounds {
     pub fn new(on: bool, files: &Files, raw: &Table) -> Sounds {
-        let mut s = Sounds { list: BTreeMap::new(), music: BTreeMap::new(), table: Table::new(), rng: Rng::new(5), volume: 0.6, set: -1.0, fault: None };
+        let mut s = Sounds { list: BTreeMap::new(), music: BTreeMap::new(), table: Table::new(), rng: Rng::new(5), volume: 0.6, set: -1.0, slow: 1.0, film: None, at: 0.0, fault: None };
         s.reload(raw);
         if !on {
             return s;
@@ -139,9 +154,9 @@ impl Sounds {
     /// `side` is where it comes from: -1 left, 1 right.
     pub fn play_from(&mut self, name: &'static str, volume: f32, pitch: f32, side: f32) {
         let m = self.mixed(name);
-        let now = unsafe { ffi::GetTime() };
+        let now = if self.film.is_some() { self.at as f64 } else { unsafe { ffi::GetTime() } };
         let Some(s) = self.list.get_mut(name) else { return };
-        if now - s.at < m.rest as f64 {
+        if (now - s.at).abs() < m.rest as f64 {
             return;
         }
         s.at = now;
@@ -152,7 +167,23 @@ impl Sounds {
         }
         let voice = s.takes[s.last][s.next[s.last] % VOICES];
         s.next[s.last] += 1;
-        let pitch = pitch * (1.0 + self.rng.range(-m.vary, m.vary));
+        let pitch = pitch * self.slow.powf(0.6) * (1.0 + self.rng.range(-m.vary, m.vary));
+        if let Some(film) = &mut self.film {
+            let from = (self.at * RATE as f32) as usize;
+            let (take, side) = (&s.plain[s.last], side.clamp(-0.8, 0.8));
+            let loud = [1.0 - side.max(0.0), 1.0 + side.min(0.0)].map(|k| k * volume * m.loud);
+            let long = (take.len() as f32 / pitch) as usize;
+            film.resize(film.len().max(from + long), [0.0; 2]);
+            for (i, out) in film[from..from + long].iter_mut().enumerate() {
+                let at = i as f32 * pitch;
+                let (a, u) = (at as usize, at.fract());
+                let Some(b) = take.get(a + 1) else { break };
+                for k in 0..2 {
+                    out[k] += (take[a][k] * (1.0 - u) + b[k] * u) * loud[k];
+                }
+            }
+            return;
+        }
         unsafe {
             ffi::SetSoundVolume(voice, (volume * m.loud).clamp(0.0, 2.0));
             ffi::SetSoundPitch(voice, pitch.clamp(0.3, 3.0));
@@ -196,6 +227,18 @@ impl Sounds {
         }
     }
 
+    /// Everything that was heard in the film, calmed down like the game's own sound.
+    pub fn end_film(&mut self) -> Vec<[f32; 2]> {
+        let mut all = self.film.take().unwrap_or_default();
+        let long = ((self.at + 0.1) * RATE as f32) as usize;
+        all.resize(long, [0.0; 2]);
+        let mut down = 1.0;
+        for s in &mut all {
+            calm(s, &mut down);
+        }
+        all
+    }
+
     /// Once a frame.
     pub fn update(&mut self) {
         if self.set != self.volume {
@@ -207,15 +250,17 @@ impl Sounds {
 
 /// NAME.ogg, or NAME_1.ogg, NAME_2.ogg and so on.
 fn load(files: &Files, name: &str) -> Result<Sound, String> {
-    let mut takes = vec![];
+    let (mut takes, mut plain) = (vec![], vec![]);
     let mut long = 1.0;
     let mut add = |file: Vec<u8>| unsafe {
-        let w = ffi::LoadWaveFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32);
+        let mut w = ffi::LoadWaveFromMemory(c".ogg".as_ptr(), file.as_ptr(), file.len() as i32);
         if w.frameCount == 0 {
             return Err(format!("data/sounds/{name}: one of its files can't be read"));
         }
         long = w.frameCount as f32 / w.sampleRate as f32;
         let s = ffi::LoadSoundFromWave(w);
+        ffi::WaveFormat(&mut w, RATE as i32, 32, 2);
+        plain.push(std::slice::from_raw_parts(w.data as *const [f32; 2], w.frameCount as usize).to_vec());
         ffi::UnloadWave(w);
         let mut voices = vec![s];
         voices.extend((1..VOICES).map(|_| ffi::LoadSoundAlias(s)));
@@ -236,5 +281,5 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
         }
     }
     let n = takes.len();
-    Ok(Sound { takes, last: 0, next: vec![0; n], at: -1.0, along: 0.0, half: long / 2.0 })
+    Ok(Sound { takes, plain, last: 0, next: vec![0; n], at: -1.0, along: 0.0, half: long / 2.0 })
 }

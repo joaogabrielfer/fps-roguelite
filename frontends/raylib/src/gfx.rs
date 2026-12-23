@@ -525,7 +525,7 @@ impl Gfx {
         (self.width, self.height, self.fine) = (w, h, fine);
     }
 
-    pub fn begin(&mut self, eye: Vec3, air: &Air) {
+    pub fn begin(&mut self, eye: Vec3, candle: Vec3, air: &Air) {
         let c = |c: Rgb| c.map(|c| c as f32 / 255.0);
         for p in [&self.scene, &self.loose] {
             p.set("eye", &eye.to_array());
@@ -536,7 +536,7 @@ impl Gfx {
             p.set("moonLight", &air.night.moon.to_array());
             p.set("fogFar", &[air.far]);
             p.set("grain", &[air.grain]);
-            p.set("candle", &eye.to_array());
+            p.set("candle", &candle.to_array());
             p.set("candlePower", &[air.candle]);
             p.set("flash", &[0.0]);
             p.set("baked", &[0.0]);
