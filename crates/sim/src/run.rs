@@ -158,7 +158,7 @@ impl Run {
     }
     /// This is the first room with it.
     pub fn fresh_curse(&self) -> bool {
-        self.curse.is_some() && self.room == self.cursed_in + 1
+        self.curse.is_some() && self.room == self.cursed_in.wrapping_add(1)
     }
     /// Time stands still while you choose, and when it's over.
     pub fn waits(&self) -> bool {

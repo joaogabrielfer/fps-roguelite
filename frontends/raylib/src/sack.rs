@@ -69,7 +69,7 @@ impl Sack {
         let room = sim.data.run.parts.sack;
         let name = |id: &str| sim.data.parts.get(&r.weapon).and_then(|all| all.get(id)).map_or(id.to_string(), |p| p.name.clone());
         let y = y + side * 0.35 * (1.0 - a);
-        let mouth = y - side * 0.26;
+        let mouth = y - side * 0.36;
         // What's in there already looks out over the edge.
         let n = r.sack.len();
         for (i, id) in r.sack.iter().enumerate() {

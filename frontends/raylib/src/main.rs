@@ -88,6 +88,7 @@ For tests, without showing a window:
   --over                  as if everyone in the room was dead
   --doors mask,part       and these are the ways out
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
+  --take part             choosing what is behind such a door
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload or jump
@@ -129,6 +130,7 @@ struct Args {
     doors: Vec<sim::data::DoorKind>,
     talk: bool,
     curse: Option<usize>,
+    take: Option<sim::data::DoorKind>,
     shop: bool,
     bag: Option<String>,
     table: Option<String>,
@@ -196,6 +198,10 @@ fn args() -> Result<Args, String> {
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
             "--doors" => a.doors = v()?.split(',').map(|k| serde_json::from_value(k.into()).map_err(|_| format!("no door \"{k}\""))).collect::<Result<_, _>>()?,
+            "--take" => {
+                let k = v()?;
+                a.take = Some(serde_json::from_value(k.as_str().into()).map_err(|_| format!("no door \"{k}\""))?);
+            }
             "--curse" => a.curse = v()?.parse().ok(),
             "--talk" => a.talk = true,
             "--shop" => a.shop = true,
@@ -803,7 +809,7 @@ fn play() -> Result<(), String> {
             }
             // Back to everything first, if you hold something. Tab closes it all.
             let back = keys.hit("menu") || keys.hit("leave") && keys.on_pad || mouse.4;
-            let held = back && bag.put_back();
+            let held = back && bag.back();
             if (keys.hit("bag") || back && !held && !mouse.4) && !opened || unsafe { ffi::WindowShouldClose() } {
                 let back = bag.from_menu;
                 bag.close();
@@ -1591,6 +1597,9 @@ fn shots(
                 let next = sim.run.as_ref().map_or(0, |r| r.room + 1);
                 todo.push(Command::Room(next));
             }
+            if let Some(k) = args.take.filter(|_| tick == 20) {
+                sim::gifts::through(sim, k);
+            }
             if args.talk && tick == 20 {
                 todo.push(Command::Talk);
             }
@@ -1716,9 +1725,10 @@ fn shots(
         }
         if args.menu.is_none() {
             // What the mouse is on takes a moment to light up. This goes to the hidden window.
-            for _ in 0..2 {
+            let (n, dt) = if args.take.is_some() { (45, 1.0 / 60.0) } else { (2, 0.0) };
+            for _ in 0..n {
                 deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
-                deck.update(sim, print, fine, size.1, 0.0);
+                deck.update(sim, print, fine, size.1, dt);
             }
         }
         unsafe {

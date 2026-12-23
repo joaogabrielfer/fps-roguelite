@@ -1454,10 +1454,10 @@ impl Deck {
                 hud.print.layer("real/rolled", false, x - rw * 0.5 + d * rw, floor + d * rw * 0.6, rw * turn, deep, c, a);
             }
         }
-        // What this one costs you.
+        // What this one costs you, next to the title: under the cards are their keys.
         if let (Ask::Door(DoorKind::Cursed), Some(r)) = (&self.ask, run) && let Some(c) = r.curse {
             let act = format!("until you leave {}", sim.data.run.act[r.place().act].name);
-            hud.curse_ribbon(c, &act, hud.w * 0.5, hud.h - hud.px(110.0), ((age - 0.35) * 5.0).clamp(0.0, 1.0));
+            hud.curse_ribbon(c, &act, hud.w * 0.80, hud.px(18.0), ((age - 0.35) * 5.0).clamp(0.0, 1.0));
         }
         // Everything but a level-up can stay where it is.
         let mut leaves = false;

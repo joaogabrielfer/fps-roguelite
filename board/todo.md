@@ -77,6 +77,8 @@ Everything asked for and not finished. What's done moves down until it has been 
 - The revolver, the Judges (branch `judges`), the menu as a place with fixed cameras, the map editor
 - Ways to play with little movement, as rare exceptions (about 5% of builds)
 - Faint rain noise, a first explanation of ramming
+- **Rooms with a small boss that you choose to go into**, with better rewards (asked 23 December). Its door says who is inside and what you win
+- **A second way to play the game, much further away** (asked 23 December, only a note for now): a mode that changes the core. Less shooting, more strategy: closer to Balatro, a real deck builder, maybe like the new Vampire Crawlers. Our cards, masks, parts and people should be usable in both
 
 ## Done, waiting to be played
 
