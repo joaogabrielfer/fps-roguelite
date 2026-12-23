@@ -72,6 +72,25 @@ pub fn clock(ticks: u32) -> String {
 /// Letter sizes on a screen 1080 pixels high. The first is for everything you read, the others are titles.
 const SIZES: [f32; 5] = [27.0, 27.0, 44.0, 66.0, 96.0];
 
+/// Moves names that stand in a row apart until none touches another, and keeps them between two edges.
+pub fn spread(at: &mut [f32], wide: &[f32], gap: f32, edges: (f32, f32)) {
+    for _ in 0..24 {
+        for i in 1..at.len() {
+            let over = (wide[i] + wide[i - 1]) * 0.5 + gap - (at[i] - at[i - 1]);
+            if over > 0.0 {
+                at[i - 1] -= over * 0.5;
+                at[i] += over * 0.5;
+            }
+        }
+        if let (Some(a), Some(w)) = (at.first_mut(), wide.first()) {
+            *a = a.max(edges.0 + w * 0.5);
+        }
+        if let (Some(a), Some(w)) = (at.last_mut(), wide.last()) {
+            *a = a.min(edges.1 - w * 0.5);
+        }
+    }
+}
+
 impl<'a> Hud<'a> {
     pub fn new(w: i32, h: i32, print: &'a Print) -> Hud<'a> {
         Hud { w: w as f32, h: h as f32, u: (h as f32 / 540.0).round().max(1.0) as i32, print }

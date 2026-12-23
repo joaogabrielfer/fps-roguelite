@@ -1,12 +1,12 @@
-//! What you carry, while the game waits: you on a small stage on the left, and on the right your masks on their
-//! string, your weapon with every place on it, your sack and what you learned. Whatever you point at, the camera
-//! looks at it on you. Whatever you take in your hand comes close, can be turned around, and tells everything.
+//! What you carry, while the game waits: you on a small stage on the left, holding out your weapon with a name for
+//! every place on it, and on the right everything that hangs: your masks, what you learned, and your sack below.
+//! Whatever you point at, the camera looks at it on you. Whatever you take in your hand comes close, can be turned around, and tells everything.
 
 use crate::cards::{Deck, Printed, drop_target, printed, wrapped};
 use crate::controls::Controls;
 use crate::fine::{Fine, Held, Laid};
-use crate::gfx::{Rgb, arc, disc, glow, rect, ring, shade, stroke, triangle};
-use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER, RED, rooms};
+use crate::gfx::{Rgb, disc, glow, rect, shade, stroke, triangle};
+use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER, RED, rooms, spread};
 use crate::print::{Face, Print, turned};
 use crate::view::Focus;
 use raylib::ffi;
@@ -27,6 +27,8 @@ pub struct Did {
     /// The right stick.
     pub turn: (f32, f32),
     pub step: (i32, i32),
+    /// Where every place of the weapon is on the stage, from -1 to 1 across and up.
+    pub stage: Vec<(String, (f32, f32))>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -63,9 +65,14 @@ pub struct Bag {
     /// It was opened from the menu, so it goes back there.
     pub from_menu: bool,
     items: Vec<Item>,
-    weapon: Option<ffi::RenderTexture2D>,
-    /// What the weapon was last drawn with: the place that is lit.
-    lit: Option<String>,
+    /// Where the names of the places stand, once the stage is there.
+    names: Vec<(String, f32)>,
+    /// The mouse went to a place on the weapon itself, here. The camera moves then, so it stays picked until you leave.
+    went: Option<(f32, f32)>,
+    /// How close the camera is to one thing, from 0 to 1.
+    zoom: f32,
+    /// How far everything that hangs has moved out of the picture, because the camera is at the weapon.
+    away: f32,
     at: usize,
     close: Option<Close>,
     lift: Vec<f32>,
@@ -78,8 +85,6 @@ pub struct Bag {
 const STATS: [Stat; 12] = [
     Stat::Damage, Stat::Rate, Stat::CritChance, Stat::CritDamage, Stat::Reach, Stat::Shove, Stat::Handling, Stat::Capacity, Stat::Speed, Stat::Health, Stat::Wax, Stat::Luck,
 ];
-/// How much wider than high the picture of the weapon is.
-const LONG: f32 = 4.2;
 /// Better and worse, on paper.
 const LEAF: Rgb = [44, 104, 62];
 const FADED: Rgb = [118, 92, 78];
@@ -103,7 +108,7 @@ impl Bag {
         places.dedup();
         for p in places {
             let on = r.parts.iter().find(|id| place(id).as_ref() == Some(&p)).cloned();
-            put(What::Place(p, on), 2, Focus::Weapon);
+            put(What::Place(p.clone(), on), 2, Focus::Place(p));
         }
         for id in &r.sack {
             put(What::Sack(id.clone()), 2, Focus::You);
@@ -115,13 +120,13 @@ impl Bag {
         }
         self.lift = vec![0.0; self.items.len()];
         (self.open, self.from_menu, self.age, self.turn, self.at) = (true, from_menu, 0.0, 0.0, usize::MAX);
+        (self.went, self.zoom, self.away) = (None, 0.0, 0.0);
+        self.names.clear();
     }
 
     pub fn close(&mut self) {
         self.put_back();
         self.items.drain(..).filter_map(|i| i.picture).for_each(drop_target);
-        self.weapon.take().map(drop_target);
-        self.lit = None;
         self.open = false;
     }
     /// True if there was something in your hand.
@@ -136,6 +141,8 @@ impl Bag {
     pub fn point(&mut self, at: usize, hold: bool) {
         self.at = at;
         self.age = 9.0;
+        self.zoom = self.near() as u8 as f32;
+        self.away = self.at_weapon() as u8 as f32;
         if let Some(l) = self.lift.get_mut(at) {
             *l = 1.0;
         }
@@ -151,6 +158,13 @@ impl Bag {
         }
     }
 
+    /// The camera looks at one small thing, not at you or the whole weapon.
+    fn near(&self) -> bool {
+        matches!(self.focus(), Focus::Place(_) | Focus::Mask(_) | Focus::Belt)
+    }
+    fn at_weapon(&self) -> bool {
+        matches!(self.focus(), Focus::Place(_))
+    }
     /// What the camera should look at.
     pub fn focus(&self) -> Focus {
         self.items.get(self.at).map_or(Focus::You, |i| i.look.clone())
@@ -166,7 +180,7 @@ impl Bag {
         for (i, it) in self.items.iter_mut().enumerate() {
             let name = match &it.what {
                 What::Mask(m) => &r.masks[*m].id,
-                What::Place(_, Some(id)) | What::Sack(id) => id,
+                What::Sack(id) => id,
                 _ => continue,
             };
             let first = it.picture.is_none();
@@ -183,19 +197,6 @@ impl Bag {
                 let sway = (self.age * 1.3).sin() * 0.35 * lift;
                 fine.draw(on, name, Held { turn: 0.22 + sway, lean: 0.05, near: 0.93, ..Default::default() });
             }
-        }
-        let lit = match self.items.get(self.at).map(|i| &i.what) {
-            Some(What::Place(p, _)) => Some(p.clone()),
-            _ => None,
-        };
-        if self.weapon.is_none() || lit != self.lit {
-            let on = self.weapon.get_or_insert_with(|| printed(high * 0.24 * LONG, high * 0.24, || {}));
-            let part = self.items.get(self.at).and_then(|i| if let What::Place(_, p) = &i.what { p.as_deref() } else { None });
-            let spot = lit.as_ref().filter(|_| part.is_none()).and_then(|p| deck.place(p)).map(|b| (b, 0.8, [0.10, 0.05, 0.04, 0.62]));
-            if let Some(w) = sim.weapon() {
-                fine.laid(on, &w.model, &r.parts, &Laid { new: part, held: Held { lean: 0.10, spot, ..Default::default() }, ..Default::default() });
-            }
-            self.lit = lit;
         }
         if let Some(c) = &mut self.close {
             let ease = 1.0 - (1.0 - (c.age / 0.45).min(1.0)).powi(3);
@@ -238,46 +239,81 @@ impl Bag {
             return;
         }
         let q = |v: f32| hud.px(v);
-        // As wide as the screen allows, next to you.
-        let (left, right) = (hud.w * 0.40, hud.w - q(16.0));
-        let k = ((right - left) / q(560.0)).min(1.15);
+        // You have the left half, everything that hangs the right one.
+        let half = hud.w * 0.535;
+        // It makes room while you look at the weapon.
+        let out = self.away * self.away * (3.0 - 2.0 * self.away) * (hud.w - half + q(100.0));
+        let (left, right) = (half + out, hud.w - q(18.0) + out);
+        let middle = (left + right) * 0.5;
 
         // The curtain gets darker where there is something to read.
         let n = 24;
         for i in 0..n {
-            let x = left - q(60.0) + i as f32 * q(5.0);
+            let x = left - q(80.0) + i as f32 * q(5.0);
             rect(x, 0.0, if i == n - 1 { hud.w - x } else { q(5.0) }, hud.h, INK, 0.62 * (i + 1) as f32 / n as f32);
+        }
+        // And the floor under the names.
+        for i in 0..n {
+            rect(0.0, q(384.0) + i as f32 * q(3.0), hud.w, if i == n - 1 { hud.h } else { q(3.0) }, INK, 0.66 * ((i + 1) as f32 / n as f32).powi(2) * 0.9 + 0.02);
         }
 
         // --- Where everything is: its middle, and half its width and height ---
-        let string = q(30.0);
-        let sag = |x: f32| string + (1.0 - ((x - left) / (right - left) * 2.0 - 1.0).powi(2)) * q(7.0);
         let count = |row: usize| self.items.iter().filter(|i| i.row == row).count();
-        let (wide, tall) = (q(440.0) * k, q(440.0) * k / LONG);
+        let bow = |x: f32| (1.0 - ((x - left) / (right - left) * 2.0 - 1.0).powi(2)) * q(7.0);
+        let sag = |x: f32| q(34.0) + bow(x);
+        // What you learned hangs from one string or two.
+        let learned = count(3);
+        let each = if learned > 7 { learned.div_ceil(2) } else { learned.max(1) };
+        let (sw, sh) = if learned > 7 { (q(46.0), q(59.0)) } else { (q(53.0), q(68.0)) };
+        let line = |row: usize, x: f32| q(233.0) + row as f32 * (sh + q(22.0)) + bow(x);
         let spares = sim.data.run.parts.sack.max(r.sack.len());
-        let places = self.items.iter().filter(|i| matches!(i.what, What::Place(..))).count();
-        let sack = right - q(6.0) - spares as f32 * q(39.0) * k;
-        let step = ((sack - q(18.0) * k - left) / places.max(1) as f32).min(q(96.0) * k);
+        let (low, side) = (q(466.0), q(46.0));
+        let sack = middle - spares as f32 * q(56.0) * 0.5;
+        // The names under the weapon stand where its places are at first, and stay there.
+        let part = |p: &str| self.items.iter().find_map(|i| if let What::Place(n, on) = &i.what { (n == p).then_some(on.as_ref()?) } else { None }).and_then(|id| sim.data.parts.get(&r.weapon)?.get(id));
+        let (big, small, row) = (q(18.0), q(13.0), q(424.0));
+        let across = |p: &(f32, f32)| ((p.0 + 1.0) * 0.5 * hud.w, (1.0 - p.1) * 0.5 * hud.h);
+        let long = |p: &str| part(p).map_or(0.0, |d| hud.print.width(&d.name, big, Face::Title)).max(hud.print.width(p, small, Face::Text));
+        if self.names.is_empty() && !d.stage.is_empty() {
+            let mut all: Vec<(String, f32)> = d.stage.iter().map(|(n, p)| (n.clone(), across(p).0)).collect();
+            all.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let wide: Vec<f32> = all.iter().map(|a| long(&a.0)).collect();
+            let edges = (q(16.0), half - q(24.0));
+            let gap = ((edges.1 - edges.0 - wide.iter().sum::<f32>()) / all.len().max(2) as f32).clamp(q(4.0), q(20.0));
+            let mut at: Vec<f32> = all.iter().map(|a| a.1).collect();
+            spread(&mut at, &wide, gap, edges);
+            all.iter_mut().zip(at).for_each(|(a, x)| a.1 = x);
+            self.names = all;
+        }
+        // The weapon itself, around everything on it.
+        let hold = d.stage.iter().map(|(_, p)| across(p)).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
         let mut nth = [0usize; 5];
         let at: Vec<[f32; 4]> = self
             .items
             .iter()
             .map(|it| {
-                let row = it.row + matches!(it.what, What::Sack(_) | What::Learned(_)) as usize;
-                let i = nth[row] as f32;
-                nth[row] += 1;
-                match it.what {
+                let row_of = it.row + matches!(it.what, What::Sack(_) | What::Learned(_)) as usize;
+                let i = nth[row_of];
+                nth[row_of] += 1;
+                match &it.what {
                     What::Mask(_) | What::Hook => {
-                        let step = ((right - left) / count(0).max(3) as f32).min(q(190.0));
-                        let x = left + step * (i + 0.5);
-                        [x, sag(x) + q(66.0), q(56.0), q(66.0)]
+                        let step = ((right - left) / count(0).max(1) as f32).min(q(160.0));
+                        let x = middle + step * (i as f32 + 0.5 - count(0) as f32 * 0.5);
+                        [x, sag(x) + q(66.0), step.min(q(120.0)) * 0.5, q(66.0)]
                     }
-                    What::Weapon => [left + wide * 0.5 + (right - left - wide) * 0.5, q(232.0), wide * 0.5, tall * 0.5],
-                    What::Place(..) => [left + step * (i + 0.5), q(313.0), q(22.0) * k, q(22.0) * k],
-                    What::Sack(_) => [sack + (i + 0.5) * q(39.0) * k, q(313.0), q(17.0) * k, q(17.0) * k],
+                    What::Weapon if d.stage.is_empty() => [hud.w * 0.2, hud.h * 0.5, q(100.0), q(50.0)],
+                    What::Weapon => [(hold[0] + hold[2]) * 0.5, (hold[1] + hold[3]) * 0.5, (hold[2] - hold[0]) * 0.5 + q(26.0), (hold[3] - hold[1]) * 0.5 + q(26.0)],
+                    What::Place(p, _) => {
+                        let x = self.names.iter().find(|n| n.0 == *p).map_or(-hud.w, |n| n.1);
+                        [x, row + q(16.0), long(p) * 0.5 + q(3.0), q(18.0)]
+                    }
+                    What::Sack(_) => [sack + (i as f32 + 0.5) * q(56.0), low, side * 0.5, side * 0.5],
                     What::Learned(_) => {
-                        let step = (q(50.0)).min((right - left) / count(3).max(1) as f32);
-                        [left + step * (i + 0.5), q(406.0), step * 0.44, q(32.0)]
+                        let (r, c) = (i / each, i % each);
+                        let here = if r == 0 { each.min(learned) } else { learned - each };
+                        let step = ((right - left) / each as f32).min(sw + q(12.0));
+                        let x = middle + step * (c as f32 + 0.5 - here as f32 * 0.5);
+                        [x, line(r, x) + sh * 0.5 + q(3.0), sw * 0.5, sh * 0.5]
                     }
                 }
             })
@@ -285,35 +321,37 @@ impl Bag {
 
         // --- What you point at ---
         let was = self.at;
-        if d.step != (0, 0) && !self.items.is_empty() {
-            self.at = if self.at >= self.items.len() {
-                0
-            } else {
-                // The nearest one that way. What is off to the side counts as farther.
-                let from = at[self.at];
-                let (sx, sy) = (d.step.0 as f32, d.step.1 as f32);
-                let far = |p: &[f32; 4]| {
-                    let (dx, dy) = (p[0] - from[0], p[1] - from[1]);
-                    let ahead = dx * sx + dy * sy;
-                    (ahead > q(8.0)).then_some(ahead + 2.5 * (dx * sy).abs().max((dy * sx).abs()))
-                };
-                (0..at.len()).filter(|i| *i != self.at).filter_map(|i| Some((i, far(&at[i])?))).min_by(|a, b| a.1.total_cmp(&b.1)).map_or(self.at, |b| b.0)
-            };
+        if d.step != (0, 0) {
+            self.at = self.step(d.step, &at).unwrap_or(self.at);
         }
-        let on = (0..at.len()).rev().find(|&i| {
-            let [x, y, w, h] = at[i];
+        let near = |p: (f32, f32), far: f32| (d.mouse.0 - p.0).hypot(d.mouse.1 - p.1) < far;
+        if self.went.is_some_and(|w| !near(w, q(64.0))) {
+            self.went = None;
+        }
+        // Straight at a place on the weapon, or else at anything that has a box. The weapon as a whole comes last.
+        let dot = d.stage.iter().filter(|_| self.zoom < 0.05).find(|p| near(across(&p.1), q(15.0))).and_then(|p| self.items.iter().position(|i| matches!(&i.what, What::Place(n, _) if *n == p.0)));
+        let inside = |i: &usize| {
+            let [x, y, w, h] = at[*i];
             (d.mouse.0 - x).abs() < w + q(3.0) && (d.mouse.1 - y).abs() < h + q(3.0)
-        });
-        if d.mouse_moved && d.drag.is_none() && d.mouse.0 > left {
+        };
+        let whole = |i: &usize| self.items[*i].what == What::Weapon;
+        let on = if self.went.is_some() { Some(self.at) } else { dot.or((0..at.len()).rev().filter(|i| !whole(i)).find(inside)).or((0..at.len()).find(|i| whole(i) && self.zoom < 0.05 && inside(i))) };
+        if d.mouse_moved && d.drag.is_none() {
+            if dot.is_some() && dot == on {
+                self.went = Some(d.mouse);
+            }
             if let Some(i) = on {
                 self.at = i;
+            } else if d.mouse.0 < half - q(20.0) || self.at_weapon() {
+                // Next to everything: you as a whole. To the right of the weapon, what hangs there comes back.
+                self.at = usize::MAX;
             }
         }
         if self.at != was {
             self.sound = true;
             self.turn = 0.0;
         }
-        if d.mouse.0 < left || on.is_none() {
+        if d.mouse.0 < half || self.at_weapon() {
             self.turn += d.drag.map_or(0.0, |d| d.0) * 0.008;
         }
         self.turn += d.turn.0 * dt * 3.0;
@@ -322,26 +360,43 @@ impl Bag {
             *l += ((i == self.at) as u8 as f32 - *l) * ease;
         }
 
-        // --- The string, and what is written over each part ---
+        self.zoom += (self.near() as u8 as f32 - self.zoom) * (1.0 - (-dt * 7.0).exp());
+
+        self.away += (self.at_weapon() as u8 as f32 - self.away) * (1.0 - (-dt * 9.0).exp());
+        if self.away > 0.02 {
+            // Only this says that there is more.
+            let (x, y, a) = (hud.w - q(20.0), hud.h * 0.5, self.away);
+            let t = "Masks and level-ups";
+            triangle([(x, y - q(7.0)), (x, y + q(7.0)), (x + q(9.0), y)], [255, 214, 110], a);
+            hud.print.write(t, x - q(9.0) - hud.print.width(t, q(15.0), Face::Text), y - q(8.0), q(15.0), Face::Text, [206, 190, 156], a);
+        }
+
+        // --- The strings, and what is written over each part ---
         let n = 24;
         let x = |i: usize| left + (right - left) * i as f32 / n as f32;
-        for (dy, thick, c, a) in [(q(2.0), 2.4, INK, 0.5), (0.0, 2.2, [96, 74, 48], 1.0), (-q(0.5), 1.0, [196, 164, 112], 1.0)] {
-            for i in 0..n {
-                stroke(x(i), sag(x(i)) + dy, x(i + 1), sag(x(i + 1)) + dy, q(thick), c, a);
+        let strings = if learned == 0 { 1 } else { 1 + learned.div_ceil(each) };
+        for row in 0..strings {
+            let y = |x: f32| if row == 0 { sag(x) } else { line(row - 1, x) };
+            for (dy, thick, c, a) in [(q(2.0), 2.4, INK, 0.5), (0.0, 2.2, [96, 74, 48], 1.0), (-q(0.5), 1.0, [196, 164, 112], 1.0)] {
+                for i in 0..n {
+                    stroke(x(i), y(x(i)) + dy, x(i + 1), y(x(i + 1)) + dy, q(thick), c, a);
+                }
             }
         }
         let quiet = [206, 190, 156];
-        hud.say("Your belt", left, q(8.0), 1, quiet);
-        let name = sim.data.weapons.get(&r.weapon).map_or("", |w| &w.name);
-        hud.say(name, left, q(181.0), 1, quiet);
-        hud.say_mid(&format!("In your sack: {}", r.sack.len()), (sack + right - q(6.0)) * 0.5, q(338.0), 1, quiet);
-        hud.say(if count(3) > 0 { "What you learned" } else { "Every few kills you learn something. It's kept here." }, left, q(355.0), 1, quiet);
+        hud.say("Your belt", left, q(10.0), 1, quiet);
+        if learned > 0 {
+            hud.say("What you learned", left, q(210.0), 1, quiet);
+        } else {
+            hud.say_mid("Every few kills you learn something. It will hang here.", middle, q(290.0), 1, quiet);
+        }
+        hud.say_mid(if r.sack.is_empty() { "Your sack is empty" } else { "In your sack" }, middle, low + side * 0.5 + q(6.0), 1, quiet);
 
         // --- Everything itself, the picked one last ---
         for i in 0..spares {
-            let (x, s) = (sack + (i as f32 + 0.5) * q(39.0) * k, q(34.0) * k);
-            hud.print.surface("block", x - s * 0.5 - q(1.5), q(313.0) - s * 0.5 - q(1.5), s + q(3.0), s + q(3.0), q(6.0), INK, 0.85);
-            hud.print.surface("block", x - s * 0.5, q(313.0) - s * 0.5, s, s, q(6.0), if i < r.sack.len() { [128, 98, 62] } else { [54, 36, 32] }, 1.0);
+            let x = sack + (i as f32 + 0.5) * q(56.0) - side * 0.5;
+            hud.print.surface("block", x - q(2.0), low - side * 0.5 - q(2.0), side + q(4.0), side + q(4.0), q(6.0), INK, 0.85);
+            hud.print.surface("block", x, low - side * 0.5, side, side, q(6.0), if i < r.sack.len() { [128, 98, 62] } else { [54, 36, 32] }, 1.0);
         }
         let mut order: Vec<usize> = (0..self.items.len()).collect();
         order.sort_by_key(|i| *i == self.at);
@@ -359,7 +414,7 @@ impl Bag {
                 }
                 What::Mask(m) => {
                     let m = &r.masks[*m];
-                    let s = q(118.0) * (1.0 + 0.10 * lift);
+                    let s = (w * 2.0).max(q(96.0)).min(q(118.0)) * (1.0 + 0.10 * lift);
                     // The cord it hangs from.
                     stroke(x, sag(x), x, y - s * 0.30, q(2.2), [60, 42, 30], 1.0);
                     if let Some(p) = &it.picture {
@@ -367,39 +422,46 @@ impl Bag {
                     }
                     hud.pin(x, sag(x) - q(1.0), 0.7);
                     // What is sewn on it hangs from its side.
-                    for (j, s) in m.stitches.iter().enumerate() {
-                        let (sx, sy, r) = (x + q(48.0), y - q(20.0) + j as f32 * q(34.0), q(15.0));
+                    for (j, sewn) in m.stitches.iter().enumerate() {
+                        let (sx, sy, r) = (x + s * 0.41, y - q(20.0) + j as f32 * q(34.0), q(15.0));
                         disc(sx + q(1.5), sy + q(2.0), r + q(2.5), INK, 0.6);
                         disc(sx, sy, r + q(2.5), [158, 106, 58], 1.0);
                         disc(sx, sy, r, [232, 220, 190], 1.0);
-                        hud.print.layer(&format!("real/sewn_{s}"), false, sx - r * 0.84, sy - r * 0.84, r * 1.68, r * 1.68, [255; 3], 1.0);
+                        hud.print.layer(&format!("real/sewn_{sewn}"), false, sx - r * 0.84, sy - r * 0.84, r * 1.68, r * 1.68, [255; 3], 1.0);
                     }
                     let d = sim.data.masks.get(&m.id);
                     let y = sag(x) + q(125.0);
-                    hud.fit_mid(d.map_or("", |d| &d.name), x, y, q(150.0), q(19.0), if i == self.at { GOLD } else { PAPER });
-                    pips(hud, x, y + q(23.0), q(6.6), m.level, sim.data.run.masks.levels, (m.got / r.needs(&sim.data, m).max(0.01)).min(1.0));
+                    hud.fit_mid(d.map_or("", |d| &d.name), x, y, w * 2.0 + q(16.0), q(19.0), if i == self.at { GOLD } else { PAPER });
+                    pips(hud, x, y + q(23.0), w * 0.078, m.level, sim.data.run.masks.levels, (m.got / r.needs(&sim.data, m).max(0.01)).min(1.0));
                 }
-                What::Weapon => {
-                    let k = 1.0 + 0.03 * lift;
-                    if let Some(p) = &self.weapon {
-                        hud.thing(p, x, y, w * 2.0 * k, h * 2.0 * k, 1.0);
-                    }
-                }
-                What::Place(name, part) => {
-                    let on = i == self.at;
-                    disc(x, y, w + q(3.5 + 2.0 * lift), INK, 0.85);
-                    disc(x, y, w, [38, 20, 18], 1.0);
-                    if part.is_some() {
-                        ring(x, y, w + q(1.5 + 1.5 * lift), q(3.0 + lift), if on { [255, 214, 110] } else { [206, 150, 52] }, 1.0);
-                    } else {
-                        for a in 0..10 {
-                            arc(x, y, w + q(1.0), q(1.8), a as f32 * 36.0, a as f32 * 36.0 + 20.0, if on { GOLD } else { [140, 112, 90] }, 1.0);
+                What::Weapon => {}
+                What::Place(name, _) => {
+                    let hot = i == self.at;
+                    let c = if hot { [255, 214, 110] } else { [214, 190, 150] };
+                    let have = part(name);
+                    // A line to where it is, as long as the camera shows the whole weapon.
+                    let seen = (1.0 - self.zoom * 1.6).max(0.0) * (1.0 - self.turn.abs() * 1.6).max(0.0) * ((self.age - 0.15) * 4.0).clamp(0.0, 1.0);
+                    if let Some(p) = d.stage.iter().find(|p| p.0 == *name).map(|p| across(&p.1)).filter(|_| seen > 0.01) {
+                        let turn = row - q(16.0);
+                        for (o, c, t, k) in [(q(1.2), INK, 2.6, 0.6), (0.0, c, 1.3, 0.75)] {
+                            stroke(p.0 + o, p.1 + o, p.0 + o, turn + o, q(t), c, k * seen);
+                            stroke(p.0 + o, turn + o, x + o, row - q(2.0) + o, q(t), c, k * seen);
+                        }
+                        disc(p.0, p.1, q(4.6), INK, 0.85 * seen);
+                        disc(p.0, p.1, q(3.2), c, seen);
+                        if have.is_none() {
+                            disc(p.0, p.1, q(2.0), INK, seen);
                         }
                     }
-                    if let Some(p) = &it.picture {
-                        hud.thing(p, x, y, w * 1.74, w * 1.74, 1.0);
+                    let write = |t: &str, y: f32, px: f32, f: Face, c: Rgb| {
+                        let x = x - hud.print.width(t, px, f) * 0.5;
+                        hud.print.write(t, x + q(1.2), y + q(1.4), px, f, INK, 0.9);
+                        hud.print.write(t, x, y, px, f, c, 1.0);
+                    };
+                    write(name, row, small, Face::Text, if hot { c } else if have.is_some() { [206, 184, 150] } else { [166, 146, 126] });
+                    if let Some(have) = have {
+                        write(&have.name, row + q(14.0), big, Face::Title, if hot { c } else { PAPER });
                     }
-                    hud.say_mid(name, x, q(338.0), 1, if on { [255, 214, 110] } else if part.is_some() { [244, 216, 158] } else { [160, 138, 118] });
                 }
                 What::Sack(_) => {
                     if let Some(p) = &it.picture {
@@ -415,6 +477,7 @@ impl Bag {
                         hud.print.surface("block", x - w + q(2.0), y - h + q(3.0), w * 2.0, h * 2.0, q(4.0), INK, 0.6);
                         deck.stamp(hud, &say.art, if royal { 2 } else { 1 }, &much, [x - w, y - h, w * 2.0, h * 2.0]);
                     });
+                    hud.pin(x, y - h - q(4.0), 0.5);
                 }
             }
         }
@@ -428,10 +491,11 @@ impl Bag {
             let lines = wrapped(hud.print, &under, small, q(230.0));
             let long = lines.iter().map(|l| hud.print.width(l, small, Face::Text)).fold(hud.print.width(&name, px, Face::Title), f32::max) + q(26.0);
             let tall = q(28.0) + lines.len() as f32 * small * 1.02 + q(6.0);
-            let lx = (x - long * 0.5).clamp(left - q(20.0), right - long + q(8.0));
+            let place = matches!(it.what, What::Place(..));
+            let lx = if place { (x - long * 0.5).clamp(q(12.0), half - q(12.0) - long) } else { (x - long * 0.5).clamp(left - q(20.0), right - long + q(8.0)) };
             // Below it, or above when there's no room left.
             let below = y + h + q(9.0);
-            let ly = if below + tall > hud.h - q(26.0) { y - h - q(9.0) - tall } else { below } + (1.0 - lift) * q(6.0);
+            let ly = if place || below + tall > hud.h - q(26.0) { y - h - q(9.0) - tall } else { below } + (1.0 - lift) * q(6.0);
             hud.print.surface("block", lx + q(2.0), ly + q(3.5), long, tall, q(7.0), INK, 0.6 * lift);
             hud.print.surface("block", lx, ly, long, tall, q(7.0), [236, 222, 188], lift);
             hud.print.write(&name, lx + q(13.0), ly + q(6.0), px, Face::Title, INK, lift);
@@ -439,10 +503,9 @@ impl Bag {
                 hud.print.write(l, lx + q(13.0), ly + q(27.0) + i as f32 * small * 1.02, small, Face::Text, [84, 60, 50], lift);
             }
         }
-        let mid = (left + right) * 0.5;
         let near = self.items.get(self.at).is_some_and(|i| !matches!(i.what, What::Hook | What::Place(_, None)));
         let how = if near { format!("{}   take a closer look", if c.on_pad { "A" } else { "Click" }) } else { format!("{} at anything", if c.on_pad { "Move" } else { "Point" }) };
-        hud.say_mid(&how, mid, q(518.0), 1, quiet);
+        hud.say_mid(&how, if self.at_weapon() { hud.w * 0.5 } else { middle }, q(520.0), 1, quiet);
         if near && (enter || d.click && on == Some(self.at)) {
             self.take(self.at);
             self.sound = true;
@@ -466,6 +529,50 @@ impl Bag {
         hud.teeth(edge + q(16.0), by - q(20.0), r.teeth, true);
         hud.say(&format!("{} kills", r.kills), edge + q(56.0), by - q(27.0), 1, quiet);
         hud.say(&format!("{}   back", c.name("bag")), edge, hud.h - q(27.0), 1, quiet);
+    }
+
+    /// Where an arrow leads. From nothing: left to the weapon, right to the masks, down to what you learned.
+    fn step(&self, (sx, sy): (i32, i32), at: &[[f32; 4]]) -> Option<usize> {
+        let first = |ok: &dyn Fn(&What) -> bool| self.items.iter().position(|i| ok(&i.what));
+        let mask = || first(&|w| matches!(w, What::Mask(_) | What::Hook));
+        let learned = || first(&|w| matches!(w, What::Learned(_)));
+        let sack = || first(&|w| matches!(w, What::Sack(_)));
+        let place = |n: usize| self.names.get(n).and_then(|n| first(&|w| matches!(w, What::Place(p, _) if *p == n.0)));
+        let Some(now) = self.items.get(self.at) else {
+            return match (sx, sy) {
+                (-1, _) => place(self.names.len().wrapping_sub(1)),
+                (1, _) => mask(),
+                (_, 1) => learned().or_else(sack),
+                _ => mask(),
+            };
+        };
+        match &now.what {
+            What::Weapon => if sx > 0 { mask() } else { place(0) },
+            What::Place(p, _) => {
+                let n = self.names.iter().position(|n| n.0 == *p)?;
+                match (sx, sy) {
+                    (1, _) => place(n + 1).or_else(mask),
+                    (-1, _) => place(n.wrapping_sub(1)),
+                    (_, -1) => first(&|w| *w == What::Weapon),
+                    _ => None,
+                }
+            }
+            _ => {
+                // The nearest one that way. What is off to the side counts as farther.
+                let from = at[self.at];
+                let (sx, sy) = (sx as f32, sy as f32);
+                let far = |p: &[f32; 4]| {
+                    let (dx, dy) = (p[0] - from[0], p[1] - from[1]);
+                    let ahead = dx * sx + dy * sy;
+                    (ahead > from[2].min(from[3]) * 0.6).then_some(ahead + if sx != 0.0 { 6.0 * dy.abs() } else { 0.4 * dx.abs() })
+                };
+                let next = (0..at.len()).filter(|i| *i != self.at && !matches!(self.items[*i].what, What::Weapon | What::Place(..)));
+                // Left and right stay in their row.
+                let next = next.filter(|i| sx == 0.0 || (at[*i][1] - from[1]).abs() < from[3]);
+                let next = next.filter_map(|i| Some((i, far(&at[i])?))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|b| b.0);
+                next.or_else(|| if sx < 0.0 { place(self.names.len().wrapping_sub(1)) } else { None })
+            }
+        }
     }
 
     /// Something in your hand, large, and a page about it.

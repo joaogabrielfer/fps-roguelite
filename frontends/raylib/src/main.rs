@@ -73,7 +73,8 @@ For tests, without showing a window:
   --talk                  after opening the stall, with --room 5 and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload or jump
   --look-at Barrel        with --bag, a place of the weapon
-  --bag 0                 what you carry, pointing at the first thing. Or --bag none
+  --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
+                          for these arrows, one after the other
   --end won               with the run over: killed, unmasked or won
   --menu PAGE             home, feel, picture, settings or controls
   --speed-test N          draw N runners as fast as possible and print the frame rate
@@ -102,7 +103,7 @@ struct Args {
     from: Option<[f32; 5]>,
     over: bool,
     talk: bool,
-    bag: Option<usize>,
+    bag: Option<String>,
     end: Option<sim::run::End>,
     size: Option<(i32, i32)>,
     feel: Vec<(String, String)>,
@@ -162,7 +163,7 @@ fn args() -> Result<Args, String> {
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
             "--talk" => a.talk = true,
-            "--bag" => a.bag = Some(v()?.parse().unwrap_or(usize::MAX)),
+            "--bag" => a.bag = Some(v()?),
             "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
             "--from" => {
                 let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -577,6 +578,7 @@ fn play() -> Result<(), String> {
                 click: mouse.3,
                 turn: keys.look(),
                 step: bag::arrows(&keys),
+                stage: view.places_on_stage(),
             };
             bag.run(&hud, &did, &keys, &sim, &deck, dt);
             unsafe { ffi::EndDrawing() };
@@ -1338,19 +1340,28 @@ fn shots(
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
         view.follow(sim, g);
-        if let Some(at) = args.bag {
+        if let Some(at) = &args.bag {
             let mut bag = Bag::default();
             bag.show(sim, false);
-            bag.point(at, args.hold);
+            bag.point(at.parse().unwrap_or(usize::MAX), args.hold);
+            let steps: Vec<(i32, i32)> = at.split(',').filter_map(|w| Some(match w { "left" => (-1, 0), "right" => (1, 0), "up" => (0, -1), "down" => (0, 1), _ => return None })).collect();
             for _ in 0..20 {
                 bag.update(deck, sim, print, fine, size);
             }
-            let finish = view.on_stage(g, sim, feel, size, args.look_at.clone().map_or(bag.focus(), view::Focus::Place), 0.0, true, 0.0);
+            // Half a second for each arrow, on the hidden window.
+            for i in 0..steps.len() * 30 {
+                view.on_stage(g, sim, feel, size, bag.focus(), 0.0, i == 0, 1.0 / 60.0);
+                bag.update(deck, sim, print, fine, size);
+                let hud = Hud::new(size.0, size.1, print);
+                let step = if i % 30 == 1 { steps[i / 30] } else { (0, 0) };
+                bag.run(&hud, &bag::Did { stage: view.places_on_stage(), step, ..Default::default() }, keys, sim, deck, 1.0 / 60.0);
+            }
+            let finish = view.on_stage(g, sim, feel, size, args.look_at.clone().map_or(bag.focus(), view::Focus::Place), 0.0, steps.is_empty(), 0.0);
             g.finish(&finish);
             unsafe { ffi::BeginTextureMode(target) };
             g.show(size, &finish);
             let hud = Hud::new(size.0, size.1, print);
-            bag.run(&hud, &bag::Did::default(), keys, sim, deck, 0.0);
+            bag.run(&hud, &bag::Did { stage: view.places_on_stage(), ..Default::default() }, keys, sim, deck, 0.0);
             unsafe {
                 ffi::EndTextureMode();
                 let mut img = ffi::LoadImageFromTexture(target.texture);

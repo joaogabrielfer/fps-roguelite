@@ -5,7 +5,7 @@ use crate::controls::Controls;
 use crate::feel::Feel;
 use crate::fine::{Fine, Held, Laid};
 use crate::gfx::{Program, Rgb, disc, glow, hex, rect, rgba, shade, stroke, triangle};
-use crate::hud::{BLOOD, Hud, INK, PAPER};
+use crate::hud::{BLOOD, Hud, INK, PAPER, spread};
 use crate::print::{Face, Print};
 use raylib::ffi;
 use sim::Sim;
@@ -72,11 +72,10 @@ struct Style {
     /// Paint and cloth for each mask.
     wood: BTreeMap<String, [Rgb; 2]>,
 }
-/// A place for a part: its name, its middle, and the box around everything that belongs to it.
+/// A place for a part: its name, and the box around everything that belongs to it.
 #[derive(Clone, Default)]
 struct Spot {
     name: String,
-    at: [f32; 3],
     from: [f32; 4],
 }
 /// What you picked in the picture lab.
@@ -128,7 +127,7 @@ impl Style {
         }
         for v in deck.and_then(|d| d.get("places")?.as_array()).into_iter().flatten() {
             let n = |k: &str, i: usize| v.get(k).and_then(|a| a.get(i)?.as_float()).unwrap_or(0.0) as f32;
-            s.places.push(Spot { name: v.get("name").and_then(Value::as_str).unwrap_or_default().into(), at: [n("at", 0), n("at", 1), 0.0], from: [0, 1, 2, 3].map(|i| n("from", i)) });
+            s.places.push(Spot { name: v.get("name").and_then(Value::as_str).unwrap_or_default().into(), from: [0, 1, 2, 3].map(|i| n("from", i)) });
         }
         for (k, v) in deck.and_then(|d| d.get("wood")?.as_table()).into_iter().flatten() {
             s.wood.insert(k.clone(), [col(Some(v), "paint"), col(Some(v), "cloth")]);
@@ -774,9 +773,6 @@ impl Deck {
         unsafe { ffi::DrawTexturePro(t.texture, from, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) }
     }
     /// The box around everything that belongs to a place on a weapon, in the metres of its model.
-    pub fn place(&self, name: &str) -> Option<[f32; 4]> {
-        self.style.places.iter().find(|p| p.name == name).map(|p| p.from)
-    }
     /// A card in your hand, turned however you like.
     pub fn draw_turned(&self, card: &Printed, x: f32, y: f32, size: f32, (turn, lean): (f32, f32), alpha: f32) {
         // Around the other side after half a turn.
@@ -1181,15 +1177,7 @@ impl Deck {
         let wide: Vec<f32> = b.on.iter().map(|o| hud.print.width(o.name.as_deref().unwrap_or(""), big, Face::Title).max(hud.print.width(&o.place, small, Face::Text)).max(q(44.0))).collect();
         // Every name under its place, but never over another one.
         let mut at: Vec<f32> = b.on.iter().map(|o| x + o.at[0] * w).collect();
-        for _ in 0..12 {
-            for i in 1..at.len() {
-                let over = (wide[i] + wide[i - 1]) * 0.5 + q(26.0) - (at[i] - at[i - 1]);
-                if over > 0.0 {
-                    at[i - 1] -= over * 0.5;
-                    at[i] += over * 0.5;
-                }
-            }
-        }
+        spread(&mut at, &wide, q(26.0), (q(12.0), hud.w - q(12.0)));
         let top = edge + q(9.0);
         for (i, o) in b.on.iter().enumerate() {
             let near = mouse.1 > top - q(4.0) && mouse.1 < top + q(36.0) && (mouse.0 - at[i]).abs() < wide[i] * 0.5 + q(8.0);

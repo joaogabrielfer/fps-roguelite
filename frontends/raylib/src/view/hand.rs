@@ -580,8 +580,8 @@ impl View {
 
         surfaces(g, feel, &self.pic, window);
         let aspect = g.width as f32 / g.height as f32;
-        // The right side of the screen is for everything else, so you stand in the left part of it.
-        let aside = Vec3::NEG_X * slope * aspect * 0.60 * pose.far;
+        // The right side of the screen is for everything else, so you stand in the left part of it. It makes room when the camera is at your weapon.
+        let aside = Vec3::NEG_X * slope * aspect * (0.60 - 0.42 * self.looked_at) * pose.far;
         let eye = pose.at + aside + Vec3::new(0.0, 0.06 * pose.far, -pose.far);
         let cam = Camera { at: eye, to: pose.at + aside, up: Vec3::Y, fov: 38.0 };
         let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
