@@ -492,14 +492,11 @@ impl View {
                     }
                 }
                 Event::FloorHop => snd.play("bounce", 0.45, 1.5),
-                Event::Line { to, wall, second, .. } => {
+                Event::Line { to, wall, .. } => {
                     lines += 1;
                     if whip {
                         let side = if self.rng.unit() < 0.5 { -1.0 } else { 1.0 };
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: true, side });
-                        if lines == 1 {
-                            snd.play(if *second { "swing" } else { "whip" }, 1.0, 1.0);
-                        }
                     } else {
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: false, side: 0.0 });
                         if lines == 1 {
@@ -516,7 +513,9 @@ impl View {
                         }
                     }
                 }
-                Event::Attack { second: true } if !whip => snd.play("swing", 1.2, 0.85),
+                // It starts with your click, so the crack in it comes with the hit.
+                Event::Attack { second } if whip => snd.play(if *second { "swing" } else { "whip" }, 1.0, 1.0),
+                Event::Attack { second: true } => snd.play("swing", 1.2, 0.85),
                 Event::Caught { .. } => snd.play("caught", 1.0, 1.0),
                 Event::Threw { .. } => snd.play("throw", 1.0, 1.0),
                 Event::Hit { damage, sweet, at, crit, enemy } => {

@@ -240,12 +240,12 @@ def weapons():
     air = [rec("swosh-22.flac"), rec("swosh-20.flac"), rec("swosh-26.flac"), rec("swosh-12.flac")]
     for i, (gun, k) in enumerate([("R_30P.wav", 1.25), ("S_11P.wav", 1.15), ("R_35P.wav", 1.32), ("S_14P.wav", 1.2)]):
         real = pitch(rec(gun, 0, 0.7), k)
-        t = np.arange(int(0.042 * R)) / R
-        rise = band(noise("rise%d" % i, 0.042), 700, 8000) * (t / 0.042) ** 1.8
+        t = np.arange(int(0.070 * R)) / R
+        rise = band(noise("rise%d" % i, 0.070), 700, 8000) * (t / 0.070) ** 1.8
         # Thin, dry and very short: a whip breaks the sound barrier with its last few centimetres.
         snap = fall(band(real, 1100), 44)
         body = fall(band(real, 260, 1600), 24)
-        a = mix((air[i], -9, 0.0), (rise, -7, 0.0), (snap, 2, 0.036), (body, -7, 0.036), (tone(0.09, 330, 120, 40, 34), -10, 0.036))
+        a = mix((air[i], -9, 0.0), (rise, -7, 0.0), (snap, 2, 0.066), (body, -7, 0.066), (tone(0.09, 330, 120, 40, 34), -10, 0.066))
         save("whip_%d" % (i + 1), room(a, "whip%d" % i, 0.55, 5000, -17, 0.03), -11.5)
     # The tip hit somebody, and everyone near them feels it.
     for i, gun in enumerate(["M_21P.wav", "U_14P.wav", "W_24P.wav"]):

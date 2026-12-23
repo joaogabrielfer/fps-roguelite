@@ -11,9 +11,11 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `run.toml` | A run: which rooms, the candle, health, the Neighbour, level-ups and every card |
 | `feel.toml` | The feel lab. Doesn't touch the rules |
 | `picture.toml` | The picture lab: texture size, dirt, colours, screens, fonts. Doesn't touch the rules |
-| `look.toml`, `controls.toml` | Surfaces, sky and light, and the buttons |
+| `sound.toml` | How loud each sound is, and how much it varies |
+| `look.toml`, `controls.toml` | Surfaces, sky and light, level-up cards, and the buttons |
 | `models/*.obj` | People, weapons and the Neighbour |
 | `fonts/*.ttf` | Letters, each with its licence |
+| `sounds/*.ogg` | Every sound. `CREDITS.txt` says where they come from |
 | `art/*.png` | Woodcuts and paper for menus, cards and end screens |
 
 Misspelled names in the first five are errors that say which file and which word. If you save a mistake while playing, the game shows it and keeps the old numbers.
@@ -21,6 +23,8 @@ Misspelled names in the first five are errors that say which file and which word
 ## A new weapon
 
 Add a file. Attacks come in three shapes: `line` (whip, bullets, pellets), `cone` (a shove, a punch) and `grab`. Everything else is numbers: see `Attack` in `crates/sim/src/data.rs` for all of them. A weapon that needs a new *kind* of behaviour needs a new shape in `crates/sim/src/weapon.rs`.
+
+Two numbers make a tip worth aiming: from `sweet_from` metres on it does `sweet_damage` times as much, and `snap` hurts everyone that close to the one it hit, with `snap_damage` of the damage.
 
 Start with it using `--weapon ID`. The keys 1 and 2 only know the whip and the shotgun for now.
 
@@ -41,6 +45,7 @@ All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. How
 `picture.toml` and `feel.toml` work the same way. Each `[effect]` has a name, a sentence and versions, and `pick` is the one it starts with. Add a version and it shows up in the menu. `whole` sets many effects at once.
 
 - **Fonts:** put a `.ttf` in `data/fonts` and add a version to `[letters.options]` with its file name as `title` or `text`. Pixel fonts also need `text_step` or `title_step`, their own size in dots, so they only grow in whole steps and stay sharp.
+- **Damage numbers:** `number_type` in `feel.toml` picks a font that only needs the ten digits.
 - **Surfaces:** `paint` in `look.toml` is plain, slabs, cobble, plaster, tiles, stripes, cloth, wood, metal, mask or glow.
 
 ## Models and woodcuts
@@ -57,6 +62,18 @@ cargo run --release -p game -- --model whip --shot 30:whip.png    # a picture of
 A model can also come from anywhere else. It has to be an `.obj` saved with normals and one group of faces per material, and the material names are the list in `material()` in `frontends/raylib/src/models.rs`. The colours come from there, so one body can wear four sets of colours. After `x y z`, a point may have three more numbers that say how open it is: 1 in the open, 0 deep in a fold, where dirt collects.
 
 In a woodcut, grey is how much ink there is and transparent is outside the shape. The paper colour comes from the game.
+
+## Level-up cards
+
+`[deck]` in `look.toml` has the paper and ink of each rarity. `[deck.cards.NAME]` says which `scene_*.png` is behind a card, its colours, and how the scene moves (`turn` and `wave`). Frame, back, medal and scenes are made by `tools/models/cards.py`, in Blender.
+
+## Sounds
+
+- `sounds/whip.ogg` is one sound. `whip_1.ogg`, `whip_2.ogg` and so on are takes of it: one plays at random, never the same twice in a row.
+- `sound.toml` has `loud`, `vary` (the pitch) and `rest` (seconds before it can start again) for each. It changes while you play.
+- Mono files work best for things that happen somewhere, because the game moves them left and right.
+- `wind`, `scrape` and `dread` never stop. They have to swell and fade like half a sine wave, because the game lays two of them over each other. `night` and `band` have to loop without a seam.
+- They were mixed by a script. To change one there: `bash tools/sounds/fetch.sh DIR` once, then `python3 -I tools/sounds/mix.py DIR whip`.
 
 ## A new room
 
@@ -80,7 +97,7 @@ range = 12.0
 sweet_from = 11.0
 ```
 
-- `models/`, `fonts/` and `art/` in a mod replace files with the same name.
+- `models/`, `fonts/`, `sounds/` and `art/` in a mod replace files with the same name.
 - Mods are laid on top in alphabetical order. A folder that starts with `_` is off.
 - In maps, pieces with an `id` are changed by that id, and new ids are added.
 - `mods/_example` is a small one to copy.

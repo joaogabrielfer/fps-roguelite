@@ -77,7 +77,9 @@ $H replay run.json --story                             # when everything happene
 cargo run --release -p game -- --replay run.json       # watch it
 ```
 
-The bot hunts better than people do and gets scared by nothing. Compare its results with each other, not with a person's.
+The bot gets scared by nothing. Compare its results with each other, not with a person's. `--skill human` is the closest: it was fitted to real runs, and kills about as fast with the shotgun as a person. It gets hit more, though, so for its survival look at a copy of `data/` where enemies do 0.6 of their damage.
+
+Each room in the result has the lowest candle and the lowest health of the runs that reached it. If one of them is always near full, that clock isn't doing anything.
 
 ## Movement, which is hard to reason about
 

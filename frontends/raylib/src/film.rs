@@ -39,7 +39,7 @@ impl Film {
         let size = unsafe { (ffi::GetRenderWidth(), ffi::GetRenderHeight()) };
         let files = ["silent.mp4", "wav", "mp4"].map(|e| folder.join(format!("film-{stamp}.{e}")));
         let wide = format!("{}x{}", size.0, size.1);
-        let args = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", &wide, "-r", "60", "-i", "-", "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p"];
+        let args = ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", &wide, "-r", "60", "-i", "-", "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"];
         let child = ffmpeg(&args, &[], &files[0])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())

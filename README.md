@@ -12,6 +12,8 @@ It needs Rust, `cmake`, `clang` and a C compiler. On Arch: `sudo pacman -S --nee
 
 It opens on a menu: pick the candle test with the whip or the shotgun, or the grey room. The controls are on screen for the first seconds, and in the menu (Esc). In the menu, **Feel** has versions of each camera, weapon and hit effect, and **Picture** has versions of the look: texture size, dirt, colours, screens and fonts. Mark the ones you like and press **Copy report**.
 
+**Photo mode** is P, or the camera in the menu. It goes back through the last minute, and you fly a camera through it: slow motion, a path for the camera, your own character in the picture. F films it to `save/` as a smooth 60 fps video with sound, if `ffmpeg` is installed.
+
 To change numbers, edit any file in `data/` while the game runs. Start with `data/run.toml` and `data/movement.toml`.
 
 ## Windows
@@ -38,7 +40,8 @@ In WSL, clone the repo inside Linux (`~`) rather than under `/mnt/c`. Both work,
 | `data` | Every number, weapon, enemy, map and effect. See [docs/DATA.md](docs/DATA.md) |
 | `mods` | Folders laid over `data` |
 | `scripts` | Building for Windows |
-| `tools/models` | Makes the models and the woodcuts, in Blender. Only needed to change them |
+| `tools/models` | Makes the models, the woodcuts and the cards, in Blender. Only needed to change them |
+| `tools/sounds` | Mixes the sounds out of free recordings. Only needed to change them |
 | `playtests` | Plans the headless frontend plays and checks |
 | `board` | The idea board |
 
@@ -52,4 +55,12 @@ cargo build --profile playtest -p headless
 target/playtest/headless plan playtests/*.json                # scripted play
 target/playtest/headless fuzz --games 1000 --seconds 60       # thousands of bad players
 target/playtest/headless runs --games 120                     # a bot plays whole runs
+```
+
+To look at one thing without playing up to it:
+
+```sh
+cargo run --release -p game -- --run whip --wax 0.25 --shot 3:low.png                   # the candle at a quarter
+cargo run --release -p game -- --run whip --cards damage:2,luck:0 --shot 3:cards.png    # these cards. 2 is Royal
+cargo run --release -p game -- --run whip --tip --shot 3:tip.png                        # the first explanation
 ```

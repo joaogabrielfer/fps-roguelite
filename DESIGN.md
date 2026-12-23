@@ -2,7 +2,7 @@
 
 Only things João has decided go in this file. Proposals live in [IDEAS.md](IDEAS.md) and on the board (`board/index.html`), and move here once agreed.
 
-Last updated: 2026-12-22, after the first pictures of the candle test
+Last updated: 2026-12-23, after João played the candle test
 
 ## The game in one paragraph
 
@@ -63,6 +63,9 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - Book, menus, map and loading screens are woodcuts, like cordel prints. They should look made by hand and with care, not like simple boxes.
 - **Cover:** the mask by candlelight.
 - **Gore is useful:** slippery blood, bodies that can be ground up, thrown or jumped from.
+- **Damage numbers** pop up where you hit, for the joy of it. They look painted by hand, never like a default font. The lettering is an option.
+- **Level-up cards are objects,** like the arcana in Balatro: they fall face down, turn over, tilt to the mouse, and rare ones shine. Each has its own scene.
+- **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
 - Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
@@ -70,6 +73,9 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 
 - **First version:** a single map and a single run.
 - **Build order:** grey room (movement, whip and shotgun, no systems), then a candle test (Reveller, Latecomer and Fire-Eater in the Bandstand and the Clothesline Yard, with candle, level-ups and the Neighbour), then one full run. The candle test asks one thing: do you want one more go?
+- **Photo mode, early,** to film the game while it's being made, and later for a trailer.
+- **Later, a map editor,** so maps are quicker to make and there can be more of them, and more different ones.
+- **Later, what you carry when you pause:** every perk, weapon and find of this run, next to a 3D model of your character.
 - **Later:** meta-progression across new maps, with Hades-style discovery, and more game modes: Boss night and Open fair, maybe One candle.
 
 ## Movement
@@ -96,6 +102,8 @@ Supporting rules:
 - Slightly early or late jumps still count.
 - **A landing only pays for height you really fell.** Tapping slam on tiny hops gives nothing.
 - **Slow enough to always know where you are.** The first speeds were too much.
+- **No single best trick.** Slamming your own hop again and again wears off, down to about a third. Falling from somewhere higher, a real slide, an enemy or an awning makes it count in full again.
+- **Speed comes from several places,** not only from slam and jump: long slides, jumping out of a slide, and kicking off walls (jump against one in the air, once per wall until you land).
 
 ### Feel
 
@@ -160,7 +168,10 @@ Picked in the feel lab. All of it can be changed in the menu.
 
 - You get stronger by **killing more**. Kills are not graded or worth different amounts.
 - **Two clocks.** A small one that drains and that kills refill, and a big one of **about 20 minutes** that ends with the King. Winning removes the big one: that's **endless mode**.
-- **The small clock is a candle on your weapon,** never a number to track.
+- **The small clock is a candle on your weapon,** never a number to track. It visibly shrinks and grows, in a cage whose lowest quarter is red. In that quarter its light drops a lot and beats like a heart.
+- **It burns with the crowd:** the more enemies are alive, the faster. An empty street hardly costs anything. Rooms get more enemies as you go.
+- **The Neighbour costs health** and then leaves for a while, instead of ending the run at once. Candle and health should both matter.
+- **New things are explained the first time,** and the game waits while you read. It can be turned off.
 - **At zero, the Neighbour comes for you:** the only bare face in the game, who can't be killed and walks through anything. It leaves once you've bought enough time.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **Level-ups offer 1 of 3 choices** on screen, as in Megabonk. Mostly normal weapon upgrades of different rarities, and rarely a tome if there's an empty slot. To be tried before anything automatic. Everything pauses while you choose. All 15 normal upgrades from round 4 are in.
@@ -191,7 +202,7 @@ A second parade, with ash falling. A normal run stays around 20 minutes, and onl
 
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
-- **The whip:** a crack in a straight line, 8 metres long. The last two metres do triple damage, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy by the leg, and letting go trips them into whoever is behind. Cracking the floor while falling gives a small hop. It teaches distance.
+- **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack grabs an enemy, who hangs in front of you and follows where you look. Let go and they fly that way, harder the faster you move. Cracking the floor while falling gives a small hop. It teaches distance.
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
 - **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
@@ -373,9 +384,10 @@ Two on the way, then the King.
 
 - The name and the line under it. Leading: Figure of Death or Cinzas, with "Somebody has to bring Wednesday." or "Nobody dies tonight."
 - **Bosses that pass by.** João's idea: someone like the Homem da Meia-Noite crosses a normal room. Shoot, and it's a fight with good rewards. Leave them alone, and they walk on. Who they are and what they give is open
-- All numbers of the candle test: the candle, health, level-ups and damage are first guesses
+- **How movement should matter more in a fight.** Now the best thing to do with speed is to circle around everyone. Options are with João
+- All numbers of the candle test: the candle, health, level-ups and damage are second guesses, fitted to João's own runs
 - The revolver's parts
-- **The picture and the menus, waiting for João's verdict.** For now the look is "street" with 480 lines, heavy dirt and carved letters. The main menu is cordel booklets hanging on strings, level-up cards are booklets whose paper shows how rare they are, and the end of a run is a printed sheet
+- **The menus, waiting for João's verdict.** The main menu is cordel booklets hanging on strings, and the end of a run is a printed sheet
 - **Backlog:** a second level for other things you pin, not only perks. João likes the idea, but later
 
 ## Decision log
@@ -393,3 +405,4 @@ Two on the way, then the King.
 | 2026-12-22 | First grey room report: moving is fun, but too fast. Lower speeds, longer strong part on the whip, 19 feel picks. The picture stopped wobbling, and surfaces got calmer |
 | 2026-12-22 | While building the grey room: raylib is only one of the frontends, and the headless one speaks JSON |
 | 2026-12-22 | First pictures of the candle test: too clean. The dirt comes back without the shaking, with better models, picture options and font options in the menu, and menus that look designed |
+| 2026-12-23 | João played the candle test. In: the picture and feel as they left them, a candle that burns with the crowd and can be read at a glance, explanations that stop the game, less slam and jump spam but more speed from other places, a whip that grabs and throws, damage numbers, cards with polish, real sounds, photo mode. Planned: a map editor, and an inventory with your character when you pause |
