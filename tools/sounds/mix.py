@@ -335,6 +335,9 @@ def run():
     save("paid", mix((fall(rec("item_coins_02.ogg"), 6), 0, 0), (fall(rec("wood_02.ogg"), 26), -3, 0.02), (fall(note("tines", 69, 0.9), 5), -5, 0.05), (fall(note("tines", 74, 1.2), 4), -4, 0.05 + six), (fall(note("glass", 86, 0.8), 6), -16, 0.05 + six)), -18)
     # Not enough: two knocks on an empty box, half a tone down.
     save("poor", mix((fall(pitch(rec("wood_02.ogg"), 0.6), 18), 0, 0), (fall(pitch(rec("wood_02.ogg"), 0.52), 18), -1, 0.13), (fall(note("tines", 51, 0.3), 14), -3, 0), (fall(note("tines", 50, 0.4), 11), -2, 0.13)), -19)
+    # The doors of the houses are thrown open: the upper halves hit the wall, then the lower ones. The drum is the band's, on D.
+    a = mix((fall(band(rec("door_open.ogg"), 120, 5000), 9), -6, 0), (fall(rec("bfh1_wood_hit_02.ogg"), 16), -2, 0.27), (fall(rec("bfh1_wood_hit_03.ogg"), 13), 0, 0.53), (fall(note("wood", 50, 0.4), 12), -7, 0.27), (fall(note("wood", 45, 0.5), 10), -6, 0.53), (fall(tom(18), 5), -7, 0.53))
+    save("open", room(band(a, 50, 6000), "square", 0.9, 3000, -14), -20)
     # Through a door into the next street.
     save("door", room(mix((fall(rec("door_open.ogg"), 5), 0, 0), (swell(band(noise("street", 0.6), 200, 2600), 0.12, 0.4), -10, 0.05), (tone(0.35, 90, 48, 10, 11), -3, 0.02)), "door", 0.6, 3000, -14), -18)
     # A mask grows: wood that stretches, and four notes that go up.
@@ -391,6 +394,9 @@ def paper():
             (swell(brass((50, 57, 62, 69, 74), 0.95, 0.3), 0.16, 0.5), -4, 0.16), (fall(note("bell", 62, 2.0, 0.6), 1.6), -7, 0.26), (fall(note("chime", 81, 1.8), 2.2), -9, 0.28), (crash(1.8, 3), -15, 0.26))
     save("flip_royal", room(a, "royal", 1.2, 4600, -14), -15)
     save("hover", mix((fall(band(rec("contact1.wav"), 300), 30), 0, 0), (fall(note("tines", 62, 0.2), 20), -4, 0)), -32)
+    # The note at a door: a sheet unfolds, and the band plucks two notes of its chord for it. D here.
+    save("note", mix((fall(rec("card-slide-6.ogg"), 13), 0, 0), (fall(band(rec("paper_01.ogg"), 600), 16), -7, 0.02)), -28)
+    save("read", mix((fall(note("tines", 62, 0.6), 7), 0, 0), (fall(note("stick", 62, 0.5), 8), -9, 0.002), (fall(note("wood", 62, 0.2), 20), -12, 0)), -25)
     save("leave", mix((fall(rec("card-shove-2.ogg"), 6), 0, 0), (fall(note("tines", 57, 0.4), 9), -7, 0.02), (fall(note("tines", 50, 0.5), 8), -7, 0.12)), -23)
 
     # Taking one: snatched off the string, and a hand on the table.

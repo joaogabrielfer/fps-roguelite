@@ -1,0 +1,330 @@
+"""What hangs over the doors you leave through, and what stands in the rooms behind them. One pair for each kind of
+door: `sign_mask.obj` and `inside_mask.obj` belong to [doors.mask] in data/look.toml.
+
+    blender -b --python tools/models/houses.py -- [names]
+
+The street is at +z. A sign is in metres around its middle, about 3 wide and 2.5 high. What stands inside is in metres
+too: the doorstep is at the origin, the floor at y 0 and the back wall at z -3.3.
+"""
+import math
+import os
+import random
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build import OUT, TAU
+from shapes import *
+from things import hammer, tooth
+
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+
+def around(r, n, mat, thick, at=(0, 0, 0), k=6, flat=1.0):
+    return tube([v(*at) + v(math.cos(a) * r, math.sin(a) * r * flat, 0) for a in np.arange(n + 1) / n * TAU], thick, k, mat, caps=False)
+
+
+def chain(x, low, high, z=0.0):
+    """Few and thick links. They have to be seen from below."""
+    m, y, i = Mesh(), low, 0
+    while y < high:
+        m = m + around(0.075, 6, "iron", 0.026, k=4, flat=1.5).moved((x, y, z), turn(y=90 * (i % 2)))
+        y, i = y + 0.17, i + 1
+    return m
+
+
+# ---------- the signs ----------
+
+def big_mask(faces=1500, face="bone", cheek="red", crown="gold"):
+    """A carnival mask with everything a size too large: from the far end of a street it is still two eyes and a grin."""
+    g = [(ball((0, 0.02, 0), (0.52, 0.62, 0.30)), face, 0), (ball((0, -0.36, 0.05), (0.34, 0.26, 0.24)), face, 0.10),
+         (box((0, 0, -0.42), (1.0, 1.0, 0.36)), "ink", 0.0, "cut")]
+    # Brows in one heavy line, and a long nose that throws a shadow.
+    g += [(path(curve([(d * 0.03, 0.22, 0.29), (d * 0.22, 0.34, 0.27), (d * 0.45, 0.20, 0.14)], 4), 0.052), "ribbon", 0.03) for d in (-1, 1)]
+    g += [(path(curve([(0, 0.20, 0.26), (0, 0.04, 0.42), (0, -0.10, 0.50)], 4), [0.05] * 4 + [0.075] * 4 + [0.10]), face, 0.03)]
+    g += [(ball((d * 0.35, -0.10, 0.21), (0.13, 0.12, 0.09)), cheek, 0.03) for d in (-1, 1)]
+    g += [(ball((d * 0.215, 0.115, 0.30), (0.135, 0.105, 0.20), turn(z=d * 12)), "ink", 0.012, "cut") for d in (-1, 1)]
+    # The grin, open, with teeth in it.
+    smile = curve([(-0.33, -0.22, 0.20), (-0.18, -0.36, 0.32), (0, -0.41, 0.35), (0.18, -0.36, 0.32), (0.33, -0.22, 0.20)], 5)
+    g += [(path(smile, 0.105), "lip", 0.03), (path([p + v(0, 0.015, 0.075) for p in smile[2:-2]], 0.078), "ink", 0.006, "cut")]
+    m = sculpt(g, 0.02, faces, smooth=38, deep=1)
+    for i in range(6):
+        x = (i - 2.5) * 0.088
+        y = -0.375 + 0.9 * x * x
+        m = m + block((x, y + 0.050, 0.385 - abs(x) * 0.42), (0.070, 0.085, 0.06), "teeth", None, 0.012)
+    # A crown of rays, like the sun on a carnival float.
+    n = 11
+    for i in range(n):
+        a = math.pi * (0.04 + 0.92 * i / (n - 1))
+        c, s = math.cos(a), math.sin(a)
+        l = 0.40 if i % 2 == 0 else 0.27
+        at = v(c * 0.48, 0.08 + s * 0.55, 0.02)
+        w = v(-s, c, 0) * (0.105 if i % 2 == 0 else 0.075)
+        way = v(c, s, 0)
+        m = m + hull([at - w, at + w, at + v(0, 0, 0.09), at + way * l, at - v(0, 0, 0.05)], [crown, "red"][i % 2])
+    return m + around(0.5, 22, crown, 0.045, (0, 0.05, 0.03), 5, 1.16)
+
+
+def sign_mask():
+    m = big_mask()
+    for d in (-1, 1):
+        # Ribbons at the ears.
+        for k, c in ((0, "ribbon"), (1, "red")):
+            p = curve([(d * 0.50, 0.02, 0.0), (d * (0.62 + k * 0.10), -0.22, 0.06), (d * (0.56 + k * 0.16), -0.46, 0.0), (d * (0.68 + k * 0.16), -0.74 + k * 0.12, 0.05)], 3)
+            m = m + sheet(lambda u, w: p[int(round(w * (len(p) - 1)))] + v((u - 0.5) * 0.13, 0, 0.0), 1, len(p) - 1, c)
+    return m.moved((0, -0.10, 0), None, 1.62)
+
+
+def gun(faces=1):
+    """A blunderbuss, muzzle to the left. Everything on it is thicker than on a real one."""
+    q = turn(y=-90)
+    m = lathe([(0.0, 0.115), (0.95, 0.10), (1.0, 0.13), (1.06, 0.13), (1.12, 0.11), (1.34, 0.16), (1.52, 0.27), (1.56, 0.29), (1.56, 0.22), (1.30, 0.09)], 12, ["silver", "silver", "brass", "brass", "brass", "brass", "brass", "brass", "ink"], "z", 35).moved((0, 0.10, 0), q)
+    if faces:
+        m = m + sculpt([(path(curve([(-0.92, 0.0, 0), (-0.40, -0.02, 0), (0.05, 0.0, 0), (0.30, -0.02, 0), (0.62, -0.16, 0), (0.98, -0.30, 0)], 4), [0.085] * 9 + list(np.linspace(0.10, 0.20, 12))), "wood", 0),
+                         (box((1.02, -0.30, 0), (0.13, 0.235, 0.085), 0.05, turn(z=-14)), "wood", 0.10), (box((0, 0, 0.62), (2, 1, 0.5)), "wood", 0.02, "cut"), (box((0, 0, -0.62), (2, 1, 0.5)), "wood", 0.02, "cut")], 0.02, 420, smooth=40)
+    m = m + block((1.155, -0.335, 0), (0.05, 0.46, 0.19), "brass", turn(z=-14), 0.02)
+    # The lock, the hammer that is drawn back, and the trigger in its guard.
+    m = m + block((0.18, 0.04, 0.10), (0.40, 0.17, 0.07), "brass", None, 0.02) + block((0.18, 0.04, -0.10), (0.40, 0.17, 0.07), "brass", None, 0.02)
+    m = m + tube(curve([(0.24, 0.08, 0.13), (0.34, 0.24, 0.13), (0.28, 0.38, 0.13), (0.16, 0.36, 0.13)], 3), [0.05] * 4 + [0.045] * 3 + [0.055] * 3, 6, "steel2")
+    m = m + tube(curve([(0.02, -0.06, 0), (0.06, -0.24, 0), (0.24, -0.27, 0), (0.38, -0.12, 0)], 4), 0.026, 5, "brass") + tube([(0.19, -0.06, 0), (0.16, -0.20, 0)], 0.026, 5, "steel2")
+    for x in (-0.30, -0.80):
+        m = m + block((x, 0.045, 0), (0.10, 0.29, 0.25), "brass", None, 0.03)
+    m.pos = m.pos * v(1, 1.42, 1.25)
+    return m
+
+
+def sign_part():
+    m = gun().moved((0.17, 0.02, 0), turn(z=9), 1.26)
+    return m + chain(-0.85, 0.20, 1.55) + chain(0.85, 0.36, 1.55)
+
+
+def sign_vault():
+    """A molar, as over a dentist's door, but gold."""
+    g = [(box((0, 0.20, 0), (0.44, 0.27, 0.33), 0.17), "gold", 0)]
+    for x in (-1, 1):
+        for z in (-1, 1):
+            g += [(ball((x * 0.24, 0.42, z * 0.17), (0.20, 0.15, 0.16)), "gold", 0.07)]
+        g += [(path(curve([(x * 0.22, 0.05, 0), (x * 0.31, -0.32, 0), (x * 0.21, -0.72, 0.02)], 4), list(np.linspace(0.205, 0.055, 9))), "gold", 0.07)]
+    g += [(ball((0, 0.56, 0), (0.13, 0.09, 0.30)), "gold", 0.05, "cut")]
+    m = sculpt(g, 0.022, 900, smooth=42)
+    # The collar it hangs by.
+    m = m + tube([(0, 0.45, 0), (0, 0.74, 0)], 0.045, 6, "iron")
+    return m.moved((0, -0.06, 0), None, 1.72) + chain(0, 1.25, 1.55)
+
+
+def anvil():
+    g = [(box((0.06, 0.16, 0), (0.42, 0.115, 0.17), 0.02), "silver", 0), (box((0, -0.06, 0), (0.17, 0.16, 0.12), 0.02), "silver2", 0.09), (box((0, -0.27, 0), (0.34, 0.075, 0.20), 0.02), "silver2", 0.05),
+         (stick((-0.36, 0.17, 0), (-0.86, 0.225, 0), 0.115, 0.02), "silver", 0.03), (box((0, 0.36, 0), (1.2, 0.09, 1)), "steel", 0.0, "cut")]
+    return sculpt(g, 0.018, 620, smooth=30)
+
+
+def sign_workbench():
+    m = anvil().moved((0.10, -0.24, 0), None, 1.62)
+    # Standing on it, about to come down.
+    h = hammer((0.52, 0.62, 0.08), 36, 1.42)
+    h.mat = [{"steel": "silver", "steel2": "silver", "wood": "trimmed"}.get(q, q) for q in h.mat]
+    m = m + h
+    return m + chain(-1.05, 0.12, 1.55) + chain(1.02, 0.02, 1.55, -0.12)
+
+
+def skull(faces=1100):
+    """A goat, dry and long in the face."""
+    g = [(ball((0, 0.24, 0.0), (0.25, 0.22, 0.21)), "bone", 0), (stick((0, 0.12, 0.10), (0, -0.44, 0.22), 0.185, 0.095), "bone", 0.08), (ball((0, -0.47, 0.22), (0.125, 0.085, 0.09)), "bone", 0.04)]
+    for d in (-1, 1):
+        g += [(path(curve([(d * 0.05, 0.22, 0.20), (d * 0.19, 0.24, 0.16), (d * 0.27, 0.13, 0.08)], 3), 0.045), "bone", 0.04)]
+    for d in (-1, 1):
+        g += [(ball((d * 0.165, 0.075, 0.20), (0.088, 0.105, 0.13), turn(z=d * -14)), "ink", 0.012, "cut"), (ball((d * 0.045, -0.40, 0.32), (0.026, 0.085, 0.07), turn(z=d * 10)), "ink", 0.008, "cut")]
+    m = sculpt(g, 0.016, faces, smooth=36, deep=1)
+    for d in (-1, 1):
+        p = curve([(d * 0.15, 0.36, 0.0), (d * 0.46, 0.60, 0.02), (d * 0.86, 0.52, 0.05), (d * 0.98, 0.16, 0.12), (d * 0.80, 0.00, 0.20)], 5)
+        n = len(p)
+        m = m + tube(p, [0.112 * (1 - i / (n - 1)) ** 0.75 + 0.012 + (0.010 if i % 2 else 0) for i in range(n)], 7, lambda u, w: "horn" if w < 0.8 else "bone", smooth=30)
+    return m
+
+
+def sign_cursed():
+    m = skull()
+    # Nails right through, and a red rag.
+    for a, b in (((-0.10, 0.34, 0.36), (-0.03, 0.30, 0.05)), ((0.12, 0.30, 0.36), (0.06, 0.26, 0.05)), ((0.0, -0.24, 0.50), (0.0, -0.22, 0.1))):
+        m = m + tube([a, b], [0.030, 0.022], 5, "iron") + tube([a, v(*a) + (v(*a) - v(*b)) * 0.10], 0.062, 6, "iron")
+    for i, x in enumerate((-0.20, 0.02, 0.22)):
+        p = curve([(x * 0.7, -0.42, 0.13), (x, -0.62, 0.14), (x * 1.2, -0.84 - 0.10 * (i % 2), 0.10)], 3)
+        m = m + sheet(lambda u, w: p[int(round(w * (len(p) - 1)))] + v((u - 0.5) * 0.20 * (1 - 0.35 * w), 0, 0.03 * math.sin(w * 5 + i)), 2, len(p) - 1, "red")
+    return m.moved((0, 0.05, -0.05), None, 1.55)
+
+
+def sign_double():
+    """The mask over the gun, like the bones under a skull."""
+    return big_mask(1100).moved((0, 0.46, 0.10), None, 1.20) + gun().moved((0.16, -0.76, 0.05), turn(z=6), 1.16) + chain(-1.15, -0.50, 1.55, -0.05) + chain(1.15, -0.50, 1.55, -0.05)
+
+
+def sign_onward():
+    """A hand that shows the way in."""
+    g = [(box((0, 0.22, 0), (0.25, 0.26, 0.11), 0.09), "bone", 0), (path([(-0.17, 0.0, 0.01), (-0.17, -0.30, 0.03), (-0.17, -0.70, 0.03)], [0.098, 0.092, 0.075]), "bone", 0.03)]
+    for i in range(3):
+        x = 0.01 + i * 0.115
+        g += [(path(curve([(x, 0.06, 0.05), (x + 0.01, -0.12, 0.12), (x + 0.01, -0.10, 0.20), (x, 0.06, 0.20)], 3), 0.068), "bone", 0.012)]
+    g += [(path(curve([(-0.24, 0.30, 0.04), (-0.37, 0.12, 0.10), (-0.30, -0.04, 0.17), (-0.14, -0.05, 0.20)], 3), 0.070), "bone", 0.02)]
+    m = sculpt(g, 0.017, 900, smooth=45)
+    m = m + lathe([(0.42, 0.24), (0.44, 0.31), (0.60, 0.33), (0.62, 0.27), (0.84, 0.30), (0.86, 0.02)], 12, ["red", "red", "gold", "red", "red"], smooth=30).moved((0, 0, 0))
+    return m.moved((0.05, -0.06, 0), None, 1.5) + chain(0.05, 1.20, 1.55)
+
+
+def bottle(at, s=1.0, mat="bottle"):
+    return lathe([(0.0, 0.001), (0.0, 0.13), (0.30, 0.13), (0.42, 0.055), (0.60, 0.05), (0.60, 0.07), (0.66, 0.07), (0.66, 0.001)], 9, mat, smooth=35).moved(at, None, s)
+
+
+def sign_shop():
+    """Scales: teeth on one side, something to drink on the other."""
+    m = tube([(0, -1.0, 0), (0, 1.0, 0)], [0.085, 0.065], 8, "brass") + lathe([(-1.14, 0.001), (-1.14, 0.44), (-1.04, 0.42), (-0.94, 0.12), (-0.94, 0.001)], 12, "brass", smooth=30)
+    m = m + tube(curve([(-1.16, 0.62, 0), (-0.55, 0.80, 0), (0, 0.74, 0), (0.55, 0.92, 0), (1.16, 0.84, 0)], 4), 0.068, 6, "gold") + sculpt([(ball((0, 0.98, 0), 0.16), "gold", 0)], 0.03, 90)
+    for x, y in ((-1.16, 0.62), (1.16, 0.84)):
+        low = y - 1.10
+        for a in (0.5, 2.6, 4.7):
+            m = m + tube([(x, y, 0), (x + math.cos(a) * 0.42, low, math.sin(a) * 0.42)], 0.020, 4, "gold", caps=False)
+        m = m + lathe([(low - 0.20, 0.001), (low - 0.18, 0.24), (low, 0.47), (low + 0.03, 0.47), (low - 0.02, 0.40), (low - 0.10, 0.001)], 12, "gold", smooth=30).moved((x, 0, 0))
+    for x, z, r in ((-1.30, 0.05, 30), (-1.02, -0.08, 160), (-1.14, 0.18, 80)):
+        m = m + small_tooth().moved((x, -0.36, z), turn(20, r, r * 0.4), 0.27)
+    m = m + bottle((1.10, -0.26, 0.02), 1.15) + bottle((1.36, -0.24, 0.10), 0.75, "red")
+    return m + chain(0, 1.12, 1.55)
+
+
+# ---------- behind the door ----------
+
+def light(x, y, z, tall=0.24, flame="eye"):
+    """A candle that has stood there for a while."""
+    return tube([(x, y, z), (x, y + 0.03, z)], [0.085, 0.07], 7, "wax") + tube([(x, y + 0.02, z), (x, y + tall, z)], [0.045, 0.038], 7, "wax") + lathe([(0.0, 0.006), (0.05, 0.026), (0.14, 0.001)], 5, flame).moved((x, y + tall + 0.01, z))
+
+
+def table(wide, deep, high, z, mat="wood"):
+    m = block((0, high - 0.05, z), (wide, 0.10, deep), mat, None, 0.02) + block((0, high - 0.17, z), (wide - 0.16, 0.14, deep - 0.14), "leather", None, 0.01)
+    for x in (-1, 1):
+        for d in (-1, 1):
+            m = m + block((x * (wide / 2 - 0.12), (high - 0.1) / 2, z + d * (deep / 2 - 0.11)), (0.11, high - 0.1, 0.11), mat, None, 0.01)
+    return m
+
+
+def vice(at, s=1.0):
+    m = block((0, 0.06, 0), (0.30, 0.12, 0.26), "steel2", None, 0.02) + block((0, 0.26, -0.03), (0.36, 0.30, 0.13), "steel", None, 0.03) + block((0, 0.27, 0.17), (0.36, 0.28, 0.10), "steel", None, 0.03)
+    m = m + tube([(0, 0.20, 0.0), (0, 0.20, 0.42)], 0.045, 7, "steel2") + tube([(-0.20, 0.20, 0.40), (0.20, 0.20, 0.40)], 0.024, 6, "brass")
+    return m.moved(at, None, s)
+
+
+def inside_part():
+    # Guns on the wall, one above the other, and one taken apart on the table.
+    m = Mesh()
+    for i, y in enumerate((1.62, 2.14, 2.66)):
+        m = m + gun(i == 0 or 1).moved((0.05, y, -3.12), turn(z=3 - 3 * i), 0.86)
+    for x in (-0.72, 0.62):
+        m = m + block((x, 2.10, -3.24), (0.12, 1.55, 0.10), "wood", None, 0.01)
+    m = m + table(2.5, 0.85, 0.95, -2.45)
+    m = m + tube([(-0.95, 1.03, -2.45), (0.15, 1.03, -2.30)], [0.07, 0.06], 9, "steel") + block((0.55, 1.02, -2.40), (0.42, 0.10, 0.16), "brass", turn(y=24), 0.02)
+    return m + light(1.0, 0.95, -2.55, 0.30) + light(-1.08, 0.95, -2.68, 0.18)
+
+
+def inside_mask():
+    m = big_mask(700, "bone", "red", "gold").moved((0, 2.05, -3.02), None, 0.95)
+    m = m + big_mask(500, "ribbon", "trim", "red").moved((-1.18, 1.72, -3.08), turn(z=8), 0.62) + big_mask(500, "trimmed", "red", "ribbon").moved((1.18, 1.72, -3.08), turn(z=-8), 0.62)
+    m = m + block((0, 0.92, -3.0), (3.3, 0.10, 0.55), "wood", None, 0.02)
+    for x in (-1.3, 0, 1.3):
+        m = m + block((x, 0.45, -3.02), (0.14, 0.88, 0.40), "wood", None, 0.01)
+    for x, t in ((-0.72, 0.30), (-0.52, 0.18), (0.62, 0.24), (1.42, 0.16), (-1.45, 0.22)):
+        m = m + light(x, 0.97, -2.90, t)
+    return m
+
+
+def inside_vault():
+    m = block((0, 0.36, 0), (2.0, 0.72, 1.05), "wood", None, 0.03)
+    for x in (-0.72, 0, 0.72):
+        m = m + block((x, 0.36, 0.53), (0.15, 0.76, 0.05), "brass", None, 0.01)
+    m = m + block((0, 0.70, 0.54), (2.06, 0.09, 0.07), "brass", None, 0.01) + block((0, 0.50, 0.58), (0.28, 0.30, 0.08), "steel2", None, 0.03)
+    lid = lathe([(-1.0, 0.0), (-1.0, 0.52), (1.0, 0.52), (1.0, 0.0)], 14, "wood", "x", 30)
+    lid.pos[:, 1] = np.maximum(lid.pos[:, 1], 0) * 0.8
+    m = m + lid.moved((0, 0.78, -0.56), turn(x=-100))
+    # A heap: one gold hill, with whole teeth on it.
+    m = m + sculpt([(ball((0, 0.66, 0), (0.92, 0.30, 0.44)), "gold", 0)], 0.05, 120, smooth=10)
+    r = random.Random(9)
+    t = tooth()
+    for i in range(22):
+        a, k = r.uniform(0, TAU), math.sqrt(r.uniform(0, 1))
+        x, z = math.cos(a) * k * 0.82, math.sin(a) * k * 0.38
+        y = 0.66 + 0.30 * math.sqrt(max(0, 1 - k * k)) + 0.03
+        m = m + small_tooth().moved((x, y, z), turn(r.uniform(-60, 60), r.uniform(0, 180), r.uniform(-60, 60)), 0.17)
+    for x, z in ((-1.25, 0.6), (0.9, 0.95), (1.3, 0.3)):
+        m = m + small_tooth().moved((x, 0.07, z), turn(80, x * 90, 0), 0.17)
+    return m.moved((0, 0, -2.45)) + light(-1.55, 0.0, -2.2, 0.55) + light(1.50, 0.0, -2.75, 0.75) + light(1.32, 0.0, -2.45, 0.35)
+
+
+def small_tooth():
+    """Five sides and two roots. There are many of them."""
+    m = hull([v(x * k, y, z * k) for y, k in ((0.0, 0.75), (0.45, 1.0), (0.75, 0.8)) for x, z in ((-0.5, -0.4), (0.5, -0.4), (0.5, 0.4), (-0.5, 0.4))], "gold")
+    for x in (-0.22, 0.22):
+        m = m + hull([v(x - 0.16, 0.05, -0.2), v(x + 0.16, 0.05, -0.2), v(x + 0.16, 0.05, 0.2), v(x - 0.16, 0.05, 0.2), v(x * 1.3, -0.75, 0)], "gold")
+    return m
+
+
+def inside_workbench():
+    m = table(2.9, 1.0, 1.0, -2.55) + vice((-0.62, 1.0, -2.32), 1.5) + anvil().moved((0.72, 1.26, -2.5), None, 0.72)
+    m = m + block((0, 2.12, -3.24), (2.7, 1.05, 0.08), "leather", None, 0.02)
+    for i, x in enumerate((-0.95, -0.35, 0.95)):
+        m = m + hammer((x, 2.12, -3.12), [8, -5, 176][i], 0.62)
+    m = m + around(0.24, 12, "iron", 0.045, (0.32, 2.2, -3.13)) + around(0.13, 10, "steel", 0.04, (0.32, 2.2, -3.11))
+    return m + light(0.12, 1.0, -2.75, 0.28) + light(1.32, 1.0, -2.35, 0.20)
+
+
+def inside_double():
+    # What the other two have, side by side.
+    m = big_mask(700).moved((-0.92, 2.02, -3.04), None, 0.80) + table(3.3, 0.85, 0.95, -2.6)
+    for y in (1.75, 2.35):
+        m = m + gun().moved((0.95, y, -3.12), None, 0.68)
+    m = m + tube([(0.30, 1.03, -2.6), (1.35, 1.03, -2.45)], [0.07, 0.06], 9, "steel")
+    return m + light(-1.35, 0.95, -2.5, 0.22) + light(-0.45, 0.95, -2.7, 0.30) + light(1.5, 0.95, -2.75, 0.18)
+
+
+def inside_cursed():
+    # An altar for one card.
+    m = block((0, 0.50, -2.75), (1.7, 1.0, 0.75), "steel2", None, 0.03) + block((0, 1.03, -2.75), (1.95, 0.10, 0.95), "leather", None, 0.02)
+    n = 14
+    m = m + sheet(lambda u, w: v((u - 0.5) * 0.95, 1.10 - w * 0.88, -2.255 + 0.035 * math.sin(u * 19) * w), n, 3, "red") + sheet(lambda u, w: v((u - 0.5) * 0.95, 1.10, -2.255 - w * 0.9), 2, 1, "red")
+    m = m + block((0, 1.55, -2.80), (0.62, 0.88, 0.05), "gold", turn(x=-8), 0.02) + block((0, 1.55, -2.765), (0.50, 0.76, 0.03), "red", turn(x=-8), 0.01) + hull([v(0, 1.80, -2.75), v(-0.15, 1.55, -2.74), v(0.15, 1.55, -2.74), v(0, 1.30, -2.71), v(0, 1.55, -2.66)], "gold")
+    for x, t in ((-0.78, 0.42), (-0.55, 0.24), (0.58, 0.30), (0.80, 0.52)):
+        m = m + light(x, 1.08, -2.70, t, "ember")
+    for x, t in ((-1.40, 0.62), (-1.18, 0.35), (1.25, 0.46), (1.48, 0.25)):
+        m = m + light(x, 0.0, -2.35, t, "ember")
+    return m
+
+
+def inside_shop():
+    # A counter with a cloth, and shelves full of what fell off somebody's belt.
+    m = block((0, 0.98, -2.05), (3.1, 0.09, 0.75), "wood", None, 0.02)
+    for i in range(8):
+        x = -1.5 + (i + 0.5) * 3.0 / 8
+        m = m + block((x, 0.52, -1.72), (0.375, 0.90, 0.03), "red" if i % 2 else "lace")
+    for y in (1.55, 2.25):
+        m = m + block((0, y, -3.18), (3.3, 0.07, 0.34), "wood", None, 0.01)
+    r = random.Random(4)
+    for i in range(9):
+        y, x = (1.585, 2.285)[i % 2], -1.45 + i * 0.36
+        m = m + bottle((x, y, -3.14), r.uniform(0.55, 0.85), ("bottle", "red", "trimmed", "ribbon")[r.randrange(4)])
+    m = m + big_mask(450, "trimmed", "red", "ribbon").moved((0.98, 1.98, -3.0), turn(z=-6), 0.42)
+    for x, z, a in ((-0.5, -1.95, 30), (-0.28, -2.05, 120), (-0.42, -2.2, 70)):
+        m = m + small_tooth().moved((x, 1.10, z), turn(80, a, 0), 0.13)
+    return m + light(-1.15, 1.02, -2.1, 0.34) + light(1.2, 1.02, -2.0, 0.22) + bottle((0.55, 1.02, -2.05), 0.6)
+
+
+def inside_onward():
+    # Somebody was just here.
+    m = table(1.05, 0.75, 0.82, -2.6).moved((-0.75, 0, 0)) + light(-0.85, 0.82, -2.6, 0.34) + light(-0.50, 0.82, -2.72, 0.16)
+    c = block((0, 0.48, 0), (0.52, 0.07, 0.50), "wood", None, 0.02) + block((0, 1.02, -0.22), (0.50, 0.16, 0.05), "wood", None, 0.02) + block((0, 0.78, -0.22), (0.50, 0.10, 0.05), "wood", None, 0.02)
+    for x in (-0.21, 0.21):
+        c = c + block((x, 0.56, -0.22), (0.06, 1.12, 0.06), "wood", None, 0.01) + block((x, 0.24, 0.20), (0.06, 0.48, 0.06), "wood", None, 0.01)
+    return m + c.moved((0.72, 0, -2.45), turn(y=-34))
+
+
+MODELS = {k: f for k, f in list(globals().items()) if k.startswith(("sign_", "inside_"))}
+
+if __name__ == "__main__":
+    for name, make in MODELS.items():
+        if not only or name in only:
+            save(make(), os.path.join(OUT, name + ".obj"), 0.5)

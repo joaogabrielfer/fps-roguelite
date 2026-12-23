@@ -613,41 +613,6 @@ def hammer(at, a, s=1.0):
     return m.moved(at, turn(z=a), s)
 
 
-def wrench(at, a, s=1.0):
-    q = curve([(-0.13, 0.62, 0), (-0.17, 0.46, 0), (0, 0.34, 0), (0.17, 0.46, 0), (0.13, 0.62, 0)], 5)
-    m = sculpt([(box((0, -0.10, 0), (0.060, 0.48, 0.030), 0.02), "steel", 0), (path(q, 0.070), "steel", 0.03), (hoop((0, -0.62, 0), (0.105, 0.105), 0.045, turn(x=90)), "steel", 0.03), (box((0, 0, -0.10), (0.4, 1.0, 0.062)), "", 0, "cut"), (box((0, 0, 0.10), (0.4, 1.0, 0.062)), "", 0, "cut")], 0.016, 900)
-    return m.moved(at, turn(z=a), s)
-
-
-def door_part():
-    m = Mesh()
-    n_ = 10
-    m = m + tube([(0, 0, 0.05), (0, 0, 0.17)], 0.40, 30, "brass") + tube([(0, 0, 0.045), (0, 0, 0.05)], 0.15, 24, "ink")
-    for i in range(n_):
-        a = i / n_ * TAU
-        m = m + block((math.cos(a) * 0.44, math.sin(a) * 0.44, 0.11), (0.16, 0.15, 0.12), "brass", turn(z=math.degrees(a)), 0.02)
-    return m + wrench((0, 0, -0.10), -40, 1.05)
-
-
-def door_vault():
-    m = block((0, -0.30, 0), (1.05, 0.42, 0.62), "wood", None, 0.02)
-    for x in (-0.36, 0.36):
-        m = m + block((x, -0.30, -0.315), (0.10, 0.44, 0.03), "brass", None, 0.01)
-    m = m + block((0, -0.12, -0.32), (1.08, 0.06, 0.04), "brass", None, 0.01) + block((0, -0.24, -0.335), (0.16, 0.18, 0.05), "steel2", None, 0.02)
-    lid = block((0, 0.0, 0), (1.05, 0.10, 0.62), "wood", None, 0.03) + block((-0.36, 0.0, -0.01), (0.10, 0.12, 0.64), "brass", None, 0.01) + block((0.36, 0.0, -0.01), (0.10, 0.12, 0.64), "brass", None, 0.01)
-    m = m + lid.moved((0, 0.24, 0.42), turn(x=-68))
-    r = random.Random(9)
-    for i in range(17):
-        x, z = r.uniform(-0.38, 0.38), r.uniform(-0.18, 0.16)
-        m = m + tooth().moved((x, -0.04 + 0.22 * (1 - (x / 0.42) ** 2) * r.uniform(0.5, 1.0), z), turn(r.uniform(-40, 40), r.uniform(0, 90), r.uniform(-70, 70)), 0.30)
-    return m
-
-
-def door_workbench():
-    m = block((0, -0.36, 0.10), (1.30, 0.11, 0.5), "wood", None, 0.02) + block((-0.48, -0.62, 0.1), (0.12, 0.44, 0.4), "wood", None, 0.02) + block((0.48, -0.62, 0.1), (0.12, 0.44, 0.4), "wood", None, 0.02)
-    return m + hammer((-0.02, 0.22, -0.05), 42, 0.82) + wrench((0.02, 0.20, -0.16), -42, 0.80)
-
-
 PARTS = [riding_crop, spinning_top, drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip, fish_hooks, needle, faster_than_sound,
          kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, spur, skid_plate]
 
