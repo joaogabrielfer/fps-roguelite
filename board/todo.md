@@ -23,7 +23,7 @@ Everything asked for and not finished yet. A line goes away when it has been pla
 - [ ] The shop is a room of its own that you choose to go to, not a surprise behind a door. It's too generous as it is
 - [ ] A weaponsmith in the same room, where you change parts, with a sign so you don't walk past
 - [ ] Masks grow too quickly
-- [ ] Speed: 150 fps everywhere on the laptop (Galaxy Book 4, Windows). The benchmark says where it isn't
+- [ ] Speed: 150 fps on the laptop in every scene, also with 250 people (now 34). Numbers in speed.md
 - [ ] Harder: more people, everywhere. Not by making the slam mask weaker
 - [ ] Nobody standing on roofs that you only reach at very high speed (the second room)
 - [ ] Your picture and feel settings as the defaults
