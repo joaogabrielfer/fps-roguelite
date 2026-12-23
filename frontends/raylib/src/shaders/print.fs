@@ -4,6 +4,9 @@ in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform sampler2D depth;
 uniform sampler2D halo;
+uniform sampler2D pool;       // what wet ground adds, and what is left of it
+uniform float wet;
+uniform float dust;
 uniform vec2 size;
 uniform float slope;          // half the view, top to bottom, as a slope
 uniform float corners;
@@ -86,6 +89,10 @@ void main() {
             }
         }
     }
+    if (wet > 0.5) {
+        vec4 p = texture(pool, uv);
+        c = c * p.a + p.rgb;
+    }
     if (glow > 0.0) {
         vec3 g = texture(halo, uv).rgb * glow;
         c = 1.0 - (1.0 - min(c, 1.0)) * (1.0 - min(g, 1.0));
@@ -111,6 +118,30 @@ void main() {
     if (film.x > 0.0) {
         float n = hash(vec2(dot_) + floor(time * 14.0) * vec2(37.0, 91.0)) - 0.5;
         c += n * film.x * (0.05 + 0.10 * (1.0 - l)) + n * film.x * 0.25 * l;
+    }
+    if (dust > 0.0) {
+        // Stains that stay where they are, like on glass nobody ever cleaned. Lights shine through them.
+        vec2 q = uv * vec2(size.x / size.y, 1.0);
+        float s = cloud(q * 3.1 + 5.0) * 0.5 + cloud(q * 8.7 + 1.0) * 0.3 + cloud(q * 27.0) * 0.2;
+        float stain = smoothstep(0.52, 0.74, s) * (0.25 + 0.75 * smoothstep(0.3, 1.1, r));
+        c = mix(c, c * vec3(0.56, 0.48, 0.40) + texture(halo, uv).rgb * 0.16, stain * min(dust, 1.0) * 0.75);
+        // Specks and hairs, a few new ones now and then.
+        float shot = floor(time * 7.0);
+        vec2 i = floor(q * 13.0);
+        vec2 f = fract(q * 13.0) - 0.5;
+        float there = step(1.0 - 0.018 * dust, hash(i + shot * 3.7));
+        vec2 o = vec2(hash(i + shot), hash(i + shot + 9.0)) - 0.5;
+        float a = hash(i + 2.0) * 6.28;
+        f = mat2(cos(a), sin(a), -sin(a), cos(a)) * (f - o * 0.6);
+        float speck = smoothstep(0.075, 0.045, length(f * vec2(1.0, 1.0 + 6.0 * step(0.7, hash(i + 4.0)))));
+        c = mix(c, hash(i + shot + 1.0) < 0.6 ? c * 0.25 : c + 0.35, there * speck * 0.8);
+        // Two scratches that wander from top to bottom.
+        for (int k = 0; k < 2; k++) {
+            float t = floor(time * 0.7 + float(k) * 0.5);
+            float x = hash(vec2(t, float(k) + 2.0)) + (cloud(vec2(uv.y * 2.0, t)) - 0.5) * 0.006;
+            float on = step(0.45, hash(vec2(t, float(k) + 8.0))) * step(0.35, cloud(vec2(uv.y * 5.0 + t, float(k))));
+            c += on * min(dust, 1.2) * 0.13 * smoothstep(1.2 / size.x, 0.0, abs(uv.x - x));
+        }
     }
     c = mix(c, edge.rgb, edge.a * smoothstep(0.55, 1.35, r));
     c = clamp(c, 0.0, 1.0);

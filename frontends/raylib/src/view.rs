@@ -1206,11 +1206,33 @@ impl View {
                 g.fog(far);
             }
             g.loose(&loose);
+            let rain = feel.get("rain", "amount");
+            if rain > 0.0 {
+                g.behind(|| g.loose(&self.rain(eye, rain)));
+            }
         });
         if lens.is_none() {
             self.weapon(g, sim, feel, eye, fwd, up, aspect);
         }
         g.end();
+    }
+
+    /// Drops around you. Each has a place of its own in a box that goes with you, so walking doesn't drag them along.
+    fn rain(&self, eye: Vec3, amount: f32) -> Loose {
+        const BOX: Vec3 = Vec3::new(22.0, 11.0, 22.0);
+        let mut all = Loose::default();
+        let mut rng = sim::Rng::new(77);
+        let wind = Vec3::new(1.6, 0.0, -0.9);
+        for _ in 0..(900.0 * amount) as usize {
+            let speed = rng.range(13.0, 19.0);
+            let from = Vec3::new(rng.unit(), rng.unit(), rng.unit()) * BOX + (wind - Vec3::Y * speed) * self.time;
+            let at = eye + (from - eye).rem_euclid(BOX) - BOX * Vec3::new(0.5, 0.35, 0.5);
+            let far = flat(at - eye).length();
+            let fade = ((far - 0.8) / 1.5).clamp(0.0, 1.0) * (1.0 - far / 11.0).clamp(0.0, 1.0);
+            let long = (wind - Vec3::Y * speed) * 0.032;
+            all.thread(at, at + long, 0.006 + far * 0.0011, eye, [176, 176, 214], fade * 0.34);
+        }
+        all
     }
 
     fn light_of(&self, id: u32) -> Probe {
@@ -1280,6 +1302,9 @@ impl View {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
         let mut polish = polish(feel, self.half_view, self.time);
+        let (eye, fwd, up, _) = self.lens_at;
+        polish.from = [eye, fwd, fwd.cross(up), up];
+        polish.air = Some(self.pic.air);
         if sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) {
             // The whole street gets darker with the candle, colder too.
             let k = self.level(sim).min(1.0);
@@ -2012,12 +2037,16 @@ pub fn polish(feel: &Feel, slope: f32, time: f32) -> Finish {
         contrast: feel.get("mood", "contrast").max(0.1),
         saturation: feel.get("mood", "saturation"),
         wash: ["red", "green", "blue"].map(|k| feel.get("mood", k)),
-        film: [feel.get("film", "grain"), feel.get("film", "edges")],
+        film: [feel.get("grain", "grain"), feel.get("grain", "edges")],
         steps: feel.get("colours", "steps"),
         levels: feel.get("colours", "levels"),
         palette: feel.get("colours", "palette") > 0.0,
         dither: feel.get("dither", "kind"),
         screen: feel.get("screen", "kind"),
+        water: [feel.get("water", "damp"), feel.get("water", "puddles")],
+        mirror: [feel.get("mirror", "amount"), feel.get("mirror", "broken")],
+        rain: feel.get("rain", "amount"),
+        dust: feel.get("dust", "amount"),
         time,
         ..Default::default()
     }

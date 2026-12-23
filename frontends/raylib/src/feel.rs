@@ -79,15 +79,19 @@ impl Settings {
 
 pub struct Feel {
     pub list: Vec<Effect>,
+    /// What is decided and can't be picked any more, by the same names.
+    fixed: Table,
 }
 
 impl Feel {
     pub fn load(raw: &Table, kept: &Settings) -> Result<Feel, String> {
         let mut list = vec![];
         let mut all = vec![];
+        let mut fixed = Table::new();
         for lab in ["feel", "picture"] {
             let t = raw.get(lab).and_then(|f| f.as_table()).ok_or(format!("data/{lab}.toml is missing"))?;
-            all.extend(t.iter().filter(|e| e.1.is_table()).map(|(id, v)| (lab, id, v)));
+            fixed.extend(t.get("fixed").and_then(Value::as_table).cloned().unwrap_or_default());
+            all.extend(t.iter().filter(|e| e.1.is_table() && e.0 != "fixed").map(|(id, v)| (lab, id, v)));
         }
         for (lab, id, v) in all {
             let word = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
@@ -126,7 +130,7 @@ impl Feel {
             });
         }
         list.sort_by_key(|e| e.order);
-        Ok(Feel { list })
+        Ok(Feel { list, fixed })
     }
 
     pub fn keep(&self, s: &mut Settings) {
@@ -138,10 +142,16 @@ impl Feel {
             .collect();
     }
 
+    fn value(&self, id: &str, key: &str) -> Option<&Value> {
+        match self.list.iter().find(|e| e.id == id) {
+            Some(e) => e.options[e.pick].1.get(key),
+            None => self.fixed.get(id)?.get(key),
+        }
+    }
+
     /// One number of the version that is on. 0 if there is no such number.
     pub fn get(&self, id: &str, key: &str) -> f32 {
-        let Some(e) = self.list.iter().find(|e| e.id == id) else { return 0.0 };
-        match e.options[e.pick].1.get(key) {
+        match self.value(id, key) {
             Some(Value::Float(f)) => *f as f32,
             Some(Value::Integer(i)) => *i as f32,
             _ => 0.0,
@@ -150,7 +160,7 @@ impl Feel {
 
     /// A word of the version that is on.
     pub fn word(&self, id: &str, key: &str) -> &str {
-        self.list.iter().find(|e| e.id == id).and_then(|e| e.options[e.pick].1.get(key)?.as_str()).unwrap_or_default()
+        self.value(id, key).and_then(Value::as_str).unwrap_or_default()
     }
 
     pub fn change(&mut self, i: usize, by: i32) {

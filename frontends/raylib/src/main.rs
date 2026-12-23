@@ -325,6 +325,8 @@ fn play() -> Result<(), String> {
     }
     let mut print = Print::new(&files);
     let mut deck = Deck::new(&data.raw);
+    deck.inks(feel.word("prints", "inks"));
+    deck.reload(&data.raw);
     let mut snd = Sounds::new(!test, &files, &data.raw);
     let mut view = View::new(&sim, &mut g, &files)?;
 
@@ -845,7 +847,7 @@ fn play() -> Result<(), String> {
             finish.lines = 0.0;
         }
         g.finish(&finish);
-        if print.letters(&feel) {
+        if print.letters(&feel) || deck.inks(feel.word("prints", "inks")) {
             deck.reload(&sim.data.raw);
         }
         if !menu.open {

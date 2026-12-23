@@ -2,7 +2,7 @@
 //! Every card is printed once, in layers. The layers stand at different depths, so they move against each other.
 
 use crate::controls::Controls;
-use crate::gfx::{Program, Rgb, hex, rect, rgba};
+use crate::gfx::{Program, Rgb, hex, rect, rgba, shade};
 use crate::hud::{BLOOD, Hud, INK, PAPER};
 use crate::print::{Face, Print};
 use raylib::ffi;
@@ -49,14 +49,36 @@ struct Style {
     ranks: [Rank; 5],
     back: Rank,
     cards: BTreeMap<String, Behind>,
+    /// Level-ups are prints: the first two colours of each.
+    levels: BTreeMap<String, [Rgb; 2]>,
+    inks: Inks,
+}
+/// What all level-ups are printed with.
+#[derive(Clone, Default)]
+struct Inks {
+    /// Worn, Fine and Royal.
+    papers: [Rgb; 3],
+    line: Rgb,
+    words: Rgb,
+    number: Rgb,
+    gold: Rgb,
 }
 
 impl Style {
-    fn load(raw: &Table) -> Style {
+    fn load(raw: &Table, inks: &str) -> Style {
         let deck = raw.get("look").and_then(|l| l.get("deck"));
         let col = |v: Option<&Value>, k: &str| v.and_then(|v| v.get(k)?.as_str()).map_or([200, 180, 150], hex);
         let rank = |v: Option<&Value>| Rank { paper: col(v, "paper"), metal: col(v, "metal"), plate: col(v, "plate") };
         let mut s = Style { back: rank(deck.and_then(|d| d.get("back"))), ..Default::default() };
+        let ink = deck.and_then(|d| d.get("inks")).and_then(|i| i.get(inks).or(i.as_table()?.values().next()));
+        let paper = |i: usize| ink.and_then(|v| v.get("papers")?.get(i)?.as_str()).map_or([200, 180, 150], hex);
+        s.inks = Inks { papers: [paper(0), paper(1), paper(2)], line: col(ink, "line"), words: col(ink, "words"), number: col(ink, "number"), gold: col(ink, "gold") };
+        for (k, v) in deck.and_then(|d| d.get("levels")?.as_table()).into_iter().flatten() {
+            let name = |i: usize| v.get(i).and_then(Value::as_str).unwrap_or_default();
+            // Some inks have the same second colour for all of them.
+            let second = if ink.is_some_and(|i| i.get("second").is_some()) { "second" } else { name(1) };
+            s.levels.insert(k.clone(), [col(ink, name(0)), col(ink, second)]);
+        }
         for i in 0..5 {
             s.ranks[i] = rank(deck.and_then(|d| d.get("ranks")?.get(i)));
         }
@@ -82,6 +104,8 @@ pub struct Printed {
     /// Which paper and metal, and how much it shines.
     look: usize,
     shine: usize,
+    /// A level-up. Only its gold shines.
+    level: bool,
 }
 
 /// Where a card is and how it leans.
@@ -124,6 +148,8 @@ struct Leaving {
 pub struct Deck {
     program: Program,
     style: Style,
+    /// The name of the inks for level-ups.
+    inks: String,
     back: Option<ffi::RenderTexture2D>,
     printed: Vec<Printed>,
     cards: Vec<Card>,
@@ -191,11 +217,58 @@ fn wrapped(print: &Print, text: &str, px: f32, wide: f32) -> Vec<String> {
     out
 }
 
+/// Writes something in the middle of a card.
+fn middle(print: &Print, s: &str, y: f32, px: f32, f: Face, c: Rgb, q: f32) {
+    print.write(s, W * 0.5 * q - print.width(s, px * q, f) * 0.5, (y - px * 0.5) * q, px * q, f, c, 1.0)
+}
+/// The words of a card: its name at this height and this large, what it does, and what else there is to say.
+fn words(print: &Print, say: &gifts::Words, q: f32, name: [f32; 2], [title, ink, number]: [Rgb; 3], quiet: Option<Rgb>) {
+    // As large as fits.
+    let mut px = name[1];
+    let w = print.width(&say.name, px * q, Face::Title) / q;
+    if w > 484.0 {
+        px *= 484.0 / w;
+    }
+    middle(print, &say.name, name[0], px, Face::Title, title, q);
+    // How much, and of what. Two or three lines, in smaller letters if it has to be.
+    let small = |s: &str, wide: f32, most: usize, from: f32| {
+        let mut px = from;
+        while px > 26.0 && wrapped(print, s, px * q, wide * q).len() > most {
+            px -= 1.5;
+        }
+        (px, wrapped(print, s, px * q, wide * q))
+    };
+    let body = 43.0;
+    let (y, big) = (if say.more.is_empty() { 712.0 } else { 677.0 }, 90.0);
+    if say.much.is_empty() {
+        let (px, lines) = small(&say.text, 492.0, if say.more.is_empty() { 4 } else { 3 }, body);
+        for (i, l) in lines.iter().enumerate() {
+            middle(print, l, y + 3.0 + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96, px, Face::Text, ink, q);
+        }
+    } else {
+        let nw = print.width(&say.much, big * q, Face::Digits) / q;
+        let (px, lines) = small(&say.text, 476.0 - nw, 2, body);
+        let tw = lines.iter().map(|l| print.width(l, px * q, Face::Text) / q).fold(0.0, f32::max);
+        let x = W * 0.5 - (nw + 18.0 + tw) * 0.5;
+        print.write(&say.much, x * q, (y - big * 0.5) * q, big * q, Face::Digits, number, 1.0);
+        for (i, l) in lines.iter().enumerate() {
+            let ly = y + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96 - px * 0.5;
+            print.write(l, (x + nw + 18.0) * q, ly * q, px * q, Face::Text, ink, 1.0);
+        }
+    }
+    let (px, lines) = small(&say.more, 484.0, 2, if quiet.is_some() { 37.0 } else { body });
+    for (i, l) in lines.iter().enumerate() {
+        let y = 768.0 + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96;
+        middle(print, l, y, px, Face::Text, quiet.unwrap_or(ink), q);
+    }
+}
+
 impl Deck {
     pub fn new(raw: &Table) -> Deck {
         Deck {
             program: Program::new(None, include_str!("shaders/card.fs")),
-            style: Style::load(raw),
+            style: Style::load(raw, ""),
+            inks: String::new(),
             back: None,
             printed: vec![],
             cards: vec![],
@@ -216,9 +289,15 @@ impl Deck {
             sounds: vec![],
         }
     }
+    /// The inks picked in the picture lab. True when they changed, and then it has to be loaded again.
+    pub fn inks(&mut self, name: &str) -> bool {
+        let new = self.inks != name;
+        self.inks = name.into();
+        new
+    }
     /// Files changed on disk, or the letters did.
     pub fn reload(&mut self, raw: &Table) {
-        self.style = Style::load(raw);
+        self.style = Style::load(raw, &self.inks);
         self.forget();
     }
     fn forget(&mut self) {
@@ -339,6 +418,9 @@ impl Deck {
             Thing::Stitch { .. } => 4,
             _ => card.rank.min(2),
         };
+        if let (Thing::Stat(_), Some(c)) = (&card.what, self.style.levels.get(&say.art)) {
+            return self.print_level(print, &say, look, [c[0], c[1], self.style.inks.gold], q);
+        }
         let rank = &self.style.ranks[look];
         let behind = self.style.behind(match card.what {
             Thing::Part(_) if !self.style.cards.contains_key(&say.art) => "part",
@@ -382,61 +464,87 @@ impl Deck {
             }
             print.layer("card_frame", true, 0.0, 0.0, W * q, H * q, rank.metal, 1.0);
             print.layer("card_frame", false, 0.0, 0.0, W * q, H * q, INK, 1.0);
-            let mid = |s: &str, x: f32, y: f32, px: f32, f: Face, c: Rgb| {
-                print.write(s, x * q - print.width(s, px * q, f) * 0.5, (y - px * 0.5) * q, px * q, f, c, 1.0)
-            };
-            // The name, as large as the ribbon allows.
-            let mut px = 66.0;
-            let w = print.width(&say.name, px * q, Face::Title) / q;
-            if w > 500.0 {
-                px *= 500.0 / w;
-            }
-            mid(&say.name, W * 0.5, 567.0, px, Face::Title, PAPER);
-            // How much, and of what. Two or three lines, in smaller letters if it has to be.
-            let small = |s: &str, wide: f32, most: usize, from: f32| {
-                let mut px = from;
-                while px > 26.0 && wrapped(print, s, px * q, wide * q).len() > most {
-                    px -= 1.5;
-                }
-                (px, wrapped(print, s, px * q, wide * q))
-            };
-            let body = 43.0;
-            let (y, big) = (if say.more.is_empty() { 712.0 } else { 670.0 }, 92.0);
-            if say.much.is_empty() {
-                let (px, lines) = small(&say.text, 492.0, if say.more.is_empty() { 4 } else { 3 }, body);
-                for (i, l) in lines.iter().enumerate() {
-                    mid(l, W * 0.5, y + 3.0 + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96, px, Face::Text, INK);
-                }
-            } else {
-                let nw = print.width(&say.much, big * q, Face::Digits) / q;
-                let (px, lines) = small(&say.text, 476.0 - nw, 2, body);
-                let tw = lines.iter().map(|l| print.width(l, px * q, Face::Text) / q).fold(0.0, f32::max);
-                let x = W * 0.5 - (nw + 18.0 + tw) * 0.5;
-                print.write(&say.much, x * q, (y - big * 0.5) * q, big * q, Face::Digits, BLOOD, 1.0);
-                for (i, l) in lines.iter().enumerate() {
-                    let ly = y + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96 - px * 0.5;
-                    print.write(l, (x + nw + 18.0) * q, ly * q, px * q, Face::Text, INK, 1.0);
-                }
-            }
             let plain = matches!(card.what, Thing::Part(_) | Thing::Stitch { .. });
-            let (px, lines) = small(&say.more, 484.0, 2, if plain { 37.0 } else { body });
-            for (i, l) in lines.iter().enumerate() {
-                let y = 768.0 + (i as f32 - (lines.len() - 1) as f32 * 0.5) * px * 0.96;
-                mid(l, W * 0.5, y, px, Face::Text, if plain { rank.plate } else { INK });
-            }
+            // The name, on its ribbon.
+            words(print, &say, q, [567.0, 66.0], [PAPER, INK, BLOOD], plain.then_some(rank.plate));
             // The rank, on a plate over the lower edge.
             let name = say.rank;
             let w = print.width(name, 50.0 * q, Face::Title) / q + 60.0;
             for (grow, c) in [(6.0, INK), (0.0, rank.metal), (-6.0, rank.plate)] {
                 print.surface("block", (W * 0.5 - w * 0.5 - grow) * q, (828.0 - grow) * q, (w + grow * 2.0) * q, (56.0 + grow * 2.0) * q, 12.0 * q, c, 1.0);
             }
-            mid(name, W * 0.5, 856.0, 50.0, Face::Title, PAPER);
+            middle(print, name, 856.0, 50.0, Face::Title, PAPER, q);
         });
-        Printed { paper, scene, figure, behind, look, shine: [card.rank.min(2), 1][(look > 2) as usize] }
+        Printed { paper, scene, figure, behind, look, shine: [card.rank.min(2), 1][(look > 2) as usize], level: false }
+    }
+    /// Every block of a print that this rank gets, the black one last.
+    fn blocks(&self, print: &Print, name: &str, rank: usize, colors: [Rgb; 3], [x, y, w, h]: [f32; 4]) {
+        for (i, (file, under)) in [(1, true), (2, false), (2, true)].into_iter().take(rank + 1).enumerate() {
+            print.layer(&format!("{name}_{file}"), under, x, y, w, h, colors[i], 1.0);
+        }
+        print.layer(&format!("{name}_1"), false, x, y, w, h, self.style.inks.line, 1.0);
+    }
+    /// A level-up as small as a stamp, with what you have of it.
+    pub fn stamp(&self, hud: &Hud, art: &str, rank: usize, much: &str, [x, y, w, h]: [f32; 4]) {
+        let Some(c) = self.style.levels.get(art) else { return };
+        let (inks, print) = (&self.style.inks, hud.print);
+        let colors = [c[0], c[1], inks.gold];
+        let (e, paper) = (w * 0.05, inks.papers[rank]);
+        rect(x, y, w, h, paper, 1.0);
+        rect(x + e, y + e, w - e * 2.0, h - e * 2.0, inks.line, 1.0);
+        let e = e * if rank == 2 { 1.4 } else { 1.7 };
+        rect(x + e, y + e, w - e * 2.0, h - e * 2.0, if rank == 2 { inks.gold } else { paper }, 1.0);
+        let e = w * 0.12;
+        let (w1, h1) = (w - e * 2.0, (w - e * 2.0) * 0.966);
+        rect(x + e, y + e, w1, h - e * 2.0, paper, 1.0);
+        self.blocks(print, &format!("level_{art}"), rank, colors, [x + e, y + e, w1, h1]);
+        let (s, d) = (w1 * 0.84, w1 * 0.07);
+        let thing = format!("thing_{art}");
+        print.layer(&format!("{thing}_3"), false, x + e + d, y + e + d * 0.8, s, s, paper, 1.0);
+        self.blocks(print, &thing, rank, colors, [x + e + d, y + e + d * 0.8, s, s]);
+        hud.fit_mid(much, x + w * 0.5, y + e + h1 + (h - e * 2.0 - h1) * 0.5 - w * 0.17, w1 - w * 0.04, w * 0.34, inks.number);
+    }
+    /// A level-up is a print with a block for ink and three for colours. A Worn one only has the first colour, a Fine
+    /// one two, and a Royal one all of them, the last of them gold. tools/models/levels.py cuts the blocks.
+    fn print_level(&self, print: &Print, say: &gifts::Words, rank: usize, colors: [Rgb; 3], q: f32) -> Printed {
+        let inks = &self.style.inks;
+        let paper = inks.papers[rank];
+        let blocks = |name: &str, x: f32, y: f32, w: f32, h: f32| self.blocks(print, name, rank, colors, [x, y, w, h]);
+        let size = |r: [f32; 4]| ((r[2] - r[0]) * q, (r[3] - r[1]) * q);
+        let (w, h) = size(SCENE);
+        let scene = printed(w, h, || {
+            rect(0.0, 0.0, w, h, paper, 1.0);
+            blocks(&format!("level_{}", say.art), 0.0, 0.0, w, h);
+        });
+        let (w, h) = size(FIGURE);
+        let figure = printed(w, h, || {
+            let name = format!("thing_{}", say.art);
+            print.layer(&format!("{name}_3"), false, 0.0, 0.0, w, h, paper, 1.0);
+            blocks(&name, 0.0, 0.0, w, h);
+        });
+        let front = printed(W * q, H * q, || {
+            print.layer("booklet", false, 6.0 * q, 6.0 * q, (W - 12.0) * q, (H - 12.0) * q, paper, 1.0);
+            // A Royal one has a second frame inside the first.
+            let m = if rank == 2 { 9.0 } else { 0.0 };
+            unsafe {
+                ffi::BeginScissorMode(((PANEL[0] + m) * q) as i32, ((PANEL[1] + m) * q) as i32, ((PANEL[2] - PANEL[0] - m * 2.0) * q) as i32, ((PANEL[3] - PANEL[1] - m) * q) as i32);
+                ffi::ClearBackground(rgba([0; 3], 0.0));
+                ffi::EndScissorMode();
+            }
+            blocks(&format!("level_frame{rank}"), 0.0, 0.0, W * q, H * q);
+            words(print, say, q, [599.0, 72.0], [inks.words, inks.words, inks.number], None);
+            let w = print.width(say.rank, 46.0 * q, Face::Title) / q + 54.0;
+            for (grow, c) in [(6.0, inks.line), (1.0, [paper, paper, colors[2]][rank]), (-4.0, shade(colors[0], 0.8))] {
+                print.surface("block", (W * 0.5 - w * 0.5 - grow) * q, (832.0 - grow) * q, (w + grow * 2.0) * q, (50.0 + grow * 2.0) * q, 12.0 * q, c, 1.0);
+            }
+            middle(print, say.rank, 857.0, 46.0, Face::Title, PAPER, q);
+        });
+        let still = Behind { scene: String::new(), colors: [paper; 2], turn: 0.0, wave: 0.0 };
+        Printed { paper: front, scene, figure, behind: still, look: rank, shine: rank, level: true }
     }
     fn blank(&self) -> Printed {
         let none = || printed(4.0, 4.0, || {});
-        Printed { paper: none(), scene: none(), figure: none(), behind: self.style.behind(""), look: 0, shine: 0 }
+        Printed { paper: none(), scene: none(), figure: none(), behind: self.style.behind(""), look: 0, shine: 0, level: false }
     }
 
     /// One layer, as a grid so that it can lean.
@@ -469,7 +577,8 @@ impl Deck {
         s.set("rank", &[card.shine as f32]);
         s.set("time", &[self.time + seed]);
         s.set("tilt", &[p.turn.sin(), p.lean.sin()]);
-        s.set("metal", &self.style.ranks[card.look].metal.map(|c| c as f32 / 255.0));
+        s.set("metal", &if card.level { self.style.inks.gold } else { self.style.ranks[card.look].metal }.map(|c| c as f32 / 255.0));
+        s.set("level", &[card.level as u8 as f32]);
         s.set("turn", &[card.behind.turn]);
         s.set("wave", &[card.behind.wave]);
         s.set("flash", &[flash]);

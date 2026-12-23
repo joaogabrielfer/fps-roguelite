@@ -52,6 +52,126 @@ ranks = [
     { paper = "#c6c4d6", metal = "#8d78b8", plate = "#3a2658" },    # a stitch
 ]
 back = { paper = "#7e2a2c", metal = "#e8b048" }
+# Level-ups are prints. A Worn one only has the first of these colours, a Fine one has both, and a Royal one gold too.
+[deck.levels]
+damage = ["red", "slate"]
+rate = ["orange", "teal"]
+handling = ["teal", "red"]
+crit_chance = ["night", "orange"]
+crit_damage = ["wine", "orange"]
+reach = ["sea", "orange"]
+capacity = ["olive", "red"]
+shove = ["violet", "orange"]
+speed = ["blue", "orange"]
+health = ["green", "red"]
+wax = ["plum", "orange"]
+luck = ["green", "rose"]
+
+# The inks they can be printed with: Colours of the level-ups, in the picture lab. `papers` are Worn, Fine and Royal,
+# `line` is the black block, `words` what the text is printed in and `number` how much.
+[deck.inks.faded]
+papers = ["#c9b995", "#d9cba8", "#e4d0a0"]
+line = "#1a1412"
+words = "#1a1412"
+number = "#93261c"
+gold = "#c4943a"
+red = "#93382a"
+orange = "#ac653a"
+olive = "#6c6a3c"
+green = "#486650"
+teal = "#46665f"
+sea = "#3f636c"
+blue = "#45607a"
+slate = "#4d5f6c"
+night = "#343f5e"
+violet = "#5e5a74"
+plum = "#4b3a55"
+wine = "#642c3a"
+rose = "#97505a"
+
+[deck.inks.fair]
+papers = ["#e6d8b2", "#ecdfba", "#f3e2b0"]
+line = "#17100f"
+words = "#17100f"
+number = "#b52218"
+gold = "#efb62c"
+red = "#c5301f"
+orange = "#e07a28"
+olive = "#8a8a2c"
+green = "#2e7a48"
+teal = "#23786e"
+sea = "#247a92"
+blue = "#25609f"
+slate = "#2c5a94"
+night = "#24407e"
+violet = "#6a56a0"
+plum = "#6a3478"
+wine = "#96264a"
+rose = "#d9628a"
+
+# Eight fixed colours, like an old computer. Here some of them stand in for others.
+[deck.inks.eight]
+papers = ["#efe6c8", "#f4ecd0", "#f4ecd0"]
+line = "#140c1c"
+words = "#140c1c"
+number = "#d8302c"
+gold = "#f8c838"
+red = "#d8302c"
+orange = "#f07c28"
+olive = "#28a05c"
+green = "#28a05c"
+teal = "#28a05c"
+sea = "#2858b8"
+blue = "#2858b8"
+slate = "#2858b8"
+night = "#2858b8"
+violet = "#b03c98"
+plum = "#b03c98"
+wine = "#b03c98"
+rose = "#d8302c"
+
+# Only a wash, one red, and gold.
+[deck.inks.two]
+papers = ["#d3c6a6", "#ddd0ae", "#e6d5a8"]
+line = "#17110f"
+words = "#17110f"
+number = "#8e2219"
+gold = "#c4943a"
+red = "#9c8d72"
+orange = "#9a2a1f"
+olive = "#9c8d72"
+green = "#9c8d72"
+teal = "#9c8d72"
+sea = "#9c8d72"
+blue = "#9c8d72"
+slate = "#9a2a1f"
+night = "#9c8d72"
+violet = "#9c8d72"
+plum = "#9c8d72"
+wine = "#9c8d72"
+rose = "#9a2a1f"
+second = "#9a2a1f"    # instead of whatever the second colour is
+
+# Dark cloth: the paper is black and the lines are pearl.
+[deck.inks.velvet]
+papers = ["#1c1520", "#1c1520", "#20151d"]
+line = "#e2d3b0"
+words = "#e8dcbf"
+number = "#e8a83a"
+gold = "#d9a02e"
+red = "#8e2a26"
+orange = "#a8582c"
+olive = "#5a5c2c"
+green = "#2f5e44"
+teal = "#2b5c56"
+sea = "#28566a"
+blue = "#2c4f7c"
+slate = "#30507a"
+night = "#2a3868"
+violet = "#51487c"
+plum = "#4c2f60"
+wine = "#6e2440"
+rose = "#97405e"
 
 # What is behind the picture on each card. scene is a file in art/ without the scene_. Two colours, then how it moves:
 # turn rocks it from side to side, in degrees, and wave ripples it.

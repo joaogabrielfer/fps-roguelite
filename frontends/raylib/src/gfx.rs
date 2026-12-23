@@ -336,6 +336,17 @@ pub struct Finish {
     pub lines: f32,
     pub edge: [f32; 4],
     pub time: f32,
+    /// How wet the ground is, and how much of it lies in puddles.
+    pub water: [f32; 2],
+    /// How strongly it mirrors, and how broken up.
+    pub mirror: [f32; 2],
+    pub rain: f32,
+    /// Dust and scratches on the picture itself.
+    pub dust: f32,
+    /// Where the picture was taken from: the place, then ahead, right and up.
+    pub from: [Vec3; 4],
+    /// What is mirrored where nothing stands.
+    pub air: Option<Air>,
 }
 
 /// How surfaces look now.
@@ -351,6 +362,7 @@ pub struct Gfx {
     scene: Program,
     loose: Program,
     glow: Program,
+    water: Program,
     print: Program,
     screen: Program,
     material: ffi::Material,
@@ -363,6 +375,8 @@ pub struct Gfx {
     target: ffi::RenderTexture2D,
     /// What glows, blurred. The second one is only halfway there.
     halo: [ffi::RenderTexture2D; 2],
+    /// What the wet ground adds, as large as the small picture.
+    pool: ffi::RenderTexture2D,
     /// The finished small picture.
     small: ffi::RenderTexture2D,
     /// The picture is drawn this many times larger and then shrunk, so edges don't crawl.
@@ -424,6 +438,7 @@ impl Gfx {
         let scene = Program::new(Some(vs), fs);
         let loose = Program::new(Some(vs), fs);
         let glow = Program::new(None, include_str!("shaders/glow.fs"));
+        let water = Program::new(None, include_str!("shaders/water.fs"));
         let print = Program::new(None, include_str!("shaders/print.fs"));
         let screen = Program::new(None, include_str!("shaders/screen.fs"));
         unsafe {
@@ -440,6 +455,7 @@ impl Gfx {
                 scene,
                 loose,
                 glow,
+                water,
                 print,
                 screen,
                 material,
@@ -450,6 +466,7 @@ impl Gfx {
                 lit: None,
                 target: none(),
                 halo: [none(), none()],
+                pool: none(),
                 small: none(),
                 fine: 1,
                 width: 0,
@@ -506,7 +523,7 @@ impl Gfx {
         }
         unsafe {
             if self.target.id != 0 {
-                for t in [self.target, self.halo[0], self.halo[1], self.small] {
+                for t in [self.target, self.halo[0], self.halo[1], self.pool, self.small] {
                     ffi::UnloadRenderTexture(t);
                 }
             }
@@ -518,6 +535,7 @@ impl Gfx {
                 ffi::SetTextureFilter(t.texture, 1);
                 ffi::SetTextureWrap(t.texture, 1);
             }
+            self.pool = ffi::LoadRenderTexture(w, h);
             self.small = ffi::LoadRenderTexture(w, h);
             ffi::SetTextureFilter(self.small.texture, 1);
             ffi::SetTextureWrap(self.small.texture, 1);
@@ -674,7 +692,37 @@ impl Gfx {
                     ffi::EndTextureMode();
                 }
             }
+            let air = f.air.filter(|_| f.water[0] + f.water[1] > 0.0);
+            if let Some(air) = &air {
+                let p = &self.water;
+                let c = |c: Rgb| c.map(|c| c as f32 / 255.0);
+                p.set("size", &[w as f32, h as f32]);
+                p.set("slope", &[f.slope]);
+                for (name, v) in ["eye", "ahead", "right", "up"].into_iter().zip(f.from) {
+                    p.set(name, &v.to_array());
+                }
+                p.set("water", &f.water);
+                p.set("mirror", &f.mirror);
+                p.set("rain", &[f.rain]);
+                p.set("skyTop", &c(air.top));
+                p.set("skyMid", &c(air.mid));
+                p.set("skyLow", &c(air.low));
+                p.set("moonFrom", &air.night.moon_from.to_array());
+                p.set("fogFar", &[air.far]);
+                p.set("time", &[f.time]);
+                ffi::BeginTextureMode(self.pool);
+                ffi::BeginShaderMode(p.raw);
+                ffi::SetShaderValueTexture(p.raw, ffi::GetShaderLocation(p.raw, c"depth".as_ptr()), self.target.depth);
+                // What it says about the ground is in alpha, so nothing may be blended.
+                ffi::rlDisableColorBlend();
+                pass(&self.target, w, h);
+                ffi::rlDrawRenderBatchActive();
+                ffi::rlEnableColorBlend();
+                ffi::EndTextureMode();
+            }
             let p = &self.print;
+            p.set("wet", &[air.is_some() as u8 as f32]);
+            p.set("dust", &[f.dust]);
             p.set("size", &[w as f32, h as f32]);
             p.set("slope", &[f.slope]);
             p.set("corners", &[f.corners]);
@@ -695,7 +743,7 @@ impl Gfx {
             ffi::SetShaderValueV(p.raw, loc, self.palette.as_ptr().cast(), 2, 32);
             ffi::BeginTextureMode(self.small);
             ffi::BeginShaderMode(p.raw);
-            for (name, t) in [(c"depth", self.target.depth), (c"halo", self.halo[0].texture)] {
+            for (name, t) in [(c"depth", self.target.depth), (c"halo", self.halo[0].texture), (c"pool", self.pool.texture)] {
                 ffi::SetShaderValueTexture(p.raw, ffi::GetShaderLocation(p.raw, name.as_ptr()), t);
             }
             pass(&self.target, w, h);
@@ -728,6 +776,13 @@ pub struct Loose(Vec<LooseTri>);
 impl Loose {
     pub fn tri(&mut self, p: [Vec3; 3], color: Rgb, paint: Paint) {
         self.0.push(LooseTri { p, color, alpha: 255, paint });
+    }
+    /// A thin line that you see through, always turned to `eye`.
+    pub fn thread(&mut self, a: Vec3, b: Vec3, wide: f32, eye: Vec3, color: Rgb, alpha: f32) {
+        let side = (b - a).cross(a - eye).normalize_or_zero() * wide * 0.5;
+        for p in [[a - side, a + side, b + side], [a - side, b + side, b - side]] {
+            self.0.push(LooseTri { p, color, alpha: (alpha.clamp(0.0, 1.0) * 255.0) as u8, paint: Paint::Flat });
+        }
     }
     pub fn quad(&mut self, p: [Vec3; 4], color: Rgb, paint: Paint) {
         self.tri([p[0], p[1], p[2]], color, paint);

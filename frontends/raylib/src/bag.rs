@@ -4,7 +4,7 @@
 use crate::cards::{Deck, Printed};
 use crate::controls::Controls;
 use crate::gfx::{Rgb, rect, stroke};
-use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER, RED, rooms};
+use crate::hud::{GOLD, Hud, INK, PAPER, RED, rooms};
 use crate::print::{Print, turned};
 use crate::view::Focus;
 use raylib::ffi;
@@ -224,12 +224,8 @@ impl Bag {
                     let much = if d.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
                     turned(x, top, rest, 1.0 + lift * 0.12, || {
                         let (x0, y0) = (x - wide * 0.5, top + q(3.0));
-                        let paper: Rgb = if card.rank == 2 { [246, 208, 104] } else { [222, 204, 164] };
                         hud.print.surface("block", x0 + q(2.0), y0 + q(3.0), wide, high, q(4.0), INK, 0.6);
-                        hud.print.surface("sheet", x0, y0, wide, high, q(14.0), paper, 1.0);
-                        let side = wide * 0.92;
-                        hud.print.picture(&w.art, x - side * 0.5, y0 + q(1.0), side, side, INK, None, 1.0);
-                        hud.fit_mid(&much, x, y0 + high - q(22.0), wide - q(8.0), q(17.0), BLOOD);
+                        deck.stamp(hud, &w.art, if card.rank == 2 { 2 } else { 1 }, &much, [x0, y0, wide, high]);
                     });
                     hud.pin(x, top, 0.55);
                 }
