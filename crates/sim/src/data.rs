@@ -95,6 +95,8 @@ pub struct Slide {
     pub turn: f32,
     pub crawl: f32,
     pub hold_grace: f32,
+    /// How much of the drag water on the ground takes away.
+    pub wet: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]

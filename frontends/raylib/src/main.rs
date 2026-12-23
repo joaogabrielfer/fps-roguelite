@@ -90,6 +90,7 @@ For tests, without showing a window:
   --doors mask,part       and these are the ways out
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
   --weather storm         dry, rain or storm. Without it a picture has your own settings
+  --bolt                  with lightning far away, with --weather storm
   --take part             choosing what is behind such a door
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
@@ -133,6 +134,8 @@ struct Args {
     talk: bool,
     curse: Option<usize>,
     weather: Option<String>,
+    /// With lightning, at its brightest.
+    bolt: bool,
     take: Option<sim::data::DoorKind>,
     shop: bool,
     bag: Option<String>,
@@ -205,6 +208,7 @@ fn args() -> Result<Args, String> {
                 let k = v()?;
                 a.take = Some(serde_json::from_value(k.as_str().into()).map_err(|_| format!("no door \"{k}\""))?);
             }
+            "--bolt" => a.bolt = true,
             "--weather" => a.weather = Some(v()?),
             "--curse" => a.curse = v()?.parse().ok(),
             "--talk" => a.talk = true,
@@ -1148,6 +1152,7 @@ fn play() -> Result<(), String> {
         }
         parts.was("sound");
         weather.update(&sim, feel.get("weather", "on") > 0.0, if choosing || menu.open { 0.0 } else { dt });
+        todo.extend(weather.wet().map(Command::Wet));
         // In the menu you see what you pick, and nothing on top of it.
         feel.sky = if menu.open { weather::Sky::default() } else { weather.now };
         view.follow(&sim, &mut g);
@@ -1641,12 +1646,20 @@ fn shots(
             print.letters(feel);
             deck.update(sim, print, fine, size.1, 1.0 / 60.0);
             meter.add(1.0 / 60.0);
+            if let Some(name) = args.weather.as_ref().filter(|_| sim.run.is_some()) {
+                let mut w = weather::Weather::default();
+                w.set(sim, name)?;
+                feel.sky = w.now;
+            }
             view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
         }
         if let Some(name) = &args.weather {
             let mut w = weather::Weather::default();
             w.set(sim, name)?;
             feel.sky = w.now;
+            if args.bolt {
+                feel.sky.bolt = 1.0;
+            }
         }
         view.follow(sim, g);
         if let Some(at) = &args.bag {

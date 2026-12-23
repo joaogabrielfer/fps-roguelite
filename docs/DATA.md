@@ -73,7 +73,7 @@ All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. `le
 
 ### Weather in a run
 
-`data/weather.toml` has the kinds of weather. Each `[kinds.name]` has a `chance` for one street, the first street it can come in (`from`), and numbers that are added to those of the picture page while it lasts. `storm` goes to the sound: `[band.storm]` and `[band.dry]` in `data/sound.toml` say what the band does. To see one, type `weather storm` in the console.
+`data/weather.toml` has the kinds of weather. Each `[kinds.name]` has a `chance` for one street, the first street it can come in (`from`), and numbers that are added to those of the picture page while it lasts. `storm` goes to the sound: `[band.storm]` and `[band.dry]` in `data/sound.toml` say what the band does. It also brings the clouds in front of the moon and the lightning far away. Splashes and dirty water on the walls come with hard rain, from 0.45 on. While puddles from the weather are on the ground, slides lose less speed: `wet` under `[slide]` in `data/movement.toml`. To see one, type `weather storm` in the console.
 
 The candle's own numbers are in `[candle]` in `data/run.toml`: `kill` is what one kill gives, and `streak`, `streak_most` and `streak_time` say how much more it gives while kills follow each other.
 

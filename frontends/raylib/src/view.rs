@@ -83,6 +83,7 @@ impl Picture {
                     below: light("below")?,
                     detail: num("light_detail")?.clamp(0.1, 4.0),
                 },
+                weather: Default::default(),
             },
             fov: num("fov")?,
             weapon_fov: num("weapon_fov")?,
@@ -357,6 +358,8 @@ pub struct View {
     weapon_slide: f32,
     // Things in the world
     bits: Vec<Bit>,
+    /// Drops that just hit the ground, and how long ago.
+    splashes: Vec<(Vec3, f32)>,
     souls: Vec<Soul>,
     stains: VecDeque<Stain>,
     layer: u32,
@@ -469,6 +472,7 @@ impl View {
             weapon_kick: 0.0,
             weapon_slide: 0.0,
             bits: vec![],
+            splashes: vec![],
             stains: VecDeque::new(),
             layer: 0,
             cracks: vec![],
@@ -951,6 +955,20 @@ impl View {
         let target = if p.low { m.body.slide_eye } else { m.body.eye };
         let drop = if p.sliding { feel.get("slide_camera", "drop_speed").max(8.0) } else { 14.0 };
         self.eye = ease(self.eye, target, drop, dt);
+        self.splashes.iter_mut().for_each(|s| s.1 += dt);
+        self.splashes.retain(|s| s.1 < 0.21);
+        let hard = (feel.get("rain", "amount") - 0.45).max(0.0) * 420.0 * dt.min(0.05);
+        for _ in 0..hard as u32 + (self.rng.unit() < hard.fract()) as u32 {
+            // More of them close by, and in front of you.
+            let (a, far) = (yaw + self.rng.range(-1.5, 1.5), 1.2 + self.rng.unit() * 8.5);
+            let from = p.eye(m) + Vec3::new(-a.sin(), 0.0, -a.cos()) * far + Vec3::Y * 3.0;
+            if let (t, Some(n)) = sim.solid.ray(from, -Vec3::Y, 14.0)
+                && t > 0.05
+                && n.n.y > 0.6
+            {
+                self.splashes.push((from - Vec3::Y * (t - 0.02), 0.0));
+            }
+        }
         // Dust behind everyone who flies fast enough to hurt somebody.
         for e in sim.enemies.iter().filter(|e| e.thrown && e.vel.length() > m.crash.from) {
             if dt > 0.0 && self.rng.unit() < dt * 45.0 {
@@ -1217,6 +1235,13 @@ impl View {
         lens: Option<&Lens>,
     ) {
         surfaces(g, feel, &self.pic, window);
+        self.pic.air.weather = crate::gfx::Clouds {
+            cover: feel.sky.storm.clamp(0.0, 1.0),
+            runs: ((feel.get("rain", "amount") - 0.45) / 0.9).clamp(0.0, 1.0),
+            bolt: feel.sky.bolt,
+            from: feel.sky.from,
+            time: self.time,
+        };
         let aspect = g.width as f32 / g.height as f32;
         let (yaw, pitch) = look;
         let p = &sim.player;
@@ -1317,7 +1342,10 @@ impl View {
             g.loose(&loose);
             let rain = feel.get("rain", "amount");
             if rain > 0.0 {
-                g.behind(|| g.loose(&self.rain(eye, rain)));
+                g.behind(|| {
+                    g.loose(&self.rain(eye, rain));
+                    g.loose(&self.splashes(eye));
+                });
             }
         });
         if lens.is_none() {
@@ -1340,6 +1368,29 @@ impl View {
             let fade = ((far - 0.8) / 1.5).clamp(0.0, 1.0) * (1.0 - far / 11.0).clamp(0.0, 1.0);
             let long = (wind - Vec3::Y * speed) * 0.032;
             all.thread(at, at + long, 0.006 + far * 0.0011, eye, [176, 176, 214], fade * 0.34);
+        }
+        all
+    }
+
+    /// Where drops hit the ground in hard rain: three small flat pictures, one after the other. A thud, a crown, a ring.
+    fn splashes(&self, eye: Vec3) -> Loose {
+        let mut all = Loose::default();
+        for (at, age) in &self.splashes {
+            let d = *at - eye;
+            let side = Vec3::new(d.z, 0.0, -d.x).normalize_or(Vec3::X);
+            let far = d.length();
+            let a = (1.0 - far / 12.0).clamp(0.0, 1.0) * 0.75;
+            let c = [186, 188, 222];
+            let s = 0.020 + far * 0.0012;
+            let mut dot = |x: f32, y: f32, k: f32, a: f32| {
+                let p = *at + side * x + Vec3::Y * y;
+                all.thread(p, p + Vec3::Y * s * k, s, eye, c, a);
+            };
+            match (age * 24.0) as u32 {
+                0 => dot(0.0, 0.0, 2.6, a),
+                1 | 2 => [(-0.055, 0.03), (0.0, 0.06), (0.055, 0.035)].iter().for_each(|p| dot(p.0, p.1, 1.0, a)),
+                _ => [(-0.10, 0.05), (0.10, 0.045), (-0.045, 0.0), (0.045, 0.0)].iter().for_each(|p| dot(p.0, p.1, 0.8, a * 0.6)),
+            }
         }
         all
     }

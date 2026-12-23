@@ -63,6 +63,8 @@ pub enum Command {
     Health(f32),
     /// The candle at this part of its size.
     Candle(f32),
+    /// How much water lies on the ground, from 0 to 1. Slides get longer on it. The weather itself is only a picture.
+    Wet(f32),
     /// Exactly this many teeth.
     Teeth(u32),
     /// This many of a kind of enemy, around you.
@@ -413,6 +415,11 @@ impl Sim {
             Command::Candle(part) => {
                 if let Some(r) = self.run.as_mut().filter(|_| part.is_finite()) {
                     r.wax = part.clamp(0.0, r.most_wax);
+                }
+            }
+            Command::Wet(much) => {
+                if much.is_finite() {
+                    self.player.wet = much.clamp(0.0, 1.0);
                 }
             }
             Command::Teeth(n) => {

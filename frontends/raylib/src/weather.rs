@@ -15,6 +15,9 @@ pub struct Sky {
     adds: [f32; NAMES.len()],
     /// 1 in a storm, -1 on a dry night.
     pub storm: f32,
+    /// Lightning far away: how bright it is right now, and where, as a direction on the ground.
+    pub bolt: f32,
+    pub from: [f32; 2],
 }
 impl Sky {
     pub fn add(&self, id: &str, key: &str) -> f32 {
@@ -30,6 +33,11 @@ pub struct Weather {
     kind: Option<String>,
     after: f32,
     t: f32,
+    /// Seconds to the next lightning, or since it began if it's below zero.
+    next: f32,
+    bolts: u32,
+    /// What the rules know of the water on the ground.
+    told: f32,
 }
 
 fn number(t: &Table, k: &str, or: f32) -> f32 {
@@ -58,17 +66,50 @@ impl Weather {
         (None, after)
     }
 
+    /// How wet the ground got, if the rules don't know it yet. Only what the weather brings counts.
+    pub fn wet(&mut self) -> Option<f32> {
+        let now = (self.now.adds[0].max(0.0) * 2.0).min(1.0);
+        let new = (now - self.told).abs() > 0.05 || now == 0.0 && self.told > 0.0;
+        new.then(|| {
+            self.told = now;
+            now
+        })
+    }
+
+    /// Now and then the clouds light up from inside, far away. Two soft breaths of light, never a flash.
+    fn lightning(&mut self, dt: f32) {
+        self.now.bolt = 0.0;
+        if self.now.storm < 0.6 {
+            self.next = self.next.max(3.0);
+            return;
+        }
+        self.next -= dt;
+        let t = -self.next;
+        if t < 0.0 {
+            return;
+        }
+        let breath = |t: f32, long: f32| if t < 0.0 { 0.0 } else { (t * 9.0).min(1.0) * (-t / long).exp() };
+        self.now.bolt = (breath(t, 0.22) * 0.55 + breath(t - 0.34, 0.45)) * self.now.storm;
+        if t > 2.6 {
+            self.bolts += 1;
+            let mut rng = sim::Rng::new(self.bolts as u64 * 7919 + 5);
+            self.next = rng.range(8.0, 24.0);
+            let a = rng.range(0.0, std::f32::consts::TAU);
+            self.now.from = [a.sin(), a.cos()];
+        }
+    }
+
     /// Call it every frame of the game. `on` is what's picked in the menu.
     pub fn update(&mut self, sim: &Sim, on: bool, dt: f32) {
         let Some(t) = sim.data.raw.get("weather").and_then(Value::as_table) else { return };
         let Some(r) = sim.run.as_ref().filter(|r| on && !r.practice) else {
-            *self = Weather::default();
+            *self = Weather { told: self.told, ..Weather::default() };
             return;
         };
         let street = Some((sim.seed, r.room));
         if self.street != street {
             if self.street.is_none_or(|s| s.0 != sim.seed) {
-                *self = Weather::default();
+                *self = Weather { told: self.told, ..Weather::default() };
             }
             (self.street, self.t) = (street, 0.0);
             (self.kind, self.after) = Weather::throw(t, sim.seed, r.room);
@@ -80,6 +121,7 @@ impl Weather {
         let calm = sim.map_def().room.as_ref().is_some_and(|m| m.stall.is_some());
         let kind = self.kind.as_ref().filter(|_| self.t > self.after && !calm).and_then(|k| t.get("kinds")?.get(k)?.as_table());
         self.go(kind, number(t, "comes", 14.0), number(t, "dries", 60.0), dt);
+        self.lightning(dt);
     }
 
     fn go(&mut self, kind: Option<&Table>, comes: f32, dries: f32, dt: f32) {
@@ -97,7 +139,7 @@ impl Weather {
     pub fn set(&mut self, sim: &Sim, name: &str) -> Result<(), String> {
         let kinds = sim.data.raw.get("weather").and_then(|t| t.get("kinds")).and_then(Value::as_table).ok_or("data/weather.toml is missing")?;
         let kind = if name == "mine" { None } else { Some(kinds.get(name).and_then(Value::as_table).ok_or_else(|| format!("Weather: mine, {}", kinds.keys().cloned().collect::<Vec<_>>().join(", ")))?) };
-        self.now = Sky::default();
+        self.now = Sky { from: [0.5, -0.87], ..Sky::default() };
         self.go(kind, 0.01, 0.01, 1.0);
         self.street = sim.run.as_ref().map(|r| (sim.seed, r.room));
         (self.kind, self.after, self.t) = (kind.map(|_| name.to_string()), 0.0, 1.0);

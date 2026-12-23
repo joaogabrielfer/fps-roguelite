@@ -46,6 +46,29 @@ vec3 sky(vec3 d) {
     float m = max(dot(d, moonFrom), 0.0);
     return c + vec3(0.30, 0.22, 0.30) * pow(m, 14.0) * 0.5 + vec3(0.50, 0.44, 0.32) * smoothstep(0.9975, 0.9985, m);
 }
+// Clouds in a storm. They lie on a flat ceiling, drift, and have few steps of brightness like everything else.
+uniform vec4 storm;           // how much of the sky they cover, water on the walls, lightning, time
+uniform vec2 boltFrom;        // where the lightning is
+float lump(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
+    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+vec3 clouds(vec3 d, vec3 c) {
+    if (storm.x <= 0.01 || d.y < 0.0) return c;
+    vec2 p = d.xz / (d.y + 0.16) * 1.15 + storm.w * vec2(0.022, -0.013);
+    float n = lump(p) * 0.5 + lump(p * 2.3 + 7.0) * 0.3 + lump(p * 5.1 + 19.0) * 0.2;
+    // The ones in front of the moon are always thick.
+    float m = max(dot(d, moonFrom), 0.0);
+    float there = smoothstep(0.62 - storm.x * 0.42, 0.74 - storm.x * 0.34, n + pow(m, 40.0) * 0.16 * storm.x);
+    float lit = floor(n * 9.0) / 9.0;
+    vec3 body = mix(skyMid * 0.42, skyLow * 0.80, lit) + vec3(0.42, 0.34, 0.36) * pow(m, 26.0) * (0.75 - lit) * 0.8;
+    vec2 way = normalize(d.xz + vec2(1e-5));
+    float bolt = storm.z * smoothstep(0.35, 1.0, dot(way, boltFrom)) * (1.0 - smoothstep(0.05, 0.75, d.y));
+    body += vec3(0.44, 0.42, 0.62) * bolt * (0.35 + 0.9 * lit);
+    return mix(c + vec3(0.20, 0.19, 0.30) * bolt, body, there * min(storm.x * 1.6, 1.0));
+}
 vec2 aspect() { return vec2(slope * size.x / size.y, slope); }
 vec3 ray(vec2 uv) {
     vec2 v = (uv * 2.0 - 1.0) * aspect();
@@ -120,7 +143,7 @@ void main() {
         vec3 m = normalize(vec3(stir.x + bumps.x + q.x * rough * 0.3, 1.0, stir.y + bumps.y + q.y * rough * 0.3));
         vec3 go = reflect(look, m);
         go.y = max(go.y, 0.01);
-        vec3 back = sky(normalize(go));
+        vec3 back = clouds(normalize(go), sky(normalize(go)));
         float t = 0.12 + 0.10 * spread, was = 0.0;
         for (int i = 0; i < 18; i++) {
             vec3 s = seen(at + go * t);

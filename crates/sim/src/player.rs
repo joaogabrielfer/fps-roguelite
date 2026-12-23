@@ -87,6 +87,8 @@ pub struct Player {
     kicked: Option<Vec3>,
     /// How fast you were before you flew into a wall, and how long ago that was.
     hit_wall: (f32, f32),
+    /// How much water lies on the ground, from 0 to 1.
+    pub wet: f32,
     /// Seconds of the slide you're in.
     slid: f32,
     jump_ready: bool,
@@ -130,6 +132,7 @@ impl Player {
             jump_ready: false,
             jumped: true,
             judged_slide: true,
+            wet: 0.0,
             judged_jump: true,
             landed_low: false,
         }
@@ -332,7 +335,7 @@ impl Player {
         let speed = v.length();
         if self.sliding || self.low {
             let drag = m.slide.drag_min.max((speed - m.slide.free_speed) * m.slide.drag);
-            let slower = (speed - drag * DT).max(0.0);
+            let slower = (speed - drag * (1.0 - self.wet * m.slide.wet) * DT).max(0.0);
             v = scale_to(v, slower);
             v = turn(v, wish, m.slide.turn * DT);
             // Not on a slope, where it would hold you in place instead of letting you slide down.

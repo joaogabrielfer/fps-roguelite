@@ -338,6 +338,25 @@ pub struct Air {
     pub grain: f32,
     pub candle: f32,
     pub night: Night,
+    pub weather: Clouds,
+}
+
+/// What a storm does to the sky and the walls.
+#[derive(Clone, Copy, Default)]
+pub struct Clouds {
+    /// How much of the sky they cover, and how much water runs down the walls. Both from 0 to 1.
+    pub cover: f32,
+    pub runs: f32,
+    /// Lightning far away, and where.
+    pub bolt: f32,
+    pub from: [f32; 2],
+    pub time: f32,
+}
+impl Clouds {
+    fn send(&self, p: &Program) {
+        p.set("storm", &[self.cover, self.runs, self.bolt, self.time]);
+        p.set("boltFrom", &self.from);
+    }
 }
 
 /// A house you can leave through, and the light that comes out of it.
@@ -617,6 +636,7 @@ impl Gfx {
             p.set("dots", &[self.surface.dots as f32]);
             p.set("tile", &[4.0]);
             p.set("ways", &[0.0]);
+            air.weather.send(p);
         }
         for p in [&self.scene, &self.crowd.program] {
             p.set("dirt", &[self.surface.dirt]);
@@ -781,6 +801,7 @@ impl Gfx {
                 p.set("skyTop", &c(air.top));
                 p.set("skyMid", &c(air.mid));
                 p.set("skyLow", &c(air.low));
+                air.weather.send(p);
                 p.set("moonFrom", &air.night.moon_from.to_array());
                 p.set("fogFar", &[air.far]);
                 p.set("time", &[f.time]);

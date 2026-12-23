@@ -40,6 +40,7 @@ drag = 0.45
 drag_min = 1.1
 turn = 2.4
 crawl = 4.0             # slowest speed while low
+wet = 0.65              # in the rain the ground takes this much less of your speed, once it's all under water
 hold_grace = 0.15       # slide and attack stay held this long after letting go
 
 [slam]

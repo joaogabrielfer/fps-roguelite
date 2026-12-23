@@ -64,6 +64,29 @@ vec3 sky(vec3 d) {
     float m = max(dot(d, moonFrom), 0.0);
     return c + vec3(0.30, 0.22, 0.30) * pow(m, 14.0) * 0.5 + vec3(0.5, 0.42, 0.36) * pow(m, 180.0) * 0.5;
 }
+// Clouds in a storm. They lie on a flat ceiling, drift, and have few steps of brightness like everything else.
+uniform vec4 storm;           // how much of the sky they cover, water on the walls, lightning, time
+uniform vec2 boltFrom;        // where the lightning is
+float lump(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1, 1), vec2(127.1, 311.7)))) * 43758.5453);
+    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+vec3 clouds(vec3 d, vec3 c) {
+    if (storm.x <= 0.01 || d.y < 0.0) return c;
+    vec2 p = d.xz / (d.y + 0.16) * 1.15 + storm.w * vec2(0.022, -0.013);
+    float n = lump(p) * 0.5 + lump(p * 2.3 + 7.0) * 0.3 + lump(p * 5.1 + 19.0) * 0.2;
+    // The ones in front of the moon are always thick.
+    float m = max(dot(d, moonFrom), 0.0);
+    float there = smoothstep(0.62 - storm.x * 0.42, 0.74 - storm.x * 0.34, n + pow(m, 40.0) * 0.16 * storm.x);
+    float lit = floor(n * 9.0) / 9.0;
+    vec3 body = mix(skyMid * 0.42, skyLow * 0.80, lit) + vec3(0.42, 0.34, 0.36) * pow(m, 26.0) * (0.75 - lit) * 0.8;
+    vec2 way = normalize(d.xz + vec2(1e-5));
+    float bolt = storm.z * smoothstep(0.35, 1.0, dot(way, boltFrom)) * (1.0 - smoothstep(0.05, 0.75, d.y));
+    body += vec3(0.44, 0.42, 0.62) * bolt * (0.35 + 0.9 * lit);
+    return mix(c + vec3(0.20, 0.19, 0.30) * bolt, body, there * min(storm.x * 1.6, 1.0));
+}
 // The light of the houses you can leave through: out of the door onto the street, over the sign, and in the room behind.
 uniform float ways;
 uniform vec4 wayAt[4];        // the doorstep, and how high the lower half of the door still is
@@ -119,6 +142,7 @@ void main() {
                 + smoothstep(0.30, 0.26, distance(on, vec2(0.25, -0.2))) + smoothstep(0.14, 0.10, distance(on, vec2(-0.3, -0.45)));
             c = mix(c, vec3(0.97, 0.88, 0.70) - 0.10 * min(spots, 1.0), disc);
         }
+        c = clouds(d, c);
         result = vec4(c, 1.0);
         return;
     }
@@ -143,6 +167,7 @@ void main() {
     float l = length(normal);
     vec3 n = l > 0.01 ? normal / l : vec3(0.0, 1.0, 0.0);
     float shine = 0.0;
+    float wetWall = 0.0;
     if (kind == 14) {
         // Blood: thick in some places, and still wet.
         vec4 d = sharp(texture2, at.xz / 3.0 + at.y * 0.17);
@@ -193,6 +218,21 @@ void main() {
             c = mix(c, c * filth, clamp(g, 0.0, 0.95));
             c *= mix(1.0, d.a, min(dirt, 1.0) * 0.6);
         }
+        if (storm.y > 0.01 && a.y < 0.35) {
+            // Dirty water finds its way down: thin runs that wander a little, each with drops on its way.
+            float x = p.x * 2.6, i = floor(x);
+            float h = fract(sin(i * 78.233) * 43758.5453), h2 = fract(h * 57.31);
+            if (h < storm.y * 0.62) {
+                float bend = (lump(vec2(i * 3.7, p.y * 0.9)) - 0.5) * 0.5;
+                float off = abs(x - i - 0.5 - bend * 0.7 - (h2 - 0.5) * 0.35);
+                float wide = 0.07 + 0.10 * h2;
+                float run = smoothstep(wide, wide * 0.4, off);
+                float beads = smoothstep(0.62, 0.95, lump(vec2(i, p.y * (1.6 + h2) + storm.w * (1.5 + h2 * 1.4))));
+                float down = 0.55 + 0.45 * lump(vec2(i * 5.1, p.y * 0.35));
+                c = mix(c, c * vec3(0.38, 0.33, 0.30), run * down * min(storm.y * 1.5, 1.0) * 0.95);
+                wetWall = run * (0.3 + 1.6 * beads) * storm.y;
+            }
+        }
     }
 
     if (kind == 9) {
@@ -217,7 +257,7 @@ void main() {
     float near = length(to);
     light += vec3(1.0, 0.62, 0.28) * candlePower * exp(-near * near / 16.0) * (0.45 + 0.55 * max(dot(n, to / max(near, 0.001)), 0.0));
 
-    c = pow(c, vec3(2.2)) * light;
+    c = pow(c, vec3(2.2)) * light + light * wetWall * vec3(0.10, 0.095, 0.11);
     if (shine > 0.0) {
         // The moon and the candle on metal.
         vec3 v = -way / max(far, 0.001);

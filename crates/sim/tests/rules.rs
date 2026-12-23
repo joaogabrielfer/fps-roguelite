@@ -867,3 +867,18 @@ fn restarting_faces_the_course_whichever_way_you_looked() {
     s.step(&back, &[Command::Restart]);
     assert_eq!((s.player.yaw, s.player.pitch), (0.0, 0.0));
 }
+
+#[test]
+fn slides_are_longer_on_wet_ground() {
+    let far = |wet: f32| {
+        let mut s = game(FLAT);
+        s.step(&Input::default(), &[Command::Wet(wet)]);
+        run(&mut s, 1.0, 1.0, 0);
+        let from = s.player.pos;
+        run(&mut s, 3.0, 1.0, Input::SLIDE);
+        s.player.pos.distance(from)
+    };
+    let (dry, wet) = (far(0.0), far(1.0));
+    println!("{dry} m on dry ground, {wet} m in the rain");
+    assert!(wet > dry * 1.08 && wet < dry * 1.4);
+}
