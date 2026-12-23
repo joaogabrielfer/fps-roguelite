@@ -17,6 +17,7 @@ mod light;
 mod menu;
 mod models;
 mod panel;
+mod mounted;
 mod patterns;
 mod photo;
 mod print;
@@ -61,6 +62,7 @@ For tests, without showing a window:
   --model NAME            look at one model instead, or at person_0 to person_2.
                           Then SECONDS is how far it's turned, in degrees, and --room its colours
   --size 1280x720   --feel EFFECT=OPTION
+  --laid whip/a,b         the weapon as it lies in a menu, with these parts. The last one glows if there's a + in front
   --tip                   with the explanation of the candle on top
   --cards damage:2,luck:0 with these level-up cards, 0 to 2 for Worn to Royal
   --give mask/eel,part/x  after getting these, and with --teeth 60
@@ -106,6 +108,7 @@ struct Args {
 }
 
 /// Anything but a level-up needs its kind too: mask/eel, part/needle, stitch/eel/slime, hook or drink.
+    laid: Option<String>,
 fn cards_named(list: &str) -> Result<Vec<Card>, String> {
     let one = |c: &str| {
         let (stat, rank) = c.split_once(':').unwrap_or((c, "0"));
@@ -174,6 +177,7 @@ fn args() -> Result<Args, String> {
     }
     Ok(a)
 }
+            "--laid" => a.laid = Some(v()?),
 
 fn find_root() -> PathBuf {
     let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
@@ -335,7 +339,10 @@ fn play() -> Result<(), String> {
     }
     let mut print = Print::new(&files);
     let mut deck = Deck::new(&data.raw);
-    let mut fine = Fine::new(&files);
+    let mut fine = Fine::new(&files, &data.raw);
+    if let Some(l) = &args.laid {
+        return args.shots.iter().try_for_each(|s| fine.photo(l, size, Path::new(&s.1)));
+    }
     deck.pick(Picks::of(&feel));
     deck.reload(&data.raw);
     let mut snd = Sounds::new(!test, &files, &data.raw);
@@ -587,7 +594,7 @@ fn play() -> Result<(), String> {
                     Ok((f, k)) => {
                         (feel, keys) = (f, k);
                         set.choices = choices(&sim);
-                        fine.reload(&Files::new(&root, &sim.data.mods));
+                        fine.reload(&Files::new(&root, &sim.data.mods), &sim.data.raw);
                         deck.reload(&sim.data.raw);
                         snd.reload(&sim.data.raw);
                         // The old minute wouldn't go the same way with new numbers.

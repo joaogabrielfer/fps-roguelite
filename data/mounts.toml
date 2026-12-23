@@ -1,0 +1,137 @@
+# What parts look like on your weapon. The rules never read this. Everything here changes while you play.
+#
+# [WEAPON.places] is where each place is, in metres: `hand` in your hand (x right, y up, the weapon points to -z) and
+# `laid` when it lies in front of you (the end that hurts is at -x, y up, -z comes closer). `mark` is where a label points then.
+#
+# [WEAPON.PART]
+#   hand = [...]    models for your hand, data/models/FILE.obj. Several are fine
+#   laid = [...]    models for the menus, data/models/fine_FILE.mask
+#     file, and if you want: at = [x, y, z] from its place, turn = [x, y, z] in degrees, size.
+#     In the hand also: spin = turns a second around the way the weapon points (roll = around its own x instead),
+#     and jump = how far it leaps up when you reload.
+#   hides = [...]   pieces of the weapon it takes the place of: hand, handle, barrels, body, stock, pump, wood, cord or tip
+#   moves = { Muzzle = { hand = [0, 0, -0.4], laid = [-0.4, 0, 0], size = 1.2 } }    pushes another place away, and makes what's there larger
+#   holds = [...]   moves the whole weapon in your hand, so that something large stays out of the way
+#   cord = { ... }  how the cord of the whip looks in your hand:
+#     thick, colours (one after the other), thin = how thin it gets, loops and wide = how it's coiled, tails, spikes = a colour,
+#     strung = { file, at = [0.2, 0.5], size }: something that hangs from it, 0 at the handle and 1 at the tip
+
+# ---------- shotgun ----------
+
+[shotgun.places]
+Muzzle = { hand = [0.0, 0.045, -0.748], laid = [-0.750, 0.046, 0.0] }
+Barrel = { hand = [0.0, 0.045, -0.400], laid = [-0.400, 0.046, 0.0], mark = [-0.24, 0.050, 0.0] }
+Trigger = { hand = [0.0, 0.0, 0.020], laid = [0.020, 0.0, 0.0], mark = [0.005, -0.055, 0.0] }
+Stock = { hand = [0.0, 0.0, 0.090], laid = [0.095, 0.0, 0.0], mark = [0.32, -0.080, 0.0] }
+Underside = { hand = [0.0, 0.002, -0.455], laid = [-0.455, -0.004, 0.0] }
+Candle = { hand = [0.0, 0.092, -0.140] }
+
+[shotgun.kickback]
+hand = [{ file = "on_kickback" }]
+laid = [{ file = "on_kickback" }]
+
+[shotgun.reverse_choke]
+hand = [{ file = "on_reverse_choke" }]
+laid = [{ file = "on_reverse_choke", turn = [-38.0, 0.0, 0.0] }]
+
+[shotgun.brass_horn]
+hand = [{ file = "on_brass_horn" }]
+laid = [{ file = "on_brass_horn", turn = [0.0, 12.0, 0.0] }]
+
+[shotgun.long_tom]
+hand = [{ file = "on_long_tom" }]
+laid = [{ file = "on_long_tom" }]
+moves = { Muzzle = { hand = [0.0, 0.0, -0.50], laid = [-0.50, 0.0, 0.0], size = 0.92 } }
+holds = [0.03, -0.02, 0.10]
+
+[shotgun.both_barrels]
+hand = [{ file = "on_both_barrels" }]
+laid = [{ file = "on_both_barrels" }]
+moves = { Muzzle = { hand = [0.0, 0.035, 0.0], laid = [0.0, 0.035, 0.0], size = 1.22 }, Candle = { hand = [0.0, 0.075, 0.0] } }
+holds = [0.0, -0.02, 0.0]
+
+[shotgun.loose_screw]
+hand = [{ file = "on_loose_screw", at = [-0.045, 0.030, -0.030], turn = [0.0, 0.0, 48.0] }]
+laid = [{ file = "on_loose_screw", at = [0.045, 0.045, -0.040], turn = [-42.0, 0.0, -16.0] }]
+
+[shotgun.hair_trigger]
+hand = [{ file = "on_hair_trigger" }]
+laid = [{ file = "on_hair_trigger" }]
+
+[shotgun.widow_maker]
+hand = [{ file = "on_widow_maker" }]
+laid = [{ file = "on_widow_maker" }]
+hides = ["stock"]
+
+[shotgun.ejector_seat]
+hand = [{ file = "on_ejector_seat" }, { file = "on_ejector_chair", at = [0.0, 0.125, -0.250], jump = 0.16 }]
+laid = [{ file = "on_ejector_seat" }]
+hides = ["stock"]
+moves = { Candle = { hand = [0.0, 0.055, 0.0] } }
+
+[shotgun.spur]
+hand = [{ file = "on_spur" }, { file = "on_spur_wheel", at = [-0.125, -0.056, -0.165], turn = [0.0, 62.0, 22.0], roll = 0.25 }]
+laid = [{ file = "on_spur" }]
+
+[shotgun.skid_plate]
+hand = [{ file = "on_skid_plate" }]
+laid = [{ file = "on_skid_plate" }]
+
+# ---------- whip ----------
+
+[whip.places]
+Handle = { hand = [0.0, 0.0, 0.0], laid = [0.0, 0.0, 0.0], mark = [0.02, 0.012, 0.0] }
+Cord = { hand = [0.0, 0.034, -0.270], laid = [0.0, 0.0, 0.0], mark = [-0.58, -0.140, 0.0] }
+Tip = { hand = [0.0, 0.0, 0.0], laid = [-1.215, -0.073, 0.0] }
+
+[whip.riding_crop]
+hand = [{ file = "on_riding_crop", turn = [0.0, 0.0, 55.0] }]
+laid = [{ file = "on_riding_crop" }]
+hides = ["handle"]
+moves = { Cord = { hand = [0.0, 0.006, -0.110] } }
+
+[whip.spinning_top]
+hand = [{ file = "on_spinning_top", at = [0.0, 0.026, -0.150], turn = [4.0, 0.0, 0.0], spin = 0.6 }]
+laid = [{ file = "on_spinning_top", at = [-0.165, 0.020, 0.0], turn = [0.0, 8.0, 0.0] }]
+
+[whip.drovers_cord]
+laid = [{ file = "on_drovers_cord" }]
+hides = ["cord"]
+cord = { thick = 1.45, colours = ["#b98d52", "#8a5f33"], loops = 3.4, wide = 1.30 }
+
+[whip.skipping_rope]
+laid = [{ file = "on_skipping_rope" }, { file = "on_rope_handle", at = [-1.215, -0.073, 0.0], turn = [0.0, 0.0, 30.0] }]
+hides = ["cord"]
+moves = { Tip = { laid = [-0.090, -0.052, 0.0] } }
+cord = { thick = 1.5, thin = 0.0, colours = ["#efe6cf", "#efe6cf", "#b3262a"], strung = { file = "on_rope_handle", at = [1.0], size = 1.1 } }
+
+[whip.bell_cord]
+laid = [{ file = "on_bell_cord" }]
+hides = ["cord"]
+cord = { thick = 1.1, colours = ["#8f2226", "#5a3420"], strung = { file = "on_bell", at = [0.16, 0.34, 0.52, 0.70, 0.88], size = 1.15 } }
+
+[whip.three_tails]
+laid = [{ file = "on_three_tails" }]
+hides = ["cord"]
+ends = [[0.050, 0.105, 0.0], [0.050, -0.105, 0.0]]
+cord = { thick = 1.15, colours = ["#7a3a24", "#5a3420"], tails = 3 }
+
+[whip.tailwhip]
+laid = [{ file = "on_tailwhip" }]
+hides = ["cord"]
+cord = { thick = 3.4, thin = 0.85, colours = ["#4d8a50", "#2f5f44"], spikes = "#e0b040" }
+
+[whip.fish_hooks]
+hand = [{ file = "on_fish_hooks" }]
+laid = [{ file = "on_fish_hooks", turn = [25.0, 0.0, 30.0], size = 1.3 }]
+hides = ["tip"]
+
+[whip.needle]
+hand = [{ file = "on_needle" }]
+laid = [{ file = "on_needle", turn = [0.0, 0.0, 30.0], size = 1.1 }]
+hides = ["tip"]
+
+[whip.faster_than_sound]
+hand = [{ file = "on_faster_than_sound" }]
+laid = [{ file = "on_faster_than_sound", turn = [0.0, 32.0, 30.0], size = 1.45 }]
+hides = ["tip"]

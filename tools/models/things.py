@@ -708,8 +708,21 @@ def ribbon(points, wide, mat):
     return Mesh(pos, tri, mat, 50)
 
 
+LAID_MID, LAID_END = v(-0.58, -0.022, 0.0), v(-1.21, -0.070, 0)
+
+
+def laid_line(big=0.200, turns=3.27, less=0.030):
+    """How the cord of the whip lies there: away from the handle, a few times around, and off to the right."""
+    c = LAID_MID
+    q = [(-0.26, 0.012 + 0.020 * math.sin(3.0), 0), (-0.30, 0.040, 0), (-0.36, 0.085, -0.004)]
+    for a in np.linspace(math.radians(66), math.radians(66) + turns * TAU, int(turns * 19.5)):
+        k = (a - 1.15) / TAU
+        q.append(tuple(c + v(math.cos(a) * (big - less * k), math.sin(a) * (big * 0.79 - less * 0.8 * k), -0.030 + 0.020 * k)))
+    return np.array(curve([v(*o) for o in q + [(-0.735, -0.150, -0.035), (-0.830, -0.185, -0.02), (-0.930, -0.130, 0), (-1.03, -0.040, 0), (-1.13, -0.022, 0), tuple(LAID_END)]], 5))
+
+
 def laid_whip():
-    """The whip for looking at. The handle is on the left, and the cord goes around and ends on the right."""
+    """The whip for looking at, in pieces that parts can replace. The handle is on the left, and the cord goes around and ends on the right."""
     on = lambda t: v(0.24 - t * 0.50, 0.012 + 0.020 * math.sin(t * 3.0), 0)
     ts = np.linspace(0, 1, 40)
     r = 0.0235 + 0.0045 * np.cos(ts * 5.2) - 0.004 * ts
@@ -738,14 +751,8 @@ def laid_whip():
     for i in range(6):
         m = m + pip(c + v(-0.026 + i * 0.0085, -0.034 + 0.0018 * abs(i - 2.5), -0.036), (0.0038, 0.0085, 0.0045), "white")
     # The cord: thick where it leaves the handle, around three times, and thin at the end.
-    e = on(1.0)
-    c = v(-0.58, -0.022, 0.0)
-    q = [tuple(e), (-0.30, 0.040, 0), (-0.36, 0.085, -0.004)]
-    for a in np.linspace(math.radians(66), math.radians(66) + 3.08 * TAU, 60):
-        k = (a - 1.15) / TAU
-        q.append(tuple(c + v(math.cos(a) * (0.200 - 0.030 * k), math.sin(a) * (0.158 - 0.024 * k), -0.030 + 0.020 * k)))
-    q += [(-0.80, -0.150, -0.01), (-0.93, -0.120, 0), (-1.03, -0.035, 0), (-1.13, -0.020, 0), (-1.21, -0.070, 0)]
-    p = np.array(curve([v(*o) for o in q], 5))
+    whole, m, c = [("handle", m)], Mesh(), LAID_MID
+    p = laid_line()
     t = np.linspace(0, 1, len(p))
     m = m + braid(p, 0.0185 * (1 - 0.68 * t ** 0.9), ["leather2", "leather", "leather2", "leather"], 6, 0.42)
     # Tied once with red thread where the rings meet.
@@ -758,13 +765,13 @@ def laid_whip():
             m = m + tube(ring, 0.0052, 7, "red", caps=False, smooth=70)
     # The knot, and the tuft that cracks.
     e = p[-1]
-    m = m + pip(e, 0.017, "brass")
+    whole, m = whole + [("cord", m)], pip(e, 0.017, "brass")
     for a in (-0.9, -0.45, 0.0, 0.45, 0.9):
         m = m + tube([tuple(o) for o in curve([e, e + v(-0.055, -0.016 + a * 0.030, 0.004 * a), e + v(-0.120, -0.010 + a * 0.075, -0.006 * a)], 7)], list(np.linspace(0.0060, 0.0010, 15)), 6, "red", smooth=70)
     for i, (mat, x, l) in enumerate((("cloth1", 0.0, 0.110), ("trim", -0.010, 0.085), ("red", 0.012, 0.130))):
         o = on(0.90) + v(x, -0.020, -0.018 - i * 0.004)
-        m = m + ribbon([o, o + v(0.016 - i * 0.016, -l * 0.35, -0.010), o + v(-0.010 + i * 0.012, -l * 0.7, 0.004), o + v(0.012 - i * 0.02, -l, -0.006)], 0.0090, mat)
-    return m
+        whole[0] = ("handle", whole[0][1] + ribbon([o, o + v(0.016 - i * 0.016, -l * 0.35, -0.010), o + v(-0.010 + i * 0.012, -l * 0.7, 0.004), o + v(0.012 - i * 0.02, -l, -0.006)], 0.0090, mat))
+    return whole + [("tip", m)]
 
 
 def laid_shotgun():
@@ -772,7 +779,7 @@ def laid_shotgun():
     m = Mesh()
     X = lambda rings, n, mat, y, z: tube([(x, y, z) for x, _ in rings], [q for _, q in rings], n, mat, smooth=50)
     for z in (0.034, -0.034):
-        m = m + X([(-0.03, 0.0375), (-0.055, 0.0375), (-0.10, 0.0352), (-0.30, 0.0338), (-0.60, 0.0318), (-0.735, 0.0312)], 40, "steel", 0.046, z)
+        m = m + X([(0.004, 0.006), (0.001, 0.020), (-0.008, 0.031), (-0.022, 0.0370), (-0.035, 0.0380), (-0.055, 0.0375), (-0.10, 0.0352), (-0.30, 0.0338), (-0.60, 0.0318), (-0.735, 0.0312)], 40, "steel", 0.046, z)
         for a, b, q in ((-0.300, -0.326, 0.0392), (-0.333, -0.339, 0.0372), (-0.716, -0.750, 0.0372), (-0.704, -0.709, 0.0348), (-0.060, -0.072, 0.0392)):
             m = m + X([(a, q * 0.965), (a - 0.003, q), (b + 0.003, q), (b, q * 0.965)], 40, "brass", 0.046, z)
         m = m + X([(-0.7502, 0.0270), (-0.7512, 0.0265)], 30, "ink", 0.046, z)
@@ -783,6 +790,7 @@ def laid_shotgun():
             x = -0.385 - i * 0.036
             m = m + pip((x, 0.046 + 0.0042 * (-1) ** i, z - 0.0325 - (x + 0.30) * 0.0035), (0.0125, 0.0036, 0.0028), "trim", turn(z=28 * (-1) ** i))
     m = m + block((-0.385, 0.0775, 0), (0.70, 0.010, 0.020), "steel2", bevel=0.003) + pip((-0.725, 0.092, 0), (0.010, 0.013, 0.0065), "tooth")
+    whole, m = [("barrels", m)], Mesh()
     # The body: steel, with a brass plate let into it.
     m = m + sculpt([(box((0.020, 0.010, 0), (0.088, 0.050, 0.052), 0.016), "steel", 0), (box((0.034, 0.050, 0), (0.056, 0.026, 0.040), 0.016), "steel", 0.012), (box((0.064, -0.034, 0), (0.054, 0.016, 0.022), 0.010), "steel", 0.012),
                     (box((0.020, 0.006, -0.056), (0.070, 0.033, 0.006), 0.004), "ink", 0.001, "cut")], 0.0036, 1500, smooth=50)
@@ -808,14 +816,15 @@ def laid_shotgun():
     m = m + tube(curve([(-0.036, -0.034, 0), (-0.046, -0.066, 0), (-0.022, -0.096, 0), (0.022, -0.100, 0), (0.054, -0.078, 0), (0.078, -0.052, 0), (0.108, -0.056, 0)], 8), 0.0062, 10, "brass", flat=1.35, smooth=70)
     for x in (-0.010, 0.020):
         m = m + tube(curve([(x, -0.040, 0), (x - 0.007, -0.060, 0), (x + 0.004, -0.078, 0)], 6), list(np.linspace(0.0052, 0.0034, 13)), 9, "steel2", smooth=70)
+    whole, m = whole + [("body", m)], Mesh()
     # The stock, one piece of dark wood with a worn cheek.
     line = curve([(0.082, 0.014, 0), (0.135, 0.000, 0), (0.200, -0.030, 0), (0.290, -0.066, 0), (0.400, -0.098, 0)], 6)
     k = len(line)
     m = m + sculpt([(path(line[: k // 2 + 2], [0.0410 - 0.0085 * math.sin(min(i / 8, 1) * math.pi) for i in range(k // 2 + 2)]), "wood", 0),
                     (path([(0.215, -0.040, 0), (0.300, -0.072, 0), (0.396, -0.092, 0)], [0.034, 0.046, 0.056]), "wood", 0.030), (path([(0.300, -0.092, 0), (0.400, -0.142, 0)], [0.034, 0.042]), "wood", 0.035), (box((0.472, -0.12, 0), (0.030, 0.12, 0.07), 0, turn(z=8)), "wood", 0.002, "cut")], 0.0052, 2200, smooth=60)
-    m = m + sculpt([(box((0.447, -0.114, 0), (0.0065, 0.094, 0.046), 0.006, turn(z=8)), "brass", 0)], 0.0036, 700, smooth=50)
-    for y in (-0.050, -0.176):
-        m = m + sculpt([(ball((0.455 + (y + 0.114) * -0.13, y, 0), (0.0055, 0.010, 0.010)), "brass", 0)], 0.0022, 90)
+    m = m + sculpt([(box((0.446, -0.112, 0), (0.0060, 0.080, 0.050), 0.006, turn(z=8)), "brass", 0)], 0.0036, 700, smooth=50)
+    for y in (-0.062, -0.166):
+        m = m + sculpt([(ball((0.455 + (y + 0.114) * -0.13, y, 0), (0.0055, 0.008, 0.010)), "steel2", 0)], 0.0022, 90)
     # Wire around the old crack, a carved flower, and a notch for every parade.
     for i in range(9):
         t = 0.142 + i * 0.0072
@@ -829,6 +838,7 @@ def laid_shotgun():
     m = m + pip(o + v(0, 0, -0.0025), 0.0066, "trim")
     for i in range(7):
         m = m + block((0.262 + i * 0.0085, -0.034 - i * 0.0032, -0.0385 - i * 0.0008), (0.0024, 0.020, 0.0040), "ink", turn(z=12), 0.0008)
+    stock, m = m, Mesh()
     # The wood that slides, cut across so it doesn't slip, between two rings.
     f = lambda x: 0.0400 + 0.0050 * math.sin((x + 0.35) * -14) + 0.0022 * (1 if math.sin(x * 520) > 0 else -1) * (abs(x + 0.455) < 0.085)
     xs = np.linspace(-0.342, -0.572, 100)
@@ -839,8 +849,9 @@ def laid_shotgun():
     # Ribbons from the last carnival.
     for i, (mat, l) in enumerate((("cloth1", 0.120), ("trim", 0.095), ("red", 0.140))):
         o = v(0.150 + i * 0.012, -0.030, -0.030 - i * 0.004)
-        m = m + ribbon([o, o + v(0.012 - i * 0.012, -l * 0.35, -0.012), o + v(-0.012 + i * 0.012, -l * 0.7, 0.0), o + v(0.010 - i * 0.014, -l, -0.008)], 0.0095, mat)
-    return m
+        stock = stock + ribbon([o, o + v(0.012 - i * 0.012, -l * 0.35, -0.012), o + v(-0.012 + i * 0.012, -l * 0.7, 0.0), o + v(0.010 - i * 0.014, -l, -0.008)], 0.0095, mat)
+    # In pieces, because parts take the place of some of them.
+    return whole + [("stock", stock), ("pump", m)]
 
 
 # What fine.py makes besides the masks.

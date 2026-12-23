@@ -78,7 +78,8 @@ void main() {
 
     float rough = mix(0.62, 0.20, gloss);
     float bright = max(max(base.r, base.g), max(base.b, 0.04));
-    vec3 f0 = mix(vec3(0.045), base / bright * 0.85, metal);
+    // Dark steel doesn't shine like brass.
+    vec3 f0 = mix(vec3(0.045), base / bright * 0.85 * clamp(0.16 + bright * 1.6, 0.0, 1.0), metal);
     float edge = pow(1.0 - max(dot(n, v), 0.0), 5.0);
     vec3 f = f0 + (1.0 - f0) * edge * gloss * 0.8;
     float flicker = 1.0 + 0.10 * sin(time * 9.0) + 0.07 * sin(time * 14.7);

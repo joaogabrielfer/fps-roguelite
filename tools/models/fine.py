@@ -1,15 +1,19 @@
 """The masks and parts again, for when you look at one: twenty times as fine, painted, and with real light worked out by Blender.
 The game only adds what shines. Writes data/models/fine_NAME.mask, which only frontends/raylib/src/fine.rs reads.
 
-    blender -b --python tools/models/fine.py -- [NAME...] [--look DIR]
+    blender -b --python tools/models/fine.py -- [NAME...] [--look DIR] [cpu]
+
+laid_whip and laid_shotgun are the weapons on the table, and on_PART is a part that sits on one of them (see mounted.py).
+Those are baked together with their weapon, so make the weapon first. `cpu` leaves the graphics card alone.
 """
-import math, os, re, struct, subprocess, sys
+import math, os, re, struct, subprocess, sys, tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 look = args.pop(args.index("--look") + 1) if "--look" in args else None
-only = [a for a in args if a != "--look"]
+cpu = "cpu" in args
+only = [a for a in args if a not in ("--look", "cpu")]
 sys.argv = sys.argv[:1]
 import bpy
 import numpy as np
@@ -29,6 +33,8 @@ def grainy(p):
 
 # Parts are smaller on the screen than masks, and there are more of them.
 MANY = 13
+# For what lies on the table. It's modelled finely already and only needs enough points for the light along it.
+TABLE = False
 
 def sculpt(parts, cell, faces, paint=None, smooth=40.0, rough=None, deep=2):
     more = (lambda p: rough(p) + grainy(p)) if rough else grainy
@@ -65,15 +71,29 @@ def finer(m, levels, bevel=0.0):
 def hull(points, mat, smooth=20.0):
     m = _hull(points, mat, smooth)
     size = float(np.min(np.ptp(m.pos, axis=0)))
+    if TABLE:
+        return finer(m, int(np.max(np.ptp(m.pos, axis=0)) > 0.06), min(max(size * 0.10, 0.0004), 0.004))
     return finer(m, 1, max(size * 0.10, 0.001))
 def sheet(f, nu, nv, mat, wrap=False, smooth=30.0):
+    if TABLE:
+        rows = [[v(*f(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+        at = []
+        for j in range(nv):
+            far = max(np.linalg.norm(a - b) for a, b in zip(rows[j], rows[j + 1]))
+            k = min(math.ceil(far / 0.016), 60)
+            at += [(j, q / k) for q in range(k)]
+        at.append((nv - 1, 1.0))
+        between = lambda u, w: (lambda j, q, i: tuple(rows[j][i] * (1 - q) + rows[j + 1][i] * q))(*at[int(round(w * (len(at) - 1)))], int(round(u * nu)))
+        paint = (lambda u, w: mat(u, (at[int(w * (len(at) - 1))][0] + 0.5) / nv)) if callable(mat) else mat
+        return _sheet(between, nu, len(at) - 1, paint, wrap, smooth)
     m = _sheet(f, nu, nv, mat, wrap, smooth)
     # What is already round enough stays as it is.
     return m if MANY < 13 and nu * nv > 420 else finer(m, 2 if nu * nv < 260 else 1)
 
 shapes.sculpt, shapes.hull, shapes.sheet = sculpt, hull, sheet
-import build, things
-for mod in (build, things):
+import build, things, mounted
+mounted.FINE = True
+for mod in (build, things, mounted):
     mod.sculpt, mod.hull, mod.sheet = sculpt, hull, sheet
 
 # The colours are the game's own.
@@ -82,10 +102,10 @@ NAMES = ["skin", "cheek", "brow", "nose", "lip", "cloth0", "cloth1", "cloth2", "
 PAINTS = {k: dict(zip(NAMES, re.findall(r'"(#\w+)"', c))) for k, c in re.findall(r'"(\w+)" => (\["#[^\]]+\])', RS)}
 FIXED = {n: c for names, c in re.findall(r'((?:"\w+"(?: \| )?)+) => of\("(#\w+)"', RS) for n in re.findall(r'"(\w+)"', names)}
 # In the world steel is as purple as the night. From close by it isn't.
-FIXED |= {"steel": "#6c7578", "steel2": "#454c50", "leather": "#5a2f1d", "leather2": "#8a4526", "cord": "#7a4a2c"}
+FIXED |= {"steel": "#6c7578", "steel2": "#454c50", "leather": "#5a2f1d", "leather2": "#8a4526", "cord": "#7a4a2c", "hair": "#1d1412", "trimmed": "#d6a03c", "veil": "#241628", "scale": "#3f7a4a", "scale2": "#c2a45a", "scale3": "#2c5a40"}
 LIKE = dict(cloth0="#96262b", cloth1="#2f7f78", cloth2="#5b2244", trim="#d08e2c", skin="#c98a5c", lip="#96262b", nose="#96262b", cheek="#96262b")
 # How much it shines, and how much of it is metal.
-SHINE = {"trim": (0.80, 1.0), "brass": (0.85, 1.0), "steel": (0.8, 1.0), "steel2": (0.7, 1.0), "leather": (0.42, 0), "leather2": (0.45, 0), "teeth": (0.85, 0), "white": (0.75, 0), "bone": (0.6, 0), "ink": (0.35, 0), "lip": (0.92, 0), "red": (0.5, 0), "rope": (0.12, 0), "wood": (0.55, 0), "cloth0": (0.6, 0), "cloth1": (0.72, 0), "cloth2": (0.6, 0)}
+SHINE = {"trim": (0.80, 1.0), "brass": (0.85, 1.0), "steel": (0.8, 1.0), "steel2": (0.7, 1.0), "leather": (0.42, 0), "leather2": (0.45, 0), "teeth": (0.85, 0), "white": (0.75, 0), "bone": (0.6, 0), "ink": (0.35, 0), "lip": (0.92, 0), "red": (0.5, 0), "rope": (0.12, 0), "wood": (0.55, 0), "cloth0": (0.6, 0), "cloth1": (0.72, 0), "cloth2": (0.6, 0), "tooth": (0.8, 0), "hair": (0.85, 0), "veil": (0.75, 0), "scale": (0.85, 0), "scale2": (0.6, 0), "scale3": (0.85, 0), "trimmed": (0.7, 1.0), "ribbon": (0.4, 0), "ember": (0.3, 0)}
 
 def srgb(h):
     c = np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255
@@ -131,29 +151,80 @@ def flatten(m):
     return out
 
 
+def mount(name):
+    """Which weapon a part is made for, and where it goes on it, from data/mounts.toml."""
+    with open(os.path.join(HERE, "../../data/mounts.toml"), "rb") as f:
+        t = tomllib.load(f)
+    for weapon, all in t.items():
+        for part, d in all.items():
+            for l in d.get("laid", []) if part != "places" else []:
+                if l["file"] == name:
+                    with open(os.path.join(HERE, "../../data/parts", weapon + ".toml"), "rb") as f:
+                        place = tomllib.load(f)[part]["place"]
+                    # On the end of a cord, or somewhere else that isn't its own place.
+                    at = v(*all["places"][place]["laid"]) + v(*l.get("at", (0, 0, 0)))
+                    return weapon, at, shapes.turn(*l.get("turn", (0, 0, 0))), l.get("size", 1.0), d.get("hides", [])
+    raise SystemExit(f"{name} isn't in data/mounts.toml")
+
+
+def read(name, hides):
+    """The pieces of a finished weapon, to stand in the light of its parts."""
+    pos, tri = [], []
+    with open(os.path.join(OUT, f"fine_{name}.mask"), "rb") as f:
+        b = f.read()
+    n, i = struct.unpack_from("<I", b, 4)[0], 24
+    mid, half = np.array(struct.unpack_from("<3f", b, 8)), struct.unpack_from("<f", b, 20)[0]
+    for _ in range(n):
+        piece = b[i:i + 16].rstrip(b"\0").decode()
+        p, t = struct.unpack_from("<II", b, i + 16)
+        i += 24
+        if piece not in hides:
+            tri.append(np.frombuffer(b, "<u2", t * 3, i + p * 14).reshape(-1, 3).astype(int) + sum(map(len, pos)))
+            pos.append(np.frombuffer(b, "<i2", p * 3, i).reshape(-1, 3) / 32000 * half + mid)
+        i += p * 14 + t * 6
+    return np.vstack(pos), np.vstack(tri)
+
+
 def make(name):
-    global MANY
+    global MANY, TABLE
     mask = name in things.MASKS
     MANY = 13 if mask else 5
+    TABLE = name.startswith(("laid_", "on_"))
     things.MARKS = mask
-    m = flatten((things.MASKS if mask else things.FINE)[name]())
+    around = None
+    if name.startswith("on_"):
+        weapon, at, rot, size, hides = mount(name)
+        if name in mounted.HAND:
+            # Turned from how you hold it to how it lies.
+            m = mounted.HAND[name]().moved(rot=np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float))
+        else:
+            m = mounted.LAID[name]()
+        p, t = read("laid_" + weapon, hides)
+        around = ((p - at) @ rot / size, t, rot)
+    else:
+        m = (things.MASKS if mask else things.FINE)[name]()
+    pieces = m if isinstance(m, list) else [("", m)]
+    names = [n for n, _ in pieces]
+    pieces = [flatten(p) for _, p in pieces]
+    which = np.concatenate([np.full(len(p.tri), i) for i, p in enumerate(pieces)])
+    m = sum(pieces[1:], pieces[0])
     good = np.linalg.norm(np.cross(m.pos[m.tri[:, 1]] - m.pos[m.tri[:, 0]], m.pos[m.tri[:, 2]] - m.pos[m.tri[:, 0]]), axis=1) > 1e-11
-    m.tri, m.angle, m.mat = m.tri[good], m.angle[good], [q for q, g in zip(m.mat, good) if g]
+    m.tri, m.angle, m.mat, which = m.tri[good], m.angle[good], [q for q, g in zip(m.mat, good) if g], which[good]
     _, who = np.unique(np.round(m.pos, 5), axis=0, return_inverse=True)
     who = who.ravel()
     nrm = normals(m, who)
     mats = sorted(set(m.mat)); mi = np.array([mats.index(q) for q in m.mat])
     # A point for every place, direction and paint.
-    key = np.column_stack([who[m.tri].ravel(), np.repeat(mi, 3), np.round(nrm.reshape(-1, 3) * 12).astype(int)])
+    key = np.column_stack([who[m.tri].ravel(), np.repeat(mi, 3), np.repeat(which, 3), np.round(nrm.reshape(-1, 3) * 12).astype(int)])
     _, first, ids = np.unique(key, axis=0, return_index=True, return_inverse=True)
     pos, way, mat = m.pos[m.tri].reshape(-1, 3)[first], nrm.reshape(-1, 3)[first], np.repeat(mi, 3)[first]
     tri = ids.reshape(-1, 3)
     # Blender doesn't survive a triangle that uses a point twice.
     real = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 2] != tri[:, 0])
-    tri, nrm, m.tri = tri[real], nrm[real], m.tri[real]
+    tri, nrm, m.tri, which = tri[real], nrm[real], m.tri[real], which[real]
     print(name, len(tri), "triangles,", len(pos), "points")
-    if len(pos) > 65000:
-        raise SystemExit("too many points")
+    if max(len(np.unique(tri[which == i])) for i in range(len(names))) > 65000:
+        raise SystemExit("too many points in one piece")
     # How much each place sticks out: paint comes off there, and dirt goes where it's deep.
     out = np.zeros(who.max() + 1); many = np.zeros(who.max() + 1)
     w = who[m.tri]; a = np.zeros((who.max() + 1, 3)); a[who] = m.pos
@@ -178,7 +249,7 @@ def make(name):
     worn = np.clip((bend - 0.13 + 0.05 * n2) * 9, 0, 1) * ~dark
     # Red clay under gold, bright steel under dark steel, and leather only gets a little paler.
     kind = lambda *names: np.array([q in names for q in mats])[mat]
-    worn = worn * np.where(kind("leather", "leather2", "red", "rope"), 0.10, np.where(kind("steel", "steel2"), 0.5, 1.0))
+    worn = worn * np.where(kind("leather", "leather2", "red", "rope", "hair", "veil", "ribbon"), 0.10, np.where(kind("steel", "steel2"), 0.5, 1.0))
     under = np.where(metal[:, None], np.where(kind("steel", "steel2")[:, None], srgb("#aab4b6"), srgb("#8a4a1c")), srgb("#d8c49a"))
     base = base * (1 - worn * 0.75)[:, None] + under * (worn * 0.75)[:, None]
     gloss = shine[:, 0] * (1 - 0.6 * worn) * (1 + 0.18 * n1)
@@ -186,23 +257,25 @@ def make(name):
     deep = np.clip((-bend - 0.05 + 0.03 * n1) * 7, 0, 1)
     base = np.clip(base * (1 - 0.72 * deep)[:, None] + srgb("#1c0f0c") * (0.4 * deep)[:, None], 0.002, 1)
     gloss = np.clip(gloss * (1 - 0.7 * deep), 0.05, 1)
-    light = bake(name, pos, tri, way, base)
-    save(name, pos, way, light, gloss, metal, tri)
+    light = bake(name, pos, tri, way, base, around)
+    save(name, pos, way, light, gloss, metal, [(n, tri[which == i]) for i, n in enumerate(names)])
 
 
-def bake(name, pos, tri, way, base):
+def bake(name, pos, tri, way, base, around=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     pref = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("OPTIX", "CUDA"):
+    for kind in () if cpu else ("OPTIX", "CUDA"):
         try:
             pref.compute_device_type = kind; pref.get_devices()
             for d in pref.devices: d.use = d.type == kind
             sc.cycles.device = "GPU"; break
         except Exception:
             pass
-    sc.cycles.samples = 420
+    sc.cycles.samples = 200 if cpu else 420
+    if cpu:
+        sc.render.threads_mode, sc.render.threads = "FIXED", 4
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(p) for p in pos], [], [tuple(int(i) for i in t) for t in tri])
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.update(calc_edges=True)
@@ -216,8 +289,16 @@ def bake(name, pos, tri, way, base):
     p.inputs["Subsurface Weight"].default_value = 0.22; p.inputs["Subsurface Scale"].default_value = 0.03; p.inputs["Subsurface Radius"].default_value = (1.0, 0.35, 0.18)
     me.materials.append(mt)
     ob = bpy.data.objects.new(name, me); sc.collection.objects.link(ob)
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
+    turned = np.eye(3)
+    if around:
+        # The weapon it sits on takes light away, and the lamps stay where they are for the weapon.
+        p, t, turned = around
+        we = bpy.data.meshes.new("w"); we.from_pydata([tuple(q) for q in p], [], [tuple(int(i) for i in q) for q in t]); we.materials.append(bpy.data.materials.new("w"))
+        sc.collection.objects.link(bpy.data.objects.new("w", we))
+        me.materials[0].node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = 0.08
     def lamp(at, size, watts, col):
+        at = tuple(np.array(at) @ turned)
         l = bpy.data.lights.new("l", "AREA"); l.size = size; l.energy = watts; l.color = col
         o = bpy.data.objects.new("l", l); o.location = at; o.rotation_euler = (Vector((0, 0.05, 0)) - Vector(at)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(o)
     # The camera looks from -z, so +x is on the left of the picture. A warm key from above, a cold moon from the side, and a candle below.
@@ -236,7 +317,7 @@ def bake(name, pos, tri, way, base):
     return out.reshape(-1, 4)[:, :3]
 
 
-def save(name, pos, way, light, gloss, metal, tri):
+def save(name, pos, way, light, gloss, metal, pieces):
     mid, half = (pos.max(0) + pos.min(0)) / 2, np.ptp(pos, axis=0).max() / 2
     p = np.round((pos - mid) / half * 32000).astype("<i2")
     n = np.round(way * 127).astype("i1")
@@ -244,16 +325,25 @@ def save(name, pos, way, light, gloss, metal, tri):
     c = np.clip(light * 0.5, 0, 1); c = np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
     c = np.round(np.column_stack([c, gloss]) * 255).astype("u1")
     k = np.round(np.clip(metal, 0, 1) * 255).astype("u1")
-    with open(os.path.join(OUT, f"fine_{name}.mask"), "wb") as f:
-        f.write(b"MASK" + struct.pack("<II4f", len(pos), len(tri), *mid, half))
-        f.write(p.tobytes() + np.column_stack([n.view("u1"), k]).tobytes() + c.tobytes() + tri.astype("<u2").tobytes())
-    print("%s: %d KB" % (name, os.path.getsize(os.path.join(OUT, f"fine_{name}.mask")) // 1024))
+    def body(mine):
+        return p[mine].tobytes() + np.column_stack([n.view("u1"), k])[mine].tobytes() + c[mine].tobytes()
+    file = os.path.join(OUT, f"fine_{name}.mask")
+    with open(file, "wb") as f:
+        if len(pieces) == 1:
+            f.write(b"MASK" + struct.pack("<II4f", len(pos), len(pieces[0][1]), *mid, half) + body(slice(None)) + pieces[0][1].astype("<u2").tobytes())
+        else:
+            # Several pieces in one measure, each with its own points.
+            f.write(b"LAID" + struct.pack("<I4f", len(pieces), *mid, half))
+            for q, tri in pieces:
+                mine, ids = np.unique(tri, return_inverse=True)
+                f.write(q.encode().ljust(16, b"\0") + struct.pack("<II", len(mine), len(tri)) + body(mine) + ids.astype("<u2").tobytes())
+    print("%s: %d KB" % (name, os.path.getsize(file) // 1024))
 
-names = only or [*things.MASKS, *things.FINE]
+names = only or [*things.MASKS, *things.FINE, *(n for n in [*mounted.HAND, *mounted.LAID] if n not in ("on_ejector_chair", "on_spur_wheel", "on_bell"))]
 if len(names) == 1:
     make(names[0])
 else:
     # Blender falls over when it starts again with an empty scene, so each gets its own.
     for name in names:
-        r = subprocess.run([bpy.app.binary_path, "-b", "--python", os.path.abspath(__file__), "--", name] + (["--look", look] if look else []), capture_output=True, text=True)
+        r = subprocess.run([bpy.app.binary_path, "-b", "--python", os.path.abspath(__file__), "--", name] + (["--look", look] if look else []) + ["cpu"] * cpu, capture_output=True, text=True)
         print("".join(l + "\n" for l in r.stdout.splitlines() if l.startswith(name)) or f"{name} FAILED\n{r.stdout[-600:]}{r.stderr[-600:]}", end="", flush=True)

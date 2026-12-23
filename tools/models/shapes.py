@@ -160,12 +160,20 @@ def sculpt(parts, cell, faces, paint=None, smooth=40.0, rough=None, deep=2):
     g = np.stack(np.meshgrid(*[np.linspace(lo[i], hi[i], 85) for i in range(3)], indexing="ij"), -1)
     near = g[whole(g) < 0.09]
     lo, hi = near.min(0) - 0.06, near.max(0) + 0.06
-    n = np.ceil((hi - lo) / cell).astype(int) + 1
-    axes = [lo[i] + np.arange(n[i]) * cell for i in range(3)]
-    d = np.empty(n, np.float32)
-    for i, x in enumerate(axes[0]):
-        yy, zz = np.meshgrid(axes[1], axes[2], indexing="ij")
-        d[i] = whole(np.stack([np.full_like(yy, x), yy, zz], -1))
+    # Then only where the surface can be, in blocks of eight.
+    n = np.ceil((hi - lo) / cell / 8).astype(int) + 1
+    axes = [lo[i] + (np.arange(n[i]) * 8 + 3.5) * cell for i in range(3)]
+    d = np.concatenate([whole(np.stack(np.meshgrid([x], axes[1], axes[2], indexing="ij"), -1)) for x in axes[0]]).astype(np.float32)
+    close = np.abs(d) < 14 * cell + max(k for _, _, k, _ in parts) + 0.003
+    first = np.argwhere(close).min(0)
+    keep = np.argwhere(close)
+    inside = tuple(slice(first[i], keep[:, i].max() + 1) for i in range(3))
+    lo, keep = lo + first * 8 * cell, keep - first
+    d = np.repeat(np.repeat(np.repeat(d[inside], 8, 0), 8, 1), 8, 2)
+    eight = np.stack(np.meshgrid(*[np.arange(8)] * 3, indexing="ij"), -1)
+    for i in range(0, len(keep), 500):
+        for q, f in zip(keep[i:i + 500] * 8, whole(lo + (keep[i:i + 500, None, None, None] * 8 + eight) * cell)):
+            d[q[0]:q[0] + 8, q[1]:q[1] + 8, q[2]:q[2] + 8] = f
     grid = vdb.FloatGrid(1.0)
     grid.copyFromArray(d)
     pos, tri, quad = grid.convertToPolygons(0.0, 0.0)
@@ -302,6 +310,10 @@ def tube(points, radii, n, mat, flat=1.0, caps=True, smooth=50.0):
     if caps:
         for end, i in ((rings[0], 0), (rings[-1], len(p) - 1)):
             k = [(0, j, j + 1) for j in range(1, n - 1)]
+            # Both ends face away from the tube.
+            way = sum(np.cross(end[b] - end[0], end[c] - end[0]) for _, b, c in k)
+            if way @ (p[1] - p[0] if i == 0 else p[-2] - p[-1]) > 0:
+                k = [(a, c, b) for a, b, c in k]
             m = m + Mesh(end, k, mat(0.5, i / (len(p) - 1)) if callable(mat) else mat, 20.0)
     return m
 
@@ -400,31 +412,37 @@ def openness(m, reach, rays=64, others=None):
 
 
 def save(m, file, reach=0.25, others=None):
-    """Writes an .obj that Blender and the game both read. The fourth number of a point is how open it is."""
-    good = np.linalg.norm(np.cross(m.pos[m.tri[:, 1]] - m.pos[m.tri[:, 0]], m.pos[m.tri[:, 2]] - m.pos[m.tri[:, 0]]), axis=1) > 1e-10
-    m.tri, m.angle = m.tri[good], m.angle[good]
-    m.mat = [q for q, g in zip(m.mat, good) if g]
-    n = corners(m)
-    o = openness(m, reach, others=others)
-    pieces = [q for q, g in zip(m.pieces, good) if g]
-    points, ways, lines, names, faces = {}, {}, [], [], {}
+    """Writes an .obj that Blender and the game both read. The fourth number of a point is how open it is.
+    `m` can be a list of (name, mesh): pieces that the game can leave out."""
+    pieces = m if isinstance(m, list) else [("", m)]
+    whole = sum((p for _, p in pieces), Mesh())
+    points, ways, lines, names, out, many = {}, {}, [], [], [], 0
 
     def number(known, out, line):
         if line not in known:
             out.append(line)
             known[line] = len(out)
         return known[line]
-    many = 0
-    for t, q in enumerate(m.tri):
-        for b, mat in pieces[t] or [(np.eye(3), m.mat[t])]:
-            ids = []
-            for p, k, w in zip(b @ m.pos[q], b @ o[q], b @ n[t]):
-                w = w / max(np.linalg.norm(w), 1e-9) + 0.0
-                ids.append("%d//%d" % (number(points, lines, "v %.4f %.4f %.4f %.2f %.2f %.2f" % (*p, k, k, k)), number(ways, names, "vn %.2f %.2f %.2f" % tuple(w))))
-            faces.setdefault(mat, []).append("f " + " ".join(ids))
-            many += 1
-    with open(file, "w") as f:
-        f.write("# Made by tools/models/build.py\n" + "\n".join(lines + names) + "\n")
+    for piece, m in pieces:
+        good = np.linalg.norm(np.cross(m.pos[m.tri[:, 1]] - m.pos[m.tri[:, 0]], m.pos[m.tri[:, 2]] - m.pos[m.tri[:, 0]]), axis=1) > 1e-10
+        cut = [q for q, g in zip(m.pieces, good) if g]
+        m.tri, m.angle = m.tri[good], m.angle[good]
+        m.mat = [q for q, g in zip(m.mat, good) if g]
+        n = corners(m)
+        o = openness(m, reach, others=others if len(pieces) == 1 else whole)
+        faces = {}
+        for t, q in enumerate(m.tri):
+            for b, mat in cut[t] or [(np.eye(3), m.mat[t])]:
+                ids = []
+                for p, k, w in zip(b @ m.pos[q], b @ o[q], b @ n[t]):
+                    w = w / max(np.linalg.norm(w), 1e-9) + 0.0
+                    ids.append("%d//%d" % (number(points, lines, "v %.4f %.4f %.4f %.2f %.2f %.2f" % (*p, k, k, k)), number(ways, names, "vn %.2f %.2f %.2f" % tuple(w))))
+                faces.setdefault(mat, []).append("f " + " ".join(ids))
+                many += 1
+        if piece:
+            out.append("o " + piece)
         for mat, l in faces.items():
-            f.write(f"usemtl {mat}\n" + "\n".join(l) + "\n")
+            out += [f"usemtl {mat}", *l]
+    with open(file, "w") as f:
+        f.write("# Made by tools/models/build.py\n" + "\n".join(lines + names + out) + "\n")
     print("%-22s %5d triangles" % (file.split("/")[-1], many))
