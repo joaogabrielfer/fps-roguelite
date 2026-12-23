@@ -565,6 +565,9 @@ pub struct CandleDef {
     pub kill: f32,
     pub low: f32,
     pub low_refill: f32,
+    pub streak: f32,
+    pub streak_most: f32,
+    pub streak_time: f32,
     pub crash: f32,
     pub start: f32,
 }

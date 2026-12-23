@@ -261,6 +261,17 @@ pick = "reach"
 2_cross = { dot = 0.0, cross = 1.0, reach = 0.0 }
 3_reach = { dot = 1.0, cross = 0.0, reach = 1.0 }
 
+[souls]
+name = "Light for your candle"
+about = "Everyone you kill gives a little light, and it flies into your candle. Brighter when kills follow each other."
+group = "Speed"
+order = 65
+pick = "small"
+[souls.options]
+1_off = { size = 0.0 }
+2_small = { size = 0.8 }
+3_large = { size = 1.5 }
+
 [candle_low]
 name = "Candle nearly out"
 about = "How you notice it without looking at it. The light, the edges of the view and a heart that beats faster."

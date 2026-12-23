@@ -504,6 +504,7 @@ impl View {
         g.camera(&cam, 0.004, 40.0, |g| {
             set.iter().for_each(|(m, at)| g.draw(m, *at));
             self.candle(g, feel, candle, wide, TINY, &mut loose);
+            self.fly(candle.transform_point3(Vec3::Y * (self.high(wide) + 0.045)), eye, fwd, up, &mut loose);
             if let Some(leg) = leg {
                 g.draw(&self.held.boot, leg);
             }
@@ -522,6 +523,32 @@ impl View {
         // Further things end further away, but never far enough to look flat.
         let deep = 0.12 + (z / 30.0).min(1.0) * 0.2;
         eye + (fwd + right * x * k + up * y * k) * deep
+    }
+
+    /// Light from the people you killed, on its way to this flame.
+    fn fly(&self, flame: Vec3, eye: Vec3, fwd: Vec3, up: Vec3, loose: &mut Loose) {
+        for s in &self.souls {
+            let from = self.near(eye, s.from + Vec3::Y * 0.3, fwd, up);
+            let far = from.distance(flame);
+            // It rises out of them first, hangs for a moment, and then it's pulled in.
+            let by = (up * 0.55 + fwd.cross(up) * s.side * 0.35) * far * 0.8;
+            let at = |t: f32| {
+                let t = t.clamp(0.0, 1.0);
+                let t = t * t * (1.6 - 0.6 * t);
+                from * (1.0 - t).powi(2) + (from + by) * 2.0 * t * (1.0 - t) + flame * t * t
+            };
+            let big = 0.0017 * s.strong * (s.t * 7.0).min(1.0) * (1.0 - 0.35 * s.t);
+            let colour = if s.strong > 0.85 { [255, 246, 214] } else { [255, 226, 140] };
+            // A small flame that flies nose first, and what it leaves behind.
+            let (head, tail) = (at(s.t), 0.22);
+            let way = (at(s.t + 0.03) - head).normalize_or(up);
+            loose.stick(head + way * big * 1.9, head, big * 0.05, big, colour, Paint::Glow);
+            for i in 0..8 {
+                let (k, l) = (i as f32 / 8.0, (i + 1) as f32 / 8.0);
+                let c = if i < 2 { colour } else if i < 5 { [255, 184, 70] } else { [226, 110, 44] };
+                loose.stick(at(s.t - k * tail), at(s.t - l * tail), big * (1.0 - k), big * (1.0 - l), c, Paint::Glow);
+            }
+        }
     }
 
     /// The masks on your belt. They get bigger as they grow.

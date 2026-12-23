@@ -137,6 +137,8 @@ pub struct Run {
     pub(crate) twice: bool,
     pub since_perfect: f32,
     pub since_kill: f32,
+    /// Kills that followed each other.
+    pub streak: u32,
     sure_crit: bool,
     wave: usize,
     /// Who still has to come out.
@@ -262,6 +264,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str) -> Option<Run> {
         twice: false,
         since_perfect: 9.0,
         since_kill: 9.0,
+        streak: 0,
         sure_crit: false,
         wave: 0,
         queue: vec![],
@@ -668,8 +671,10 @@ pub fn step(sim: &mut Sim) {
     let high = r.stitched("high_flame") && !sim.player.on_ground;
     for crash in kills {
         r.kills += 1;
+        r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
-        let k = if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 };
+        let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
+        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 };
         r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
         if r.curse != Some(Curse::DryMouth) {
             r.heal(d.body.kill);

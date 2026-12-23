@@ -121,6 +121,21 @@ struct Bit {
     glow: bool,
 }
 
+/// Light on its way from somebody you killed into your candle.
+struct Soul {
+    from: Vec3,
+    /// 0 to 1.
+    t: f32,
+    /// How bright: more kills in a row, more light.
+    strong: f32,
+    side: f32,
+    /// How much the candle leaps when it gets there.
+    gives: f32,
+}
+/// Seconds it takes, and how many there can be. More than that go into the ones that are flying already.
+const FLIES: f32 = 0.62;
+const SOULS: usize = 9;
+
 struct Stain {
     at: Mat4,
     mesh: usize,
@@ -342,6 +357,7 @@ pub struct View {
     weapon_slide: f32,
     // Things in the world
     bits: Vec<Bit>,
+    souls: Vec<Soul>,
     stains: VecDeque<Stain>,
     layer: u32,
     cracks: Vec<Crack>,
@@ -405,6 +421,7 @@ impl View {
             dying: 0.0,
             beat: 0.9,
             wax: 0.85,
+            souls: vec![],
             flare: 0.0,
             thump: 0.0,
             spilled: 0,
@@ -715,7 +732,21 @@ impl View {
                         // Louder the more it was needed.
                         let need = (1.0 - r.wax).clamp(0.0, 1.0);
                         let more = if *crash { 0.3 } else { 0.0 };
-                        self.flare = self.flare.max(0.35 + 0.65 * need + more);
+                        let gives = 0.35 + 0.65 * need + more;
+                        let shown = feel.get("souls", "size");
+                        if shown <= 0.0 {
+                            self.flare = self.flare.max(gives);
+                        } else {
+                            let strong = shown * (0.55 + 0.45 * (r.streak as f32 / 10.0).min(1.0) + more * 0.5);
+                            let full = self.souls.len() >= SOULS;
+                            match self.souls.last_mut().filter(|_| full) {
+                                Some(s) => (s.strong, s.gives) = ((s.strong + 0.08).min(shown * 1.4), s.gives.max(gives)),
+                                _ => {
+                                    let side = self.rng.range(-1.0, 1.0);
+                                    self.souls.push(Soul { from: *at, t: 0.0, strong, side, gives });
+                                }
+                            }
+                        }
                         snd.play("flare", 0.2 + 0.7 * need * need + more, 1.0 + r.wax * 0.4 + more * 0.5);
                         // Light flies out of them: this one gave more.
                         for i in 0..if *crash { 12 } else { 0 } {
@@ -1077,6 +1108,13 @@ impl View {
         self.doors.animate(sim, dt);
         self.pulled += dt;
         self.grew = self.grew.take().filter(|g| g.1 < 1.0).map(|g| (g.0, g.1 + dt));
+        for s in &mut self.souls {
+            s.t += dt / FLIES;
+            if s.t >= 1.0 {
+                self.flare = self.flare.max(s.gives);
+            }
+        }
+        self.souls.retain(|s| s.t < 1.0);
         self.burn(sim, feel, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
@@ -1140,6 +1178,7 @@ impl View {
         }
         self.spilled = self.spilled.min(spilled);
         self.bits.clear();
+        self.souls.clear();
         self.numbers.clear();
         self.markers.clear();
         self.hurts.clear();
