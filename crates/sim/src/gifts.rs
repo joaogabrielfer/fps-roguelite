@@ -27,6 +27,31 @@ pub enum Thing {
     Candles,
 }
 
+impl Thing {
+    /// From words like `mask/eel`, `part/needle`, `item/rooster`, `stitch/eel/slime`, `hook`, `drink`, `candles` or `damage`,
+    /// with `:2` behind it for a Royal one. Says what's wrong if there is no such thing for this weapon.
+    pub fn named(data: &Data, weapon: &str, text: &str) -> Result<(Thing, usize), String> {
+        let (name, rank) = text.split_once(':').unwrap_or((text, "0"));
+        let rank = rank.parse().ok().filter(|r| *r < 3).ok_or(format!("{text}: the number is 0, 1 or 2"))?;
+        let of: Vec<&str> = name.split('/').collect();
+        let (what, there) = match of[..] {
+            ["mask", id] => (Thing::Mask(id.into()), data.masks.contains_key(id)),
+            ["part", id] => (Thing::Part(id.into()), data.parts.get(weapon).is_some_and(|p| p.contains_key(id))),
+            ["item", id] => (Thing::Item(id.into()), data.items.contains_key(id)),
+            ["stitch", mask, id] => (Thing::Stitch { mask: mask.into(), name: id.into() }, data.masks.get(mask).is_some_and(|m| m.stitch.contains_key(id))),
+            ["hook"] => (Thing::Hook, true),
+            ["drink"] => (Thing::Drink, true),
+            ["candles"] => (Thing::Candles, true),
+            [stat] => match serde_json::from_value(stat.into()) {
+                Ok(s) => (Thing::Stat(s), data.run.cards.contains_key(&s)),
+                Err(_) => (Thing::Drink, false),
+            },
+            _ => (Thing::Drink, false),
+        };
+        if there { Ok((what, rank)) } else { Err(format!("there is no \"{name}\" for the {weapon}")) }
+    }
+}
+
 /// Something to choose. `rank` is 0 for Worn, 1 for Fine, 2 for Royal.
 #[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
 pub struct Card {

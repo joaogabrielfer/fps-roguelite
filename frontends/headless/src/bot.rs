@@ -13,7 +13,7 @@ use sim::player::flat;
 use sim::run::Phase;
 use sim::{Command, DT, Data, Event, HZ, Input, Vec3, angle_diff, angles_to};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 struct Bot {
@@ -36,12 +36,17 @@ struct Bot {
     safe: bool,
     /// The last place whose stall it has seen.
     shopped: u32,
+    /// Shoots at the judges and leaves the legs of their stand alone. Not everybody finds out about the legs.
+    straight: bool,
+    /// Seconds in which nothing happened. Then it tries something else to get out of a corner.
+    quiet: f32,
 }
 
 /// Whether it helps to hit this one now.
-fn worth(s: &sim::Sim, e: &sim::enemy::Enemy) -> bool {
+fn worth(s: &sim::Sim, e: &sim::enemy::Enemy, straight: bool) -> bool {
     match s.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind) {
         Some(Kind::King(k)) => k.king != e.id || k.silent.is_some(),
+        Some(Kind::Judges(_)) if straight => !s.data.enemies[&e.kind].thing(),
         // First the legs of the stand.
         Some(Kind::Judges(j)) => j.fallen.is_some() || j.creak.is_none() && !j.judges.iter().any(|x| x.0 == e.id),
         _ => true,
@@ -87,7 +92,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let target = s
         .enemies
         .iter()
-        .filter(|e| e.alive() && !e.calm() && worth(s, e))
+        .filter(|e| e.alive() && !e.calm() && worth(s, e, b.straight))
         .map(|e| {
             let kind = &s.data.enemies[&e.kind];
             // Whoever has a gun that likes heads aims at heads.
@@ -130,6 +135,8 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     }
     let next = nav.next(&b.way, me, 1.3);
     let gun = run.gear.magazine > 0;
+    // With this one the second attack is exact, and much faster.
+    let auto = run.part("merry_go_round") && run.gear.second.as_ref().is_some_and(|a| a.every > 0.0 && a.finds <= 0.0);
     let reach = run.gear.attack.range;
     // Where this weapon works best.
     let want = if run.gear.attack.head > 1.0 { 11.0 } else if gun { 5.0 } else { reach * 0.88 };
@@ -180,6 +187,10 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                 hop = n.y > me.y + 0.55;
             }
         }
+    }
+    let lost = clear && b.quiet > 10.0 && b.quiet % 6.0 < 2.0;
+    if lost {
+        go = sim::look_dir((b.quiet / 6.0).floor() * 2.4, 0.0);
     }
     if careful && !(b.rams && g.sim.player.speed() > 7.0) {
         // Out of the way of whoever is running, and of balls about to land here.
@@ -235,7 +246,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             _ => false,
         })
         || g.skill.think > 0.0 && g.sim.run.as_ref().and_then(|r| r.small.as_ref()).is_some_and(|s| s.twirl.is_some_and(|t| t > 0.5) && g.sim.enemy(s.id).is_some_and(|e| e.pos.distance(me) < 5.0));
-    g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
+    g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { if auto { Input::SECOND } else { Input::ATTACK } } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck || lost && g.sim.tick % 50 < 20 { Input::JUMP } else { 0 };
     // Burns some candle when the next ones are far away and there's plenty of it.
     let far = g.sim.enemies.iter().filter(|e| e.alive()).all(|e| e.pos.distance(me) > 12.0);
     let run = g.sim.run.as_ref();
@@ -282,18 +293,56 @@ fn won_masks(all: &[&sim::run::Run]) -> Value {
     by.into_iter().map(|(id, l)| (id.to_string(), json!([r1(l.iter().sum::<u32>() as f32 / l.len() as f32), l.len()]))).collect::<serde_json::Map<_, _>>().into()
 }
 
-pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool, slams: bool, night: &sim::night::Night, stays: bool, safe: bool) -> Result<Value, String> {
+/// What the bots are asked to do.
+#[derive(Default)]
+pub struct Plan {
+    pub weapon: String,
+    pub skill: String,
+    pub games: usize,
+    pub seed: u64,
+    pub minutes: f32,
+    pub night: sim::night::Night,
+    /// Things they start with, like `part/needle`.
+    pub give: Vec<String>,
+    pub rams: bool,
+    pub slams: bool,
+    pub stays: bool,
+    pub safe: bool,
+    /// The first run goes into this file, and every run into this folder.
+    pub record: Option<PathBuf>,
+    pub keep: Option<PathBuf>,
+}
+
+/// Seconds in which nothing at all happens before somebody should have a look: in a fight, and with the doors open.
+const QUIET: f32 = 45.0;
+const LOST: f32 = 60.0;
+
+pub fn runs(data: Arc<Data>, plan: &Plan, reports: &Path) -> Result<Value, String> {
+    let Plan { weapon, skill, games, minutes, seed, night, rams, slams, stays, safe, .. } = plan;
+    let (weapon, skill, games, minutes, seed) = (weapon.as_str(), skill.as_str(), *games, *minutes, *seed);
+    let (rams, slams, stays, safe, record) = (*rams, *slams, *stays, *safe, plan.record.as_deref());
     if !data.weapons.contains_key(weapon) {
         return Err(format!("no weapon \"{weapon}\""));
     }
     let hands = Skill::named(skill)?;
+    night.known(&data)?;
+    let mut start = vec![Command::Night(night.clone()), Command::Run(weapon.into())];
+    for t in &plan.give {
+        let (what, rank) = Thing::named(&data, weapon, t)?;
+        start.push(Command::Try { what, rank });
+    }
+    if let Some(d) = &plan.keep {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
     let first = data.maps.keys().next().unwrap().clone();
     let all = each(games, |i| {
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { stays, safe, rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
-        let mut fault = g.tick(&[Command::Night(night.clone()), Command::Run(weapon.into())]).err();
+        let mut b = Bot { stays, safe, rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0, straight: (seed + i as u64) % 4 == 3 && weapon != "whip", quiet: 0.0 };
+        let mut fault = g.tick(&start).err();
+        // Seconds without anything happening, where that was already written down, and what was.
+        let (mut quiet, mut told, mut stuck): (f32, u32, Vec<Value>) = (0.0, u32::MAX, vec![]);
         // Seconds in each room, and the lowest the candle and your health got there.
         let mut rooms: Vec<(f32, f32, f32, f32, f32)> = vec![];
         let (mut called, mut harmed, mut knocked, mut found, mut shops) = (0, 0.0, 0, 0, 0);
@@ -305,11 +354,31 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
                 break;
             }
             g.log.clear();
-            if let Some(r) = g.sim.run.as_mut().filter(|_| b.safe) {
-                (r.health, r.wax) = (r.most_health, r.wax.max(0.4));
+            if let Some(r) = g.sim.run.as_ref().filter(|_| b.safe) {
+                // As orders, so they are in the recording.
+                if r.health < r.most_health {
+                    g.todo.push(Command::Health(1.0));
+                }
+                if r.wax < 0.4 {
+                    g.todo.push(Command::Candle(0.4));
+                }
             }
             fault = play(&mut g, &mut b, skill != "new").err();
             let r = g.sim.run.as_ref().unwrap();
+            let news = g.sim.events.iter().any(|e| matches!(e, Event::Hit { .. } | Event::Kill { .. } | Event::Harmed { .. } | Event::Room { .. } | Event::Cleared | Event::Took { .. }));
+            quiet = if news || r.waits() { 0.0 } else { quiet + DT };
+            b.quiet = quiet;
+            let lost = r.phase == Phase::Clear && quiet > LOST;
+            if (lost || r.phase == Phase::Fight && quiet > QUIET) && told != r.room {
+                told = r.room;
+                let what = format!("stuck in {} {}", g.sim.map, if lost { "with the doors open" } else { "in a fight" });
+                let file = crate::game::report(reports, &what, &g.replay).ok().map(|f| f.0);
+                stuck.push(json!({ "seed": seed + i as u64, "what": what, "at_second": r1(g.sim.seconds()), "me": crate::game::round3(g.sim.player.pos),
+                    "left": g.sim.enemies.iter().filter(|e| e.alive()).take(4).map(|e| json!([e.kind, crate::game::round3(e.pos)])).collect::<Vec<_>>(), "recording": file }));
+            }
+            if lost {
+                break;
+            }
             // The quiet room doesn't count.
             while rooms.len() <= r.fights as usize && r.place().kind != sim::run::Stop::Calm {
                 rooms.push((0.0, 1.0, 1.0, 0.0, 0.0));
@@ -349,11 +418,16 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         if let Some(p) = record.filter(|_| i == 0) {
             fault = fault.or(std::fs::write(p, json!({ "replay": g.replay }).to_string()).err().map(|e| e.to_string()));
         }
+        if let Some(d) = &plan.keep {
+            let about = sim::replay::About::of(&g.sim, &format!("bot {skill}"));
+            let to = d.join(format!("{weapon}-{skill}-{}.run", seed + i as u64));
+            fault = fault.or(std::fs::write(&to, g.replay.pack(&about)).err().map(|e| format!("{}: {e}", to.display())));
+        }
         let r = g.sim.run.clone().unwrap();
         // Where it was when it didn't work out, to find places that are hard to get to.
         let left = json!({ "seed": seed + i as u64, "end": r.phase, "room": g.sim.map, "me": crate::game::round3(g.sim.player.pos),
             "left": g.sim.enemies.iter().filter(|e| e.alive()).take(4).map(|e| json!([e.kind, crate::game::round3(e.pos)])).collect::<Vec<_>>() });
-        (r, rooms, called, harmed, by, fault, left, knocked, found, shops, small)
+        (r, rooms, called, harmed, by, fault, left, knocked, found, shops, small, stuck)
     });
     let n = all.len() as f32;
     let mut ends: BTreeMap<String, u32> = BTreeMap::new();
@@ -389,7 +463,9 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         .collect();
     let mean = |f: &dyn Fn(&sim::run::Run) -> f32| r1(all.iter().map(|a| f(&a.0)).sum::<f32>() / n);
     let faults: Vec<_> = all.iter().enumerate().filter_map(|(i, a)| a.5.as_ref().map(|f| json!({ "seed": seed + i as u64, "problem": f }))).collect();
+    let stuck: Vec<&Value> = all.iter().flat_map(|a| &a.11).collect();
     Ok(json!({
+        "stuck": stuck.len(), "first_stuck": stuck.into_iter().take(5).collect::<Vec<_>>(), "given": plan.give,
         "weapon": weapon, "skill": skill, "games": games, "threads": threads(), "ends": ends,
         "bosses": bosses(&all.iter().map(|a| (&a.0, &a.1)).collect::<Vec<_>>()),
         "small": small,

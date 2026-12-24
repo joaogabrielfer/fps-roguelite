@@ -434,9 +434,8 @@ fn play() -> Result<(), String> {
 
     let watch: Option<Replay> = match &args.replay {
         Some(p) => {
-            let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            let mut v: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-            Some(serde_json::from_value(v["replay"].take()).map_err(|e| format!("{}: {e}", p.display()))?)
+            let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            Some(Replay::read(&bytes).map_err(|e| format!("{}: {e}", p.display()))?.1)
         }
         None => None,
     };
@@ -579,6 +578,8 @@ fn play() -> Result<(), String> {
     let (mut pace, mut helped) = (1.0f32, false);
     let mut record = Replay::new(&map, seed);
     let mut data_changed = false;
+    // Every run of yours is kept, for a small player that learns from them. Not the ones you only watch.
+    let mut keeps = !test && watch.is_none();
     let changed = watch_files(&root);
     let mut parts = Parts::default();
     let started = Instant::now();
@@ -974,7 +975,7 @@ fn play() -> Result<(), String> {
             set.save(&root);
             meter.clear();
         }
-        if !unsafe { ffi::IsWindowFocused() } && !menu.open {
+        if !unsafe { ffi::IsWindowFocused() } && !menu.open && args.really.is_none() {
             menu.show();
             unsafe { ffi::EnableCursor() };
         }
@@ -1172,6 +1173,9 @@ fn play() -> Result<(), String> {
                         feel::keep(&grave_file, &serde_json::to_string(&g).unwrap_or_default());
                     }
                 }
+                if sim.events.iter().any(|e| matches!(e, Event::Over { .. })) {
+                    keep_run(&root, &sim, &record, data_changed, helped, &mut keeps);
+                }
                 // Somebody else's recording never becomes your best lap on disk.
                 if laps.after_tick(&sim) && watching.is_none() {
                     feel::keep(&ghost_file, &serde_json::to_string(&laps.best).unwrap_or_default());
@@ -1225,6 +1229,8 @@ fn play() -> Result<(), String> {
         if let Some(w) = again.take() {
             tip = None;
             past.forget();
+            keep_run(&root, &sim, &record, data_changed, helped, &mut keeps);
+            keeps = !test && watching.is_none();
             // A new game each time, with its own luck and its own recording.
             let night = day.map_or_else(|| nights.next(&sim.data), |d| sim::night::daily(&sim.data, d as u64).0);
             let seed = night.seed.unwrap_or_else(|| SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64));
@@ -1444,12 +1450,13 @@ fn play() -> Result<(), String> {
         }
         if args.really.is_some_and(|s| started.elapsed().as_secs_f32() > s) {
             println!("{}", parts.lines().join("\n"));
-            return Ok(());
+            break;
         }
         if quit {
             break;
         }
     }
+    keep_run(&root, &sim, &record, data_changed, helped, &mut keeps);
     feel.keep(&mut set);
     set.save(&root);
     Ok(())
@@ -1546,6 +1553,22 @@ fn save_fault(root: &Path, e: &str, record: &Replay, changed: bool) -> String {
     match std::fs::write(&path, v.to_string()) {
         Ok(()) => format!("Something impossible happened: {e}\nA recording is in {}", path.display()),
         Err(w) => format!("Something impossible happened: {e}\nThe recording couldn't be saved: {w}"),
+    }
+}
+
+/// Writes down a run that is over, in save/recordings. Only once, and nothing that was too short to learn from.
+fn keep_run(root: &Path, sim: &Sim, record: &Replay, changed: bool, helped: bool, keeps: &mut bool) {
+    if !*keeps || !sim.run.as_ref().is_some_and(|r| !r.practice && r.time > 20.0) {
+        return;
+    }
+    *keeps = false;
+    let when = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let about = sim::replay::About { changed, helped, when, ..sim::replay::About::of(sim, "person") };
+    let dir = root.join("save/recordings");
+    let bytes = record.pack(&about);
+    let to = dir.join(format!("{when}-{}.run", about.weapon));
+    if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&to, bytes)) {
+        eprintln!("the recording couldn't be kept: {}: {e}", to.display());
     }
 }
 

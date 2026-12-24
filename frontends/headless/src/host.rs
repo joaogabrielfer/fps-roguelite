@@ -35,6 +35,15 @@ enum Ask {
         seed: u64,
         skill: Option<String>,
         weapon: Option<String>,
+        /// How long the next run's night is, 0 to 2, and its handicaps. With `run` it starts right away, with these things on you.
+        #[serde(default)]
+        long: usize,
+        #[serde(default)]
+        with: std::collections::BTreeSet<String>,
+        #[serde(default)]
+        run: bool,
+        #[serde(default)]
+        give: Vec<String>,
     },
     Act {
         #[serde(default = "main_game")]
@@ -174,7 +183,7 @@ impl Host {
 
     fn handle(&self, ask: Ask) -> Result<Value, String> {
         match ask {
-            Ask::New { game, map, seed, skill, weapon } => {
+            Ask::New { game, map, seed, skill, weapon, long, with, run, give } => {
                 let mut g = Game::new(self.data(), &map, seed)?;
                 g.reports = Some(self.root.join("reports"));
                 if let Some(s) = skill {
@@ -186,6 +195,17 @@ impl Host {
                     }
                     g.tick(&[Command::Weapon(w)])?;
                 }
+                let night = sim::night::Night { long, with, ..Default::default() };
+                night.known(&g.sim.data)?;
+                let mut todo = vec![Command::Night(night)];
+                if run {
+                    todo.push(Command::Run(g.sim.arms.weapon.clone()));
+                }
+                for t in give {
+                    let (what, rank) = sim::gifts::Thing::named(&g.sim.data, &g.sim.arms.weapon, &t)?;
+                    todo.push(Command::Try { what, rank });
+                }
+                g.tick(&todo)?;
                 g.forget();
                 let seen = view::observe(&g);
                 let room = Arc::new(Mutex::new(Room { game: g, saves: BTreeMap::new() }));

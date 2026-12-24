@@ -23,7 +23,7 @@ With `serve`, each agent uses its own `game` name. Games run side by side on all
 
 | op | What it does | Fields |
 |---|---|---|
-| `new` | Starts a game, or starts it over | `game`, `map`, `seed`, `weapon`, `skill` (perfect, good, new) |
+| `new` | Starts a game, or starts it over | `game`, `map`, `seed`, `weapon`, `skill` (perfect, good, new, human). For the next night `long` (0 to 2) and `with` (handicaps). `"run": true` starts it right away, with the things in `give`: `["part/needle", "mask/eel", "damage:2"]` |
 | `observe` | Position, speed, enemies with the angle to turn, free space, next gate | |
 | `map` | The map from above, in letters and heights | `cell`, `radius` |
 | `act` | Plays steps, then says what happened | `steps` |
@@ -83,11 +83,35 @@ $H runs --weapon shotgun --skill new --games 120       # who won, what hurt them
 $H runs --games 1 --seed 5 --record run.json
 $H replay run.json --story                             # when everything happened, crashes too
 cargo run --release -p game -- --replay run.json       # watch it
+$H runs --weapon revolver --skill perfect --give part/merry_go_round,part/needles_eye     # with these on from the start
+$H runs --long 2 --with fuller,tricks                  # the longest night, with handicaps
 ```
+
+- `--give` takes `part/ID`, `mask/ID`, `item/ID`, `stitch/MASK/ID`, `hook`, `drink`, `candles`, or a card like `damage:2` (2 is Royal). Names that don't exist are an error, also in `--with`.
+- **`stuck`** counts the places where nothing happened for a long time: 45 seconds in a fight, or 60 with the doors open. Each has its seed, the room, where the bot stood and who was left. The first of a kind is a recording in `reports/`. Often it's only the bot that is lost. But when the stand of the Judges shut the doors again, this would have said so.
+- With a gun, every fourth bot shoots at the judges and leaves the legs of their stand alone.
+- `--safe` heals the bot by orders that are in the recording, so these play back too.
+- Bots only use the second attack for a few things. With the Merry-Go-Round they hold it.
 
 With `--ram --slam` and `--skill human` it plays most like João with the slam mask. With `--ram` it slides into everyone and throws people at each other, to see if that is too good. The bot gets scared by nothing. Compare its results with each other, not with a person's. `--skill human` is the closest: it was fitted to real runs, and kills about as fast with the shotgun as a person. It gets hit more, though, so for its survival look at a copy of `data/` where enemies do 0.6 of their damage.
 
 Each room in the result has the lowest candle and the lowest health of the runs that reached it. If one of them is always near full, that clock isn't doing anything.
+
+## Recordings, and tables to learn from
+
+The game keeps every run a person plays, in `save/recordings/`. It stays on that computer, and git ignores it. Bots keep theirs with `--keep`:
+
+```sh
+$H runs --weapon whip --skill human --games 300 --keep save/recordings/bots
+$H recordings save/recordings save/recordings/bots     # who played what, for how long, and what still plays back the same
+$H rows save/recordings --out /tmp/rows                # one table for each run, for numpy.load
+```
+
+- A `.run` file holds what the hands did in every step, and in its second line who played, how it ended and a `fingerprint` of the last moment. It is about 7 MB for an hour. `replay` and the game's `--replay` read it too.
+- It only plays back the same with the same rules (`rules`, `numbers`). After a change to them, `rows` leaves it out and says so. `commit` says with which version it still works, so `git worktree add` and that version turn it into tables. Runs with the console's help are marked `helped`.
+- A row is a twentieth of a second. `columns.json` names the 280 columns. First what the player saw, measured from them and turned with the view: speed, health, candle, weapon, walls all around, how far down the floor is, the 12 nearest enemies, 4 balls. Then `do_`: what the hands did in the time after it. Then `got_`: what came of it.
+- Tables are about ten times as large as recordings. Make them when you need them.
+- Adding a column: `names` and `see` in `frontends/headless/src/rows.rs`, in the same order. Old recordings then have it too.
 
 ## Movement, which is hard to reason about
 

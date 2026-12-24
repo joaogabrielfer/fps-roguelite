@@ -5,6 +5,7 @@ mod fuzz;
 mod game;
 mod host;
 mod pilot;
+mod rows;
 mod search;
 mod view;
 
@@ -22,9 +23,12 @@ headless serve [--socket FILE]   keep games running for many agents at once
 headless call JSON...            send lines to a running `serve` and print the answers
 headless fuzz [--games N] [--seconds S] [--seed N] [--map ID]
 headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N] [--ram] [--slam] [--ash] [--safe]
-              [--long 0|1|2] [--with STEP,STEP] [--ash]     how long the night is, handicaps, and whether it goes on after the King
+              [--long 0|1|2] [--with STEP,STEP]      how long the night is, and handicaps. --ash goes on after the King
+              [--give part/needle,mask/eel,damage:2] what they start with
                                  a bot plays whole runs, to check the balance.
-                                 --record FILE keeps the first one, to watch in the game
+                                 --record FILE keeps the first one, to watch in the game. --keep DIR keeps all of them, packed
+headless rows FILE|DIR... --out DIR   turns recordings into tables for training: what the player saw and did, 20 times a second
+headless recordings DIR...       what is in these folders, and which ones still play back the same
 headless replay FILE... [--story]  play recordings and check them. --story lists what happened
 headless plan FILE...            play test plans and check what they expect
 headless bench                   how many times faster than real time
@@ -51,6 +55,9 @@ fn main() -> ExitCode {
         ..Default::default()
     };
     let record = flag("--record").map(PathBuf::from);
+    let keep = flag("--keep").map(PathBuf::from);
+    let out = flag("--out").map(PathBuf::from);
+    let give: Vec<String> = flag("--give").map(|w| w.split(',').map(String::from).collect()).unwrap_or_default();
     let skill = flag("--skill").unwrap_or("good".into());
     let rams = args.iter().any(|a| a == "--ram");
     args.retain(|a| a != "--ram");
@@ -68,17 +75,26 @@ fn main() -> ExitCode {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
     }
+    if let Some(odd) = args.iter().find(|a| a.starts_with("--")) {
+        eprintln!("nothing here is called \"{odd}\". See headless --help");
+        return ExitCode::from(2);
+    }
     let result = match word.as_deref() {
         None => talk(&root),
         Some("serve") => serve(&root, &socket),
         Some("call") => call(&socket, &rest),
         Some("fuzz") => run_fuzz(&root, &map, games, seconds, seed),
         Some("runs") => sim::Data::load(&root)
-            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 75.0, seed, &skill, &root.join("reports"), record.as_deref(), rams, slams, &night, stays, safe))
+            .and_then(|d| {
+                let plan = bot::Plan { weapon, skill, games, seed, minutes: 75.0, night, give, rams, slams, stays, safe, record, keep };
+                bot::runs(Arc::new(d), &plan, &root.join("reports"))
+            })
             .map(|v| {
                 println!("{}", serde_json::to_string_pretty(&v).unwrap());
-                v["faults"] == 0
+                v["faults"] == 0 && v["stuck"] == 0
             }),
+        Some("rows") => rows::make(&root, &rest, out.as_deref()),
+        Some("recordings") => rows::list(&root, &rest),
         Some("replay") => replays(&root, &rest, story),
         Some("plan") => plans(&root, &rest),
         Some("bench") => bench(&root, &map),
@@ -183,9 +199,8 @@ fn replays(root: &Path, files: &[String], story: bool) -> Result<bool, String> {
     let data = Arc::new(sim::Data::load(root)?);
     let mut good = true;
     for f in files {
-        let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
-        let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{f}: {e}"))?;
-        let rec: Replay = serde_json::from_value(v["replay"].take()).map_err(|e| format!("{f}: {e}"))?;
+        let bytes = std::fs::read(f).map_err(|e| format!("{f}: {e}"))?;
+        let (_, rec) = Replay::read(&bytes).map_err(|e| format!("{f}: {e}"))?;
         let mut fault = None;
         let end = rec.play(data.clone(), |s| {
             for e in s.events.iter().filter(|_| story) {

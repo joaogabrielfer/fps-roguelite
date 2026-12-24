@@ -174,6 +174,16 @@ fn emptying_it_gets_wilder_and_the_merry_go_round_keeps_it_exact() {
 }
 
 #[test]
+fn with_the_merry_go_round_you_just_keep_holding() {
+    let mut s = with(&[part("merry_go_round")]);
+    s.arms.loaded = 2;
+    // Two at once, and then one every time it gets one by itself.
+    let e = go(&mut s, 4.2, Input::SECOND);
+    let shots = count(&e, |e| matches!(e, Event::Line { .. }));
+    assert!((4..=6).contains(&shots), "{shots}");
+}
+
+#[test]
 fn held_breath_slows_time_for_your_own_second_and_a_half() {
     let mut s = with(&[item("held_breath")]);
     assert_eq!(revolver::pace(&s), 1.0);

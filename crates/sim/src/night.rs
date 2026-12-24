@@ -25,6 +25,18 @@ pub struct Night {
 }
 
 impl Night {
+    /// Says which of its handicaps don't exist, instead of leaving them out quietly.
+    pub fn known(&self, data: &Data) -> Result<(), String> {
+        let not: Vec<&str> = self.with.iter().filter(|w| data.night.step(w).is_none()).map(|w| w.as_str()).collect();
+        if self.long > 2 {
+            return Err("a night is 0, 1 or 2 long".into());
+        }
+        if not.is_empty() {
+            return Ok(());
+        }
+        let all: Vec<&str> = data.night.arm.iter().flat_map(|a| &a.step).map(|s| s.id.as_str()).collect();
+        Err(format!("no handicap {}. There are {}", not.join(", "), all.join(", ")))
+    }
     pub fn has(&self, id: &str) -> bool {
         self.with.contains(id)
     }

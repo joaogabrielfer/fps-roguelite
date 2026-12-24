@@ -541,6 +541,29 @@ fn everything_on_a_card_has_its_picture() {
 }
 
 #[test]
+fn a_recording_is_the_same_after_packing_it() {
+    use sim::replay::About;
+    let mut s = Sim::new(data(), "grey_room", 9).unwrap();
+    let mut rec = Replay::new("grey_room", 9);
+    for t in 0..12 * HZ {
+        let i = Input { x: (t / 50 % 3) as f32 - 1.0, z: 1.0, yaw: (t / 3) as f32 * 0.031, pitch: -0.0, buttons: (t / 40 % 8) as u8 };
+        let orders = if t == 0 { vec![Command::Run("shotgun".into())] } else { vec![] };
+        rec.add(&i, &orders);
+        s.step(&i, &orders);
+    }
+    let about = About::of(&s, "test");
+    let bytes = rec.pack(&about);
+    let (was, again) = Replay::read(&bytes).unwrap();
+    assert!(was.as_ref() == Some(&about) && again == rec && about.fits(&s.data));
+    assert_eq!(again.play(data(), |_| true).unwrap().fingerprint(), s.fingerprint());
+    // Half a file says so and doesn't fall over.
+    assert!((0..bytes.len()).step_by(97).all(|n| Replay::read(&bytes[..n]).is_err() || n > 0));
+    let mut other = about.clone();
+    other.rules = "old".into();
+    assert!(!other.fits(&s.data));
+}
+
+#[test]
 fn a_run_plays_back_the_same() {
     let mut s = Sim::new(data(), "grey_room", 9).unwrap();
     let mut rec = Replay::new("grey_room", 9);

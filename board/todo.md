@@ -251,7 +251,12 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - Doesn't fit together: DESIGN says "each room has one or two special types at most", the first rooms have three now (Latecomer, Fire-Eater, Big Head). Ask
   - [x] **"bugged stitches"**: the three of the Penitent never had a picture. A test looks for missing pictures now
   - [x] **"i cant enter a room after the first boss"**: when the judges died before their stand fell, the fall shut the doors again. A test plays it
-  - [~] **Better headless, and collecting data** from the bots' runs and João's own
+  - [x] **Better headless, and collecting data** from the bots' runs and João's own
+    - Every run João plays is kept in `save/recordings/`, on this computer only. Checked with the real game: a run plays back to exactly the same end
+    - Bots start with any parts, masks and items. Wrong names are an error. A warning when nobody gets anywhere: it finds the old door mistake by itself
+    - `rows` turns recordings into tables. Nothing is trained yet
+    - Bots were lost in a few fights with nobody but them to blame, as far as I saw: next to a Big Head at the Bandstand, with a Big Mouth on the Three Terraces, one each at the Fish Quay, the Club and the Church Roof. Not looked at closely
+  - Measured with bots, 60 nights each. With perfect hands, Merry-Go-Round and Needle's Eye bring all 60 revolvers to room 8 and 11 win the night. Without them 44 and 2. Shotgun without parts 31 and 4, whip without parts 59 and 22. So the revolver with its parts passes the shotgun but not the whip yet
 - **Message 131**
   - [x] An example of "not good now, but big potential": Merry-Go-Round, Fan the Hammer, and maybe Needle's Eye, "making you revolver into essencially an auto gun"
   - [x] **The game opens in full screen.** F11 leaves it

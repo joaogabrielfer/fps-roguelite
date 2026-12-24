@@ -20,6 +20,8 @@ pub struct Game {
     pub broken: Option<String>,
     /// Where to write a report if it breaks. Tries and searches don't write any.
     pub reports: Option<PathBuf>,
+    /// These come with the next step. They are in the recording like everything else.
+    pub todo: Vec<Command>,
 }
 
 /// How good the player's hands are. Ready-made steps get this much random error.
@@ -58,6 +60,7 @@ impl Game {
             top_height: f32::MIN,
             broken: None,
             reports: None,
+            todo: vec![],
         })
     }
 
@@ -73,6 +76,9 @@ impl Game {
             return Err(b.clone());
         }
         let input = self.hands.clean();
+        let mut all = std::mem::take(&mut self.todo);
+        all.extend_from_slice(commands);
+        let commands = &all[..];
         self.replay.add(&input, commands);
         self.sim.step(&input, commands);
         if self.sim.events.iter().any(|e| matches!(e, Event::Room { .. })) {

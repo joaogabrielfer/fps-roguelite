@@ -214,7 +214,13 @@ fn look_closer(sim: &mut Sim, w: &Weapon, input: &Input, pressed: u8) {
 
 /// The rest of the cylinder, one after the other, for as long as you hold the button.
 fn fan(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input) -> bool {
-    let Some(left) = sim.arms.six.fan else { return false };
+    let Some(left) = sim.arms.six.fan else {
+        // With the Merry-Go-Round you just keep holding, and it goes on as soon as there is something in it.
+        if part(sim, "merry_go_round") && input.has(Input::SECOND) && sim.arms.loaded > 0 && w.second.as_ref().is_some_and(|a| a.every > 0.0 && a.finds <= 0.0) {
+            sim.arms.want[1] = 0.0;
+        }
+        return false;
+    };
     let Some(def) = w.second.as_ref().filter(|a| input.has(Input::SECOND) && a.every > 0.0 && sim.arms.loaded >= a.cost.max(1) && sim.arms.reloading <= 0.0) else {
         sim.arms.six.fan = None;
         sim.arms.cooldown = sim.arms.cooldown.max(w.second.as_ref().map_or(0.0, |a| a.cooldown));
