@@ -1548,3 +1548,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 120. The heavy song too, with saxophones and weirder, 2026-12-24
 
 > make the heavy song a full one too. i like the whole song. a weak part i would say is that it repeats too much one part that seems to be on a acustic guitar. the solo i like it. on the next one have more saxophones, more solos of it and you can be more weird in general. think of the hades 2 ost. the first half is still a bit too odd, maybe you can keep it but try to mask it off somehow
+
+### 121. The heavy song's first half is still odd, synths and dirt, 2026-12-24
+
+> it is still odd. i liked the rest very much. lets try something different on that part.  you can go weirder if you would like. maybe even get some synths if you can make it work, but make it subtle-ish. you can also make some parts of the heavy one dirtier, heavier drums, etc. i think the fast one is good now.

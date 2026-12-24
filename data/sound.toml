@@ -514,14 +514,14 @@ A7 = [-1, 2, 5, 7, 9]
 # How far a song goes. The first number is the bar it starts from, the second the first one it doesn't play any more. It
 # goes round in there, and at the end only once. small, middle and big are a third of an act each.
 [band.song.stomp]        # heavy and half as fast, the saxophones lead. A whole song too
-small = [0, 16]          # out of the haze and the riff
-middle = [8, 24]         # the riff and the tune
+small = [0, 16]          # out of the haze, and the machine starts
+middle = [8, 24]         # the machine and its tune
 big = [8, 40]            # and the wide part
 boss = [24, 80]          # wide part, solo in seven, street drums, tune, two saxophones, and the wide part at its biggest
 end = [80, 83]
 plan = """
 D D Bb Bb C C D D
-D D C D G G C D D D C D G G C D
+Dm Dm Dm Eb Dm Dm Bb A7 Dm Dm Bb Bb Gm Gm Eb D
 G G D D C C G D Em Em Bm Bm C C A7 A7
 Em Em Bb Bb Em Em Eb D
 D D Eb D D D Eb A7

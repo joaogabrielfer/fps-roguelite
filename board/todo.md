@@ -208,10 +208,13 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - [x] **Intensity like in Hades, first part:** drums in every fight, and after it they stop and one of five parts of the band goes on, never the same twice in a row. Which five is a proposal
 - [x] **Intensity, second part** (message 119): a song starts small in the first rooms of an act and gets bigger, the boss has all of it, and when the boss is down the last chords come once and then it's quiet until you go on. **Proposals:** a third of the act each, by time. Which bars belong to which
 - [x] **One full song of two minutes for showcase:** `chase`, 2:18. João: "i like the whole song", and likes the guitar solo
-- [~] **The heavy song as a whole song too** (message 120), 2:22. Built, sent, waiting for João:
+- [~] **The heavy song as a whole song too** (message 120), 2:22. João: "i liked the rest very much", only the first half is still odd:
   - [x] More saxophones and more solos of them: they sing the tune now, a solo, answers in the holes, two against each other
   - [x] Weirder in general, "think of the hades 2 ost". **Proposals:** a solo in seven while the street walks in four, a theremin, saxophones with voices moving beside them
   - [x] The first half was still "a bit too odd", keep it but mask it. **Proposal:** same tune, but the bass moves under it, the beat is plain, and two saxophones sing it in front of the guitars
+- [~] **The first half of the heavy song, something different** (message 121): "it is still odd ... lets try something different on that part. you can go weirder if you would like. maybe even get some synths if you can make it work, but make it subtle-ish". Built, waiting for João. **Proposals:** a new dark riff in D minor that lands on the beat, a new tune for the saxophones that climbs, a synth inside the bass and one running far behind. The first tune is only heard once now, after the street drums
+- [~] **Parts of the heavy one dirtier, heavier drums** (message 121). **Proposal:** the new first half, the two saxophones and the last wide part, with a crushed second kit, bigger drums and a piece of iron
+- [x] The fast song: "i think the fast one is good now" (message 121)
 - [x] The weak part of the fast song: something like an acoustic guitar repeats too much (message 120). It plays a third as often now, changes its figure, and a saxophone has the street drums
 - [ ] More diversity in general, also in the sounds. Ask first what João wants to hear differently
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
