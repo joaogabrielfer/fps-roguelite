@@ -236,10 +236,10 @@ hand = [0.7, 4.6, 17.0]         # warning, how far, what it does
 def float_shed():
     m = Map("float_shed", "The Float Shed", "Where the floats are built. Two of them stand on rails, half done: hit one or run into it and it rolls,\nover everybody in its way.", (0, 0, 27.5), 0)
     m.door = [(-16.5, 0, -27), (16.5, 0, -27), (-16.5, 0, 0), (16.5, 0, 0), (-16.5, 0, 26), (16.5, 0, 26), (0, 0, -20)]
-    m.wave(0, reveller=10, latecomer=3)
-    m.wave(6, reveller=9, fire_eater=2)
-    m.wave(6, reveller=9, latecomer=6, fire_eater=1)
-    m.wave(6, reveller=10, latecomer=6, fire_eater=2)
+    m.wave(0, reveller=8, latecomer=2)
+    m.wave(6, reveller=8, fire_eater=2)
+    m.wave(6, reveller=7, latecomer=4, fire_eater=1)
+    m.wave(6, reveller=7, latecomer=4, fire_eater=1)
     for i, (x, z) in enumerate([(-6.5, 5), (6.5, -5)]):
         a = "ab"[i]
         m.more += f'[[room.rail]]\nfloat = "float_{a}"\nmid = [{x}, 0.0, 0.0]\nsize = [4.4, 2.0, 7.0]\nway = [0.0, 0.0, 19.0]\nlight = 0.95                    # how much of your speed it takes on\nhit = 9.0                       # what a hit gives it, in m/s\nmost = 22.0\ndrag = 2.6                      # and what it loses every second\nfrom = 3.5                      # faster than this it runs people over\ndamage = 6.0                    # for every m/s\n'
@@ -288,10 +288,10 @@ def float_shed():
 def the_stands():
     m = Map("the_stands", "The Stands", "Where everybody sits to see the parade. Both sides go up like half a pipe: run up one, turn, and slide down across the street.", (0, 0, 31), 0)
     m.door = [(-24.6, 6.4, -22), (24.6, 6.4, -22), (-24.6, 6.4, 18), (24.6, 6.4, 18), (-7, 0, -30), (7, 0, -30), (0, 0, -31), (-7, 0, 31), (7, 0, 31)]
-    m.wave(0, reveller=11, latecomer=3)
-    m.wave(6, reveller=10, latecomer=6)
-    m.wave(6, reveller=9, fire_eater=3)
-    m.wave(6, reveller=10, latecomer=9, fire_eater=2)
+    m.wave(0, reveller=9, latecomer=2)
+    m.wave(6, reveller=7, latecomer=4)
+    m.wave(6, reveller=7, fire_eater=2)
+    m.wave(6, reveller=7, latecomer=5, fire_eater=1)
     m.note("The street")
     m.box(0, -2, 0, 76, 2, 88, "cobble")
     m.note("The stands")
@@ -320,10 +320,10 @@ def the_stands():
 def the_club():
     m = Map("the_club", "The Club", "The ballroom of those who could pay. It burned down on a Tuesday, long ago. The floor is still polished:\nyour feet hardly hold on it, and nothing slows a slide.", (0, 0, 18.5), 0)
     m.door = [(-15, 0, -18.5), (15, 0, -18.5), (-15, 0, 18.5), (15, 0, 18.5), (-15, 0, 0), (15, 0, 0), (-15, 6.4, 8), (15, 6.4, -8)]
-    m.wave(0, reveller=11, latecomer=3)
-    m.wave(6, reveller=10, fire_eater=3)
-    m.wave(6, reveller=10, latecomer=6)
-    m.wave(6, reveller=10, latecomer=9, fire_eater=2)
+    m.wave(0, reveller=9, latecomer=2)
+    m.wave(6, reveller=8, fire_eater=2)
+    m.wave(6, reveller=7, latecomer=4)
+    m.wave(6, reveller=7, latecomer=5, fire_eater=1)
     m.note("The floor. slick is how little your feet hold")
     m.box(0, -2, 0, 52, 2, 60, "parquet", slick=0.8)
     m.note("The balcony, all the way around")

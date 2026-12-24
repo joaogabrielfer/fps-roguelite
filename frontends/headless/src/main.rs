@@ -21,7 +21,7 @@ headless                         talk JSON on stdin and stdout, one object per l
 headless serve [--socket FILE]   keep games running for many agents at once
 headless call JSON...            send lines to a running `serve` and print the answers
 headless fuzz [--games N] [--seconds S] [--seed N] [--map ID]
-headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N] [--ram] [--slam]
+headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N] [--ram] [--slam] [--ash] [--safe]
               [--long 0|1|2] [--with STEP,STEP] [--ash]     how long the night is, handicaps, and whether it goes on after the King
                                  a bot plays whole runs, to check the balance.
                                  --record FILE keeps the first one, to watch in the game
@@ -55,6 +55,8 @@ fn main() -> ExitCode {
     args.retain(|a| a != "--ram");
     let stays = args.iter().any(|a| a == "--ash");
     args.retain(|a| a != "--ash");
+    let safe = args.iter().any(|a| a == "--safe");
+    args.retain(|a| a != "--safe");
     let slams = args.iter().any(|a| a == "--slam");
     args.retain(|a| a != "--slam");
     let story = args.iter().any(|a| a == "--story");
@@ -71,7 +73,7 @@ fn main() -> ExitCode {
         Some("call") => call(&socket, &rest),
         Some("fuzz") => run_fuzz(&root, &map, games, seconds, seed),
         Some("runs") => sim::Data::load(&root)
-            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 75.0, seed, &skill, &root.join("reports"), record.as_deref(), rams, slams, &night, stays))
+            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 75.0, seed, &skill, &root.join("reports"), record.as_deref(), rams, slams, &night, stays, safe))
             .map(|v| {
                 println!("{}", serde_json::to_string_pretty(&v).unwrap());
                 v["faults"] == 0

@@ -103,6 +103,9 @@ pub struct Enemy {
     pub pot: bool,
     /// Hits or runs that still follow this one.
     pub more: u32,
+    /// Where it was when it last got somewhere, and for how long it has wanted to walk and didn't.
+    pub last: Vec3,
+    pub held: f32,
 }
 
 impl Enemy {
@@ -141,6 +144,8 @@ impl Enemy {
             dress: 0,
             pot: false,
             more: 0,
+            last: at,
+            held: 0.0,
         }
     }
     pub fn alive(&self) -> bool {
@@ -246,28 +251,38 @@ pub fn step_all(
                     let eye = e.pos + Vec3::Y * def.height * 0.8;
                     let look = player + Vec3::Y - eye;
                     let sees = solid.ray(eye, look.normalize_or_zero(), look.length()).1.is_none();
-                    if sees && level && far < 14.0 {
+                    // Seeing you past a post isn't the same as getting past it.
+                    let straight = || fits(solid, e.pos, player, def.width);
+                    if sees && level && far < 14.0 && (far < 3.0 || straight()) {
                         // Cuts you off instead of running after you.
                         if far > 2.5 {
                             go = flat(meet(e.pos, h.you, def.lead, def.speed, 0.0, 1.2) - e.pos).normalize_or(dir);
                         }
                     } else {
-                        // Half over an edge already, and still held up by it: all the way over, or it goes back and forth.
-                        let below = h.nav.centre(e.pos).filter(|c| e.on_ground && c.y < e.pos.y - 1.0 && flat(*c - e.pos).length() > 0.1);
-                        if let Some(c) = below {
-                            go = flat(c - e.pos).normalize_or_zero();
+                        let half = Vec3::new(def.width.min(SQUEEZE.0), def.height.min(SQUEEZE.1), def.width.min(SQUEEZE.0)) * 0.5;
+                        // Half over an edge already, and still held up by it: away from what holds it, or it goes back and forth.
+                        let held = h.nav.centre(e.pos).filter(|c| e.on_ground && c.y < e.pos.y - 1.0).map(|_| {
+                            let probe = Vec3::new(0.05, 0.2, 0.05);
+                            let on = |d: Vec3| solid.trace(e.pos + d * half.x + Vec3::Y * 0.25, Vec3::NEG_Y * 0.5, probe).t < 1.0;
+                            (0..8).map(|i| Vec3::new((i as f32 * 0.7854).cos(), 0.0, (i as f32 * 0.7854).sin())).filter(|d| on(*d)).fold(Vec3::ZERO, |a, d| a - d)
+                        });
+                        if let Some(away) = held {
+                            go = away.normalize_or(go);
                         } else if let Some(next) = h.nav.next(h.field, e.pos, def.climb) {
                             go = flat(next - e.pos).normalize_or_zero();
                             let rise = next.y - e.pos.y;
-                            let half = Vec3::new(def.width, def.height, def.width) * 0.5;
+                            // Slopes are walked up, and steps jumped.
+                            let mid = e.pos.lerp(next, 0.5) + Vec3::Y * 0.6;
+                            let slope = solid.ray(mid, Vec3::NEG_Y, 1.2).1.is_some_and(|b| b.n.y < 0.99 && b.n.y > 0.7);
                             let low = rise > 0.55 && solid.trace(e.pos + Vec3::Y * (half.y + 0.05), Vec3::Y * rise, half).t < 1.0;
                             if low {
                                 // The edge of a roof is in the way, so stand in the open first.
                                 go = h.nav.centre(e.pos).map_or(go, |c| flat(c - e.pos).normalize_or_zero());
-                            } else if rise > 0.55 && e.on_ground && e.act == Act::None {
-                                e.vel.y = (2.0 * g * (rise + 0.35)).sqrt();
+                            } else if e.on_ground && e.act == Act::None && (rise > 0.45 && !slope || e.held > 1.2) {
+                                e.vel.y = (2.0 * g * (rise.max(0.6) + 0.35)).sqrt();
                                 e.on_ground = false;
                                 e.hop = Some(next);
+                                e.held = e.held.min(0.4);
                             }
                         }
                         // Only shooters stop above or below you, and never up where you can't get easily.
@@ -278,6 +293,12 @@ pub fn step_all(
                 }
                 if e.on_ground {
                     e.hop = None;
+                }
+                let walks = e.act == Act::None && near > stop_at && hunt.is_some();
+                if !walks || flat(e.pos - e.last).length() > 0.4 || (e.pos.y - e.last.y).abs() > 0.4 {
+                    (e.last, e.held) = (e.pos, 0.0);
+                } else {
+                    e.held += DT;
                 }
                 let want = match e.act {
                     Act::Rush { dir, .. } => dir * def.attack.as_ref().map_or(0.0, |a| a.speed),
@@ -339,7 +360,9 @@ pub fn step_all(
             e.vel.y -= g * DT;
         }
 
-        let half = Vec3::new(def.width, def.height, def.width) * 0.5;
+        // Wide ones squeeze through where everybody walks.
+        let (wide, high) = if hunt.is_some() && !def.fixed() { (def.width.min(SQUEEZE.0), def.height.min(SQUEEZE.1)) } else { (def.width, def.height) };
+        let half = Vec3::new(wide, high, wide) * 0.5;
         let up = Vec3::Y * half.y;
         let mid = e.pos + up;
         if !awake {
@@ -408,6 +431,14 @@ pub struct Ball {
 
 /// How hard balls are pulled down. Less than you, so they hang in the air and can be read.
 pub const BALL_PULL: f32 = 9.0;
+/// Whether somebody can walk from here to there in a straight line, over low steps.
+fn fits(solid: &Solid, from: Vec3, to: Vec3, width: f32) -> bool {
+    let wide = width.min(SQUEEZE.0);
+    solid.trace(from + Vec3::Y * 1.15, to - from, Vec3::new(wide, 1.2, wide) * 0.5).t >= 1.0
+}
+
+/// How wide and how high somebody can be and still walk everywhere. The same as in nav.rs.
+const SQUEEZE: (f32, f32) = (0.7, 2.0);
 /// The shortest time one is in the air.
 const LOB: f32 = 0.9;
 
@@ -482,7 +513,7 @@ pub fn fight(sim: &mut Sim) {
                             let soon = flat(feet + you.ahead(a.windup) * a.lead - e.pos);
                             near(a.range + 5.0) && soon.length() < a.range
                         },
-                        BlowKind::Rush => rise.abs() < 1.2,
+                        BlowKind::Rush => rise.abs() < 1.2 && (far < 3.0 || fits(&sim.solid, e.pos, feet, def.width)),
                         BlowKind::Spit => true,
                     }) && sees()
                 };

@@ -138,7 +138,7 @@ leave_most = 0.45       # up to this. After that only leaving the room helps
 
 [room]
 more = 0.36             # this many more enemies every room, and as many more at once,
-slower = 0.06           # but every room adds a bit less than the one before
+slower = 0.1            # but every room adds a bit less than the one before
 tougher = 0.04          # and each has this much more health
 harder = 0.09           # hits hurt this much more
 attackers = 3           # at most this many attack at once. The rest keep their distance

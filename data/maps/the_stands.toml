@@ -15,16 +15,16 @@ exit = [
 ]
 [[room.wave]]
 when = 0
-who = { reveller = 11, latecomer = 3 }
+who = { reveller = 9, latecomer = 2 }
 [[room.wave]]
 when = 6
-who = { reveller = 10, latecomer = 6 }
+who = { reveller = 7, latecomer = 4 }
 [[room.wave]]
 when = 6
-who = { reveller = 9, fire_eater = 3 }
+who = { reveller = 7, fire_eater = 2 }
 [[room.wave]]
 when = 6
-who = { reveller = 10, latecomer = 9, fire_eater = 2 }
+who = { reveller = 7, latecomer = 5, fire_eater = 1 }
 
 # --- The street ---
 [[box]]
@@ -510,3 +510,13 @@ model = "bunting"
 look = "lights"
 at = [0.0, 12.8, 27.0]
 to = [28.0, 12.0, 26.0]
+
+# --- Nobody gets behind a way out ---
+[[box]]
+at = [-5.0, 5.0, -36.0]
+size = [4.8, 36.0, 4.0]
+look = "invisible"
+[[box]]
+at = [5.0, 5.0, -36.0]
+size = [4.8, 36.0, 4.0]
+look = "invisible"

@@ -196,14 +196,21 @@ pub(crate) fn on_top(sim: &mut Sim, at: Vec3, size: Vec3) {
         let to = (p - at).abs();
         to.x < (size.x + wide) * 0.5 && to.z < (size.z + wide) * 0.5 && p.y < top
     };
+    // Under an awning there is no room for that, so you come out beside it.
+    let solid = &sim.solid;
+    let free = |p: Vec3, half: Vec3| {
+        let fits = |p: Vec3| solid.inside(p + Vec3::Y * (half.y + 0.01), half).is_none();
+        let around = (0..160).map(|i| Vec3::new((i as f32 * 2.4).cos(), 0.0, (i as f32 * 2.4).sin()) * (i as f32 * 0.04));
+        around.map(|o| p + o).find(|p| fits(*p)).unwrap_or(p)
+    };
     if inside(sim.player.pos, wide) {
-        sim.player.pos.y = top + 0.02;
+        sim.player.pos = free(sim.player.pos.with_y(top + 0.02), sim.player.half(&sim.data.movement));
         sim.player.vel.y = sim.player.vel.y.max(0.0);
     }
     for e in &mut sim.enemies {
         let d = &sim.data.enemies[&e.kind];
         if !d.fixed() && inside(e.pos, d.width) {
-            e.pos.y = top + 0.02;
+            e.pos = free(e.pos.with_y(top + 0.02), Vec3::new(d.width, d.height, d.width) * 0.5);
         }
     }
 }

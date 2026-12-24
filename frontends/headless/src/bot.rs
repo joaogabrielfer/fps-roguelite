@@ -32,6 +32,8 @@ struct Bot {
     think: f32,
     /// Goes on after the King, and never home.
     stays: bool,
+    /// Can't lose, to see how long things take.
+    safe: bool,
     /// The last place whose stall it has seen.
     shopped: u32,
 }
@@ -93,8 +95,8 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             let far = mid.distance(eye);
             let turn = angle_diff(angles_to(mid - eye).0, g.hands.yaw).abs();
             let hidden = !sees(mid);
-            // Close, in front, and first of all whoever is taking a breath.
-            let cost = far + turn * 2.0 + if hidden { 25.0 } else { 0.0 } - if matches!(e.act, Act::Wind(_)) { 3.0 } else { 0.0 } - if kind.boss { 7.0 } else { 0.0 };
+            // Close, in front, first of all whoever is taking a breath, and one after the other.
+            let cost = far + turn * 2.0 + if hidden { 25.0 } else { 0.0 } - if matches!(e.act, Act::Wind(_)) { 3.0 } else { 0.0 } - if kind.boss { 7.0 } else { 0.0 } - if e.id == b.after { 5.0 } else { 0.0 };
             (cost, mid, far, hidden, s.data.enemies[&e.kind].width, e.pos, e.id)
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
@@ -107,7 +109,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                 Some(DoorKind::Part) => 6.0,
                 Some(DoorKind::Cursed) => 14.0,
                 Some(DoorKind::Shop) => if run.teeth > 80 { 0.0 } else { 30.0 },
-                Some(DoorKind::Home) => if b.stays { 90.0 } else { 0.0 },
+                Some(DoorKind::Home) => if b.stays || !run.past_the_king(&s.data) { 90.0 } else { 0.0 },
                 Some(DoorKind::Ash) => 40.0,
                 _ => 20.0,
             };
@@ -278,7 +280,7 @@ fn won_masks(all: &[&sim::run::Run]) -> Value {
     by.into_iter().map(|(id, l)| (id.to_string(), json!([r1(l.iter().sum::<u32>() as f32 / l.len() as f32), l.len()]))).collect::<serde_json::Map<_, _>>().into()
 }
 
-pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool, slams: bool, night: &sim::night::Night, stays: bool) -> Result<Value, String> {
+pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool, slams: bool, night: &sim::night::Night, stays: bool, safe: bool) -> Result<Value, String> {
     if !data.weapons.contains_key(weapon) {
         return Err(format!("no weapon \"{weapon}\""));
     }
@@ -288,7 +290,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { stays, rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
+        let mut b = Bot { stays, safe, rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
         let mut fault = g.tick(&[Command::Night(night.clone()), Command::Run(weapon.into())]).err();
         // Seconds in each room, and the lowest the candle and your health got there.
         let mut rooms: Vec<(f32, f32, f32, f32, f32)> = vec![];
@@ -299,6 +301,9 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
                 break;
             }
             g.log.clear();
+            if let Some(r) = g.sim.run.as_mut().filter(|_| b.safe) {
+                (r.health, r.wax) = (r.most_health, r.wax.max(0.4));
+            }
             fault = play(&mut g, &mut b, skill != "new").err();
             let r = g.sim.run.as_ref().unwrap();
             // The quiet room doesn't count.

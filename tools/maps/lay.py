@@ -111,6 +111,7 @@ class Map:
     def walls(self, x0, x1, z0, z1, exits, look, high, top=38.0):
         """A hall instead of a street."""
         self.edge(x0, x1, z0, z1, 3.0, top=top)
+        self.edge(x0, x1, z0, z1, 0.5, low=high, top=top)
         self.note("The walls of the hall. The gaps are the ways out")
         for side, a, b in self.sides(x0, x1, z0, z1, exits):
             m, w = (a + b) / 2, b - a
@@ -119,8 +120,14 @@ class Map:
             else:
                 e = 2.0 if w > 0 else 0
                 self.box(m, 0.0, z0 - 0.5 if side == "n" else z1 + 0.5, w + (e if a == x0 or b == x1 else 0) * 0, high, 1.0, look)
+        for side, at in exits:
+            x, z = {"w": (x0 - 0.5, at), "e": (x1 + 0.5, at), "n": (at, z0 - 0.5), "s": (at, z1 + 0.5)}[side]
+            self.box(x, 5.0, z, 1.0 if side in "we" else 4.8, high - 5.0, 4.8 if side in "we" else 1.0, look)
 
     def write(self):
+        self.note("Nobody gets behind a way out")
+        for (x, y, z), (a, b, c) in self.exits:
+            self.box(x, y - self.up + b, z, a, 36 - y, c, "invisible")
         s = self.head + "\n[room]\n"
         s += "door = [" + ", ".join(v(*d) for d in self.door) + "]\nexit = [\n"
         s += "".join(f"    {{ at = {v(*a)}, size = {v(*b)} }},\n" for a, b in self.exits) + "]\n" + self.more

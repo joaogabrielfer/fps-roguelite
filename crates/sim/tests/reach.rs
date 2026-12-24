@@ -113,3 +113,52 @@ fn nobody_stays_out_of_reach_in_a_real_fight() {
         assert!(up.len() > 20, "{map}: only {} came", up.len());
     }
 }
+
+/// Whoever comes out of a door gets to you, whatever they are.
+#[test]
+fn everybody_gets_to_you_from_every_door() {
+    let d = data();
+    let mut bad = vec![];
+    for map in d.run.maps() {
+        let def = &d.maps[map];
+        let r = def.room.as_ref().unwrap();
+        if r.wave.is_empty() {
+            continue;
+        }
+        let mut stands = vec![def.spawn.at, r.door[0], r.door[r.door.len() / 2], *r.door.last().unwrap()];
+        stands.extend(r.exit.iter().map(|x| x.at.lerp(Vec3::ZERO.with_y(x.at.y), 0.3)));
+        let solid = sim::map::build(def).unwrap();
+        stands.retain(|p| solid.inside(*p + Vec3::Y * 0.95, Vec3::new(0.4, 0.9, 0.4)).is_none());
+        for kind in ["reveller", "latecomer", "fire_eater", "big_head", "huddle"] {
+            for you in &stands {
+                let mut s = Sim::new(d.clone(), "grey_room", 5).unwrap();
+                s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit(map.into())]);
+                sim::run::empty(&mut s);
+                let run = s.run.as_mut().unwrap();
+                run.phase = Phase::Fight;
+                run.boss = None;
+                for (i, at) in r.door.iter().enumerate() {
+                    s.enemies.push(Enemy::new(1000 + i as u32, kind, &d.enemies[kind], *at + Vec3::Y * 0.05, 0.0));
+                }
+                let mut came = vec![false; r.door.len()];
+                for _ in 0..40 * HZ {
+                    s.player.pos = *you + Vec3::Y * 0.02;
+                    s.player.vel = Vec3::ZERO;
+                    let run = s.run.as_mut().unwrap();
+                    (run.health, run.wax) = (100.0, 1.0);
+                    s.step(&Input::default(), &[Command::Pick(0)]);
+                    for e in &s.enemies {
+                        let shoots = kind == "fire_eater" && e.act != sim::enemy::Act::None;
+                        if let Some(c) = came.get_mut((e.id as usize).wrapping_sub(1000)) {
+                            *c |= e.pos.distance(s.player.pos) < if kind == "fire_eater" { 14.0 } else { 7.5 } || shoots || !e.alive();
+                        }
+                    }
+                }
+                for e in s.enemies.iter().filter(|e| came.get((e.id as usize).wrapping_sub(1000)) == Some(&false)) {
+                    bad.push(format!("{map}: a {kind} from {} is at {:.2}, with you at {you}", r.door[e.id as usize - 1000], e.pos));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
