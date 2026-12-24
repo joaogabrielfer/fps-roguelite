@@ -78,6 +78,7 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
 - Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
 - **The music** has the quick, rewarding sounds of a survivors-like, the quality of Hades and a faint memory of frevo. It reacts to how you play.
+- **More music, and all sound follows the place.** João wants more different and better songs and sounds, and all of it very reactive to the surroundings. It comes after the Fitting, and there are examples to hear first.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
 ## Scope
@@ -276,7 +277,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
 - **Three ready-made nights** for those who don't want to put their own together: Fat Tuesday (everything from the crowd), Command Performance (everything from the bosses), Blackout (everything from the candle).
 - **The daily run:** everyone gets the same night, made from the date, so it works without internet. Try as often as you like, the first one counts. What counts is how far you got, then your time.
 - **What a harder night pays: things to wear, songs, teeth, and a page of the story.** Never extra pins.
-- **Trims** are what looks different, and never change a number: your sleeves and gloves, paint and ribbons on the weapon, the candle and its cage, songs for the band, things that stand in the workshop. A costume keeps its own shape, a trim only changes cloth and colour.
+- **Trims** are what looks different, and never change a number: your sleeves and gloves, paint and ribbons on the weapon, the candle and its cage, songs for the band, things that stand in the workshop. A costume keeps its own shape, a trim only changes cloth and colour. **Not a priority,** João on 24 December.
 
 ### After the King
 
@@ -606,3 +607,4 @@ Two on the way, then the King.
 | 2026-12-23 | Relics report: **start building.** Items cut in flat planes and painted, relics on metal cards, one-of-a-kind items only a name on metal, stronger and once in 15 to 20 runs. Six more relics. Second attacks for all six weapons, items for any of them. The Neighbour leaves at 15%, more each time, up to 45%. 36 as top speed. Comet Tail. Harder nights pay in looks and teeth, never pins. Four tents |
 | 2026-12-23 | João tried burning and the gear: burning is on Left Shift, gear on Q and F. The flames were like string, now they are strong, warm and wrap arms and hands. Greased Soles were too easy to stop |
 | 2026-12-24 | João tried the revolver and the soles: Fan the Hammer only goes on while you hold it. Looking closer waits less. Sure Shot takes a quarter of a second and has no wait afterwards, and what makes second attacks ready sooner makes that quarter shorter. Greased Soles hardly steer on the ground, the air is where you move with them. Burning works in the grey room. C slides too |
+| 2026-12-24 | Things to wear are not a priority. Sound and music get their own round later: more different, better, and reacting strongly to where you are. João wants to hear examples first |

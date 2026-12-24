@@ -61,7 +61,7 @@ In the order João agreed to build them:
 - [x] **Into the sack**: a sewn patch of a sack with an arrow while you point at the part, an animation and a sound when it goes in. João: Good
 - [x] **What hurts you**: the red strip is a small patch with only the picture, as big as the mask signs, in a row above them `[s-patch2]`
 - [x] **Your numbers**: a thin strip that covers the whole height, and opening it pulls the paper over. The short numbers are part of it `[s-strip]`
-- [ ] **Question mark room**: red, no sign that somebody is in there. Can hold ash. João: Good. Put off to step 5, because that is when there is somebody to be in there
+- [x] **Question mark room**: red, no sign that somebody is in there. João: Good. Came with step 5. It doesn't hold ash yet
 - [ ] **What you don't have yet** stays a dark shape in menus. Put off to step 6, together with the menu it belongs to
 - [x] **Weather**: splashes, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground
 
@@ -76,7 +76,7 @@ In the order João agreed to build them:
 - [x] **Items for any second attack**: Left Glove, Loose Button, Spare Spring, Dancing Shoe, Rope Belt `[b-*]`
 - [ ] **Second attacks for facão, gauntlets and hammer**, once those weapons are built `[a-*]`
 
-Held back on purpose: Black Powder and Crown of Teeth, with what they need.
+Held back on purpose: Black Powder, with what it needs.
 
 Proposals by Claude in here, for João to say yes or no to:
 
@@ -157,16 +157,37 @@ Not checked yet: how it all sounds (nobody listened), how slow time and looking 
 
 Still open: a second attack for the revolver that moves you, because Juggler was turned down.
 
-**5. Nights at their full length**, by far the largest
+**5. Nights at their full length.** Built, waiting to be played. What you can wear is set aside (message 113)
 
-- [ ] **20 minutes from the first run on**, then 25, then 30 `[n-*]`
-- [ ] **Endless on every normal run** `[n-endless]`
-- [ ] **The tree of handicaps**, ready-made nights and daily challenges `[n-arms] [n-daily] [n-tries]`
-- [ ] **What harder nights give you**: trims, songs, teeth, never pins `[n-pay] [n-trim] [n-cloth]`
-- [ ] **The third act**: Cemetery Hill, the Avenue, the Judges, a second boss, the King
-- [ ] **Maps**: by hand first, then variants, Cemetery Hill first
-- [ ] **Small bosses**, at most one in each act, and **a boss who just walks by**
-- [ ] **Slow builds that still move**, 5 of 100: Lead Sash, Ball and Chain, The Penitent, Ballast. All yes. João: The Penitent "could have something to do with the secondary attack"
+- [x] **20 minutes from the first run on**, then 25, then 30 `[n-*]`. The clock and the way through the night are along the top, with the faces of the bosses on it
+- [x] **Endless on every normal run**: ring the bell and go home, or walk on into the ash. A way home every three rooms `[n-endless]`
+- [x] **The tree of handicaps**, twelve of them, the three ready-made nights, and the night of the day with a calendar `[n-arms] [n-daily] [n-tries]`. All of it is on "Which night" in the menu. A setting opens everything, to try things out
+- [x] **The third act**: Cemetery Hill, the Avenue, the Judges, the Entrudo, the King. Each boss knows one more trick once you've beaten them three times
+- [x] **Maps**: Cemetery Hill first, then the Stand, the Three Terraces, the Float Shed, the Stands, the Club, the Flood and King's Avenue. Floats you can push, floors that slide, water that rises
+- [x] **Small bosses**, at most one in each act, and **the Gentleman who just walks by**: Big Mouth, the Godmother, the Triplets
+- [x] **Question mark room**: red, and nothing says whether somebody is in there
+- [x] **The Thirteenth Chair and Crown of Teeth**
+- [x] **Slow builds that still move**: Lead Sash, Ball and Chain, The Penitent, Ballast. Wooden floors break under a heavy slam. All of them can be seen and have their own look
+- [~] **Teeth for harder nights**: 10% more for every step
+- [ ] **Things to wear, a page of the story, your statue** `[n-pay] [n-trim] [n-cloth]`. **Not a priority** (message 113). The new songs moved to step 7
+
+Held back on purpose: Black Powder. It carries two kinds of load at once, and loads come with the magazines.
+
+Proposals by Claude in here, for João to say yes or no to:
+
+- The second boss is the Entrudo: the street fills with water and you hit their balls back
+- The clock stands still in quiet places, and a boss also comes when only a third of a minute is left until then
+- The four small bosses and how they fight. Big Mouth takes a deep breath and swallows people, and that is when you hurt it. The Godmother has to be slammed five times and shakes the ground. The Triplets fall apart into three. The Gentleman has long arms, so slide under them
+- A double door always has a small boss in front of it. Behind a question mark it's somebody big three times out of four, and else half as many people more. Both pay a Royal card and teeth, a question mark also a part or a mask
+- The Gentleman pays only if you fight him, also when the room is already empty
+- Crown of Teeth: 40% more damage for every 100 teeth you carry, up to four times as much
+- The night of the day is open from the start. The ready-made nights open after the longest night
+- In the ash two bosses come one after the other, every six rooms
+- **Ball and Chain**: the ball lies on the ground and comes along. An attack swings it all the way around in front of you, and it changes sides every time. Dragged fast enough it knocks people over too. It sleeps with a painted face. What sits in the Cord and Tip places still works
+- **The Penitent**: people within 7.5 metres are slower, from 15% up to 55%. It grows when you kill while walking: on the ground, not sliding, not faster than you run. Its stitches: a third less damage while you walk, slowed people take 30% more, and kills while walking feed the candle twice as much
+- **Ballast**: a fire where you slam while you burn your candle. Floors that break: the galleries and the loft of the Float Shed, the balcony of the Club, the two arbours of the Three Terraces. Never under a door
+
+Not checked yet: how all the new sounds sound (nobody listened), bosses and small bosses in João's hands, the ball in motion, the page of the nights with a controller, and a night of the day from beginning to end.
 
 **6. The Fitting**
 
@@ -175,6 +196,20 @@ Still open: a second attack for the revolver that moves you, because Juggler was
 - [ ] **Shared Sheet**: your own view as always, plus a third hand from the other person, and creepy moments with a bit of their face `[p-third]`
 - [ ] **Akimbo**: the candle is wrapped to your arm, no burning, no more wax `[p-akimbo]`
 - [ ] **The smith does it all**, "but different tents for those" `[t-tents] [t-who]`. Ash can be found, very rarely `[t-ash]`
+
+**7. Sound and music, after the Fitting** (message 113)
+
+João: "work on the sound and songs later. i want more diversity and better musics and sound (all being very reactive with the ambients)". And: "send some examles here for me to hear".
+
+- [~] **Examples to hear first**, before anything of it goes into the game
+- [ ] **More songs**, so that a night doesn't sound the same from beginning to end
+- [ ] **Better music**: tunes you remember, players who sound like people
+- [ ] **Better and more different sounds** for what you do and what happens
+- [ ] **Everything reacts to where you are**: every place has its own air, echo and noises, and the band sounds different in a shed, on a roof or between houses. Also to the weather, the time of the night, the crowd, the candle and the boss
+
+A start: `SONG=maracatu python3 -I tools/sounds/music.py DIR` makes a second song with the same length, speed and chords. It isn't in the game yet.
+
+**8. Things to wear, last**: see step 5.
 
 Also asked for: note fields in more places, and a part of the page only for second attacks and what goes with them. Both are on the page.
 

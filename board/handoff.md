@@ -1,8 +1,8 @@
 # To go on in a new thread
 
-Read `CLAUDE.md` first, then this, `todo.md` and `relics.html`. Nothing is half finished or uncommitted.
+Read `CLAUDE.md` first, then this and `todo.md`. Nothing is half finished or uncommitted.
 
-**Where it stands (23 December 2026):** João answered the page "Relics, second attacks and long nights" and said **start building**. The order is in `todo.md`, section 5. Steps 1 (small screens, weather), 2 (items, relics, second attacks), 3 (the candle) and 4 (the revolver) are built and wait to be played. Step 5, nights at their full length, is next.
+**Where it stands (24 December 2026):** the first five of the six steps in `todo.md`, section 5, are built and wait to be played: small screens and weather, items and relics, the candle, the revolver, and nights at their full length. João's order for the rest (messages 112 to 114): the notes, then the Fitting (step 6), then a round for sound and music (step 7), and things to wear last. João wants to hear examples of new music and sounds before anything goes into the game.
 
 ## Where things are
 
@@ -46,3 +46,8 @@ The looks page, answered: https://claude.ai/artifact/WopZMY6d3ENSfKXMhigVuk (mad
 - `--take part` opens the choice behind a door, `--weather storm` sets the weather, `--console 'line;'` runs a console line first, `--laid NAME` saves one thing alone without a background. All of them work with `scripts/pic.sh`.
 - The revolver and everything on it is one file, `tools/models/revolver.py`. What moves on it is in `frontends/raylib/src/view/six.rs`, its rules in `crates/sim/src/revolver.rs`.
 - New models of items: `tools/models/cuts.py`. Masks and parts: `tools/models/things.py`, their prints in `tools/models/art.py`. Signs over doors: `tools/models/houses.py`.
+- **Nights:** the clock, the acts and the ash are in `crates/sim/src/night.rs` and `run.rs`, bosses in `crates/sim/src/boss/`, small bosses in `small.rs`, the ball, Ballast and the Penitent in `heavy.rs`, floats in `rails.rs`. On the screen: `menu/tonight.rs` (choosing a night), `hud/night.rs` (the clock line and the health of bosses), `view/movers.rs` (everything that moves on a map). What you have won: `nights.rs`, kept in `save/nights.json`.
+- **Models of bosses:** `tools/models/bosses.py`. **Maps:** `tools/maps/make.py`.
+- **More for pictures:** `--menu tonight`, `--visit MAP`, `--meet DIST`, `--from X,Y,Z,YAW,PITCH`, `--clock MINUTES`, `--long 2 --with fuller`, `--first 'console;lines'`, `--act attack:0.3`, `--cards item/ID,part/ID,mask/ID`.
+- **How strong a build is:** `target/release/headless runs --games 24 --weapon whip --skill human` lets a bot play whole nights. `--skill perfect` is the upper end. `headless fuzz` looks for people stuck in walls.
+- **Music:** `tools/sounds/music.py` writes the band from notes, `SONG=maracatu` a second song. The recordings come from `tools/sounds/fetch.sh`.

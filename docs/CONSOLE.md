@@ -51,6 +51,7 @@ In this list, words in [brackets] can be left out. Yellow lines are yours, red o
 | Write | What it does | Example |
 | --- | --- | --- |
 | `add enemy [how many]` | Puts enemies around you | `add latecomer 6` |
+| `add gentleman` | In a run, small bosses come in through a door: `gentleman`, `big_mouth`, `godmother`, `triplets` | `add godmother` |
 | `crowd [how many]` | Runners who only follow you, only in the grey room | `crowd 80` |
 | `wound percent [enemy]` | Everyone here loses this much of the health they have left, or only one kind of them | `wound 50 king` |
 | `kill` | Everyone here dies and nobody else comes. In a run that ends the room | `kill` |
@@ -62,7 +63,7 @@ In this list, words in [brackets] can be left out. Yellow lines are yours, red o
 | --- | --- | --- |
 | `run weapon` | Starts a run | `run whip` |
 | `room number` | Goes to that room of the run | `room 5` |
-| `doors first [second]` | What is behind the doors, once the room is over | `doors shop mask` |
+| `doors first [second]` | What is behind the doors, once the room is over. `question` is the red question mark, `ash` and `home` are for after the King | `doors question mask` |
 | `offer what` | The choice behind such a door right now, or the weaponsmith's table | `offer part` |
 | `grey` | Back to the grey room | `grey` |
 | `place name` | Goes to a place in the grey room | `place course` |
@@ -98,6 +99,7 @@ In this list, words in [brackets] can be left out. Yellow lines are yours, red o
 - A strong build at once: `give long_tom`, `mask eel 10`, `give damage royal 5`
 - The last rooms without playing the first: `run shotgun`, `safe on`, `room 8`
 - A shop now: `kill`, `doors shop mask`, and walk through
+- The slow builds: `give ball_and_chain`, `mask penitent 10`, `give ballast`
 - A slower candle: `set run.candle.seconds 60`. Like it? `changed` shows it and `copy` copies the page. Put it in `data/run.toml` to keep it
 - Look at an attack: `slow 0.2`
 

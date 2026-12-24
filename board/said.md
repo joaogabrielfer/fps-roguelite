@@ -1512,3 +1512,15 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > make so fan the hammer only shoots it all while you hold the button
 > i still can controll pretty easily the sliding boots while on ground (like moving with the mouse, but still pressing W). dont need to be as difficult as it is to stop, but make it harder, like the main way of moving with this gear is by moving while in the air
 > lets also have C as another bind to slide.
+
+### 112. Asking where things are, 2026-12-24
+
+> what are you doing right now and what is missing?
+
+### 113. Notes first, sound later, 2026-12-24
+
+> go to do the notes now, things to wear are not a priority. work on the sound and songs later. i want more diversity and better musics and sound (all being very reactive with the ambients)
+
+### 114. Something to hear, 2026-12-24
+
+> and then send some examles here for me to hear

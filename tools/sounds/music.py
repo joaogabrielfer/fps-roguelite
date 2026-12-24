@@ -2,6 +2,10 @@
 
     python3 -I tools/sounds/music.py DIR          # everything, about two minutes
     python3 -I tools/sounds/music.py DIR drums    # one layer
+    SONG=maracatu python3 -I tools/sounds/music.py DIR    # the other song: only the layers that are different in it
+
+The other song has the same length, speed and chords, so everything you earn stays in tune with it. Its drums, its riff
+and its tune are its own.
 
 DIR comes from fetch.sh. The layers go to data/sounds, and data/sound.toml says when each one is heard.
 
@@ -22,6 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import *  # noqa: E402,F403
 
+SONG = os.environ.get("SONG", "")
 STEP = 4725
 BARS = 48
 WHOLE = BARS * 16 * STEP
@@ -184,8 +189,55 @@ def beat(out, drum, hands, bar, line, db=0.0, side=0.0):
 CAIXA = ["8237 2382 3382 7355", "8237 2382 3738 2566", "8237 2382 3382 7355", "8327 3283 7327 6788"]
 
 
+def maracatu():
+    """Big drums that walk, a bell that never agrees with them, shaken gourds and the rolling snare. No kit at all."""
+    alfaia = [Drum("rusty/Samples/tom_22/mallet", [("cl", 0), ("oh", -4)], long=0.8, tune=k) for k in (1.173, 1.40)]
+    kick = Drum("rusty/Samples/kick_24/kick", [("kick", 0), ("oh", -5)])
+    rim = Drum("rusty/Samples/snare_14/rimshot", [("top", 0), ("btm", -9), ("oh", -1)])
+    crash = Drum("rusty/Samples/crash_17/cr", [("oh", 0)], long=2.6)
+    caixa = Drum("frankensnare/Samples/14p_basic", [("top", 0), ("oh", -5), ("btm", -8)], tune=1.067)
+    cab = Drum("virtuosity/Samples/perc/close/cabasa", [("", 0)], long=0.2)
+    bell = Player("vcsl/Idiophones/Struck Idiophones/Tubular Bells 1", r".", 0)
+    low, high, street, metal = silence(), silence(), silence(), silence()
+    h, hc, hb = Hands("alfaia", 2, 2.4, 0.5, 1.2), Hands("caixa2", 3, 2.6, 1.0, 1.3), Hands("gongue", 0, 2.0)
+    # The low one carries the walk, the high one answers it and turns around in every fourth bar.
+    walk = ["9..8 ..9. ..8. 7...", "9..8 ..9. ..8. 7.8.", "9..8 ..9. ..8. 7...", "9..8 ..9. 8.8. 9.98"]
+    talk = [".... 7... 8..7 ..8.", "..7. 7..7 8..7 ..8.", ".... 7... 8..7 ..8.", "..7. 7.77 8.78 8.88"]
+    roll = ["8335 3383 3533 8353", "8335 3383 3533 8366", "8335 3383 3533 8353", "8335 8338 3385 8788"]
+    ring = ["9.77 .7.9 .77. 7.7.", "9.77 .7.9 .77. 7.77"]
+    for bar in range(BARS):
+        q = bar % 4
+        rest = bar in BREAK
+        for d, lines, db in ((alfaia[0], walk, 0), (alfaia[1], talk, -2)):
+            beat(low if d is alfaia[0] else high, d, h, bar, lines[q] if not rest or bar >= 36 else ["9... .... 9... ....", "9..8 .... 9... ..8."][bar % 2], db, -0.25 if d is alfaia[0] else 0.3)
+        beat(low, kick, h, bar, ["9... .... ..8. ....", "9..7 .... ..8. ...."][bar % 2], -2)
+        if bar in B1:
+            # It opens up here too: a stroke on two and four pulls it forward.
+            beat(high, rim, h, bar, ".... 8... .... 8...", -3)
+        beat(street, caixa, hc, bar, roll[q] if bar != 39 else "6677 7788 8888 9999", -5 if not rest else -3, -0.12)
+        beat(metal, cab, hc, bar, "7364 7364 7364 7375", -6, 0.55)
+        for s, c in enumerate(ring[bar % 2].replace(" ", "")):
+            if c.isdigit():
+                # Two iron mouths, one high and one low.
+                put(metal, fall(band(bell.note(86 if c == "9" else 81, 0.16, 0.02), 700, 7000), 22), hb.at(bar, s), hb.db(int(c)) - 4, 0.4)
+        if bar in (0, 16, 40):
+            put(metal, crash.hit(9), h.at(bar, 0), -1, -0.45)
+    low = shape(low, (30, -8), (50, 1), (80, 3), (130, 0), (320, -4), (900, -5), (3000, -4), (9000, -12))
+    high = shape(high, (60, -10), (110, 1), (220, 1), (500, -2), (1500, 0), (3500, -1), (12000, -5))
+    street = shape(street, (90, -18), (220, -2), (700, 0), (1800, 1), (3500, -2.5), (7000, 0), (14000, -5))
+    metal = shape(metal, (300, -24), (700, -6), (1500, 0), (4000, -2), (9000, 0), (14000, -4))
+    dry = level(low, -20.5) + level(high, -23.0) + level(street, -27.5) + level(metal, -33.5)
+    near = around(high + street * 0.6 + low * 0.3, "yard", 0.6, 4600, 0, 0.010)
+    out = dry + level(near, -30)
+    out = out + level(amp(press(out, -30, 6, 12), 2.6), -28)
+    out = shape(out, (40, 0), (70, 1.5), (110, 1), (180, -2), (500, -1.5), (1500, 0), (12000, 1))
+    return level(amp(out / 0.9, 1.15, 0.05), -19.5)
+
+
 def drums():
     """The kit, with a street snare rolling behind it."""
+    if SONG:
+        return maracatu()
     kick = Drum("rusty/Samples/kick_24/kick", [("kick", 0), ("oh", -7), ("sn", -16)])
     snare = Drum("rusty/Samples/snare_14/center", [("top", 0), ("btm", -9), ("oh", -1)])
     crack = Drum("rusty/Samples/snare_14/rimshot", [("top", 0), ("btm", -9), ("oh", -1)])
@@ -267,6 +319,13 @@ RIFF = [
 # Under the other chords it stays on one note and only pushes into the next bar.
 PUSH = [(0, 0, 2.6, "o"), (3, 0, 1, "m"), (4, 0, 1, "m"), (6, 0, 1.7, "o"), (8, 0, 1, "m"), (9, 0, 1, "m"), (11, 0, 2.4, "o"), (14, 0, 1.8, "o")]
 OPEN = [(0, 0, 5.8, "o"), (6, 0, 5.8, "o"), (12, 0, 2.0, "o"), (14, 0, 1.9, "o")]
+
+if SONG:
+    # Every bar steps like the big drums do, and answers itself at the end.
+    walk = lambda *k: [(s, n, l, "o") for (s, l), n in zip(((0, 2.7), (3, 2.7), (6, 3.6), (10, 1.8), (12, 1.8), (14, 1.8)), k)]
+    RIFF = [walk(0, 0, -2, 0, 3, 0), walk(0, 0, 5, 3, 0, -2), walk(0, 0, -2, 0, 3, 5), walk(0, 0, 7, 5, 3, 1)]
+    PUSH = walk(0, 0, 0, 0, 0, 0)
+    OPEN = [(0, 0, 2.7, "o"), (3, 0, 6.6, "o"), (10, 0, 3.8, "o"), (14, 0, 1.9, "o")]
 
 
 def riff(bar):
@@ -422,12 +481,43 @@ LONG = [
     [(0, 73, 3), (3, 76, 3), (6, 79, 2), (8, 81, 8)],
 ]
 
+if SONG:
+    # Longer notes that lean on each other: one sings, everybody answers.
+    TUNE = [
+        [(0, 74, 3), (3, 72, 3), (6, 74, 2), (8, 77, 4), (12, 74, 3)],
+        [(0, 72, 3), (3, 70, 3), (6, 69, 8)],
+        [(0, 74, 3), (3, 76, 3), (6, 77, 2), (8, 79, 4), (12, 77, 3)],
+        [(0, 76, 3), (3, 73, 3), (6, 74, 9)],
+    ]
+    LONG = [
+        [(0, 77, 8), (8, 74, 4), (12, 70, 4)],
+        [(0, 79, 8), (8, 76, 4), (12, 72, 4)],
+        [(0, 81, 6), (6, 77, 6), (12, 74, 4)],
+        [(0, 74, 10)],
+        [(0, 82, 8), (8, 77, 4), (12, 74, 4)],
+        [(0, 79, 6), (6, 76, 6), (12, 79, 4)],
+        [(0, 81, 8), (8, 77, 7)],
+        [(0, 76, 6), (6, 73, 4), (10, 76, 5)],
+        [(0, 74, 6), (6, 79, 6), (12, 82, 4)],
+        [(0, 81, 6), (6, 76, 6), (12, 73, 4)],
+        [(0, 74, 6), (6, 77, 6), (12, 81, 4)],
+        [(0, 82, 10), (12, 77, 4)],
+        [(0, 79, 6), (6, 75, 6), (12, 79, 4)],
+        [(0, 82, 12)],
+        [(0, 81, 4), (4, 79, 4), (8, 76, 7)],
+        [(0, 73, 4), (4, 76, 4), (8, 81, 7)],
+    ]
+    HOME = {12: [(0, 74, 6), (6, 79, 9)], 13: [(0, 77, 3), (3, 74, 3), (6, 70, 9)], 14: [(0, 75, 8), (8, 79, 7)], 15: [(0, 76, 6), (6, 73, 9)],
+            44: [(0, 77, 6), (6, 74, 9)], 45: [(0, 79, 6), (6, 76, 9)], 46: [(0, 82, 6), (6, 79, 6), (12, 74, 4)], 47: [(0, 76, 3), (3, 77, 3), (6, 76, 2), (8, 73, 7)]}
+
 
 def tune(bar):
     if bar in B1:
         return LONG[bar - 16]
     if bar in range(8, 12) or bar in range(40, 44):
         return TUNE[bar % 4]
+    if SONG and bar not in BREAK:
+        return HOME.get(bar, [])
     if bar == 12:
         return [(0, 70, 6), (6, 74, 6), (12, 79, 4)]
     if bar == 13:
@@ -784,7 +874,9 @@ LAYERS = [pulse, street, drums, bass, guitars, heat, flow, near, menu, stall]
 
 def main():
     for layer in LAYERS:
-        name = "band_" + layer.__name__
+        name = "band_" + (SONG + "_" if SONG else "") + layer.__name__
+        if SONG and layer not in (street, drums, bass, guitars, heat):
+            continue
         if ONLY and layer.__name__ not in ONLY:
             continue
         a = ceiling(layer())

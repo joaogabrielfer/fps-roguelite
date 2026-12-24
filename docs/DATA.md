@@ -9,6 +9,7 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `enemies/*.toml` | One enemy each |
 | `maps/*.toml` | Boxes, ramps, props, enemies, named places, and either a course or a `[room]` |
 | `run.toml` | A run: the acts and their rooms, doors, teeth, prices, the candle, health, the Neighbour, level-ups and every card |
+| `night.toml` | How long a night is, the handicaps, the ready-made nights, small bosses in normal rooms, and what comes after the King |
 | `masks.toml` | Every mask, how it grows, and its three stitches |
 | `parts/*.toml` | The parts of one weapon each |
 | `items.toml` | Items, relics and what is one of a kind |
@@ -182,6 +183,43 @@ A map with a `[room]`. Copy `maps/bandstand.toml`.
 - Props with light, such as `lamp`, are worked into the room when it loads. `row` is a row of house fronts and `sheets` is a clothes line.
 - Add the name to the `rooms` of an act in `run.toml`. Then run `cargo test`, which walks from every door to every exit, and `headless fuzz` and `headless runs`: they fail if somebody gets stuck in a wall.
 
+- `slick` on a box is how little your feet hold there, 0 to 1, like the floor of the Club.
+- `weak = true` makes a box break when somebody with Ballast slams on it. It is cut into pieces of about 5 metres, and only the one you hit goes. A piece under a `door` always holds.
+
+### Maps from a script
+
+Most of the later maps are written by `tools/maps/make.py`, which is shorter than the file it makes:
+
+```sh
+python3 tools/maps/make.py the_club float_shed
+```
+
+`m.box(x, y, z, width, height, depth, "look", slick=0.8)`, `m.ramp(...)`, `m.prop(...)`, `m.wave(...)`, `m.town(...)` for a row of houses all around with gaps for the ways out. It writes over the file in `data/maps`, so change the script and not the map. `the_stand.toml` and the first rooms are written by hand.
+
+### Floats you can push
+
+`[[room.rail]]` turns every box whose `id` begins with `float` into one thing on rails. `way` is how far it goes to both sides, `mid` and `size` say where people stand in its way, `light` how much of your speed it takes on, and `from` how fast it has to be to run people over. `model` is what hangs on it.
+
+## Bosses
+
+A map with `[room.boss]` is a boss's place, and `boss` of an act in `run.toml` says which ones can wait there. `name`, `face` (the model on the posters and on the clock), `wax` (what they give back when they fall), and `who`, `keep` and `every` for the people who keep coming. One of these says how the fight goes, and each has its own rules in `crates/sim/src/boss/`:
+
+- `judges`: they sit on the box called `stand`, on `legs` that can be broken
+- `flood`: water that rises, and balls you hit back
+- `king`: a float that drives through the street
+
+After you have beaten a boss `learns` times (`night.toml`), they know one more trick.
+
+A **small boss** is an enemy with `small = true`. They come in a normal room, at most one in each act: `[small]` in `night.toml` says who, how often and how strong. `quake` is a wave along the ground after a jump. What each of them does is in `crates/sim/src/small.rs`.
+
+`[[dress]]` on an enemy is what they wear from some act on: `model`, where it is (`on`), and what it changes.
+
+## How hard a night is
+
+`night.toml` has the three lengths, the four arms with their handicaps, and the ready-made nights. A new handicap needs a `[[arm.step]]` with an `id`, a `name` and a `text`, and code that asks for it. A new ready-made night only needs a `[[ready]]`. What you have won is in `save/nights.json`.
+
+`scripts/pic.sh OUT.png --menu tonight` shows the page, and `--run whip --long 2 --with fuller,early` starts such a night. `--visit MAP` goes to a map as it would be in a run, `--meet 4` looks at the small boss from 4 metres, and `--clock 12` starts 12 minutes into the night.
+
 ## A mod
 
 A folder in `mods/` with the same layout. It only holds what it changes:
@@ -204,5 +242,6 @@ sweet_from = 11.0
 - `[WEAPON.grips]` only says where your hands go: `at`, `along` and a `kind` (around, grip, under, over). The glove closes around the weapon by itself, with all its parts. A part can move a hand with its own `grips`. A weapon without any gets a guess, and a line in the log.
 - An `.obj` can have pieces (`o NAME`), and a part `hides` them.
 - The glove's bones are in `data/hands.toml`.
+- `hides` with a name in capitals, like `"Cord"`, hides whatever sits in that place. The Ball and Chain does that.
 - `[WEAPON.weapon]` says what moves: `opens` (swings out while you reload), `turns` (goes one further with every shot), `cocks` (is pulled back before a shot) and `spins` (what it goes around on your finger). The parts in those places move with them.
 - `cargo test --release -p game hands -- --nocapture` measures every weapon with every part: how deep hands go into it and it into you, in millimetres.
