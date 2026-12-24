@@ -4,7 +4,7 @@ use crate::doors::{self, Doors};
 use crate::crowd::{self, Crowd, Many};
 use crate::feel::{Feel, Settings};
 use crate::files::Files;
-use crate::gfx::{Air, Camera, Finish, Gfx, Surface, Loose, Mat4, Mesh, Paint, Rgb, Shape, hex};
+use crate::gfx::{Air, Camera, Finish, Fire, Gfx, Surface, Loose, Mat4, Mesh, Paint, Rgb, Shape, hex};
 use crate::light::{Light, Night, Probe};
 use crate::models::{self, Held, Look, NECK, PERSON_HEIGHT, Person, Stranger, SHOULDER};
 use crate::sound::Sounds;
@@ -1537,7 +1537,8 @@ impl View {
             self.dangers(sim, k, &mut loose);
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
-            self.embers(g, sim, feel, eye, look, &mut loose);
+            let mut fire = Fire::default();
+            self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
             self.streaks(eye, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
@@ -1549,6 +1550,7 @@ impl View {
                 g.fog(far);
             }
             g.loose(&loose);
+            g.fire(&fire);
             let rain = feel.get("rain", "amount");
             if rain > 0.0 {
                 g.behind(|| {

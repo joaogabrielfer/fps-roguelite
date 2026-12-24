@@ -781,6 +781,34 @@ impl Gfx {
         }
     }
 
+    /// Fire: it shines on top of what is behind it, and where flames overlap it gets hotter.
+    pub fn fire(&self, f: &Fire) {
+        if f.0.is_empty() {
+            return;
+        }
+        unsafe {
+            ffi::rlDrawRenderBatchActive();
+            ffi::rlDisableDepthMask();
+            // The colours are already multiplied, so alpha only says how much of what is behind it disappears.
+            ffi::BeginBlendMode(5);
+            ffi::BeginShaderMode(self.loose.raw);
+            ffi::rlBegin(4);
+            for t in &f.0 {
+                ffi::rlCheckRenderBatchLimit(3);
+                ffi::rlTexCoord2f(Paint::Flat as u8 as f32, 0.0);
+                for (p, c) in t {
+                    ffi::rlColor4ub(c[0], c[1], c[2], c[3]);
+                    ffi::rlVertex3f(p.x, p.y, p.z);
+                }
+            }
+            ffi::rlEnd();
+            ffi::EndShaderMode();
+            ffi::EndBlendMode();
+            ffi::rlDrawRenderBatchActive();
+            ffi::rlEnableDepthMask();
+        }
+    }
+
     /// Makes the small picture out of the large one. Call it before drawing on the window.
     pub fn finish(&self, f: &Finish) {
         let (w, h) = (self.width, self.height);
@@ -946,6 +974,56 @@ impl Loose {
             for q in [n, -n] {
                 self.quad([at + q - a - b, at + q + a - b, at + q + a + b, at + q - a + b], shade(c, l), paint);
             }
+        }
+    }
+}
+
+/// Flames, each a leaf that is always turned to the eye: hot at the bottom and in the middle, red at the tip.
+#[derive(Default)]
+pub struct Fire(Vec<[(Vec3, [u8; 4]); 3]>);
+
+/// The colour of fire from 1, the hottest, to 0, where it ends.
+fn hot(h: f32) -> Vec3 {
+    const RAMP: [Vec3; 5] = [Vec3::new(90.0, 8.0, 4.0), Vec3::new(214.0, 38.0, 8.0), Vec3::new(255.0, 96.0, 14.0), Vec3::new(255.0, 168.0, 44.0), Vec3::new(255.0, 224.0, 132.0)];
+    let x = h.clamp(0.0, 0.9999) * 4.0;
+    RAMP[x as usize].lerp(RAMP[x as usize + 1], x.fract())
+}
+
+impl Fire {
+    /// `flow` goes from the foot to the tip. `bend` is how far it waves to the side, `heat` how hot its foot is and
+    /// `much` how strong all of it is.
+    #[allow(clippy::too_many_arguments)]
+    pub fn leaf(&mut self, foot: Vec3, flow: Vec3, eye: Vec3, wide: f32, bend: (f32, f32), heat: f32, much: f32) {
+        const STEPS: usize = 5;
+        const WIDE: [f32; STEPS + 1] = [0.45, 0.95, 1.0, 0.72, 0.36, 0.0];
+        if much < 0.02 {
+            return;
+        }
+        let side = flow.cross(foot - eye).normalize_or_zero();
+        let row = |i: usize| {
+            let t = i as f32 / STEPS as f32;
+            let mid = foot + flow * t + side * bend.0 * t * (bend.1 + t * 3.4).sin();
+            let w = side * wide * 0.5 * WIDE[i];
+            // Cooler at the edge, and it ends softly at both ends.
+            let ends = (t * 5.0 + 0.35).min(1.0) * (1.0 - t * t * 0.55);
+            let color = |h: f32, k: f32| {
+                let k = k * ends * much.min(1.0);
+                let c = hot(h) * k;
+                [c.x as u8, c.y as u8, c.z as u8, (k * 0.42 * 255.0) as u8]
+            };
+            let h = heat * (1.0 - t * 0.85);
+            [(mid - w, color(h * 0.46, 0.85)), (mid, color(h, 1.0)), (mid + w, color(h * 0.46, 0.85))]
+        };
+        let mut a = row(0);
+        for i in 1..=STEPS {
+            let b = row(i);
+            for k in 0..2 {
+                self.0.push([a[k], a[k + 1], b[k + 1]]);
+                if i < STEPS {
+                    self.0.push([a[k], b[k + 1], b[k]]);
+                }
+            }
+            a = b;
         }
     }
 }

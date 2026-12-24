@@ -147,6 +147,12 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
         m.slide.drag *= k;
         m.slide.drag_min *= k;
         m.run.over_speed_drag *= k;
+        // Letting go of everything doesn't stop you either, and turning around takes a while.
+        let holds = much(&data, "greased_soles", 3);
+        m.run.brake *= holds;
+        if sim.player.speed() > m.run.speed * 0.6 {
+            m.run.accel *= holds.max(0.2);
+        }
     }
     if r.item("false_step") {
         m.run.speed *= much(&data, "false_step", 3);
@@ -213,7 +219,7 @@ fn dash(sim: &mut Sim, input: &Input, pressed: u8, data: &Data) {
     let p = &mut sim.player;
     let Some(r) = sim.run.as_mut().filter(|r| r.item("false_step")) else { return };
     let fast = much(data, "false_step", 0);
-    if pressed & Input::GEAR != 0 && r.flame.dash_rest <= 0.0 && r.flame.dash.is_none() {
+    if pressed & (Input::GEAR | Input::GEAR2) != 0 && r.flame.dash_rest <= 0.0 && r.flame.dash.is_none() {
         let (s, c) = libm::sincosf(p.yaw);
         let wish = Vec3::new(c, 0.0, -s) * input.x + Vec3::new(-s, 0.0, -c) * input.z;
         let dir = wish.normalize_or(look_dir(p.yaw, 0.0));

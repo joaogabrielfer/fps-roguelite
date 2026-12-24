@@ -112,6 +112,12 @@ Proposals by Claude in here, for João to say yes or no to:
 
 Not checked yet: how it all sounds (nobody listened), the band getting faster, the wider view in motion, the controller, and burning in the grey room.
 
+From trying it (message 110), built, waiting to be played:
+
+- [x] **Burning on Left Shift, gear on Q and F.** With one piece of gear both keys use it. With two, Q is the first and F the second (proposal)
+- [x] **Stronger flames when you burn.** Real fire instead of strings: the candle's flame reaches out, gets orange and red, and wraps both arms and hands. The trail behind you is a wall of fire too
+- [x] **Greased Soles are harder to stop.** A third of the friction they had, and letting go or pulling back hardly slows you
+
 **4. The revolver.** Built, waiting to be played
 
 - [x] **The weapon**: six exact shots, twice the damage to the head, no spread and no kick while you slide, shells one by one. Fan the Hammer is the first second attack
