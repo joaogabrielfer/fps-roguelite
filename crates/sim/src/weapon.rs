@@ -407,7 +407,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             let found = targets_on_line(&sim.enemies, data, eye, look, reach, def.thickness);
             let end = found.first().map_or(reach, |f| f.1);
             sim.events.push(Event::Line { from: eye, to: eye + look * end, wall: None, enemy: !found.is_empty(), second });
-            let fixed = |id: u32| sim.enemy(id).is_some_and(|e| data.enemies[&e.kind].fixed());
+            let fixed = |id: u32| sim.enemy(id).is_some_and(|e| data.enemies[&e.kind].stays());
             if let Some(&(id, far)) = found.first().filter(|f| fixed(f.0)) {
                 // They don't come to you, so you go to them.
                 let speed = (far * 2.6).clamp(12.0, 24.0);
@@ -517,7 +517,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
         let mut damage = crate::revolver::hand(sim, data, id, damage);
         if widow && let Some(e) = sim.enemy(id) {
             // It breaks whoever can be broken.
-            damage = if data.enemies[&e.kind].fixed() { damage * 2.0 } else { damage.max(e.health) };
+            damage = if data.enemies[&e.kind].lasts() { damage * 2.0 } else { damage.max(e.health) };
         }
         if hooks && let Some(e) = sim.enemy_mut(id) {
             e.hooked = Some((0.55, damage * 0.45));

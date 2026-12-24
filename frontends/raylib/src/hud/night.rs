@@ -87,8 +87,36 @@ impl Hud<'_> {
         self.px(34.0)
     }
 
+    /// Somebody big in a normal room. A shorter bar than for the ones at the end of an act.
+    fn small(&self, sim: &Sim, view: &View, s: &sim::small::Small) -> f32 {
+        let mid = self.w * 0.5;
+        if view.arrived < 2.4 || s.over.is_some_and(|t| t > 1.2) {
+            return 0.0;
+        }
+        if s.calm {
+            if s.age > 9.0 {
+                return 0.0;
+            }
+            self.say_mid(&s.name, mid, self.px(34.0), 2, PAPER);
+            self.say_mid("Out for a walk. Leave him alone, or hit him for what he carries", mid, self.px(54.0), 1, GOLD);
+            return self.px(38.0);
+        }
+        // The one who walked by only gets it once you made him angry.
+        let age = if s.kind == sim.data.night.small.stroller { s.age + 2.4 } else { view.arrived };
+        let grow = 1.0 - (1.0 - ((age - 2.4) / 0.6).clamp(0.0, 1.0)).powi(3);
+        let y = self.px(58.0);
+        let long = self.px(190.0) * grow;
+        self.say_mid(&s.name, mid, y - self.px(24.0), 1, PAPER);
+        let part = sim.enemy(s.id).filter(|e| e.alive()).map_or(0.0, |e| e.health / s.most).clamp(0.0, 1.0);
+        self.bar(mid - long * 0.5, y - self.px(6.0), long.max(1.0), self.px(7.0), part, RED);
+        self.px(26.0)
+    }
+
     /// Whoever is in front of you now. Gives how much room it took.
     pub(super) fn boss(&self, sim: &Sim, view: &View) -> f32 {
+        if let Some(s) = sim.run.as_ref().filter(|r| r.boss.is_none()).and_then(|r| r.small.as_ref()) {
+            return self.small(sim, view, s);
+        }
         let Some((r, b)) = sim.run.as_ref().and_then(|r| Some((r, r.boss.as_ref()?))) else { return 0.0 };
         // First comes their name, large, in the middle.
         if view.arrived < 2.4 || b.over.is_some_and(|t| t > 1.2) || !matches!(r.phase, Phase::Fight | Phase::Clear) {

@@ -212,6 +212,12 @@ pub enum Event {
     Silence { on: bool },
     /// The King's staff on the floor.
     Quake { at: Vec3, wide: f32 },
+    /// Somebody big is in this room, or only walks by.
+    Small { enemy: u32, calm: bool },
+    /// You hit the one who only walked by.
+    Angry { enemy: u32, at: Vec3 },
+    /// It fell.
+    SmallDown { at: Vec3 },
     /// You did what a judge forbids.
     Broke { rule: crate::data::Rule },
     /// The last leg of the stand is gone,
@@ -456,7 +462,7 @@ impl Sim {
 
     /// Everyone who is up and about, without those who only sit there.
     pub fn crowd(&self) -> usize {
-        self.enemies.iter().filter(|e| e.alive() && !self.data.enemies[&e.kind].fixed()).count()
+        self.enemies.iter().filter(|e| e.alive() && !e.calm() && !self.data.enemies[&e.kind].fixed()).count()
     }
     /// Only a few are left and nobody else comes.
     pub(crate) fn last_ones(&self) -> bool {
@@ -507,6 +513,7 @@ impl Sim {
         weapon::step(self, &input, pressed);
         crate::rails::step(self);
         crate::boss::step(self);
+        crate::small::step(self);
         let floor = self.map_def().floor;
         if self.in_run() {
             enemy::fight(self);
@@ -572,6 +579,8 @@ impl Sim {
                     r.teeth = *n;
                 }
             }
+            // Somebody big comes in through a door, and only one.
+            Command::Add { kind, .. } if self.in_run() && self.data.enemies.get(kind).is_some_and(|e| e.small) => crate::small::come(self, kind),
             Command::Add { kind, count } => self.surround(kind, *count),
             Command::Kill => {
                 run::empty(self);
@@ -745,7 +754,8 @@ impl Sim {
         self.enemy_mut(id).unwrap().since_bounce = 0.0;
         self.events.push(Event::Bounce { enemy: id });
         let kind = &data.enemies[&self.enemy(id).unwrap().kind];
-        let breaks = if kind.slams > 0.0 { kind.health * self.run.as_ref().map_or(1.0, |r| r.tough(&data)) / kind.slams + 1.0 } else { 0.0 };
+        let whole = self.run.as_ref().map_or(kind.health, |r| r.small.as_ref().filter(|s| s.id == id).map_or(kind.health * r.tough(&data), |s| s.most));
+        let breaks = if kind.slams > 0.0 { whole / kind.slams + 1.0 } else { 0.0 };
         let damage = if slam { s.damage.max(breaks) } else { 0.0 };
         self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam, burn: false });
         let d = &legs.ram;
@@ -769,6 +779,7 @@ impl Sim {
         }
         let second = self.arms.now_second;
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
+        let part = crate::small::swallows(self, id);
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
         if !h.crash {
@@ -799,9 +810,10 @@ impl Sim {
         let blow = d.attack.as_ref().filter(|a| a.kind == BlowKind::Spit && a.swallow > 0.0);
         let swallowed = blow.filter(|_| matches!(e.act, enemy::Act::Wind(_))).cloned();
         if swallowed.is_some() && !spares {
-            e.health = 0.0;
+            // Somebody big only chokes on it.
+            (e.health, e.act) = (part.map_or(0.0, |p| e.health - p), enemy::Act::Rest(1.6));
         }
-        if h.knock {
+        if h.knock && !d.stays() {
             e.down = e.down.max(0.9);
         }
         let at = e.middle(d);
@@ -822,6 +834,8 @@ impl Sim {
                 run::blast(self, at, a.swallow, a.swallow_damage);
             }
             self.leaves(id);
+        } else if let Some(a) = swallowed.filter(|_| part.is_some()) {
+            run::blast(self, at, a.swallow, a.swallow_damage);
         }
     }
 
@@ -1092,7 +1106,7 @@ impl Sim {
             let l = away.length();
             if l < min && p.pos.y < e.pos.y + d.height && p.pos.y + 1.0 > e.pos.y {
                 let dir = if l > 0.01 { away / l } else { Vec3::X };
-                if d.fixed() {
+                if d.stays() {
                     // These don't, so you do.
                     out -= dir * (min - l);
                     continue;

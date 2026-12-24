@@ -178,7 +178,7 @@ def question(mat, thick, at=(0, 0, 0), s=1.0):
 
 def sign_question():
     """For what you don't know yet: only a question mark, as large as the other signs."""
-    return question("gold", 0.115, (0, -0.10, 0), 1.45) + chain(0.0, 1.0, 1.55)
+    return question("red", 0.125, (0, -0.10, 0), 1.50) + chain(0.0, 1.0, 1.55)
 
 
 def sign_unknown():
@@ -366,6 +366,18 @@ def inside_cursed():
         m = m + light(x, 1.08, -2.70, t, "ember")
     for x, t in ((-1.40, 0.62), (-1.18, 0.35), (1.25, 0.46), (1.48, 0.25)):
         m = m + light(x, 0.0, -2.35, t, "ember")
+    return m
+
+
+def inside_question():
+    # A curtain, nearly closed. Whatever is behind it keeps still.
+    n = 40
+    def fold(x, y):
+        return -2.55 + 0.10 * math.sin(x * 11) + 0.05 * math.sin(x * 23 + 1) * (1.2 - y * 0.2)
+    m = sheet(lambda u, w: v(-1.75 + u * 1.62, 3.3 - 3.25 * w, fold(-1.75 + u * 1.62, 3.3 - 3.25 * w)), n, 6, "red") + sheet(lambda u, w: v(0.10 + 0.10 * w + u * (1.65 - 0.10 * w), 3.3 - 3.25 * w, fold(0.10 + u * 1.65, 3.3 - 3.25 * w)), n, 6, "red")
+    m = m + tube([(-1.8, 3.28, -2.5), (1.8, 3.28, -2.5)], 0.05, 7, "gold") + block((0, 1.6, -3.1), (3.6, 3.4, 0.05), "ink")
+    for x, t in ((-1.38, 0.30), (-1.15, 0.16), (1.30, 0.42)):
+        m = m + light(x, 0.0, -2.15, t, "ember")
     return m
 
 

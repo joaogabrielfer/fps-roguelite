@@ -1,0 +1,34 @@
+# A Fire-Eater as tall as a door. A small boss. Hit it during the breath and it chokes on its own fire.
+name = "The Big Mouth"
+model = "fire_eater"
+mind = "chase"
+boss = true
+small = true
+health = 2200.0
+width = 1.5
+height = 3.3
+weight = 9.0
+speed = 4.0
+accel = 22.0
+stop_at = 9.0
+climb = 3.7
+
+[attack]
+kind = "spit"
+from = 2.0
+range = 32.0
+windup = 1.05
+rest = 1.5
+damage = 14.0
+speed = 13.0
+lead = 0.85
+burst = 2.8
+hits = 1
+swallow = 5.0
+swallow_damage = 45.0
+
+[[dress]]
+name = "Three torches"
+model = "dress_torches"
+on = "body"
+balls = 2

@@ -106,6 +106,8 @@ pub struct Enemy {
     /// Where it was when it last got somewhere, and for how long it has wanted to walk and didn't.
     pub last: Vec3,
     pub held: f32,
+    /// Goes this way whatever else happens. For somebody big who walks by, or turns around.
+    pub strolls: Option<Vec3>,
 }
 
 impl Enemy {
@@ -146,7 +148,12 @@ impl Enemy {
             more: 0,
             last: at,
             held: 0.0,
+            strolls: None,
         }
+    }
+    /// Only walks by. Leave them alone and nothing happens.
+    pub fn calm(&self) -> bool {
+        self.strolls.is_some() && !self.crowd
     }
     pub fn alive(&self) -> bool {
         self.health > 0.0
@@ -187,6 +194,9 @@ pub fn step_all(
         e.kneel = (e.kneel - DT).max(0.0);
         if def.fixed() {
             (e.vel, e.down, e.thrown) = (Vec3::Y * e.vel.y.min(0.0), 0.0, false);
+        }
+        if def.small && e.alive() {
+            (e.down, e.thrown) = (0.0, false);
         }
         if !e.alive() {
             e.dead_for += DT;
@@ -232,6 +242,15 @@ pub fn step_all(
                 e.vel += pull * 14.0 * DT;
                 e.vel *= 1.0 - 3.5 * DT;
             }
+            Mind::Chase if awake && e.strolls.is_some() => {
+                let want = e.strolls.unwrap_or(Vec3::ZERO);
+                if e.on_ground {
+                    let d = want - flat(e.vel);
+                    e.vel += d.clamp_length_max(def.accel * DT);
+                }
+                let turn = crate::angle_diff(angles_to(if want.length() > 0.2 { want } else { to }).0, e.yaw);
+                e.yaw += turn.clamp(-3.0 * DT, 3.0 * DT);
+            }
             Mind::Chase if awake => {
                 let dir = if far > 0.01 { to / far } else { Vec3::ZERO };
                 let mut go = dir;
@@ -242,7 +261,7 @@ pub fn step_all(
                     let shoots = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Spit);
                     if h.last {
                         stop_at = stop_at.min(2.0);
-                    } else if h.full && claw && e.act == Act::None {
+                    } else if h.full && claw && !def.small && e.act == Act::None {
                         // Waits for a turn, just out of reach.
                         stop_at = 3.6;
                     }
@@ -479,6 +498,9 @@ pub fn fight(sim: &mut Sim) {
         let e = &sim.enemies[i];
         let def = &data.enemies[&e.kind];
         let Some(a) = &def.attack else { continue };
+        if e.alive() && e.strolls.is_some() {
+            continue;
+        }
         if !e.alive() || e.down > 0.0 || e.grabbed {
             if matches!(e.act, Act::Wind(_) | Act::Rush { .. }) {
                 busy -= 1;
@@ -498,7 +520,7 @@ pub fn fight(sim: &mut Sim) {
         let next = match e.act {
             Act::None => {
                 let never = def.fixed() || no_rush && a.kind == BlowKind::Rush || no_spit && a.kind == BlowKind::Spit;
-                let start = !never && busy < limit && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
+                let start = !never && (busy < limit || def.small) && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
                     BlowKind::Claw => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),
@@ -571,7 +593,7 @@ pub fn fight(sim: &mut Sim) {
                     harm.push((a.damage, e.pos));
                 }
                 // No brakes: whoever else is in the way gets run over.
-                for o in sim.enemies.iter().filter(|o| o.id != e.id && o.alive() && o.down <= 0.0 && !data.enemies[&o.kind].fixed()) {
+                for o in sim.enemies.iter().filter(|o| o.id != e.id && o.alive() && o.down <= 0.0 && !data.enemies[&o.kind].stays()) {
                     let d = flat(o.pos - e.pos);
                     let wide = (def.width + data.enemies[&o.kind].width) * 0.5 + 0.1;
                     let beside = matches!(o.act, Act::Rush { dir: q, .. } if q.dot(dir) > 0.7);

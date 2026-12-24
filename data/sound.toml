@@ -322,6 +322,16 @@ vary = 0.05
 vary = 0.0
 dip = 0.6
 heat = 0.4
+[small]            # somebody big is in this room
+vary = 0.0
+heat = 0.3
+dip = 0.5
+[stroll]           # and somebody big who only walks by
+vary = 0.0
+dip = 0.3
+[small_down]
+vary = 0.0
+dip = 0.6
 [borrowed]
 vary = 0.0
 dip = 0.5

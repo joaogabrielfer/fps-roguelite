@@ -1,0 +1,27 @@
+# Three huddles in one costume, so nine people. A small boss. Hits four times, and when it falls three huddles run out of it.
+name = "The Triplets"
+model = "huddle"
+mind = "chase"
+boss = true
+small = true
+health = 2000.0
+width = 2.0
+height = 3.1
+weight = 9.0
+speed = 6.0
+accel = 26.0
+stop_at = 2.0
+climb = 3.7
+lead = 0.7
+splits = { huddle = 3 }
+
+[attack]
+kind = "claw"
+range = 3.2
+reach = 3.7
+windup = 0.7
+rest = 1.4
+damage = 9.0
+lead = 1.0
+hits = 4
+apart = 0.3

@@ -638,6 +638,16 @@ def nights():
     v = pitch(rec("monster_17.ogg"), 0.5)
     a = mix((swell(grit(v, 2.0), 0.25, 0.3), 0, 0), (brass((38, 44, 50), 0.9, 1.3), -3, 0.35), (fall(tom(18), 3), -1, 0.35), (kick(), 0, 0.35), (tone(1.2, 40, 80, 2, 2), -4, 0))
     save("got_up", room(a, "got up", 1.2, 2400, -14), -13)
+    # Somebody big is in here: three steps, and a tuba that has seen them.
+    a = mix(*((rec("stomp_01.ogg"), db, at) for db, at in ((-7, 0.0), (-3, 0.42), (1, 0.84))), *((tone(0.4, 80, 34, 10, 8), db, at) for db, at in ((-6, 0.0), (-3, 0.42), (0, 0.84))), (brass((38, 45), 0.5, 1.2), -4, 0.86), (brass((37, 44, 49), 0.9, 1.4), -4, 1.30), (fall(tom(18), 4), -5, 0.84))
+    save("small", room(a, "small", 1.1, 2400, -14), -13)
+    # And somebody big who only takes a walk, with a tune of his own.
+    beat = 0.36
+    a = mix(*((brass((n,), 0.16, 0.7), -2, i * beat) for i, n in enumerate((38, 45, 38, 45, 36, 43, 38))), *((fall(note("tines", n, 0.8), 5), -7, i * beat) for i, n in ((0, 62), (1, 65), (1.5, 64), (2, 62), (3, 69), (4, 67), (5, 64), (6, 62))), *((fall(rec("wood_02.ogg"), 26), -10, (i + 0.5) * beat) for i in range(6)))
+    save("stroll", room(band(a, 70, 3000), "stroll", 1.5, 2400, -11), -18)
+    # Papier-mache on cobblestones, and everything it had on it.
+    a = mix((rec("stomp_01.ogg"), 1, 0), (tone(1.1, 90, 28, 6, 4), 2, 0), (pitch(rec("rustle07.flac", 0.9, 0.7), 0.6), -1, 0.0), (fall(rec("bfh1_wood_hit_02.ogg"), 10), -2, 0.04), (fall(rec("bfh1_wood_hit_01.ogg"), 12), -4, 0.22), (brass((50, 57, 62, 66), 0.35, 1.3), -4, 0.30), (run_up("bone", (74, 78, 81, 86), 0.08, 6), -7, 0.34), (fall(note("chime", 74, 1.4), 2.5), -10, 0.62))
+    save("small_down", room(grit(a, 1.3), "small down", 1.2, 3400, -14), -12)
     # Somebody else puts your mask on.
     b = note("bell", 51, 2.0, 0.6)
     a = mix((swell(pitch(rec("rustle07.flac", 0.9, 0.7), 1.1)[::-1], 0.3, 0.05), -2, 0), (fall(rec("wooden_01.ogg"), 8), -3, 0.35), (fall(b, 1.8), -5, 0.38), (swell(rec("qubodup-GhostMoan03.wav", 0, 1.8), 0.5, 0.8), -9, 0.3))

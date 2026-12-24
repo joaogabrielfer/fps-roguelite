@@ -243,7 +243,7 @@ pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
         r.quirks.past.push(door);
     }
     let had = sim.run.as_ref().is_some_and(|r| r.items.iter().any(|i| sim.data.items.get(i).is_some_and(|d| d.kind == ItemKind::Single)));
-    let single = matches!(door, DoorKind::Double | DoorKind::Cursed) && !had && sim.rng.unit() < d.single;
+    let single = matches!(door, DoorKind::Double | DoorKind::Cursed | DoorKind::Question) && !had && sim.rng.unit() < d.single;
     if !single && sim.rng.unit() >= d.relic {
         return;
     }
@@ -251,7 +251,8 @@ pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
     if let Some(card) = any(sim, all)
         && let Some(r) = &mut sim.run
     {
-        r.gifts.push_back(Gift::Found(card));
+        // Whoever guards that room has it.
+        r.waits.as_mut().map_or_else(|| r.gifts.push_back(Gift::Found(card.clone())), |w| w.pays.push(Gift::Found(card.clone())));
     }
 }
 
@@ -262,7 +263,7 @@ fn again(r: &mut Run, data: &Data, door: DoorKind) -> u32 {
         DoorKind::Part => r.gifts.push_back(Gift::Part),
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
         DoorKind::Double => r.gifts.extend([Gift::Part, Gift::Mask]),
-        DoorKind::Cursed => r.gifts.push_back(Gift::Royal),
+        DoorKind::Cursed | DoorKind::Question => r.gifts.push_back(Gift::Royal),
         DoorKind::Vault => return vault,
         DoorKind::Wax => gifts::taller(r, data),
         DoorKind::Onward | DoorKind::Shop | DoorKind::Home | DoorKind::Ash => {}
@@ -409,6 +410,9 @@ pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
     k *= crate::candle::strong(data, Some(r));
     if r.item("lead_sash") {
         k *= 1.0 + much(data, "lead_sash", 0) * r.quirks.sash;
+    }
+    if r.item("crown_of_teeth") {
+        k *= 1.0 + (much(data, "crown_of_teeth", 0) * r.teeth as f32).min(much(data, "crown_of_teeth", 1));
     }
     let crit = !second && std::mem::take(&mut r.quirks.button) && r.item("loose_button");
     (k, crit)

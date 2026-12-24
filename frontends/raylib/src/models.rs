@@ -126,7 +126,7 @@ pub const SHOULDER: Vec3 = Vec3::new(0.36, 1.38, 0.0);
 /// How many sorts of people there are, and in how many colours each.
 pub const KINDS: usize = 3;
 /// The kinds after those have only one set of colours each, and these come in one piece.
-const ALONE: [usize; 4] = [3, 0, 1, 2];
+const ALONE: [usize; 5] = [3, 0, 1, 2, 0];
 pub const THINGS: [&str; 3] = ["barrel", "drum_cart", "stand_leg"];
 pub const COLOURS: usize = 4;
 
@@ -141,6 +141,7 @@ pub fn who(model: &str, id: u32) -> (usize, usize, f32) {
         "huddle" => (0, 4, 1.0),
         "judge" => (0, 5, 1.0),
         "king" => (0, 6, 1.0),
+        "gentleman" => (0, 7, 0.92),
         // The dummies of the grey room are all mixed.
         _ => (id as usize * 7 % COLOURS, id as usize % KINDS, 1.0),
     }

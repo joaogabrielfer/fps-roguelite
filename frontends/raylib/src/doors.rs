@@ -565,8 +565,7 @@ impl Doors {
         let k = self.kind(sim, self.near.0);
         let d = &sim.data.run;
         let fill = |s: &str| {
-            let more = format!("{:.0}%", (d.doors.double_more - 1.0) * 100.0);
-            s.replace("{teeth}", &d.teeth.vault.to_string()).replace("{curse}", r.offered_curse.words().1).replace("{act}", &d.act[r.place().act].name).replace("{more}", &more)
+            s.replace("{teeth}", &d.teeth.vault.to_string()).replace("{curse}", r.offered_curse.words().1).replace("{act}", &d.act[r.place().act].name)
         };
         let (line, cost) = (fill(&k.line), fill(&k.cost));
         let (px, small) = (hud.px(25.0), hud.px(13.5));

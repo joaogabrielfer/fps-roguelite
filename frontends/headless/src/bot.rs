@@ -87,7 +87,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let target = s
         .enemies
         .iter()
-        .filter(|e| e.alive() && worth(s, e))
+        .filter(|e| e.alive() && !e.calm() && worth(s, e))
         .map(|e| {
             let kind = &s.data.enemies[&e.kind];
             // Whoever has a gun that likes heads aims at heads.
@@ -108,6 +108,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                 Some(DoorKind::Double | DoorKind::Mask) => 0.0,
                 Some(DoorKind::Part) => 6.0,
                 Some(DoorKind::Cursed) => 14.0,
+                Some(DoorKind::Question) => 8.0,
                 Some(DoorKind::Shop) => if run.teeth > 80 { 0.0 } else { 30.0 },
                 Some(DoorKind::Home) => if b.stays || !run.past_the_king(&s.data) { 90.0 } else { 0.0 },
                 Some(DoorKind::Ash) => 40.0,
@@ -232,7 +233,8 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             Act::Wind(t) => t > 0.2 && e.pos.distance(me) < 3.2,
             Act::Rush { .. } => e.pos.distance(me) < 7.0,
             _ => false,
-        });
+        })
+        || g.skill.think > 0.0 && g.sim.run.as_ref().and_then(|r| r.small.as_ref()).is_some_and(|s| s.twirl.is_some_and(|t| t > 0.5) && g.sim.enemy(s.id).is_some_and(|e| e.pos.distance(me) < 5.0));
     g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
     // Burns some candle when the next ones are far away and there's plenty of it.
     let far = g.sim.enemies.iter().filter(|e| e.alive()).all(|e| e.pos.distance(me) > 12.0);
@@ -296,6 +298,8 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut rooms: Vec<(f32, f32, f32, f32, f32)> = vec![];
         let (mut called, mut harmed, mut knocked, mut found, mut shops) = (0, 0.0, 0, 0, 0);
         let mut by: BTreeMap<String, f32> = BTreeMap::new();
+        // Somebody big: who, how long it took, whether they fell, and the health it cost.
+        let mut small: Vec<(String, f32, bool, f32)> = vec![];
         while fault.is_none() && g.sim.seconds() < minutes * 60.0 {
             if matches!(g.sim.run.as_ref().unwrap().phase, Phase::Over(_)) {
                 break;
@@ -316,9 +320,14 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
                 last.1 = last.1.min(r.wax);
                 last.2 = last.2.min(r.health / r.most_health);
             }
+            if let (Some(s), Some(now)) = (r.small.as_ref().filter(|s| !s.calm && s.over.is_none()), small.last_mut()) {
+                now.1 = s.age;
+            }
             for e in &g.sim.events {
                 match e {
                     Event::Neighbour { here: true } => called += 1,
+                    Event::Small { calm: false, .. } | Event::Angry { .. } => small.extend(r.small.as_ref().map(|s| (s.kind.clone(), 0.0, false, 0.0))),
+                    Event::SmallDown { .. } => small.iter_mut().last().into_iter().for_each(|s| s.2 = true),
                     Event::Kill { crash, .. } => {
                         knocked += *crash as u32;
                         last.4 += 1.0;
@@ -328,6 +337,9 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
                     Event::Harmed { damage, .. } => {
                         harmed += damage;
                         last.3 += damage;
+                        if let Some(s) = small.last_mut().filter(|s| !s.2 && r.small.is_some()) {
+                            s.3 += damage;
+                        }
                         *by.entry(format!("{damage:.0}")).or_default() += 1.0;
                     }
                     _ => {}
@@ -341,7 +353,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         // Where it was when it didn't work out, to find places that are hard to get to.
         let left = json!({ "seed": seed + i as u64, "end": r.phase, "room": g.sim.map, "me": crate::game::round3(g.sim.player.pos),
             "left": g.sim.enemies.iter().filter(|e| e.alive()).take(4).map(|e| json!([e.kind, crate::game::round3(e.pos)])).collect::<Vec<_>>() });
-        (r, rooms, called, harmed, by, fault, left, knocked, found, shops)
+        (r, rooms, called, harmed, by, fault, left, knocked, found, shops, small)
     });
     let n = all.len() as f32;
     let mut ends: BTreeMap<String, u32> = BTreeMap::new();
@@ -356,6 +368,12 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
             *hits.entry(k.clone()).or_default() += v / n;
         }
     }
+    let mut small: BTreeMap<&str, (u32, u32, f32, f32)> = BTreeMap::new();
+    for (kind, time, fell, cost) in all.iter().flat_map(|a| &a.10) {
+        let e = small.entry(kind).or_default();
+        (e.0, e.1, e.2, e.3) = (e.0 + 1, e.1 + *fell as u32, e.2 + time, e.3 + cost);
+    }
+    let small: BTreeMap<_, _> = small.into_iter().map(|(k, (met, fell, time, cost))| (k, json!({ "met": met, "fell": fell, "seconds": r1(time / met as f32), "damage": r1(cost / met as f32) }))).collect();
     let longest = all.iter().map(|a| a.1.len()).max().unwrap_or(0);
     let rooms: Vec<Value> = (0..longest)
         .filter_map(|i| {
@@ -374,6 +392,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
     Ok(json!({
         "weapon": weapon, "skill": skill, "games": games, "threads": threads(), "ends": ends,
         "bosses": bosses(&all.iter().map(|a| (&a.0, &a.1)).collect::<Vec<_>>()),
+        "small": small,
         "minutes": mean(&|r| r.time / 60.0), "kills": mean(&|r| r.kills as f32), "kills_by_knocking": r1(all.iter().map(|a| a.7 as f32).sum::<f32>() / n), "levels": mean(&|r| r.level as f32),
         "health_lost": r1(all.iter().map(|a| a.3).sum::<f32>() / n), "hits_by_damage": hits.iter().map(|(k, v)| (k.clone(), json!(r1(*v)))).collect::<serde_json::Map<_, _>>(),
         "neighbour_came": r1(all.iter().map(|a| a.2 as f32).sum::<f32>() / n),

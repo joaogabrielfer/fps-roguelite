@@ -11,6 +11,22 @@ ahead = 0.35                    # a boss also comes when only so many minutes ar
 
 learns = 3                      # a boss you've beaten this often knows one more trick
 
+# Somebody big in a normal room: behind a double door, behind a red question mark, or only walking by. At most one an act.
+[small]
+who = ["big_mouth", "godmother", "triplets"]    # one for each act
+stroller = "gentleman"          # walks by. Leave him alone and he leaves. Hit him and he fights
+walks = 0.09                    # how likely that is in a room
+pace = 2.4                      # metres a second
+unknown = 0.75                  # how often somebody is behind a question mark. If not, there are
+crowd = 1.5                     # this many times more people, and what's there is yours at once
+tougher = [1.0, 1.6, 2.2]       # their health in each act, besides what everybody gets
+people = 0.6                    # this many people come besides somebody big
+teeth = 15                      # that they lose
+swallow = 0.09                  # the part of their health a hit costs while they take a breath
+# How the stroller turns: seconds of warning, seconds of turning, metres a second, how far the arms reach, damage, seconds until the next
+twirl = [0.75, 2.2, 6.5, 2.9, 17.0, 6.0]
+arms = [1.05, 2.3]              # between these heights the arms go by, so slide under them or be higher
+
 # Handicaps. They open once the longest night is won. In each arm the first one is open, and winning with one opens the next.
 [[arm]]
 id = "crowd"

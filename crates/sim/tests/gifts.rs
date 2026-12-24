@@ -121,13 +121,16 @@ fn doors_show_what_they_give() {
     s.step(&Input::default(), &[Command::Pick(0)]);
     assert!(the(&s).cards.is_empty() && the(&s).masks.len() == 1);
 
-    let mut s = cleared("whip", 1);
-    out(&mut s, DoorKind::Double);
-    assert!(the(&s).fuller > 1.0);
-    s.step(&Input::default(), &[Command::Leave]);
-    assert_eq!(the(&s).ask, Ask::Door(DoorKind::Mask));
-    s.step(&Input::default(), &[Command::Leave]);
-    assert!(the(&s).cards.is_empty() && the(&s).parts.is_empty());
+    // Behind a double door somebody has them, see small.rs. A question mark says nothing, and pays something.
+    let mut some = [0, 0];
+    for i in 0..40 {
+        let mut s = cleared("whip", 1);
+        s.rng = sim::Rng::new(i);
+        out(&mut s, DoorKind::Question);
+        some[the(&s).small.is_some() as usize] += 1;
+        assert_eq!(the(&s).small.is_none(), the(&s).ask == Ask::Door(DoorKind::Cursed));
+    }
+    assert!(some[0] > 2 && some[1] > 20, "{some:?}");
 }
 
 #[test]

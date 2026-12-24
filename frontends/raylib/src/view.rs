@@ -936,7 +936,7 @@ impl View {
                     if *kind == sim::data::DoorKind::Wax {
                         snd.play("wax", 1.0, 1.0);
                     }
-                    if *kind == sim::data::DoorKind::Cursed {
+                    if matches!(kind, sim::data::DoorKind::Cursed | sim::data::DoorKind::Question) {
                         snd.play("curse", 1.0, 1.0);
                     }
                 }
@@ -1009,6 +1009,26 @@ impl View {
                         (b.size, b.color) = (b.size * 1.6, hex(["#7fb0c4", "#cfb27a", "#d0503e"][i % 3]));
                     }
                 }
+                Event::Small { calm: false, .. } => snd.play("small", 1.0, 1.0),
+                Event::Small { calm: true, enemy } => {
+                    let (loud, side) = sim.enemy(*enemy).map_or((1.0, 0.5), |e| heard(e.pos));
+                    snd.play_from("stroll", loud.max(0.5), 1.0, side);
+                }
+                Event::Angry { at, .. } => {
+                    snd.play("small", 1.0, 1.0);
+                    self.shake = self.shake.max(0.5);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.3, wide: 6.0, age: 0.0, color: hex("#ff3050") });
+                }
+                Event::SmallDown { at } => {
+                    snd.play("small_down", 1.0, 1.0);
+                    self.shake = self.shake.max(1.0);
+                    self.breathes = self.breathes.max(1.2);
+                    for i in 0..46 {
+                        self.puff(*at + Vec3::Y * (0.6 + (i % 5) as f32 * 0.6), 6.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.size, b.color) = (b.size * 1.5, hex(["#ece4d0", "#7a1a3a", "#eeb43c", "#c23a2c"][i % 4]));
+                    }
+                }
                 Event::Silence { on } => {
                     snd.play(if *on { "silence" } else { "drop" }, 1.0, 1.0);
                     self.shake = self.shake.max(if *on { 1.0 } else { 0.6 });
@@ -1018,7 +1038,9 @@ impl View {
                     snd.play("quake", 1.0, 1.0);
                     self.shake = self.shake.max(1.3);
                     self.rumble = (1.0, 0.3);
-                    let floor = Vec3::new(at.x, p.pos.y.min(at.y - 4.2).max(0.0), at.z);
+                    // The King stands on his float.
+                    let high = sim.run.as_ref().is_some_and(|r| r.boss.is_some());
+                    let floor = if high { Vec3::new(at.x, p.pos.y.min(at.y - 4.2).max(0.0), at.z) } else { *at };
                     self.wave(floor, *wide);
                     self.rings.push(Ring { at: floor + Vec3::Y * 0.2, wide: *wide, age: 0.0, color: hex("#ff5a70") });
                 }
@@ -2318,6 +2340,24 @@ impl View {
                     sim::boss::Blow::Hand => (left, lean) = ((1.2, 1.5 * q), Vec3::new(0.1, -0.7 * q, tremble)),
                     sim::boss::Blow::Fire => (left, right, lean, puffed) = ((-0.5, 0.9 * q), (0.75, 0.25), Vec3::new(0.35 * q, 0.0, tremble), 1.0 + 0.16 * q),
                 }
+            }
+        }
+        if d.model == "gentleman" && !dead {
+            if e.calm() {
+                // Slowly, swaying, and a deep bow now and then.
+                let a = t * 3.4;
+                let still = speed < 0.4;
+                (lift, lean) = (a.sin().abs() * 0.05, Vec3::new(if still { -0.5 } else { 0.0 }, 0.0, a.sin() * 0.07));
+                (left, right) = ((a.sin() * 0.35, 0.12), if still { (0.9, 0.5) } else { (-a.sin() * 0.35, 0.12) });
+            }
+            if let Some(age) = sim.run.as_ref().and_then(|r| r.small.as_ref()).filter(|s| s.id == e.id).and_then(|s| s.twirl) {
+                let warns = sim.data.night.small.twirl[0];
+                let q = (age / warns).min(1.0);
+                let up = 1.12 * (q * 2.5).min(1.0);
+                (left, right, lift) = ((0.0, up), (0.0, up), 0.0);
+                // Winds up the other way first.
+                lean = Vec3::new(0.0, if q < 1.0 { -0.9 * q } else { -0.9 + (age - warns) * 11.0 }, (t * 9.0).sin() * 0.05);
+                warn = 0.25 + 0.3 * (age * 16.0).sin().abs();
             }
         }
         if d.model == "judge" && !dead

@@ -1393,7 +1393,7 @@ impl Deck {
             }
             Ask::Found => "Look what was in here".into(),
             Ask::Stall => "What do you need?".into(),
-            Ask::Boss => "Take what they left behind".into(),
+            Ask::Boss | Ask::Small => "Take what they left behind".into(),
             Ask::Smith => "Put one on or take one off".into(),
         };
         // Pointing at a part says what happens to it.

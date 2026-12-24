@@ -88,6 +88,7 @@ For tests, without showing a window:
   --wax 0.25              with this much of the candle left
   --mouse X,Y             where the mouse is
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
+  --meet 6                look at whoever is big in this room, from this close
   --over                  as if everyone in the room was dead
   --doors mask,part       and these are the ways out
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
@@ -134,6 +135,7 @@ struct Args {
     hold: bool,
     /// Running from the button on, and looking back in the picture.
     ahead: bool,
+    meet: Option<f32>,
     back: bool,
     /// A mask that just reached this level, like eel:4.
     grew: Option<(String, u32)>,
@@ -252,6 +254,7 @@ fn args() -> Result<Args, String> {
                 let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
                 a.from = Some(v.try_into().map_err(|_| "--from wants X,Y,Z,YAW,PITCH")?);
             }
+            "--meet" => a.meet = v()?.parse().ok(),
             "--tip" => a.tip = Some(v()?),
             "--cards" => {
                 a.cards = cards_named(&v()?)?;
@@ -1758,6 +1761,16 @@ fn shots(
                 (sim.player.pos, sim.player.vel) = (sim::Vec3::new(x, y, z), sim::Vec3::ZERO);
                 (view.last_pos, sim.player.on_ground) = (sim.player.pos, true);
                 (hands.yaw, hands.pitch) = (yaw.to_radians(), pitch.to_radians());
+                sim.player.yaw = hands.yaw;
+            }
+            if let Some(e) = args.meet.and_then(|_| sim.enemy(sim.run.as_ref()?.small.as_ref()?.id)) {
+                // From the side the room is on.
+                let to = (sim::Vec3::new(0.0, e.pos.y, 0.0) - e.pos).normalize_or_zero();
+                let at = e.pos + to * args.meet.unwrap_or(6.0);
+                let look = e.pos + sim::Vec3::Y * 2.0 - at - sim::Vec3::Y * 1.6;
+                (sim.player.pos, sim.player.vel) = (at, sim::Vec3::ZERO);
+                view.last_pos = at;
+                (hands.yaw, hands.pitch) = sim::angles_to(look);
                 sim.player.yaw = hands.yaw;
             }
             if tick == 2 {

@@ -1,6 +1,6 @@
 # Items: things you carry for the whole run. What each one does is in the rules, by its name.
 # kind: "item" comes up among the level-ups and at the stall. "relic" is rare, on a metal card, and lies behind a door.
-#       "single" is one of a kind: at most one in a run, and only behind a double door or a red one.
+#       "single" is one of a kind: at most one in a run, and only behind a double door, a red one or a small boss.
 # much: the numbers it works with. second: the second attack it brings, from `others` in the weapon's file.
 # weapon: only for this one. loads: only for weapons that reload. fighting: only for weapons with a second attack.
 
@@ -139,6 +139,11 @@ kind = "single"
 name = "Stage Fright"
 text = "Special ones become normal people. Every tenth normal one becomes special"
 much = [10]
+[crown_of_teeth]
+kind = "single"
+name = "Crown of Teeth"
+text = "The teeth you carry make you stronger: +40% damage for every hundred. No way home opens for you"
+much = [0.004, 3.0]             # more damage for each tooth, up to this much more
 [rewound]
 kind = "single"
 name = "Rewound"
@@ -186,6 +191,10 @@ kind = "relic"
 name = "No Fire"
 text = "A judge's sign. Nobody may throw anything at you any more"
 boss = true
+[thirteenth_chair]
+kind = "relic"
+name = "The Thirteenth Chair"
+text = "A small boss waits in every act, and what they leave behind is always Royal"
 [cork]
 kind = "relic"
 name = "The Cork"

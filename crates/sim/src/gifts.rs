@@ -56,6 +56,8 @@ pub enum Ask {
     Smith,
     /// The boss is dead.
     Boss,
+    /// A small boss left this, and all of it is Royal.
+    Small,
 }
 
 /// Something waiting to be chosen.
@@ -64,6 +66,8 @@ pub enum Gift {
     Part,
     Mask,
     Royal,
+    /// Parts and upgrades, but only Royal ones.
+    Best,
     Swap(String),
     Found(Card),
     /// What a boss leaves behind. You take one of these.
@@ -356,15 +360,24 @@ pub fn clocks(sim: &mut Sim) {
     sim.wave(at, fall);
 }
 
+/// So many teeth fall out of somebody.
+pub(crate) fn spill(sim: &mut Sim, at: Vec3, n: u32) {
+    for _ in 0..n {
+        let (s, c) = libm::sincosf(sim.rng.range(0.0, std::f32::consts::TAU));
+        if sim.teeth.len() < 120 {
+            sim.teeth.push(Tooth { at, vel: Vec3::new(s * 2.5, 5.0, c * 2.5), age: 0.0, coming: false });
+        }
+    }
+}
+
 /// Teeth fall, lie there, and fly to you when you're close.
 pub fn teeth(sim: &mut Sim, kills: &[Vec3]) {
     let data = sim.data.clone();
     let d = &data.run.teeth;
     let pays = sim.run.as_ref().map_or(1.0, |r| r.pays(&data));
     for &at in kills {
-        if sim.rng.unit() < d.chance * pays && sim.teeth.len() < 120 {
-            let (s, c) = libm::sincosf(sim.rng.range(0.0, std::f32::consts::TAU));
-            sim.teeth.push(Tooth { at, vel: Vec3::new(s * 2.5, 5.0, c * 2.5), age: 0.0, coming: false });
+        if sim.rng.unit() < d.chance * pays {
+            spill(sim, at, 1);
         }
     }
     let Some(r) = &sim.run else { return };
@@ -427,6 +440,7 @@ pub fn doors(sim: &mut Sim) {
     }
     let r = &*r;
     // Nothing that is about the next room if that isn't a normal one.
+    let big = crate::small::may(r);
     let plain = r.plan.get(r.room as usize + 1).is_none_or(|p| p.kind != Stop::Room || p.act != r.place().act);
     let masks = !mask_cards(&data, r).is_empty();
     let mut all = vec![
@@ -434,8 +448,9 @@ pub fn doors(sim: &mut Sim) {
         (DoorKind::Mask, if masks { d.mask } else { 0.0 }),
         (DoorKind::Vault, d.vault),
         (DoorKind::Wax, if r.flame.taller + 0.01 < d.wax_most { d.wax } else { 0.0 }),
-        (DoorKind::Double, if masks && !plain { d.double } else { 0.0 }),
+        (DoorKind::Double, if masks && !plain && big { d.double } else { 0.0 }),
         (DoorKind::Cursed, if r.curse.is_none() && !plain { d.cursed } else { 0.0 }),
+        (DoorKind::Question, if !plain && big { d.question } else { 0.0 }),
     ];
     // The first doors of a run teach what there is.
     if r.room == 0 {
@@ -499,10 +514,6 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
         DoorKind::Vault => paid += data.run.teeth.vault,
         DoorKind::Wax => taller(r, &data),
-        DoorKind::Double => {
-            r.gifts.extend([Gift::Part, Gift::Mask]);
-            r.fuller = data.run.doors.double_more;
-        }
         DoorKind::Cursed => {
             r.gifts.push_back(Gift::Royal);
             (r.curse, r.cursed_in) = (Some(r.offered_curse), r.room);
@@ -512,12 +523,16 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
             let here = Place { map: data.run.shop.map.clone(), act: r.place().act, kind: Stop::Calm, ash: r.place().ash };
             r.plan.insert(r.room as usize + 1, here);
         }
-        DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
+        // Somebody guards what is there.
+        DoorKind::Double | DoorKind::Question | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
     }
     if paid > 0 {
         paid = (paid as f32 * r.pays(&data)).round() as u32;
     }
     sim.events.push(Event::Door { kind: door });
+    if matches!(door, DoorKind::Double | DoorKind::Question) {
+        crate::small::behind(sim, door);
+    }
     crate::items::behind(sim, door);
     if paid > 0 {
         take_teeth(sim, paid);
@@ -623,6 +638,18 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
                 out.push(Card { what: Thing::Stat(stat), rank: 2, price: 0 });
             }
             (Ask::Door(DoorKind::Cursed), out)
+        }
+        Gift::Best => {
+            let r = sim.run.as_ref()?;
+            let loads = r.gear.magazine > 0;
+            let mut parts: Vec<Card> = part_ids(&data, r).into_iter().filter(|p| p.1.rank == 2).map(|(id, _)| Card { what: Thing::Part(id.clone()), rank: 2, price: 0 }).collect();
+            let mut stats: Vec<Card> = data.run.cards.iter().filter(|(_, c)| loads || !c.magazine).map(|(s, _)| Card { what: Thing::Stat(*s), rank: 2, price: 0 }).collect();
+            let mut out = vec![];
+            while out.len() < 3 && !(parts.is_empty() && stats.is_empty()) {
+                let from = if (out.len() < 2 || stats.is_empty()) && !parts.is_empty() { &mut parts } else { &mut stats };
+                out.push(from.swap_remove(sim.rng.next_u32() as usize % from.len()));
+            }
+            (Ask::Small, out)
         }
         Gift::Drop(all) => {
             let r = sim.run.as_ref()?;
@@ -974,7 +1001,7 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
     }
     if r.stitched("clean_cut") {
         let full = |e: &Enemy| sim.data.enemies[&e.kind].health;
-        if let Some(e) = sim.enemies.iter().find(|e| e.id == id).filter(|e| e.pos.distance(me) < 4.0 && e.health < full(e) / 3.0 && !sim.data.enemies[&e.kind].fixed()) {
+        if let Some(e) = sim.enemies.iter().find(|e| e.id == id).filter(|e| e.pos.distance(me) < 4.0 && e.health < full(e) / 3.0 && !sim.data.enemies[&e.kind].lasts()) {
             d = d.max(e.health);
         }
     }

@@ -1,0 +1,25 @@
+# A giant of papier-mache in a coat that is far too long. He walks by and bows. A small boss, but only if you hit him.
+# Then he bows hard, and turns with his arms out: slide under them.
+name = "The Gentleman"
+model = "gentleman"
+mind = "chase"
+boss = true
+small = true
+health = 2000.0
+width = 1.6
+height = 4.0
+weight = 9.0
+speed = 5.2
+accel = 18.0
+stop_at = 2.2
+climb = 3.7
+lead = 0.7
+
+[attack]
+kind = "claw"           # a bow, with all of him
+range = 3.2
+reach = 3.7
+windup = 0.85
+rest = 1.5
+damage = 18.0
+lead = 1.0

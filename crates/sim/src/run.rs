@@ -153,6 +153,10 @@ pub struct Run {
     pub(crate) others: BTreeMap<String, (Vec<String>, Vec<String>)>,
     /// This room has this many times more people.
     pub fuller: f32,
+    /// Somebody big in this room, whoever waits in the next one, and the acts that had one.
+    pub small: Option<crate::small::Small>,
+    pub(crate) waits: Option<crate::small::Waits>,
+    pub(crate) small_acts: BTreeSet<usize>,
     /// Seconds in the air, and on this slide.
     pub air: f32,
     pub slide: f32,
@@ -335,6 +339,9 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         practice: false,
         others: BTreeMap::new(),
         fuller: 1.0,
+        small: None,
+        waits: None,
+        small_acts: BTreeSet::new(),
         air: 0.0,
         slide: 0.0,
         row: 0,
@@ -429,6 +436,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.boss = None;
     sim.events.push(Event::Room { number });
     boss::enter(sim);
+    crate::small::enter(sim);
     crate::items::enter(sim);
     crate::candle::enter(sim);
     if calm {

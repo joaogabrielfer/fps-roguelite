@@ -370,7 +370,7 @@ fn rare_things_are_as_rare_as_they_should_be() {
         s.step(&Input::default(), &[Command::Run("whip".into())]);
         for room in 0..8 {
             // Those two are behind about one door in five.
-            let kind = if (i + room) % 5 == 0 { DoorKind::Double } else { DoorKind::Part };
+            let kind = if (i + room) % 5 == 0 { DoorKind::Cursed } else { DoorKind::Part };
             sim::gifts::through(&mut s, kind);
         }
         for g in &the(&s).gifts {

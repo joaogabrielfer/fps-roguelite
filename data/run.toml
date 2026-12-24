@@ -39,9 +39,9 @@ vault = 0.6             # teeth
 wax = 0.45              # a taller candle for the rest of the run:
 wax_more = 0.25         # this much of a normal one more,
 wax_most = 0.75         # up to this much in one run
-double = 0.35           # two rewards, but the next room is
-double_more = 1.5       # this many times fuller
+double = 0.35           # two rewards, and a small boss who guards them
 cursed = 0.35           # three Royal cards, and something bad until the act is over
+question = 0.3          # nobody knows who is in there. Mostly a small boss
 fine = 0.36             # chance of each rarity for a part
 royal = 0.1
 

@@ -62,8 +62,9 @@ part = { light = "#6fb4ff", name = "Gunsmith", line = "a part for your weapon" }
 mask = { light = "#4fe0b0", name = "Masks", line = "one more for your belt" }
 vault = { light = "#ffc02e", name = "Dentist", line = "{teeth} gold teeth" }
 wax = { light = "#ffd27a", name = "Candle maker", line = "a taller candle for the rest of the run" }
-double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "you get both of them", cost = "{more} more people in the next room" }
+double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "you get both of them", cost = "somebody big guards them" }
 cursed = { light = "#ff2a20", name = "Royal level-up", line = "choose 1 of 3, all of the rarest and strongest kind", cost = "{curse} until you leave {act}" }
+question = { light = "#ff2a20", name = "?", line = "nothing is written on it" }
 shop = { light = "#a878ff", name = "Shop and smith", line = "your next stop: a stall that takes gold teeth, and a weaponsmith who changes your parts" }
 # Only signs, for the two in the shop.
 stall = { light = "#a878ff" }

@@ -364,6 +364,12 @@ pub struct Enemy {
     /// What kills anybody at once doesn't kill them.
     #[serde(default)]
     pub boss: bool,
+    /// A small boss: too big to be knocked down, caught or carried, but walks like everybody.
+    #[serde(default)]
+    pub small: bool,
+    /// The ground shakes when it hits it: how wide, and how much that hurts. Whoever is in the air feels nothing.
+    #[serde(default)]
+    pub quake: [f32; 2],
     pub health: f32,
     pub width: f32,
     pub height: f32,
@@ -426,6 +432,14 @@ impl Enemy {
     /// Nothing pushes, throws or catches it.
     pub fn fixed(&self) -> bool {
         self.mind == Mind::Sit
+    }
+    /// It stays on its feet, whatever you do.
+    pub fn stays(&self) -> bool {
+        self.fixed() || self.small
+    }
+    /// What kills or breaks anybody at once doesn't work on it.
+    pub fn lasts(&self) -> bool {
+        self.stays() || self.boss
     }
     /// Something you can break, not somebody.
     pub fn thing(&self) -> bool {
@@ -526,6 +540,7 @@ pub struct NightDef {
     pub bosses: [f32; 3],
     pub ahead: f32,
     pub learns: u32,
+    pub small: SmallDef,
     pub arm: Vec<ArmDef>,
     pub ready: Vec<ReadyDef>,
     pub ash: AshDef,
@@ -534,6 +549,33 @@ impl NightDef {
     pub fn step(&self, id: &str) -> Option<&StepDef> {
         self.arm.iter().flat_map(|a| &a.step).find(|s| s.id == id)
     }
+}
+/// Somebody big in a normal room. At most one in an act.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SmallDef {
+    /// One for each act.
+    pub who: Vec<String>,
+    /// The one who only walks by, how likely it is in a room, and how fast.
+    pub stroller: String,
+    pub walks: f32,
+    pub pace: f32,
+    /// How often somebody big is behind a question mark. Otherwise so many times more people.
+    pub unknown: f32,
+    pub crowd: f32,
+    /// So many times more health in each act.
+    pub tougher: Vec<f32>,
+    /// How many people come besides.
+    pub people: f32,
+    /// Teeth it loses.
+    pub teeth: u32,
+    /// The part of its health that a hit costs while it takes a breath.
+    pub swallow: f32,
+    /// How the stroller turns around: seconds of warning, seconds of turning, how fast it goes, how far the arms reach,
+    /// how much they hurt, and seconds between two of them.
+    pub twirl: [f32; 6],
+    /// Between these heights over the ground the arms go by.
+    pub arms: [f32; 2],
 }
 /// One arm of the tree. Its steps open one after the other.
 #[derive(Clone, Debug, Deserialize)]
@@ -581,6 +623,8 @@ pub enum DoorKind {
     Vault,
     Double,
     Cursed,
+    /// Red, and nothing on it says who is in there.
+    Question,
     /// The quiet room with the stall and the smith, instead of a reward.
     Shop,
     /// A taller candle for the rest of the run.
@@ -603,8 +647,8 @@ pub struct DoorsDef {
     pub wax_more: f32,
     pub wax_most: f32,
     pub double: f32,
-    pub double_more: f32,
     pub cursed: f32,
+    pub question: f32,
     pub fine: f32,
     pub royal: f32,
 }
@@ -1348,6 +1392,13 @@ impl Data {
         }
         if let Some(w) = n.ready.iter().flat_map(|r| &r.with).find(|w| n.step(w).is_none()) {
             return Err(format!("night: there is no step \"{w}\" in any arm"));
+        }
+        let s = &n.small;
+        if s.who.is_empty() {
+            return Err("night: [small] needs somebody in `who`".into());
+        }
+        if let Some(w) = s.who.iter().chain([&s.stroller]).find(|w| self.enemies.get(*w).is_none_or(|e| !e.small || e.mind != Mind::Chase)) {
+            return Err(format!("night: \"{w}\" has to be an enemy with small = true and mind = \"chase\""));
         }
         if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 {
             return Err("run: it needs a room, three cards and a candle that lasts more than 0 seconds".into());

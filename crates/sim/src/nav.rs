@@ -37,7 +37,7 @@ pub struct Field {
 
 impl Field {
     /// A field from another map just knows no way.
-    fn at(&self, place: usize) -> u16 {
+    pub(crate) fn at(&self, place: usize) -> u16 {
         self.steps.get(place).copied().unwrap_or(u16::MAX)
     }
 }

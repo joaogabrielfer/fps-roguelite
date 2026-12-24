@@ -1,0 +1,26 @@
+# Under the biggest head of all. A small boss. The ground shakes when the head comes down, so be in the air. Five slams break it.
+name = "The Godmother"
+model = "big_head"
+mind = "chase"
+boss = true
+small = true
+health = 2000.0
+width = 1.9
+height = 3.9
+weight = 9.0
+speed = 4.4
+accel = 20.0
+stop_at = 2.2
+climb = 3.7
+lead = 0.6
+slams = 5.0
+quake = [7.0, 13.0]
+
+[attack]
+kind = "claw"
+range = 5.0
+reach = 3.4
+windup = 0.95
+rest = 1.5
+damage = 20.0
+lead = 1.0
