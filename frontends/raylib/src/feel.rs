@@ -47,6 +47,8 @@ pub struct Settings {
     /// Explanations that stop the game were turned off, and which ones were already seen.
     pub no_tips: bool,
     pub seen: Vec<String>,
+    /// Every night can be chosen, without winning the one before.
+    pub all_open: bool,
     /// The second attack chosen for each weapon.
     pub seconds: BTreeMap<String, String>,
     /// What there is to choose: the weapon, its name, and the attacks.

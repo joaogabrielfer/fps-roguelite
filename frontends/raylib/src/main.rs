@@ -23,6 +23,7 @@ mod light;
 mod menu;
 mod models;
 mod mounted;
+mod nights;
 mod panel;
 mod parts;
 mod patterns;
@@ -91,6 +92,7 @@ For tests, without showing a window:
   --doors mask,part       and these are the ways out
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
   --weather storm         dry, rain or storm. Without it a picture has your own settings
+  --open                  every night can be chosen
   --bolt                  with lightning far away, with --weather storm
   --take part             choosing what is behind such a door
   --shop                  in the room with the stall and the smith
@@ -104,7 +106,7 @@ For tests, without showing a window:
   --console 'give eel;ma' the console, after these lines and while writing the last one
   --crowd 80              with this many people running after you
   --end won               with the run over: killed, unmasked or won
-  --menu PAGE             home, feel, picture, settings or controls
+  --menu PAGE             home, tonight, feel, picture, settings or controls
   --row N                 and this row of that page, from 0
   --speed-test N          draw N runners as fast as possible and print the frame rate
   --benchmark             all of the benchmark, like in the menu under Settings, and print the results
@@ -120,6 +122,8 @@ struct Args {
     /// A run that begins on this map, and what the night is like.
     visit: Option<String>,
     night: sim::night::Night,
+    /// Every night can be chosen.
+    open: bool,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
     tip: Option<String>,
@@ -218,7 +222,7 @@ fn args() -> Result<Args, String> {
                 let s = v()?;
                 a.feel.extend(s.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())));
             }
-            "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, feel, picture, settings or controls")?),
+            "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, tonight, feel, picture, settings or controls")?),
             "--row" => a.row = v()?.parse().ok(),
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
@@ -227,6 +231,7 @@ fn args() -> Result<Args, String> {
                 let k = v()?;
                 a.take = Some(serde_json::from_value(k.as_str().into()).map_err(|_| format!("no door \"{k}\""))?);
             }
+            "--open" => a.open = true,
             "--bolt" => a.bolt = true,
             "--see" => {
                 let t = v()?;
@@ -522,6 +527,10 @@ fn play() -> Result<(), String> {
     let mut laps = Laps { run: Ghost { map: map.clone(), ..Default::default() }, best: load_ghost(&ghost_file, &map) };
     sim.lap.best = laps.best.as_ref().map(|b| b.ticks);
     let mut menu = Menu::new();
+    let mut nights = nights::Nights::load(&root);
+    // The day of the daily night you're in, and what a run that ended has opened.
+    let mut day: Option<i64> = None;
+    let mut fresh: Vec<String> = vec![];
     let mut preview = Preview::default();
     let mut meter = Meter::default();
     let (mut yaw, mut pitch) = (sim.player.yaw, 0.0f32);
@@ -1133,7 +1142,9 @@ fn play() -> Result<(), String> {
                 if let Some(Event::Over { end }) = sim.events.iter().find(|e| matches!(e, Event::Over { .. }))
                     && let Some(r) = sim.run.as_ref().filter(|_| watching.is_none() && !helped)
                 {
-                    let kept = (r.teeth as f32 * if end.home() { 1.0 } else { sim.data.run.teeth.keep }).round() as u32;
+                    let kept = (r.teeth as f32 * if end.home() { 1.0 } else { sim.data.run.teeth.keep } * nights::pays(&r.night)).round() as u32;
+                    fresh = nights.over(&sim.data, r, *end, kept, day);
+                    nights.save(&root);
                     runs.push(Gone { teeth: kept, weapon: r.weapon.clone(), room: r.fights + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
                     let _ = std::fs::create_dir_all(root.join("save"));
                     let _ = std::fs::write(&runs_file, serde_json::to_string(&runs).unwrap_or_default());
@@ -1201,7 +1212,9 @@ fn play() -> Result<(), String> {
             tip = None;
             past.forget();
             // A new game each time, with its own luck and its own recording.
-            let seed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64);
+            let night = day.map_or_else(|| nights.next(&sim.data), |d| sim::night::daily(&sim.data, d as u64).0);
+            let seed = night.seed.unwrap_or_else(|| SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(1, |d| d.as_millis() as u64));
+            fresh.clear();
             sim = Sim::new(sim.data.clone(), &map, seed)?;
             record = Replay::new(&map, seed);
             sim.lap.best = laps.best.as_ref().map(|b| b.ticks);
@@ -1209,9 +1222,12 @@ fn play() -> Result<(), String> {
             helped = !tweaks.is_empty();
             todo.clear();
             if !w.is_empty() {
-                todo.extend(wanted(&set, &sim));
-                todo.extend(grave());
-                todo.push(Command::Run(w));
+                // The night of the day is the same for everybody.
+                if day.is_none() {
+                    todo.extend(wanted(&set, &sim));
+                    todo.extend(grave());
+                }
+                todo.extend([Command::Night(night), Command::Run(w)]);
                 view.before_tick(&sim);
                 record.add(&Input::default(), &todo);
                 sim.step(&Input::default(), &std::mem::take(&mut todo));
@@ -1270,7 +1286,7 @@ fn play() -> Result<(), String> {
                 snd.play("tick", 0.6, 1.0);
                 done.click = false;
             }
-            let ask = menu.run(&hud, &done, &mut feel, &mut set, &keys, view.pic.fov);
+            let ask = menu.run(&hud, &done, &mut feel, &mut set, &keys, view.pic.fov, &mut nights, &sim.data.clone());
             match ask {
                 Ask::Resume => {
                     menu.open = false;
@@ -1281,8 +1297,14 @@ fn play() -> Result<(), String> {
                     set.save(&root);
                     meter.clear();
                 }
-                Ask::Run(_) | Ask::Practice => {
-                    again = Some(if let Ask::Run(w) = ask { w.into() } else { String::new() });
+                Ask::Run(_) | Ask::Practice | Ask::Daily => {
+                    day = (ask == Ask::Daily).then(nights::today);
+                    again = Some(match (ask, day) {
+                        (Ask::Run(w), _) => w.into(),
+                        (_, Some(day)) => sim::night::daily(&sim.data, day as u64).1,
+                        _ => String::new(),
+                    });
+                    nights.save(&root);
                     menu.open = false;
                     menu.playing = true;
                     unsafe { ffi::DisableCursor() };
@@ -1372,7 +1394,7 @@ fn play() -> Result<(), String> {
             if !sim.run.as_ref().is_some_and(|r| r.waits()) {
                 panels.draw(&hud);
             }
-            hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
+            hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), &fresh, shown);
             if let Some((what, age)) = tip {
                 hud.tip(&keys, what, age);
             }
@@ -1689,6 +1711,12 @@ fn shots(
     list.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut meter = Meter::default();
     let mut menu = Menu::new();
+    // Somebody's, who has seen a bit of everything.
+    let now = sim.data.clone();
+    let mut nights = nights::Nights { kings: [4, 1, 0], chosen: args.night.clone(), ..Default::default() };
+    let today = nights::today();
+    nights.days = [(today, 14, false), (today - 1, 27, true), (today - 2, 9, false)].map(|(d, rooms, king)| (d, nights::Day { tries: 1, rooms, seconds: rooms * 47, king })).into();
+    set.all_open = args.open;
     let mut laps = Laps { run: Ghost::default(), best: None };
     let mut tick = 0;
     let mut hands = Input { yaw: sim.player.yaw, ..Default::default() };
@@ -1877,10 +1905,10 @@ fn shots(
             menu.in_run = menu.playing;
             // Until everything hangs still. This goes to the hidden window.
             for _ in 0..150 {
-                menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
+                menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov, &mut nights, &now);
             }
             for _ in 0..args.row.unwrap_or(0) {
-                menu.run(&hud, &Did { down: true, ..Default::default() }, feel, set, keys, view.pic.fov);
+                menu.run(&hud, &Did { down: true, ..Default::default() }, feel, set, keys, view.pic.fov, &mut nights, &now);
             }
             menu.open = true;
             for _ in 0..8 {
@@ -1910,12 +1938,12 @@ fn shots(
         g.show(size, &finish);
         if args.menu.is_some() {
             preview.draw(&hud, feel, args.mouse, false);
-            menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov);
+            menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov, &mut nights, &now);
         } else {
             view_hud(&hud, sim, feel, view, laps.best.as_ref(), &meter, set, Some(keys));
             deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
             panels.draw(&hud);
-            hud.over(sim, keys, 5, 9.0);
+            hud.over(sim, keys, 5, &if args.open { vec!["The Long Night".to_string()] } else { vec![] }, 9.0);
             if table.open {
                 table.draw(&hud, keys, tryout::Did { mouse: args.mouse, moved: true, ..Default::default() }, sim, 1.0);
             }

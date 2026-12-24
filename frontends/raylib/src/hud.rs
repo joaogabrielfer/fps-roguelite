@@ -639,7 +639,7 @@ impl<'a> Hud<'a> {
     }
 
     /// How the run went, printed on one sheet.
-    pub fn over(&self, sim: &Sim, c: &Controls, best: u32, age: f32) {
+    pub fn over(&self, sim: &Sim, c: &Controls, best: u32, opened: &[String], age: f32) {
         let Some(r) = &sim.run else { return };
         let Phase::Over(end) = r.phase else { return };
         rect(0.0, 0.0, self.w, self.h, INK, 0.66 * (age * 3.0).min(1.0));
@@ -697,6 +697,20 @@ impl<'a> Hud<'a> {
             self.block(x + pad, by, gw, self.px(30.0), INK, 1.0);
             self.write(&go, x + pad + self.px(12.0), by + self.px(4.0), 2, paper);
             self.write(&format!("{}   everything else", c.name("menu")), x + pad + gw + self.px(18.0), by + self.px(9.0), 1, INK);
+            if !opened.is_empty() {
+                // Pasted over the lower edge, a moment later.
+                let k = ((age - 0.7) * 7.0).clamp(0.0, 1.0);
+                let t = format!("New: {}", opened.join(", "));
+                let tall = self.px(27.0);
+                let tw = self.print.width(&t, tall, Face::Title).min(wide - pad * 2.0);
+                let (bx, by) = (x + wide - tw - self.px(34.0), y + high - self.px(12.0));
+                turned(bx + tw * 0.5, by + tall * 0.5, 2.2, 1.0 + (1.0 - k) * 0.6, || {
+                    self.print.surface("block", bx - self.px(14.0), by - self.px(4.0), tw + self.px(28.0), tall + self.px(10.0), self.px(6.0), BLOOD, k);
+                    if k >= 1.0 {
+                        self.fit(&t, bx, by, wide - pad * 2.0, tall, [246, 226, 180]);
+                    }
+                });
+            }
         });
     }
 
@@ -878,7 +892,7 @@ impl<'a> Hud<'a> {
             if c.on_pad {
                 format!("{} other weapon   {} time trial   {} adds 20 runners", c.name("swap"), c.name("restart"), c.name("crowd"))
             } else {
-                "1 whip   2 shotgun   3 revolver   T time trial   G next place   C adds 20 runners   X removes them".into()
+                "1 whip   2 shotgun   3 revolver   T time trial   G next place   B adds 20 runners   X removes them".into()
             },
             if c.on_pad { format!("{} menu", c.name("menu")) } else { "Esc menu   the key left of 1 is the console   Arrows switch effects while you play".into() },
         ];

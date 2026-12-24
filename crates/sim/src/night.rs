@@ -16,6 +16,9 @@ pub struct Night {
     /// Handicaps, by the names in `data/night.toml`.
     #[serde(default)]
     pub with: BTreeSet<String>,
+    /// Bosses you know well, by the name of their place. They know one more trick.
+    #[serde(default)]
+    pub knows: BTreeSet<String>,
     /// The same number gives the same night.
     #[serde(default)]
     pub seed: Option<u64>,
@@ -52,7 +55,7 @@ pub fn daily(data: &Data, day: u64) -> (Night, String) {
             with.insert(steps.swap_remove(rng.next_u32() as usize % steps.len()).id.clone());
         }
     }
-    (Night { long: 0, with, seed: Some(rng.next_u32() as u64 | (day << 32)) }, weapon)
+    (Night { with, seed: Some(rng.next_u32() as u64 | (day << 32)), ..Default::default() }, weapon)
 }
 
 impl Run {
@@ -94,6 +97,10 @@ impl Run {
     /// What they wear: nothing special, or something more for every act.
     pub fn dressed(&self) -> u32 {
         (self.place().act as u32 + self.night.has("dressed") as u32 + (self.ash > 0) as u32).min(2)
+    }
+    /// The King is dead, in this room or in one before it.
+    pub fn king_fell(&self, data: &Data) -> bool {
+        self.ash > 0 || self.past_the_king(data)
     }
     /// The King is dead.
     pub fn past_the_king(&self, data: &Data) -> bool {

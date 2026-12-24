@@ -567,6 +567,107 @@ def pic_unmasked():
     return woodcut(m, 6, 0, lines=44, seed=26, night=True, zoom=(0.17, 1.50, 0.98), chips=200, light=(-0.6, 0.35, -0.7))
 
 
+# ---------- which night ----------
+
+def crowd_of(all, seed, **k):
+    m = None
+    for kind, x, z, l, r, yaw in all:
+        q = person(kind, l, r).moved((x, 0, z), turn(y=yaw))
+        m = q if m is None else m + q
+    return woodcut(m, 0, 3, lines=40, seed=seed, chips=130, **k)
+
+
+def pic_tonight():
+    """The King's float at night, over the roofs."""
+    return woodcut(read("king_float"), 180, 6, night=True, lines=34, seed=70, chips=420, rays=True, fill=0.92, light=(-0.4, 0.5, -0.8))
+
+
+def pic_long_0():
+    return woodcut(candle((0, 0, 0), 0.24, 1.0), 0, 6, lines=26, seed=71, chips=60, zoom=(0, 0.36, 1.05))
+
+
+def pic_long_1():
+    return woodcut(candle((0, 0, 0), 0.42, 1.0), 0, 6, lines=26, seed=72, chips=60, zoom=(0, 0.36, 1.05))
+
+
+def pic_long_2():
+    return woodcut(candle((0, 0, 0), 0.58, 1.0), 0, 6, lines=26, seed=73, chips=60, zoom=(0, 0.36, 1.05))
+
+
+def pic_fuller():
+    return crowd_of([(0, -0.95, 0.7, (0, 100), (0, 20), 10), (1, 0.95, 0.7, (0, 30), (0, 120), -8), (2, 0.05, 0.9, (0, 130), (0, 130), 0), (1, -0.55, 0, (0, 20), (0, 130), 14), (0, 0.55, 0, (0, 120), (0, 10), -14)], 74, zoom=(0, 1.35, 2.75))
+
+
+def pic_early():
+    return crowd_of([(3, -0.42, 0, (0, 20), (0, 30), 12), (2, 0.62, 0.4, (0, 100), (0, 125), -12)], 75, rays=True, night=True, zoom=(0, 1.25, 2.7))
+
+
+def pic_dressed():
+    m = person(0, (0, 40), (0, 130)) + read("dress_pot").moved((0, 1.45, 0)) + read("dress_crackers")
+    return woodcut(m, 14, 2, lines=36, seed=76, chips=130, zoom=(0, 1.35, 1.75))
+
+
+def pic_tricks():
+    m = read("head_5")
+    return woodcut(m, 16, 2, lines=34, seed=77, chips=130, fill=0.84, rays=True)
+
+
+def pic_again():
+    """Somebody who was down gets up."""
+    m = read("head_6").moved((0, 0, 0), turn(z=-34))
+    return woodcut(m, 10, 6, lines=34, seed=78, chips=160, fill=0.84, night=True)
+
+
+def pic_two():
+    m = read("head_5").moved((-0.42, 0, 0), turn(y=-34)) + read("head_6").moved((0.42, -0.05, 0.1), turn(y=34))
+    return woodcut(m, 0, 2, lines=36, seed=79, chips=130, fill=0.96)
+
+
+def pic_command():
+    return woodcut(read("head_6"), -10, 2, lines=34, seed=86, chips=130, fill=0.84, rays=True)
+
+
+def pic_short():
+    return woodcut(candle((0, 0, 0), 0.07, 1.15), 0, 12, lines=26, seed=80, chips=80, fill=0.78)
+
+
+def pic_stays():
+    return woodcut(read("neighbour"), -24, 0, lines=44, seed=81, night=True, zoom=(0, 1.56, 0.72), chips=160, light=(0.7, 0.3, -0.6))
+
+
+def pic_no_mercy():
+    """A wick with only smoke on it."""
+    w = read("wax").moved((0, 0, 0))
+    w.pos = w.pos * v(1, 0.30, 1)
+    top = w.pos[:, 1].max()
+    p = curve([(0, top, 0), (0.05, top + 0.12, 0), (-0.07, top + 0.24, 0), (0.06, top + 0.38, 0), (-0.02, top + 0.52, 0)], 7)
+    m = w + read("plate") + tube([(0, top - 0.02, 0), (0.01, top + 0.05, 0)], 0.012, 6, "ink") + tube(p, list(np.linspace(0.012, 0.045, len(p))), 9, "white")
+    return woodcut(m, 0, 6, lines=26, seed=82, night=True, chips=200, fill=0.84)
+
+
+def pic_two_parts():
+    m = read("on_brass_horn").moved((0, 0, 0))
+    m.pos -= (m.pos.min(0) + m.pos.max(0)) / 2
+    m.pos /= np.abs(m.pos).max()
+    n = read("on_riding_crop").moved((0, 0, 0), turn(x=80))
+    n.pos -= (n.pos.min(0) + n.pos.max(0)) / 2
+    n.pos /= np.abs(n.pos).max()
+    return woodcut(m.moved((-0.5, 0.35, 0), turn(z=20), 0.62) + n.moved((0.42, -0.05, 0), turn(z=-24)), 0, 6, lines=30, seed=83, chips=100, fill=0.90)
+
+
+def pic_no_shop():
+    m = read("sign_shop")
+    m.pos -= (m.pos.min(0) + m.pos.max(0)) / 2
+    m.pos /= np.abs(m.pos).max()
+    for a in (24, -24):
+        m = m + block((0, 0, 0), (2.3, 0.24, 0.10), "white").moved((0, 0, -0.75 - a * 0.002), turn(z=a))
+    return woodcut(m, 0, 2, lines=30, seed=84, chips=110, fill=0.92)
+
+
+def pic_red_doors():
+    return woodcut(read("sign_cursed"), 0, 2, lines=30, seed=85, chips=110, fill=0.90)
+
+
 # ---------- paper and wood for the menus ----------
 
 def edge_of(h, w, seed, deep, fine=9):

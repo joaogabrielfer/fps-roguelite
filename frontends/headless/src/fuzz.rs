@@ -32,7 +32,7 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
             if room && g.sim.run.as_ref().is_none_or(|r| matches!(r.phase, sim::run::Phase::Over(_))) {
                 let second = any_second(&g, &mut r);
                 let steps: Vec<String> = g.sim.data.night.arm.iter().flat_map(|a| &a.step).map(|s| s.id.clone()).collect();
-                let night = sim::night::Night { long: r.next_u32() as usize % 3, with: steps.into_iter().filter(|_| r.next_u32() % 3 == 0).collect(), seed: None };
+                let night = sim::night::Night { long: r.next_u32() as usize % 3, with: steps.into_iter().filter(|_| r.next_u32() % 3 == 0).collect(), seed: None, ..Default::default() };
                 fault = g.tick(&[second, Command::Night(night), Command::Run(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())]).err();
                 // Not always from the first room, or the last ones are never seen.
                 let maps: Vec<String> = g.sim.data.run.maps().into_iter().cloned().collect();

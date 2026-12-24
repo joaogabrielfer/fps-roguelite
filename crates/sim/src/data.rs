@@ -525,6 +525,7 @@ pub struct NightDef {
     pub harder: [f32; 3],
     pub bosses: [f32; 3],
     pub ahead: f32,
+    pub learns: u32,
     pub arm: Vec<ArmDef>,
     pub ready: Vec<ReadyDef>,
     pub ash: AshDef,

@@ -48,6 +48,7 @@ fn main() -> ExitCode {
         long: flag("--long").and_then(|v| v.parse().ok()).unwrap_or(0),
         with: flag("--with").map(|w| w.split(',').map(String::from).collect()).unwrap_or_default(),
         seed: None,
+        ..Default::default()
     };
     let record = flag("--record").map(PathBuf::from);
     let skill = flag("--skill").unwrap_or("good".into());

@@ -5,11 +5,17 @@ use crate::controls::Controls;
 use crate::feel::{Feel, Settings, Verdict};
 use crate::gfx::{Rgb, rect};
 use crate::hud::{BLOOD, Hud, INK, PAPER};
+use crate::nights::Nights;
 use crate::print::{Face, turned};
+use sim::data::Data;
+
+mod tonight;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
     Home,
+    /// Which night.
+    Tonight,
     Feel,
     Picture,
     Settings,
@@ -20,6 +26,7 @@ impl Page {
     pub fn named(s: &str) -> Option<Page> {
         Some(match s {
             "home" => Page::Home,
+            "tonight" => Page::Tonight,
             "feel" => Page::Feel,
             "picture" => Page::Picture,
             "settings" => Page::Settings,
@@ -66,6 +73,8 @@ pub enum Ask {
     Bag,
     /// A run with this weapon.
     Run(&'static str),
+    /// The night of the day.
+    Daily,
     Practice,
     /// How fast it runs here.
     Bench,
@@ -87,12 +96,13 @@ const CREAM: Rgb = [226, 214, 184];
 const BLUE: Rgb = [156, 180, 202];
 const ORANGE: Rgb = [224, 156, 98];
 
-const PLAY: [Booklet; 6] = [
+const PLAY: [Booklet; 7] = [
     Booklet("Go on", "go", ORANGE, "Back to where you were.", Goes::Asks(Ask::Resume)),
     Booklet("Your things", "door_mask", CREAM, "You, your masks, the parts on your weapon and what you learned.", Goes::Asks(Ask::Bag)),
-    Booklet("The whip", "whip", YELLOW, "Two acts, 8 fights. Kills feed the candle on your weapon. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
-    Booklet("The shotgun", "shotgun", TEAL, "The same way through town, up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
+    Booklet("The whip", "whip", YELLOW, "Kills feed your candle. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
+    Booklet("The shotgun", "shotgun", TEAL, "Up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
     Booklet("The revolver", "revolver", BLUE, "Six heavy shots. They go where you aim, and the head counts twice.", Goes::Asks(Ask::Run("revolver"))),
+    Booklet("Which night", "tonight", ORANGE, "How long it is, what makes it harder, and the night of the day.", Goes::To(Page::Tonight)),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
 ];
 const REST: [Booklet; 7] = [
@@ -105,7 +115,7 @@ const REST: [Booklet; 7] = [
     Booklet("Leave", "leave", BLUE, "Close the game. It's still Tuesday.", Goes::Asks(Ask::Quit)),
 ];
 
-const SETTINGS: usize = 12;
+const SETTINGS: usize = 13;
 /// The last of them starts something.
 const BENCH: usize = SETTINGS - 1;
 
@@ -145,13 +155,15 @@ pub struct Menu {
     /// How much each is lifted, 0 to 1.
     lift: [[f32; 7]; 2],
     time: f32,
+    /// What is picked on the page of the nights.
+    night: tonight::Spot,
     /// Seconds since this page opened.
     age: f32,
 }
 
 impl Menu {
     pub fn new() -> Menu {
-        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 7]; 2], lift: [[0.0; 7]; 2], time: 0.0, age: 0.0 }
+        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 7]; 2], lift: [[0.0; 7]; 2], time: 0.0, night: tonight::Spot::Long(0), age: 0.0 }
     }
     pub fn go(&mut self, p: Page) {
         (self.page, self.row, self.scroll, self.age) = (p, 0, 0, 0.0);
@@ -171,11 +183,22 @@ impl Menu {
     }
 
     /// Reads what was done and draws the result.
-    pub fn run(&mut self, hud: &Hud, d: &Did, feel: &mut Feel, set: &mut Settings, c: &Controls, base_fov: f32) -> Ask {
+    #[allow(clippy::too_many_arguments)]
+    pub fn run(&mut self, hud: &Hud, d: &Did, feel: &mut Feel, set: &mut Settings, c: &Controls, base_fov: f32, nights: &mut Nights, data: &Data) -> Ask {
+        nights.all = set.all_open;
         self.time += d.dt;
         self.age += d.dt;
         if self.page == Page::Home {
-            return self.home(hud, d);
+            return self.home(hud, d, &format!("Tonight: {}.", tonight::summed(data, &nights.next(data))));
+        }
+        if self.page == Page::Tonight {
+            let (ask, back) = tonight::page(hud, d, c, &mut self.night, self.age, nights, data);
+            if back {
+                self.go(Page::Home);
+                self.age = 9.0;
+                return Ask::Sound;
+            }
+            return ask;
         }
         if d.back {
             self.go(Page::Home);
@@ -186,7 +209,7 @@ impl Menu {
         self.sheet(hud, d, feel, set, c, base_fov)
     }
 
-    fn home(&mut self, hud: &Hud, d: &Did) -> Ask {
+    fn home(&mut self, hud: &Hud, d: &Did, tonight: &str) -> Ask {
         let k = hud.h / 1080.0;
         // "Your things" only while there are any.
         let some: Vec<&Booklet> = PLAY.iter().filter(|b| match b.4 {
@@ -256,9 +279,10 @@ impl Menu {
         }
         // What the picked one is for.
         let b = rows[self.at.0][self.at.1];
-        let w = hud.width(b.3, 1) + 60.0 * k;
+        let text = if matches!(b.4, Goes::Asks(Ask::Run(_)) | Goes::To(Page::Tonight)) { format!("{} {tonight}", b.3) } else { b.3.to_string() };
+        let w = hud.width(&text, 1) + 60.0 * k;
         hud.block((hud.w - w) * 0.5, hud.h - 76.0 * k, w, 50.0 * k, INK, 0.96);
-        hud.write(b.3, (hud.w - w) * 0.5 + 30.0 * k, hud.h - 65.0 * k, 1, PAPER);
+        hud.write(&text, (hud.w - w) * 0.5 + 30.0 * k, hud.h - 65.0 * k, 1, PAPER);
         if d.enter {
             hit = Some(self.at);
         }
@@ -537,6 +561,10 @@ fn plain(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str,
             }
             set.no_tips = !on;
             ("Explain things the first time", yes(on))
+        }
+        10 => {
+            flip(&mut set.all_open);
+            ("Every night open, to try things out", yes(set.all_open))
         }
         BENCH => ("Benchmark: how fast it runs here", "start, 50 seconds".into()),
         _ => {

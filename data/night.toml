@@ -9,6 +9,8 @@ harder = [1.0, 1.08, 1.16]      # hurts you this many times more,
 bosses = [1.0, 1.25, 1.6]       # and bosses have this many times more health
 ahead = 0.35                    # a boss also comes when only so many minutes are left until then
 
+learns = 3                      # a boss you've beaten this often knows one more trick
+
 # Handicaps. They open once the longest night is won. In each arm the first one is open, and winning with one opens the next.
 [[arm]]
 id = "crowd"

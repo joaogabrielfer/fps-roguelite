@@ -52,7 +52,7 @@ pub fn enter(sim: &mut Sim) {
     let data = sim.data.clone();
     let Some(d) = data.maps[&sim.map].room.as_ref().and_then(|r| r.boss.as_ref()) else { return };
     let Some(r) = &sim.run else { return };
-    let trick = r.night.has("tricks");
+    let trick = r.night.has("tricks") || r.night.knows.contains(&sim.map);
     let tougher = r.tough(&data) * data.night.bosses[r.night.long];
     let again = r.night.has("again");
     let (kind, who) = if let Some(j) = &d.judges {
