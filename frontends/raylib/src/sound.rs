@@ -1286,7 +1286,7 @@ impl Sounds {
         let bars = self.songs.get(song).and_then(|n| numbers(table?.get("song")?.get(n)?.get(scene.part)?)).filter(|b| b.len() == 2);
         ASKED.part.store(bars.map_or(0, |b| pages(b[0] as usize, b[1] as usize, scene.part == "end")), Ordering::Relaxed);
         // In the first rooms not everybody is there yet.
-        let few = table.filter(|_| self.show.is_none()).and_then(|b| b.get("few")?.get(scene.part)?.as_table());
+        let few = table.filter(|_| self.show.as_ref().is_none_or(|s| !s.band)).and_then(|b| b.get("few")?.get(scene.part)?.as_table());
         for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT) {
             let loud = rest.or(mood).and_then(|l| l.get(*name)).map_or(0.0, |v| match v.as_table() {
                 None => number(v).unwrap_or(0.0),

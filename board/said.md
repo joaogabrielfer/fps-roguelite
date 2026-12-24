@@ -1572,3 +1572,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 126. Wrap up for today, 2026-12-24
 
 > wrap it up for today. you will finish it tomorrow
+
+### 127. Go on, and then agents that play the game, 2026-12-24
+
+> continue what you were doing. when you finish this task, spawn some sonnet agents to play test the game and later summerize their feedback here

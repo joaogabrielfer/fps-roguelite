@@ -60,8 +60,8 @@ pub struct Did {
     pub click: bool,
     pub mouse_moved: bool,
     pub wheel: f32,
-    /// What the example is playing right now, if it has several.
-    pub says: Option<String>,
+    /// What the example of this effect is playing right now, if it has several.
+    pub says: Option<(usize, String)>,
     /// Seconds since the last frame.
     pub dt: f32,
 }
@@ -356,7 +356,7 @@ impl Menu {
         }
         let about = match self.page {
             Page::Feel => "You can also change them with the arrow keys while you play.",
-            Page::Sound => "They change at once, also in a fight.",
+            Page::Sound => "Turn one on to hear it. They change at once, also in a fight.",
             Page::Picture => "The versions hang on the right. Click the one you like.",
             Page::Settings => "They are kept for next time.",
             _ => "Change them in data/controls.toml.",
@@ -460,7 +460,7 @@ impl Menu {
             let e = &mut feel.list[list[self.row]];
             let y = foot + q(8.0);
             hud.block(left - q(16.0), y, right - left + q(32.0), q(3.0), INK, 0.8);
-            hud.lines(d.says.as_ref().unwrap_or(&e.about), left, y + q(14.0), right - left, INK);
+            hud.lines(d.says.as_ref().filter(|s| s.0 == list[self.row]).map_or(&e.about, |s| &s.1), left, y + q(14.0), right - left, INK);
             // Three stamps to press.
             let y = y + q(100.0);
             let mut x = left;

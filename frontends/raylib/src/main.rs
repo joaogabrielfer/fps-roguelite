@@ -1285,7 +1285,7 @@ fn play() -> Result<(), String> {
         let mut quit = false;
         menu.in_run = sim.in_run() && sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
         if menu.open {
-            let says = snd.shown().map(|s| format!("You hear: {}", example(&sim, s)));
+            let says = snd.shown().map(|(i, s)| (i, format!("You hear: {}", example(&sim, s))));
             let mut done = Did { back, dt, says, ..did(&keys) };
             if let Some(n) = preview.draw(&hud, &feel, done.mouse, done.click) {
                 if let Some(i) = which {

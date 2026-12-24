@@ -157,6 +157,7 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 - `[keys.NAME]` is an instrument: `NAME_1.ogg` and so on, a note every `apart` keys, the first one `low` keys above D. The game picks the closest one and bends it. `lead_SONG` plays the `tune` of `[band.song.SONG]` when you kill, and `held_SONG` the last note of a fight, after its `run`. Every song needs both.
 - `call_KIND.ogg` is how an enemy warns you, and `NAME_more_1.ogg` are extra takes. Both only play when they are on in the menu, under Sound. The switches are in `feel.toml`, with `group = "Sound"`.
 - `tools/sounds/keys.py` makes all of these.
+- What the Sound page plays when you turn something on is in `plan` in `frontends/raylib/src/sound/show.rs`. A new switch with `group = "Sound"` needs an entry there, and a test says so.
 - `room` is how far only the guitars and the brass step back for a shot, if that is on.
 - `wind`, `scrape` and `dread` never stop. They have to swell and fade like half a sine wave, because the game lays two of them over each other. `night` has to loop without a seam.
 - They were mixed by a script. To change one there: `bash tools/sounds/fetch.sh DIR` once, then `python3 -I tools/sounds/mix.py DIR whip`.

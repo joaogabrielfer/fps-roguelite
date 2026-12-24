@@ -1,5 +1,5 @@
 //! What you turn on in the Sound page of the menu is played there right away: a few seconds of a fight that isn't there,
-//! with the band in front of the door.
+//! with the band in front of the door if it has anything to do with it.
 
 use super::{Kills, Scene, Sounds, WIPE};
 use crate::feel::Effect;
@@ -24,6 +24,8 @@ pub(super) enum Does {
 }
 
 pub(super) struct Show {
+    /// Which one in the list of effects.
+    of: usize,
     began: f64,
     list: Vec<(f32, Does)>,
     next: usize,
@@ -33,6 +35,8 @@ pub(super) struct Show {
     bright: bool,
     step: f32,
     wind: bool,
+    /// The band plays a fight. Without it you hear small things on their own.
+    pub(super) band: bool,
     /// The street is empty now.
     empty: bool,
     /// How hot the fight was before, and how well you moved.
@@ -82,6 +86,7 @@ impl Sounds {
         let Some((plan, long)) = plan(&list[i].id).filter(|_| list[i].options[list[i].pick].1.keys().any(|k| number(&list[i], k) > 0.0)) else { return };
         let bell = of("kill_sound", "volume");
         self.show = Some(Show {
+            of: i,
             began: self.time(),
             list: plan,
             next: 0,
@@ -91,6 +96,7 @@ impl Sounds {
             bright: of("kill_sound", "bright") > 0.0,
             step: of("steps", "volume"),
             wind: list[i].id == "wind",
+            band: !matches!(list[i].id.as_str(), "more_takes" | "enemy_calls" | "steps" | "wind"),
             empty: false,
             kept: (self.heat, self.flow),
         });
@@ -119,16 +125,12 @@ impl Sounds {
         self.show.as_ref().filter(|s| s.wind).map_or(0.0, |s| ((self.time() - s.began) as f32 / s.long * std::f32::consts::PI).sin().max(0.0))
     }
 
-    /// Which enemy or which thing you hear, if there are several.
-    pub fn shown(&self) -> Option<&'static str> {
+    /// Which effect is being played, and which enemy or which thing you hear, if it has several.
+    pub fn shown(&self) -> Option<(usize, &'static str)> {
         let s = self.show.as_ref()?;
         match s.list.get(s.next.checked_sub(1)?)?.1 {
-            Does::Call(name) => Some(&name["call_".len()..]),
-            Does::Play("reload") => Some("reload"),
-            Does::Play("heavy") => Some("heavy"),
-            Does::Play("cock") => Some("cock"),
-            Does::Play("shell") => Some("shell"),
-            Does::Play("chamber") => Some("chamber"),
+            Does::Call(name) => Some((s.of, &name["call_".len()..])),
+            Does::Play(name) if !s.band => Some((s.of, name)),
             _ => None,
         }
     }
@@ -136,8 +138,8 @@ impl Sounds {
     /// The band plays as in a fight, and as after one when the last of them is dead.
     pub(super) fn staged(&self, scene: &Scene) -> Scene {
         match &self.show {
-            Some(s) => Scene { mood: if s.empty { "calm" } else { "fight" }, under: false, people: 12, near: 0.5, speed: 0.0, life: 1.0, drunk: 0.0, burning: false, ..*scene },
-            None => *scene,
+            Some(s) if s.band => Scene { mood: if s.empty { "calm" } else { "fight" }, under: false, people: 12, near: 0.5, speed: 0.0, life: 1.0, drunk: 0.0, burning: false, ..*scene },
+            _ => *scene,
         }
     }
 
