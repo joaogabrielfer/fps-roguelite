@@ -13,7 +13,7 @@ use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 110] = [
+const ONCE: [&str; 124] = [
     "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
     "open", "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
@@ -21,6 +21,7 @@ const ONCE: [&str; 110] = [
     "take_item", "take_relic", "take_single", "drum", "drum_all", "crow", "again", "shared", "kneel", "stub", "letter", "along",
     "ignite", "hiss", "fizzle", "singe", "ring", "snuffed", "comet", "dash", "offering", "wax",
     "heavy", "cock", "pull", "opened", "chamber", "shut", "bounced", "echoed", "marked", "inhale", "exhale", "twirl", "ready", "aces",
+    "nought", "creak", "collapse", "rising", "drains", "splash", "back", "silence", "quake", "cork", "shoved", "buffer", "got_up", "borrowed",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 /// The layers of the band, `band_pulse.ogg` and so on. The night and the rain are two more, they only have no beat.

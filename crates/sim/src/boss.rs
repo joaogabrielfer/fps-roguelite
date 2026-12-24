@@ -91,6 +91,10 @@ pub(crate) fn spares(sim: &Sim, id: u32) -> bool {
         _ => false,
     }
 }
+/// The King's drums are broken, and everybody watches.
+pub fn quiet(sim: &Sim) -> bool {
+    sim.run.as_ref().and_then(|r| r.boss.as_ref()).is_some_and(|b| b.over.is_none() && matches!(&b.kind, Kind::King(k) if k.silent.is_some()))
+}
 /// How many times more a hit on this one does right now.
 pub(crate) fn soft(sim: &Sim, id: u32) -> f32 {
     match sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind) {

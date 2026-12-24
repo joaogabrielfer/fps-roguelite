@@ -1061,6 +1061,145 @@ def sure_shot():
     return m + wires(((-0.10, 0.36, 0.0), (0.20, 0.33, 0.0)), (0.07, 0.72, 0)), (0.07, 0.83, 0)
 
 
+# ---------- what bosses leave behind, and what else came with the long nights ----------
+
+def disc(r, z, d, mat, k=16, squash=1.0, at=(0, 0)):
+    """A flat round piece whose front is at z - d."""
+    return hull([v(at[0] + math.cos(a) * q, at[1] + math.sin(a) * q * squash, z - h) for q, h in ((r, 0.0), (r, d * 0.6), (r * 0.94, d)) for a in np.arange(k) / k * TAU], mat)
+
+
+def paddle(what):
+    """What a judge holds up: something, and a line through it."""
+    m = limb([(0, -0.92, 0), (0, -0.60, 0), (0, -0.36, 0)], [0.052, 0.045, 0.060], "wood", 7, 0.8) + limb([(0, -0.98, 0), (0, -0.90, 0)], [0.040, 0.066], "gold", 7, 1)
+    m = m + disc(0.47, 0.055, 0.10, "gold", 18) + disc(0.425, -0.030, 0.035, "cream", 18)
+    m = m + what
+    # The line and the ring, in red, on top of it.
+    m = m + tube([v(math.cos(a) * 0.385, math.sin(a) * 0.385, -0.085) for a in np.linspace(0, TAU, 25)], 0.036, 5, "red", caps=False)
+    m = m + block((0, 0, -0.150), (0.078, 0.76, 0.045), "red", turn(z=45), 0.012)
+    m = m + ribbon([(0.02, -0.50, -0.05), (0.13, -0.62, -0.08), (0.09, -0.76, -0.07), (0.15, -0.88, -0.06)], 0.09, "teal") + ribbon([(-0.02, -0.50, -0.05), (-0.12, -0.60, -0.07), (-0.09, -0.72, -0.08)], 0.08, "ochre")
+    return m.moved(rot=turn(z=-7)) + loop((0.055, 0.45, 0)), (0.055, 0.57, 0)
+
+
+def sign_claw():
+    # A hand with nails that are too long.
+    m = hull([v(x, y, z) for x, y in ((-0.13, -0.20), (0.12, -0.21), (0.15, 0.0), (-0.14, 0.02)) for z in (-0.06, -0.115)], "ink")
+    for i, (x, a, l) in enumerate(((-0.115, 20, 0.20), (-0.040, 7, 0.24), (0.040, -6, 0.24), (0.115, -20, 0.19))):
+        f = limb([(0, 0, 0), (0, l * 0.62, 0)], [0.036, 0.030], "ink", 5, 0.8) + limb([(0, l * 0.60, 0), (0.0, l, 0), (0.03, l + 0.12, 0)], [0.027, 0.022, 0.004], "dred", 5, 0.8)
+        m = m + f.moved((x, -0.01, -0.09), turn(z=a))
+    m = m + limb([(0.13, -0.12, -0.09), (0.21, -0.02, -0.09), (0.235, 0.06, -0.09)], [0.035, 0.028, 0.006], "ink", 5, 0.8)
+    return paddle(m)
+
+
+def sign_rush():
+    # Two boots that run.
+    m = Mesh()
+    for x, y, a, c in ((-0.12, 0.05, -28, "ink"), (0.12, -0.06, 14, "ink")):
+        b = limb([(0, 0.20, 0), (0, 0.0, 0), (0.0, -0.09, 0)], [0.062, 0.056, 0.060], c, 6, 0.6)
+        b = b + hull([v(*q, z) for q in ((-0.06, -0.07), (0.05, -0.06), (0.17, -0.12), (0.18, -0.165), (-0.06, -0.165)) for z in (-0.045, 0.045)], c) + block((0.05, -0.180, 0), (0.24, 0.030, 0.10), "dred", None, 0.006) + block((0, 0.19, 0), (0.15, 0.045, 0.10), "dred", None, 0.01)
+        m = m + b.moved((x, y, -0.10), turn(z=a))
+    for y in (0.17, 0.09, -0.24):
+        m = m + block((-0.25 + abs(y) * 0.2, y, -0.075), (0.11, 0.022, 0.02), "ink", None, 0.004)
+    return paddle(m)
+
+
+def sign_spit():
+    # A flame with a face.
+    m = Mesh()
+    for i, (k, c, z) in enumerate(((1.0, "ink", -0.065), (0.62, "dred", -0.10))):
+        p = [(-0.17, -0.12), (-0.09, -0.22), (0.09, -0.22), (0.17, -0.12), (0.15, 0.02)]
+        m = m + hull([v(x * k, y * k - 0.05 * (1 - k), z - d) for x, y in p + [(-0.14, 0.02)] for d in (0, 0.035)], c)
+        for x, y, w, h in ((-0.09, 0.0, 0.07, 0.17), (0.02, 0.0, 0.085, 0.29), (0.11, 0.0, 0.055, 0.12)):
+            m = m + hull([v(x * k + d * w * k, y * k - 0.05 * (1 - k), z - q) for d in (-1, 1) for q in (0, 0.03)] + [v((x + 0.03) * k, (y + h) * k - 0.05 * (1 - k), z - q) for q in (0.008, 0.02)], c)
+    return paddle(m)
+
+
+def cork():
+    """It is as big as a fist and never dried. A ribbon says which barrel it was."""
+    m = lathe([(-0.46, 0.001), (-0.46, 0.21), (-0.42, 0.235), (-0.10, 0.27), (0.22, 0.31), (0.27, 0.29), (0.27, 0.001)], 11, ["stain", "stain", "stain", "bare", "bare", "bare"])
+    r = random.Random(3)
+    # Holes, and what it kept in.
+    for i in range(11):
+        a, y = r.uniform(0, TAU), r.uniform(-0.08, 0.2)
+        q = 0.27 + (y + 0.10) * 0.125
+        m = m + block((math.cos(a) * q, y, math.sin(a) * q), (0.035, r.uniform(0.03, 0.07), 0.05), "dark", turn(y=-math.degrees(a) + 90), 0.008)
+    for i in range(6):
+        a = i / 6 * TAU + 0.3
+        q = 0.245
+        m = m + limb([(math.cos(a) * q * 1.04, -0.08, math.sin(a) * q * 1.04), (math.cos(a) * q, -0.28, math.sin(a) * q), (math.cos(a) * q * 0.9, -0.52 - 0.08 * (i % 3), math.sin(a) * q * 0.9)], [0.035, 0.045, 0.012], "red", 5, 0.8)
+    m = m + limb([(-0.09, -0.66, -0.20), (-0.09, -0.74, -0.20), (-0.09, -0.80, -0.20)], [0.012, 0.038, 0.02], "red", 6, 1)
+    # Wax over the top, with a seal.
+    m = m + lathe([(0.24, 0.30), (0.26, 0.335), (0.35, 0.32), (0.39, 0.24), (0.40, 0.001)], 11, "dred")
+    for i in range(7):
+        a = i / 7 * TAU + 0.1
+        m = m + limb([(math.cos(a) * 0.30, 0.30, math.sin(a) * 0.30), (math.cos(a) * 0.325, 0.16 - 0.05 * (i % 3), math.sin(a) * 0.325)], [0.055, 0.030], "dred", 5, 0.8)
+    m = m + tube([v(math.cos(a) * 0.305, 0.05, math.sin(a) * 0.305) for a in np.linspace(0, TAU, 13)], 0.022, 5, "rope", caps=False) + ribbon([(0.05, 0.04, -0.31), (0.14, -0.10, -0.36), (0.10, -0.24, -0.35), (0.18, -0.37, -0.33)], 0.12, "teal")
+    m = m.moved(rot=turn(z=9, x=-7))
+    return m + loop((-0.06, 0.38, 0)), (-0.06, 0.50, 0)
+
+
+def thirteenth_chair():
+    """There are twelve guests. This is for the other one."""
+    m = block((0, -0.12, 0), (0.62, 0.085, 0.52), "dark", None, 0.02) + block((0, -0.065, -0.01), (0.52, 0.05, 0.42), "dred", None, 0.02)
+    for x in (-1, 1):
+        m = m + limb([(x * 0.27, -0.14, -0.21), (x * 0.29, -0.52, -0.23), (x * 0.26, -0.86, -0.25)], [0.052, 0.038, 0.046], "dark", 6, 1)
+        m = m + limb([(x * 0.27, -0.14, 0.21), (x * 0.28, -0.52, 0.24), (x * 0.29, -0.82, 0.30)], [0.048, 0.036, 0.042], "dark", 6, 1)
+        m = m + limb([(x * 0.27, -0.12, 0.23), (x * 0.285, 0.30, 0.27), (x * 0.25, 0.66, 0.33)], [0.050, 0.042, 0.050], "dark", 6, 1)
+        # Horns where others have knobs.
+        m = m + limb([(x * 0.25, 0.64, 0.33), (x * 0.34, 0.78, 0.33), (x * 0.33, 0.92, 0.31)], [0.055, 0.042, 0.006], "bone", 6, 1)
+        m = m + limb([(x * 0.27, -0.56, -0.22), (x * 0.28, -0.56, 0.24)], [0.026, 0.026], "wood", 5, 1)
+    m = m + limb([(-0.27, -0.48, -0.22), (0.27, -0.48, -0.22)], [0.026, 0.026], "wood", 5, 1)
+    m = m + hull([v(x, y, 0.27 + 0.045 * (y > 0.4) + z) for x, y in ((-0.25, 0.16), (0.25, 0.16), (0.27, 0.50), (0.12, 0.66), (-0.12, 0.66), (-0.27, 0.50)) for z in (0, 0.06)], "wood")
+    # XIII, in gold.
+    z = 0.255
+    g = lambda x, y, h, a: block((x, y, z), (0.030, h, 0.03), "gold", turn(z=a), 0.006)
+    m = m + g(-0.13, 0.40, 0.25, 28) + g(-0.13, 0.40, 0.25, -28) + g(0.0, 0.40, 0.22, 0) + g(0.07, 0.40, 0.22, 0) + g(0.14, 0.40, 0.22, 0)
+    # Somebody sat on it with claws.
+    for i in range(3):
+        m = m + block((0.10 + i * 0.05, -0.036, -0.10), (0.014, 0.014, 0.18), "ink", turn(y=12), 0.002)
+    m = m.moved(rot=turn(y=24, x=-7))
+    return m + wires(((-0.20, 0.62, 0.36), (0.26, 0.60, 0.20)), (0.03, 0.94, 0.25)), (0.03, 1.05, 0.25)
+
+
+def black_powder():
+    """A horn full of it, with a skull on the lid. Two measures, one in each hand."""
+    way = [(-0.42, 0.34, 0), (-0.26, 0.06, 0), (0.0, -0.16, 0), (0.30, -0.20, 0), (0.52, -0.05, 0)]
+    m = limb(way, [0.215, 0.205, 0.165, 0.110, 0.060], "bone", 8, 1)
+    for i, (r, c) in enumerate(((0.225, "gold"), (0.180, "iron"), (0.125, "gold"))):
+        a = v(*way[i]) + (v(*way[i + 1]) - v(*way[i])) * 0.12
+        d = v(*way[i + 1]) - v(*way[i])
+        t = math.degrees(math.atan2(d[1], d[0]))
+        m = m + lathe([(-0.03, r * 0.9), (-0.03, r + 0.018), (0.03, r + 0.012), (0.03, r * 0.85)], 10, c, axis="x").moved(a, turn(z=t))
+    m = m + limb([(-0.42, 0.34, 0), (-0.47, 0.42, 0)], [0.225, 0.20], "dark", 9, 1) + limb([(0.52, -0.05, 0), (0.58, 0.02, 0), (0.62, 0.09, 0)], [0.050, 0.060, 0.030], "iron", 7, 1)
+    # A small skull, painted on by somebody who was in a hurry.
+    c = v(-0.13, -0.03, -0.175)
+    m = m + hull([c + v(x, y, z) for x, y, z in ((-0.085, 0.05, 0.02), (0.085, 0.05, 0.02), (-0.06, 0.12, 0.02), (0.06, 0.12, 0.02), (-0.06, -0.04, 0.02), (0.06, -0.04, 0.02), (-0.04, 0.05, -0.035), (0.04, 0.05, -0.035))], "ink") + block(c + v(0, -0.07, 0.0), (0.085, 0.055, 0.05), "ink", None, 0.01)
+    for x in (-0.035, 0.035):
+        m = m + block(c + v(x, 0.045, -0.035), (0.036, 0.036, 0.02), "red", turn(z=45), 0.004)
+    # What falls out, and two measures of brass on a string.
+    r = random.Random(5)
+    for i in range(12):
+        m = m + block((0.60 + r.uniform(-0.09, 0.12), -0.10 - r.uniform(0, 0.42), r.uniform(-0.07, 0.07)), (0.03, 0.03, 0.03), "ink", turn(r.uniform(0, 90), r.uniform(0, 90), 0), 0.004)
+    for x, h in ((-0.10, -0.62), (0.13, -0.70)):
+        m = m + tube([(x * 0.4 + 0.02, -0.25, -0.02), (x, h + 0.20, -0.02)], 0.012, 4, "rope") + lathe([(-0.13, 0.001), (-0.13, 0.075), (0.09, 0.085), (0.12, 0.10), (0.13, 0.085), (0.09, 0.05), (0.09, 0.001)], 9, ["gold"] * 5 + ["ink"]).moved((x, h + 0.08, -0.02), turn(z=x * 40))
+    return m + wires(((-0.36, 0.42, 0), (0.42, 0.0, 0)), (0.02, 0.62, 0)), (0.02, 0.73, 0)
+
+
+def ballast():
+    """Two weights from a market scale, on one strap. They say how much."""
+    m = Mesh()
+    for x, y, a in ((-0.24, -0.26, 9), (0.23, -0.34, -7)):
+        w = lathe([(-0.32, 0.001), (-0.32, 0.215), (-0.27, 0.235), (0.02, 0.215), (0.10, 0.165), (0.12, 0.08), (0.17, 0.075), (0.18, 0.001)], 10, "lead")
+        w = w + tube([v(math.cos(t) * 0.085, 0.235 + math.sin(t) * 0.075, 0) for t in np.linspace(0, TAU, 11)], 0.026, 6, "iron", caps=False)
+        w = w + lathe([(-0.255, 0.236), (-0.255, 0.246), (-0.215, 0.243), (-0.215, 0.230)], 10, "red")
+        # Half a hundredweight.
+        for i, q in enumerate((-0.055, 0.0, 0.055)):
+            w = w + block((q, -0.09, -0.222), (0.026, 0.13, 0.03), "ink", None, 0.004)
+        m = m + w.moved((x, y, 0), turn(z=a))
+    m = m + ribbon([(-0.26, 0.05, 0), (-0.22, 0.24, -0.02), (-0.09, 0.40, 0), (0.08, 0.41, 0), (0.21, 0.23, -0.02), (0.25, 0.0, 0)], 0.10, "dred", thick=0.022)
+    m = m + block((-0.005, 0.41, -0.03), (0.15, 0.14, 0.03), "iron", None, 0.01) + block((-0.005, 0.41, -0.045), (0.09, 0.08, 0.03), "dred", None, 0.01) + block((-0.005, 0.41, -0.06), (0.018, 0.15, 0.02), "gold", None, 0.004)
+    return m + loop((-0.005, 0.46, 0)), (-0.005, 0.58, 0)
+
+
 # ---------- the file ----------
 
 def pack(name, m, top):
@@ -1101,8 +1240,8 @@ ALL = {
     "greased_soles": greased_soles, "false_step": false_step, "coffin_springs": coffin_springs, "comet_tail": comet_tail,
     "held_breath": held_breath, "sure_shot": sure_shot,
     "steel": steel, "ribbon": ribbon_loop, "gold": gold,
-    # For later: they need exits that close, and somebody who still wants them.
     "crown_of_teeth": crown,
+    "sign_claw": sign_claw, "sign_rush": sign_rush, "sign_spit": sign_spit, "cork": cork, "thirteenth_chair": thirteenth_chair, "black_powder": black_powder, "ballast": ballast,
 }
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

@@ -162,6 +162,9 @@ struct Args {
     act: Option<(u8, f32)>,
     look_at: Option<String>,
     speed_test: Option<u32>,
+    /// Console commands right at the start of the picture, and the minute it is then.
+    first: Option<String>,
+    clock: Option<f32>,
     crowd: Option<u32>,
     benchmark: bool,
     really: Option<f32>,
@@ -237,6 +240,8 @@ fn args() -> Result<Args, String> {
             "--bag" => a.bag = Some(v()?),
             "--table" => a.table = Some(v()?),
             "--console" => a.console = Some(v()?),
+            "--first" => a.first = Some(v()?),
+            "--clock" => a.clock = v()?.parse().ok(),
             "--end" => a.end = Some(serde_json::from_value(v()?.into()).map_err(|_| "--end wants killed, unmasked or won")?),
             "--from" => {
                 let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
@@ -1582,6 +1587,8 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
     let mood = match run.map(|r| &r.phase) {
         Some(Phase::Over(end)) if end.home() => "won",
         Some(Phase::Over(_)) => "lost",
+        _ if sim::boss::quiet(sim) => "quiet",
+        Some(Phase::Fight) if run.is_some_and(|r| r.ash > 0) => "ash",
         Some(Phase::Fight) => "fight",
         _ if sim.map_def().room.as_ref().is_some_and(|r| r.stall.is_some()) => "stall",
         _ => "calm",
@@ -1595,7 +1602,8 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         under: false,
         // "far" is as it was mixed.
         volume: (feel.get("band", "volume") / 0.7).min(1.4),
-        night: feel.get("band", "night"),
+        // Then not even the crickets.
+        night: feel.get("band", "night") * if mood == "quiet" { 0.25 } else { 1.0 },
         // Quiet from the grey room on, and only what falls can be heard.
         rain: feel.get("rain", "amount"),
         storm: feel.sky.storm,
@@ -1731,6 +1739,13 @@ fn shots(
                     }
                     sim::run::pick(sim, 0);
                 }
+            }
+            if let (Some(m), Some(r)) = (args.clock.filter(|_| tick == 2), &mut sim.run) {
+                r.time = m * 60.0;
+            }
+            for l in args.first.iter().filter(|_| tick == 4).flat_map(|t| t.split(';')).filter(|l| !l.trim().is_empty()) {
+                let acts = Console::default().enter(l.trim(), &Now { sim, feel, changed: &BTreeMap::new() });
+                todo.extend(acts.into_iter().filter_map(|a| if let Act::Do(c) = a { Some(c) } else { None }));
             }
             if let Some(n) = args.crowd.filter(|_| tick == 2) {
                 sim.step(&Input::default(), &[Command::Crowd(n)]);

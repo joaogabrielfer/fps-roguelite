@@ -57,12 +57,12 @@ pub struct Word {
 const fn w(name: &'static str, args: &'static [Arg], least: usize, how: &'static str, about: &'static str, example: &'static str) -> Word {
     Word { name, args, least, how, about, example }
 }
-const DOORS: [&str; 6] = ["part", "mask", "vault", "double", "cursed", "shop"];
+const DOORS: [&str; 9] = ["part", "mask", "vault", "wax", "double", "cursed", "shop", "home", "ash"];
 const OFFERS: [&str; 6] = ["part", "mask", "vault", "double", "cursed", "smith"];
 const SHELVES: [&str; 9] = ["masks", "stitches", "parts", "levels", "seconds", "enemies", "places", "doors", "effects"];
 const RANKS: [&str; 3] = ["worn", "fine", "royal"];
 
-pub const WORDS: [Word; 35] = [
+pub const WORDS: [Word; 36] = [
     w("help", &[Arg::Command], 0, "help [command]", "Every command, or more about one", "help give"),
     w("list", &[Arg::Shelf], 1, "list what", "Everything of a kind there is, with what it does", "list masks"),
     w("status", &[], 0, "status", "What you have on right now", "status"),
@@ -79,6 +79,7 @@ pub const WORDS: [Word; 35] = [
     w("level", &[], 0, "level", "A level-up right now, in a run", "level"),
     w("add", &[Arg::Enemy, Arg::Number(&["1", "10", "50"])], 1, "add enemy [how many]", "Puts enemies around you", "add latecomer 6"),
     w("crowd", &[Arg::Number(&["20", "80", "250"])], 0, "crowd [how many]", "Runners who only follow you, only in the grey room", "crowd 80"),
+    w("wound", &[Arg::Number(&["50", "100"]), Arg::Enemy], 1, "wound percent [enemy]", "Everyone here loses this much of the health they have left, or only one kind of them", "wound 50 king"),
     w("kill", &[], 0, "kill", "Everyone here dies and nobody else comes. In a run that ends the room", "kill"),
     w("clear", &[], 0, "clear", "Takes away everyone you added in the grey room, and cleans the floor", "clear"),
     w("run", &[Arg::Weapon], 1, "run weapon", "Starts a run", "run whip"),
@@ -392,6 +393,10 @@ pub fn read(line: &str, now: &Now) -> Result<(Vec<Act>, String), String> {
         "crowd" => {
             let n = a.first().map_or(Ok(20.0), |n| number(n))?.clamp(1.0, 500.0) as u32;
             only_grey(act(Command::Crowd(n)), format!("{n} runners"))
+        }
+        "wound" => {
+            let part = number(a[0])?.clamp(0.0, 100.0) / 100.0;
+            Ok((act(Command::Wound { part, kind: a.get(1).map(|k| k.to_string()) }), format!("Everybody lost {:.0}% of what they had left", part * 100.0)))
         }
         "kill" => Ok((act(Command::Kill), "They're gone".into())),
         "clear" => only_grey(vec![Act::Do(Command::ClearCrowd), Act::Clean], "Nobody left".into()),

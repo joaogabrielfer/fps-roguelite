@@ -281,6 +281,50 @@ tuned = 1
 [wax]
 vary = 0.0
 tuned = 1
+# ---------- Bosses, floats and the ash ----------
+[nought]           # you did what a judge forbids
+vary = 0.0
+dip = 0.4
+[creak]
+vary = 0.0
+[collapse]
+vary = 0.0
+dip = 0.7
+heat = 0.3
+knock = 0.6
+[rising]
+vary = 0.0
+dip = 0.3
+[drains]
+vary = 0.0
+[splash]
+vary = 0.08
+rest = 0.12
+[back]             # the ball of wax, back where it came from
+vary = 0.0
+heat = 0.1
+dip = 0.3
+[silence]          # the last drum breaks
+vary = 0.0
+dip = 1.0
+[quake]
+vary = 0.03
+dip = 0.4
+knock = 0.3
+[cork]
+vary = 0.0
+dip = 0.3
+[shoved]
+vary = 0.05
+[buffer]
+vary = 0.05
+[got_up]
+vary = 0.0
+dip = 0.6
+heat = 0.4
+[borrowed]
+vary = 0.0
+dip = 0.5
 [known]            # the Neighbour is here
 knock = 0.8
 vary = 0.0
@@ -465,6 +509,13 @@ guitars = { by = "heat", from = 0.15, full = 0.4 }
 heat = { by = "heat", from = 0.5, full = 0.75 }
 flow = { by = "flow", from = 0.15, full = 0.9 }
 near = { by = "near", from = 0.6, full = 4.0 }
+[band.quiet]             # the King's last drum is broken, and the street stops to watch
+[band.ash]               # the further you walk, the fewer of them come along
+pulse = 0.8
+drums = 0.7
+bass = { by = "heat", from = 0.0, full = 0.2 }
+heat = { by = "heat", from = 0.4, full = 0.8 }
+near = { by = "near", from = 0.4, full = 3.0 }
 [band.storm]             # added to a fight in a storm, less of it in hard rain. See weather.toml
 drums = 0.2
 bass = 0.5

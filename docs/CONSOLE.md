@@ -52,6 +52,7 @@ In this list, words in [brackets] can be left out. Yellow lines are yours, red o
 | --- | --- | --- |
 | `add enemy [how many]` | Puts enemies around you | `add latecomer 6` |
 | `crowd [how many]` | Runners who only follow you, only in the grey room | `crowd 80` |
+| `wound percent [enemy]` | Everyone here loses this much of the health they have left, or only one kind of them | `wound 50 king` |
 | `kill` | Everyone here dies and nobody else comes. In a run that ends the room | `kill` |
 | `clear` | Takes away everyone you added in the grey room, and cleans the floor | `clear` |
 

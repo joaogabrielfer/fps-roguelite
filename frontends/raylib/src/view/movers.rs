@@ -111,7 +111,9 @@ impl View {
                             };
                             Vec3::new((self.time * 47.0).sin(), (self.time * 31.0).sin() - 1.0, 0.0) * 0.06 * creak
                         }
-                        (What::Fallen(..), Some(_)) => Vec3::ZERO,
+                        // It comes down fast, and jumps once.
+                        (What::Fallen(..), Some(t)) if t < 0.30 => Vec3::Y * 4.6 * (1.0 - (t / 0.30).powi(2)),
+                        (What::Fallen(..), Some(t)) => Vec3::Y * 0.22 * ((t - 0.30) * 14.0).sin().max(0.0) * (-(t - 0.30) * 9.0).exp(),
                         _ => continue,
                     };
                     if let Some(m) = self.things.get(model) {
@@ -222,10 +224,10 @@ impl View {
         let sway = (self.time * 0.55).sin() * 0.03;
         let at = eye.with_y(0.0) + dir * far + Vec3::Y * (13.0 + 5.0 * k + (beat * std::f32::consts::PI).sin() * 0.35);
         let look = crowd::Look { light: crate::light::Probe { around: Vec3::splat(0.42), lamps: Vec3::new(0.5, 0.3, 0.12), moon: 0.5 }, ..Default::default() };
-        let base = Mat4::from_scale_rotation_translation(Vec3::splat(size), glam::Quat::from_rotation_y(yaw + std::f32::consts::PI) * glam::Quat::from_rotation_z(sway), at);
+        let base = Mat4::from_scale_rotation_translation(Vec3::splat(size), glam::Quat::from_rotation_y(yaw) * glam::Quat::from_rotation_z(sway), at);
         crowd.add(float, 0, base, &look);
         let who = self.who(6, 0);
-        let king = base * Mat4::from_scale_rotation_translation(Vec3::splat(3.4 / models::PERSON_HEIGHT), glam::Quat::IDENTITY, Vec3::new(0.0, 4.2, -0.6));
+        let king = base * Mat4::from_scale_rotation_translation(Vec3::splat(3.4 / models::PERSON_HEIGHT), glam::Quat::from_rotation_y(std::f32::consts::PI), Vec3::new(0.0, 4.2, -0.6));
         crowd.add(&who.body, 0, king, &look);
         crowd.add(&who.head, 0, king * Mat4::from_translation(models::NECK), &look);
         for side in [-1.0, 1.0] {

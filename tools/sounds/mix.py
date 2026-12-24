@@ -594,6 +594,56 @@ def revolver():
 
 # ---------- without an end ----------
 
+def nights():
+    """What bosses do, and the floats and the ash."""
+    # Three judges put down their paddles, and the band is not amused.
+    a = mix(*((fall(rec("bfh1_wood_hit_0%d.ogg" % (i + 1)), 20), -1, at) for i, at in enumerate((0.0, 0.10, 0.21))), (brass((41, 47), 0.26, 1.2), -3, 0.10), (brass((40, 46), 0.5, 1.2), -2, 0.38), (fall(tom(18), 6), -5, 0.38))
+    save("nought", room(band(a, 60, 3600), "nought", 0.9, 2600, -14), -14)
+    # Wood that carries more than it can.
+    a = mix((swell(pitch(rec("wooden_01.ogg"), 0.42), 0.15, 0.3), 0, 0), (swell(pitch(rec("wooden_01.ogg"), 0.55), 0.1, 0.2), -3, 0.42), (fall(rec("bfh1_wood_hit_03.ogg"), 18), -6, 0.55), (fall(rec("bfh1_wood_hit_01.ogg"), 18), -4, 0.80))
+    save("creak", room(grit(a, 1.4), "creak", 0.7, 2600, -15), -14)
+    parts = [(fall(rec(n), k), db, at) for n, k, db, at in (("bfh1_wood_hit_01.ogg", 12, 0, 0.0), ("bfh1_wood_hit_02.ogg", 12, -2, 0.07), ("bfh1_wood_hit_03.ogg", 12, -1, 0.16), ("wooded_box_open.ogg", 7, -5, 0.12), ("bfh1_wood_hit_02.ogg", 14, -6, 0.34), ("bfh1_wood_hit_01.ogg", 14, -9, 0.52))]
+    a = mix(*parts, (rec("stomp_01.ogg"), 1, 0.02), (tone(1.2, 84, 28, 6, 4), 2, 0.0), (fall(rec("bfh1_rock_falling_02.ogg", 0, 1.4), 3), -6, 0.08), (fall(rec("bfh1_rock_falling_05.ogg", 0, 1.2), 3), -8, 0.4), (fall(rec("NenadSimic - Muffled Distant Explosion.wav", 0, 1.6), 3), -4, 0))
+    save("collapse", room(grit(a, 1.6), "collapse", 1.3, 2400, -14), -10.5)
+    # Water: it comes up through the drains, and runs off again.
+    def wash(name, n, up):
+        t = np.arange(int(n * R)) / R
+        k = t / n if up else 1 - t / n
+        low, high = band(noise(name, n), 120, 700), band(noise(name + "b", n), 900, 5200)
+        bubbles = 0.6 + 0.4 * np.sin(TAU * np.cumsum(7 + 9 * k + 3 * np.sin(t * 5)) / R)
+        return low * (0.35 + 0.65 * k) * bubbles + high * k ** 2 * 0.5
+    save("rising", room(mix((swell(wash("rise", 2.0, True), 0.3, 0.5), 0, 0), (swell(tone(1.8, 48, 96, 0.6, 1), 0.4, 0.5), -6, 0.1), (fall(note("bell", 38, 2.0, 0.6), 1.6), -9, 0.0)), "rising", 0.9, 3000, -15), -14)
+    save("drains", room(mix((swell(wash("drain", 1.5, False), 0.05, 0.6), 0, 0), (swell(tone(1.2, 110, 45, 1, 1), 0.1, 0.5), -8, 0)), "drains", 0.8, 3000, -16), -17)
+    for i in range(3):
+        a = mix((fall(band(noise("splash%d" % i, 0.5), 250, 5200), 10 + i * 2), 0, 0), (fall(rec("squish_0%d.mp3" % (i + 2)), 12), -4, 0), (tone(0.22, 210 - i * 25, 90, 16, 14), -5, 0.01))
+        save("splash_%d" % (i + 1), room(a, "splash%d" % i, 0.4, 3600, -18), -20)
+    # The big ball of wax goes back where it came from, and the lid flies off.
+    a = mix((fall(rec("bfh1_wood_hit_02.ogg"), 12), 0, 0), (fall(tom(18), 5), 0, 0), (fall(band(noise("lid", 0.7), 300, 6000), 6), -5, 0.02), (run_up("bone", (62, 69, 74, 81), 0.05, 9), -6, 0.03), (fall(note("chime", 74, 1.2), 3), -10, 0.18), (fall(rec("squish_03.mp3"), 9), -5, 0.02))
+    save("back", room(grit(a, 1.3), "back", 0.8, 4200, -15), -13)
+    # The last drum breaks: a skin tears, somebody gasps, and then you hear how large the street is.
+    a = mix((fall(tom(18), 2.2), 1, 0), (kick(), 0, 0), (pitch(rec("rustle07.flac", 0.9, 0.7), 0.55), -3, 0.02), (fall(rec("bfh1_wood_hit_01.ogg"), 10), -4, 0.03), (tone(2.4, 58, 29, 1.6, 1.4), 0, 0), (swell(rec("qubodup-GhostMoan02.wav", 0, 1.8), 0.5, 1.0), -15, 0.5))
+    save("silence", room(a, "silence", 3.2, 2000, -8), -11.5)
+    # His staff on the boards.
+    a = mix((fall(rec("bfh1_wood_hit_03.ogg"), 9), 0, 0), (rec("stomp_01.ogg"), 1, 0), (fall(tom(18), 3), 0, 0), (tone(1.0, 98, 26, 7, 4), 3, 0), (fall(rec("bfh1_rock_falling_05.ogg", 0, 1.0), 4), -7, 0.05), (fall(rec("bfh1_metal_hit_03.ogg"), 9), -9, 0))
+    save("quake", room(grit(a, 1.7), "quake", 1.0, 2200, -14), -10.5)
+    # A cork, and everything that was behind it.
+    a = mix((fall(tone(0.12, 340, 900, 14, 20), 16), 1, 0), (fall(rec("wood_02.ogg"), 26), -2, 0), (swell(wash("cork", 0.9, True), 0.05, 0.4), -5, 0.06), (run_up("tines", (62, 65, 69, 74, 77), 0.07, 5), -2, 0.12), (fall(note("chime", 74, 1.4), 2.5), -9, 0.45))
+    save("cork", room(a, "cork", 0.8, 4200, -15), -15)
+    # A float gets going, and stops where the rails do.
+    a = mix((swell(pitch(rec("wooden_01.ogg"), 0.6), 0.03, 0.3), 0, 0), (fall(rec("bfh1_wood_hit_01.ogg"), 14), -2, 0), (swell(band(noise("wheels", 1.1), 60, 420), 0.15, 0.7), -2, 0.05))
+    save("shoved", room(a, "shoved", 0.6, 2600, -17), -17)
+    a = mix((fall(rec("bfh1_wood_hit_02.ogg"), 9), 0, 0), (fall(rec("slam_04.ogg"), 9), -1, 0), (tone(0.5, 88, 34, 9, 7), 1, 0), (fall(rec("bfh1_metal_hit_03.ogg"), 9), -8, 0.01))
+    save("buffer", room(grit(a, 1.4), "buffer", 0.7, 2400, -16), -14)
+    # Not dead yet.
+    v = pitch(rec("monster_17.ogg"), 0.5)
+    a = mix((swell(grit(v, 2.0), 0.25, 0.3), 0, 0), (brass((38, 44, 50), 0.9, 1.3), -3, 0.35), (fall(tom(18), 3), -1, 0.35), (kick(), 0, 0.35), (tone(1.2, 40, 80, 2, 2), -4, 0))
+    save("got_up", room(a, "got up", 1.2, 2400, -14), -13)
+    # Somebody else puts your mask on.
+    b = note("bell", 51, 2.0, 0.6)
+    a = mix((swell(pitch(rec("rustle07.flac", 0.9, 0.7), 1.1)[::-1], 0.3, 0.05), -2, 0), (fall(rec("wooden_01.ogg"), 8), -3, 0.35), (fall(b, 1.8), -5, 0.38), (swell(rec("qubodup-GhostMoan03.wav", 0, 1.8), 0.5, 0.8), -9, 0.3))
+    save("borrowed", room(a, "borrowed", 1.1, 2400, -14), -16)
+
+
 def loops():
     """These come in two halves that fade into each other, see `hum` in sound.rs. Their loudness doesn't matter much there."""
     long = 4.0
@@ -630,6 +680,6 @@ def level(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, revolver, loops):
+    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, revolver, nights, loops):
         part()
     print("from:", *sorted(USED))

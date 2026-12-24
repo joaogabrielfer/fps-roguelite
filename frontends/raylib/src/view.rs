@@ -342,6 +342,10 @@ pub struct View {
     splats: Vec<Many>,
     blob: Many,
     neighbour: Mesh,
+    /// There is ash on the ground here.
+    in_ash: bool,
+    /// Seconds until the King breathes again, once it's quiet.
+    breathes: f32,
     /// The faces of whoever waits, by the name of their map.
     pub faces: BTreeMap<String, raylib::ffi::RenderTexture2D>,
     /// Who and what comes in one piece.
@@ -446,6 +450,23 @@ fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
 }
 
+/// Not somebody but something.
+fn wooden(sim: &Sim, id: u32) -> bool {
+    sim.enemy(id).is_some_and(|e| models::THINGS.contains(&sim.data.enemies[&e.kind].model.as_str()))
+}
+/// How far into the ash you are, for how much of the colours is left: 0 to 1.
+fn ashen(sim: &Sim) -> f32 {
+    sim.run.as_ref().filter(|r| r.ash > 0).map_or(0.0, |r| (0.34 + 0.05 * r.ash as f32).min(0.92))
+}
+
+/// What the King is about to do, and for how long.
+fn king_blow(sim: &Sim) -> Option<(sim::boss::Blow, f32)> {
+    match &sim.run.as_ref()?.boss.as_ref()?.kind {
+        sim::boss::Kind::King(k) => k.blow,
+        _ => None,
+    }
+}
+
 fn faces(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<String, raylib::ffi::RenderTexture2D>, String> {
     let all = data.maps.iter().filter_map(|(id, m)| Some((id, &m.room.as_ref()?.boss.as_ref()?.face))).filter(|f| !f.1.is_empty());
     all.map(|(id, f)| Ok((id.clone(), crate::doors::face(&models::thing(files, f)?)))).collect()
@@ -481,6 +502,8 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
+            breathes: 0.0,
+            in_ash: false,
             faces: faces(files, &sim.data)?,
             things: movers::things(files, &sim.data)?,
             print: movers::Posters::new(files, &sim.data)?,
@@ -624,7 +647,17 @@ impl View {
             let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
             (1.0 / (1.0 + to.length() / 9.0), to.normalize_or_zero().dot(right))
         };
+        self.in_ash = ashen(sim) > 0.0;
         self.six_clicks(snd);
+        if sim::boss::quiet(sim) {
+            self.breathes -= DT;
+            if self.breathes <= 0.0 {
+                self.breathes = 3.1;
+                let king = sim.run.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| sim.enemy(*b.who.first()?));
+                let (_, side) = heard(king.map_or(p.pos, |e| e.pos));
+                snd.play_from("breath", 0.55, 0.42, side * 0.5);
+            }
+        }
         for e in &sim.events {
             if self.six_happens(e, sim, feel, snd) {
                 continue;
@@ -760,7 +793,7 @@ impl View {
                     let ms = feel.get("hit_stop", if *sweet { "sweet" } else { "hit" });
                     self.freeze = self.freeze.max(ms / 1000.0);
                     self.shake = self.shake.max(if *sweet { 0.55 } else { 0.2 });
-                    self.gore(*at, Vec3::ZERO, 0.25, feel);
+                    if wooden(sim, *enemy) { self.splinters(*at, Vec3::ZERO, 7) } else { self.gore(*at, Vec3::ZERO, 0.25, feel) }
                 }
                 Event::Pulled => {
                     snd.play("pulled", 1.0, 1.0);
@@ -839,7 +872,12 @@ impl View {
                     }
                     self.freeze = self.freeze.max(feel.get("hit_stop", "kill") / 1000.0);
                     self.shake = self.shake.max(0.8);
-                    self.gore(*at, *push, 1.0, feel);
+                    if wooden(sim, *enemy) {
+                        self.splinters(*at, *push, 60);
+                        self.wave(sim.enemy(*enemy).map_or(*at, |e| e.pos), 5.0);
+                    } else {
+                        self.gore(*at, *push, 1.0, feel);
+                    }
                 }
                 Event::Reloading => snd.play("reload", 1.0, 1.0),
                 Event::Gate { .. } => snd.play("gate", 1.0, 1.0),
@@ -927,6 +965,83 @@ impl View {
                         self.puff(*at + Vec3::new(s, 0.0, c) * 2.6, 1.5);
                     }
                 }
+                Event::Broke { .. } => {
+                    snd.play("nought", 1.0, 1.0);
+                    self.shake = self.shake.max(0.35);
+                }
+                Event::Creak { .. } => {
+                    snd.play("creak", 1.0, 1.0);
+                    self.shake = self.shake.max(0.5);
+                }
+                Event::Collapsed { at } => {
+                    snd.play("collapse", 1.0, 1.0);
+                    self.shake = self.shake.max(1.4);
+                    self.rumble = (1.0, 0.5);
+                    self.wave(*at, 9.0);
+                    self.wave(*at, 4.5);
+                    for i in 0..70 {
+                        let o = Vec3::new(self.rng.range(-7.0, 7.0), self.rng.range(0.4, 4.0), self.rng.range(-2.2, 2.2));
+                        self.puff(*at + o, 5.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.size, b.left) = (b.size * 1.9, b.left * 2.0);
+                        b.color = hex(["#a79aa8", "#8f6f56", "#a8322c", "#f2c04a"][i % 4]);
+                    }
+                }
+                Event::Rising { .. } => {
+                    snd.play("rising", 1.0, 1.0);
+                    self.shake = self.shake.max(0.45);
+                }
+                Event::Drains { .. } => snd.play("drains", 1.0, 1.0),
+                Event::Wet { at } => {
+                    snd.play("splash", 0.8, 1.0);
+                    for _ in 0..10 {
+                        self.puff(*at + Vec3::Y * 0.1, 3.4);
+                        self.bits.last_mut().unwrap().color = hex("#7fb0c4");
+                    }
+                }
+                Event::Back { at, .. } => {
+                    snd.play("back", 1.0, 1.0);
+                    self.shake = self.shake.max(0.7);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 1.0, wide: 5.0, age: 0.0, color: hex("#ffc040") });
+                    for i in 0..40 {
+                        self.puff(*at + Vec3::Y * 2.2, 7.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.size, b.color) = (b.size * 1.6, hex(["#7fb0c4", "#cfb27a", "#d0503e"][i % 3]));
+                    }
+                }
+                Event::Silence { on } => {
+                    snd.play(if *on { "silence" } else { "drop" }, 1.0, 1.0);
+                    self.shake = self.shake.max(if *on { 1.0 } else { 0.6 });
+                    self.breathes = 2.6;
+                }
+                Event::Quake { at, wide } => {
+                    snd.play("quake", 1.0, 1.0);
+                    self.shake = self.shake.max(1.3);
+                    self.rumble = (1.0, 0.3);
+                    let floor = Vec3::new(at.x, p.pos.y.min(at.y - 4.2).max(0.0), at.z);
+                    self.wave(floor, *wide);
+                    self.rings.push(Ring { at: floor + Vec3::Y * 0.2, wide: *wide, age: 0.0, color: hex("#ff5a70") });
+                }
+                Event::GotUp { at } => {
+                    snd.play("got_up", 1.0, 1.0);
+                    self.shake = self.shake.max(0.9);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.3, wide: 8.0, age: 0.0, color: hex("#ff3050") });
+                }
+                Event::Uncorked { by } => {
+                    snd.play("cork", 1.0, 1.0);
+                    self.flare = self.flare.max(0.5);
+                    for i in 0..(by * 1.2) as usize + 14 {
+                        self.puff(p.pos + Vec3::Y * 0.2, 4.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.vel.y, b.color) = (b.vel.y.abs() + 3.0, hex(["#c22a34", "#7d1020"][i % 2]));
+                    }
+                }
+                Event::Shoved { at, .. } | Event::Buffer { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from(if matches!(e, Event::Shoved { .. }) { "shoved" } else { "buffer" }, 0.35 + 0.65 * loud, 1.0, side * 0.6);
+                    self.shake = self.shake.max(0.5 * loud);
+                }
+                Event::Borrowed { .. } => snd.play("borrowed", 1.0, 1.0),
                 Event::Bell { at } | Event::Bang { at } => {
                     snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
                     self.shake = self.shake.max(1.0);
@@ -1124,6 +1239,17 @@ impl View {
             dust: true,
             glow: false,
         });
+    }
+
+    /// What comes off things made of wood.
+    fn splinters(&mut self, at: Vec3, push: Vec3, n: usize) {
+        for i in 0..n {
+            self.puff(at, 6.5);
+            let b = self.bits.last_mut().unwrap();
+            b.vel += push * 0.25 + Vec3::Y * 1.5;
+            (b.size, b.left) = (b.size * (1.0 + (i % 3) as f32 * 0.5), b.left * 1.8);
+            b.color = hex(["#8a5a3a", "#b98a5a", "#5b3a26", "#c23c3c", "#e0b050"][i % 5]);
+        }
     }
 
     fn gore(&mut self, at: Vec3, push: Vec3, much: f32, feel: &Feel) {
@@ -1405,6 +1531,13 @@ impl View {
         }
         if self.tread {
             snd.play("step", feel.get("steps", "volume"), 1.0);
+            if self.in_ash {
+                for _ in 0..5 {
+                    self.puff(self.last_pos + Vec3::Y * 0.08, 1.6);
+                    let b = self.bits.last_mut().unwrap();
+                    (b.color, b.size) = (hex("#b9b3bc"), b.size * 1.5);
+                }
+            }
         }
         (self.thump, self.tread) = (0.0, false);
         if let Some(far) = self.doors.thrown.take() {
@@ -1521,7 +1654,8 @@ impl View {
         self.lens = half(Self::tall(self.pic.weapon_fov, aspect)) / self.half_view;
         let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
         let lit = self.level(sim) * (1.0 + self.flare * 1.4) * (1.0 + 0.45 * self.blaze.on) * self.breath(feel);
-        let far = self.far * lens.map_or(1.0, |l| l.fog);
+        // Further into the ash you see less far.
+        let far = self.far * lens.map_or(1.0, |l| l.fog) * (1.0 - 0.34 * ashen(sim));
         let air = Air { candle: self.pic.air.candle * flicker * lit * lens.map_or(1.0, |l| l.light * 1.8), far, ..self.pic.air };
         let scene = &self.scenes[&self.now];
         g.begin(eye, mine, &air);
@@ -1559,6 +1693,9 @@ impl View {
             g.probe(&self.light_of(ME));
             if lens.is_some_and(|l| l.you) {
                 self.you(g, sim, feel, &sim.player, feet, look, &mut loose, false);
+            }
+            if ashen(sim) > 0.0 {
+                self.ash(eye, ashen(sim), &mut loose);
             }
             for b in &self.bits {
                 // Right in front of your eyes they shrink, so blood never hides who is behind it.
@@ -1766,6 +1903,11 @@ impl View {
         let mut polish = polish(feel, self.half_view, self.time);
         // When time slows down the colours step back and the edges come in.
         polish.saturation *= 1.0 - 0.75 * self.six.slow;
+        let ash = ashen(sim);
+        polish.saturation *= 1.0 - 0.88 * ash;
+        for (w, most) in polish.wash.iter_mut().zip([0.02, 0.05, 0.03]) {
+            *w *= 1.0 + most * ash;
+        }
         polish.film[1] += 0.9 * self.six.slow + 0.10 * self.six.closer;
         let (eye, fwd, up, _) = self.lens_at;
         polish.from = [eye, fwd, fwd.cross(up), up];
@@ -1814,6 +1956,20 @@ impl View {
             let on = (self.time * (14.0 + 26.0 * (1.0 - left).max(0.0))).sin() > 0.0;
             loose.stick(at - Vec3::Y * 0.3, at + Vec3::Y * 0.14, 0.05, 0.05, hex("#a83028"), Paint::Plain);
             loose.cube(at + Vec3::Y * 0.2, if on { 0.17 } else { 0.09 }, self.time * 12.0, hex("#ffe0a0"), Paint::Glow);
+        }
+        if let Some((sim::boss::Blow::Quake, t)) = king_blow(sim)
+            && let Some(d) = sim.map_def().room.as_ref().and_then(|r| r.boss.as_ref()?.king.as_ref())
+            && let Some(at) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| sim.enemy(*b.who.first()?)).map(|e| e.pos)
+        {
+            // It runs outwards over the ground. When it gets to the edge, don't stand on anything.
+            let q = (t / d.quake[0]).clamp(0.0, 1.0);
+            let n = 56;
+            for (r, thick, c) in [(d.quake[1], 0.16, dark), (d.quake[1] * q, 0.34, hot)] {
+                let p = |i: usize, r: f32| { let a = i as f32 / n as f32 * PI * 2.0; Vec3::new(at.x + a.cos() * r, 0.05, at.z + a.sin() * r) };
+                for i in (0..n).filter(|i| r < d.quake[1] || i % 2 == 0) {
+                    loose.quad([p(i, r), p(i + 1, r), p(i + 1, (r - thick).max(0.0)), p(i, (r - thick).max(0.0))], c, Paint::Glow);
+                }
+            }
         }
         let wet = matches!(sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind), Some(sim::boss::Kind::Flood(_)));
         for b in &sim.balls {
@@ -1869,6 +2025,28 @@ impl View {
                 p += d;
                 v.y -= BALL_PULL * 0.05;
             }
+        }
+    }
+
+    /// Flakes that never stop coming down. Each has its place in a box around you that repeats.
+    fn ash(&self, eye: Vec3, much: f32, loose: &mut Loose) {
+        const BOX: f32 = 22.0;
+        for i in 0..(60.0 + 260.0 * much) as usize {
+            let f = i as f32;
+            let r = |k: f32| (f * k + 0.5).sin() * 43758.547;
+            let r = |k: f32| { let x = r(k); x - x.floor() };
+            let fall = 0.5 + 0.5 * r(3.1);
+            let t = self.time;
+            let p = Vec3::new(r(12.9) * BOX + (t * 0.6 + f).sin() * 0.5 + t * 0.35, r(78.2) * BOX - t * fall, r(37.7) * BOX + (t * 0.5 + f * 1.7).cos() * 0.5);
+            let d = (p - eye).map(|x| (x + BOX * 0.5).rem_euclid(BOX) - BOX * 0.5);
+            let far = d.length();
+            if far < 1.0 || far > BOX * 0.5 {
+                continue;
+            }
+            // Some of it still glows.
+            let hot = i % 23 == 0;
+            let size = (0.026 + 0.034 * r(5.3)) * (1.0 - far / BOX);
+            loose.cube(eye + d, size, t * 1.5 + f, hex(if hot { "#ff9a4a" } else if i % 3 == 0 { "#8d8890" } else { "#c4bfc6" }), if hot { Paint::Glow } else { Paint::Plain });
         }
     }
 
@@ -2122,6 +2300,33 @@ impl View {
                 right = (1.7, 0.1);
             }
             _ => {}
+        }
+        if d.model == "king" && !dead {
+            // He sits, with one hand on his staff, and beats time while they play.
+            let quiet = sim::boss::quiet(sim);
+            let beat = if quiet { 0.0 } else { (t * 2.3 * PI).sin().max(0.0) };
+            lean = Vec3::new(if quiet { -0.10 - 0.05 * (t * 2.0).sin() } else { 0.0 }, 0.0, (t * 1.1).sin() * 0.04);
+            left = (0.55 + 0.25 * beat, 0.35);
+            right = (0.75, 0.25);
+            lift = 0.0;
+            if let Some((b, age)) = king_blow(sim) {
+                let q = (age * 3.4).min(1.0);
+                let tremble = (t * 50.0).sin() * 0.05;
+                warn = 0.2 + 0.35 * (age * 14.0).sin().abs();
+                match b {
+                    sim::boss::Blow::Quake => (right, left, lean) = ((2.7 * q, 0.15), (2.2 * q, 0.35), Vec3::new(0.26 * q, 0.0, tremble)),
+                    sim::boss::Blow::Hand => (left, lean) = ((1.2, 1.5 * q), Vec3::new(0.1, -0.7 * q, tremble)),
+                    sim::boss::Blow::Fire => (left, right, lean, puffed) = ((-0.5, 0.9 * q), (0.75, 0.25), Vec3::new(0.35 * q, 0.0, tremble), 1.0 + 0.16 * q),
+                }
+            }
+        }
+        if d.model == "judge" && !dead
+            && let Some(sim::boss::Kind::Judges(j)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind)
+            && j.since_broke < 1.1
+        {
+            // A nought from all of them.
+            let q = (j.since_broke * 7.0).min(1.0) * ((1.1 - j.since_broke) * 5.0).min(1.0);
+            right = (right.0 * (1.0 - q) + 2.5 * q, right.1 * (1.0 - q) + 0.15 * q);
         }
         if e.kneel > 0.0 && !dead && !hanging && e.down <= 0.0 {
             // On their knees with the robe on the ground, bent over their hands. Down fast, up slowly.

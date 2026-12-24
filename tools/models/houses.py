@@ -398,6 +398,79 @@ def inside_onward():
     return m + c.moved((0.72, 0, -2.45), turn(y=-34))
 
 
+def sign_home():
+    """The bell you ring when you have had enough. It hangs in a yoke with a rope on it."""
+    m = lathe([(-0.98, 0.0), (-0.98, 0.66), (-0.90, 0.98), (-0.78, 0.94), (-0.60, 0.78), (-0.20, 0.66), (0.22, 0.58), (0.46, 0.44), (0.58, 0.22), (0.60, 0.0)], 18, ["ink", "gold", "brass", "gold", "gold", "gold", "gold", "gold", "gold"], smooth=35)
+    for y, r in ((-0.66, 0.84), (0.10, 0.625)):
+        m = m + tube([(math.cos(a) * r, y, math.sin(a) * r) for a in np.arange(25) / 24 * TAU], 0.045, 6, "brass", caps=False)
+    m = m + sculpt([(ball((0, -1.10, 0), 0.20), "iron", 0), (stick((0, -1.0, 0), (0, -0.6, 0), 0.06, 0.05), "iron", 0.02)], 0.03, 150)
+    m = m + block((0, 0.80, 0), (1.55, 0.30, 0.34), "wood", None, 0.05) + block((0, 0.66, 0), (0.44, 0.14, 0.40), "iron", None, 0.02)
+    for x in (-0.16, 0.16):
+        m = m + block((x, 0.80, 0), (0.09, 0.36, 0.40), "iron", None, 0.015)
+    # The rope, for whoever wants to go.
+    m = m + tube(curve([(0.70, 0.80, 0.10), (0.98, 0.62, 0.14), (1.06, 0.10, 0.16), (1.02, -0.60, 0.16), (1.08, -1.05, 0.16)], 5), 0.040, 6, "rope") + sculpt([(ball((1.08, -1.12, 0.16), (0.09, 0.12, 0.09)), "red", 0)], 0.025, 70)
+    return m.moved((0, 0.05, 0), turn(z=5)) + chain(-0.62, 0.98, 1.55) + chain(0.62, 1.08, 1.55)
+
+
+def inside_home():
+    # A bed that somebody made, a chair with nothing on it yet, and a lamp that was left on.
+    m = block((-0.62, 0.34, -2.35), (1.25, 0.20, 1.75), "wood", None, 0.02) + block((-0.62, 0.52, -2.32), (1.18, 0.20, 1.66), "lace", None, 0.06) + block((-0.62, 0.60, -2.05), (1.24, 0.14, 1.14), "red", None, 0.05) + block((-0.62, 0.68, -2.92), (0.80, 0.16, 0.36), "lace", None, 0.06)
+    for z, h in ((-3.18, 1.35), (-1.46, 0.78)):
+        m = m + block((-0.62, h / 2 + 0.05, z), (1.34, h - 0.35, 0.07), "wood", None, 0.02)
+        for x in (-1.28, 0.04):
+            m = m + block((x, h / 2, z), (0.10, h, 0.10), "wood", None, 0.015) + sculpt([(ball((0, 0, 0), 0.09), "gold", 0)], 0.025, 70).moved((x, h + 0.05, z))
+    for i in range(3):
+        m = m + block((-0.62, 0.675, -2.42 + i * 0.36), (1.25, 0.012, 0.13), "trimmed", None, 0.004)
+    m = m + table(0.72, 0.62, 0.74, -2.75).moved((0.86, 0, 0)) + light(0.74, 0.74, -2.80, 0.32) + bottle((1.04, 0.74, -2.72), 0.5)
+    # A cross-stitch on the wall and a small window to the morning.
+    return m + block((0.86, 2.05, -3.24), (0.80, 1.0, 0.05), "wood", None, 0.02) + block((0.86, 2.05, -3.21), (0.66, 0.86, 0.04), "glow", None, 0.01) + block((0.86, 2.05, -3.18), (0.05, 0.90, 0.04), "wood") + block((0.86, 2.05, -3.18), (0.70, 0.05, 0.04), "wood")
+
+
+def sign_ash():
+    """What is left of a small umbrella for dancing: ribs, a few burnt rags, and some of it still glows."""
+    r = random.Random(12)
+    m = tube([(0, -1.18, 0), (0, 0.98, 0)], [0.050, 0.038], 7, "ink") + sculpt([(path(curve([(0, -1.15, 0), (0.02, -1.36, 0), (0.17, -1.38, 0), (0.22, -1.22, 0)], 4), 0.052), "ink", 0)], 0.022, 90)
+    top = v(0, 0.86, 0)
+    n = 9
+    ends = [v(math.cos(a) * 1.30, 0.10 + 0.07 * (i % 3), math.sin(a) * 0.62) for i, a in enumerate(np.arange(n) / n * TAU + 0.2)]
+    for i, e in enumerate(ends):
+        way = curve([top, top * 0.45 + e * 0.55 + v(0, 0.30, 0), e], 5)
+        m = m + tube(way, [0.030] * (len(way) - 1) + [0.018], 5, "ink")
+        m = m + block(e, (0.09, 0.09, 0.09), "eye", turn(35, 45, 0), 0.02)
+        q = ends[(i + 1) % n]
+        if i in (2, 5):
+            continue
+        # A rag between two ribs, burnt away from below.
+        low = r.uniform(0.35, 0.80)
+        def f(a, t, e=e, q=q, low=low, i=i):
+            k = 0.10 + (low + 0.16 * math.sin(a * 11 + i * 2) * t - 0.10) * t
+            p = lambda z: top * (1 - k) ** 1 + z * k + v(0, 0.52 * k * (1 - k) * 2, 0)
+            return p(e) * (1 - a) + p(q) * a
+        for back in (0, 1):
+            m = m + sheet((lambda a, t: f(1 - a if back else a, t)), 6, 5, lambda a, t: "eye" if t > 0.86 else "red" if t > 0.70 else ["steel", "silver"][i % 2], smooth=40)
+    for i in range(16):
+        # Ash that hangs in the air.
+        c = v(r.uniform(-1.2, 1.2), r.uniform(-0.95, 0.0), r.uniform(-0.3, 0.4))
+        m = m + block(c, (0.055, 0.055, 0.02), "eye" if i % 4 == 0 else "steel", turn(r.uniform(0, 90), r.uniform(0, 90), 20), 0.004)
+    return m.moved((0, 0.02, 0), turn(z=-9)) + chain(0.14, 0.98, 1.55)
+
+
+def inside_ash():
+    # Nothing. It has come in through the roof, and lies as deep as your knees.
+    r = random.Random(8)
+    m = Mesh()
+    def f(a, t):
+        x, z = -1.7 + 3.4 * a, 0.15 - 3.5 * t
+        return (x, 0.06 + 0.62 * t ** 1.4 + 0.12 * math.sin(x * 2.1 + z) * t + 0.05 * math.sin(x * 5 + z * 4) * t, z)
+    m = m + sheet(f, 14, 12, "steel2", smooth=60)
+    for i in range(9):
+        x, z = r.uniform(-1.3, 1.3), r.uniform(-3.0, -1.2)
+        m = m + block((x, 0.35 + 0.08 * (-z - 1), z), (r.uniform(0.06, 0.12), r.uniform(0.7, 1.7), r.uniform(0.06, 0.12)), "ink", turn(r.uniform(-32, 32), r.uniform(0, 90), r.uniform(-32, 32)), 0.01)
+    for i in range(14):
+        m = m + block((r.uniform(-1.4, 1.4), r.uniform(0.3, 2.6), r.uniform(-3.0, -0.8)), (0.03, 0.03, 0.03), "eye", turn(r.uniform(0, 90), r.uniform(0, 90), 0), 0.002)
+    return m
+
+
 MODELS = {k: f for k, f in list(globals().items()) if k.startswith(("sign_", "inside_"))}
 
 if __name__ == "__main__":

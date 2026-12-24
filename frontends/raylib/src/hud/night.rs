@@ -26,8 +26,7 @@ impl Hud<'_> {
         let Some(r) = &sim.run else { return 0.0 };
         let place = r.place();
         let mid = self.w * 0.5;
-        let quiet = r.boss.as_ref().is_some_and(|b| matches!(&b.kind, Kind::King(k) if k.silent.is_some()) && b.over.is_none());
-        if quiet {
+        if sim::boss::quiet(sim) {
             // The street stops to watch, and so does this.
             return self.px(14.0);
         }

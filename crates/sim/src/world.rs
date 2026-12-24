@@ -81,6 +81,8 @@ pub enum Command {
     Add { kind: String, count: u32 },
     /// Everyone here dies, and nobody else comes. In a run that ends the room.
     Kill,
+    /// Everybody of a kind, or simply everybody, loses this part of the health they have left. For trying out bosses.
+    Wound { part: f32, kind: Option<String> },
     /// Nothing hurts you and the candle doesn't burn.
     Safe(bool),
     /// The next level-up, now. Only in a run.
@@ -576,6 +578,12 @@ impl Sim {
                 let all: Vec<u32> = self.enemies.iter().filter(|e| e.alive()).map(|e| e.id).collect();
                 for id in all {
                     let damage = self.enemy(id).map_or(0.0, |e| e.health);
+                    self.hurt(id, Hurt { damage, ..Default::default() });
+                }
+            }
+            Command::Wound { part, kind } => {
+                let all: Vec<(u32, f32)> = self.enemies.iter().filter(|e| e.alive() && kind.as_ref().is_none_or(|k| *k == e.kind)).map(|e| (e.id, e.health * part)).collect();
+                for (id, damage) in all {
                     self.hurt(id, Hurt { damage, ..Default::default() });
                 }
             }
