@@ -279,7 +279,7 @@ pub fn step_all(
                                 // The edge of a roof is in the way, so stand in the open first.
                                 go = h.nav.centre(e.pos).map_or(go, |c| flat(c - e.pos).normalize_or_zero());
                             } else if e.on_ground && e.act == Act::None && (rise > 0.45 && !slope || e.held > 1.2) {
-                                e.vel.y = (2.0 * g * (rise.max(0.6) + 0.35)).sqrt();
+                                e.vel.y = (2.0 * g * (rise.max(0.6) + 0.6)).sqrt();
                                 e.on_ground = false;
                                 e.hop = Some(next);
                                 e.held = e.held.min(0.4);
