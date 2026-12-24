@@ -8,7 +8,7 @@ use crate::cards::{Deck, Printed, drop_target, printed, wrapped};
 use crate::controls::Controls;
 use crate::fine::{Fine, Held, Laid};
 use crate::gfx::{Rgb, arc, disc, glow, rect, shade, stroke, triangle};
-use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER, RED, rooms, spread};
+use crate::hud::{BLOOD, GOLD, Hud, INK, PAPER, RED, spread};
 use crate::print::{Face, Print, turned};
 use crate::view::Focus;
 use raylib::ffi;
@@ -689,7 +689,7 @@ impl Bag {
         hud.say(&sim.map_def().name, edge, q(12.0), 3, PAPER);
         let act = &sim.data.run.act[place.act].name;
         let time = format!("{}:{:02}", r.time as u32 / 60, r.time as u32 % 60);
-        let so_far = if place.kind == Stop::Calm { format!("After {act}   {time}") } else { format!("{act}, fight {} of {}   {time}", r.fights + 1, rooms(r)) };
+        let so_far = if place.kind == Stop::Calm { format!("After {act}   {time}") } else { format!("{act}, room {}   {time}", r.fights + 1) };
         hud.say(&so_far, edge, q(46.0), 1, quiet);
         if let Some(c) = r.curse {
             hud.say(&format!("{}: {}", c.words().0, c.words().1), edge, q(62.0), 1, RED);

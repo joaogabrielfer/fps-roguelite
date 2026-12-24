@@ -1128,7 +1128,7 @@ fn play() -> Result<(), String> {
                 if let Some(Event::Over { end }) = sim.events.iter().find(|e| matches!(e, Event::Over { .. }))
                     && let Some(r) = sim.run.as_ref().filter(|_| watching.is_none() && !helped)
                 {
-                    let kept = (r.teeth as f32 * if *end == sim::run::End::Won { 1.0 } else { sim.data.run.teeth.keep }).round() as u32;
+                    let kept = (r.teeth as f32 * if end.home() { 1.0 } else { sim.data.run.teeth.keep }).round() as u32;
                     runs.push(Gone { teeth: kept, weapon: r.weapon.clone(), room: r.fights + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
                     let _ = std::fs::create_dir_all(root.join("save"));
                     let _ = std::fs::write(&runs_file, serde_json::to_string(&runs).unwrap_or_default());
@@ -1137,7 +1137,7 @@ fn play() -> Result<(), String> {
                     if sim.events.iter().any(|e| matches!(e, Event::Letter { .. })) {
                         let _ = std::fs::remove_file(&grave_file);
                     }
-                    let died = sim.events.iter().any(|e| matches!(e, Event::Over { end } if *end != sim::run::End::Won));
+                    let died = sim.events.iter().any(|e| matches!(e, Event::Over { end } if !end.home()));
                     if let Some(g) = sim::items::grave(&sim).filter(|_| died) {
                         let _ = std::fs::write(&grave_file, serde_json::to_string(&g).unwrap_or_default());
                     }
@@ -1580,7 +1580,7 @@ fn portraits(args: &Args, name: &str, files: &Files, pic: &view::Picture, g: &mu
 fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
     let run = sim.run.as_ref();
     let mood = match run.map(|r| &r.phase) {
-        Some(Phase::Over(sim::run::End::Won)) => "won",
+        Some(Phase::Over(end)) if end.home() => "won",
         Some(Phase::Over(_)) => "lost",
         Some(Phase::Fight) => "fight",
         _ if sim.map_def().room.as_ref().is_some_and(|r| r.stall.is_some()) => "stall",

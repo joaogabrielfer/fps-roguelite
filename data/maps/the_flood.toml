@@ -20,6 +20,7 @@ who = { reveller = 6 }
 
 [room.boss]
 name = "The Entrudo"
+face = "barrel"
 wax = 1.8
 keep = 6
 every = 1.8

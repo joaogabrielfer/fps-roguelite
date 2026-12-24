@@ -61,6 +61,12 @@ impl Run {
         let acts = &data.run.act;
         acts[act.min(acts.len() - 1)].until * data.night.minutes[self.night.long] / data.night.minutes[0]
     }
+    /// Whoever waits at the end of the act you're in, by the name of the map. Nobody if that is behind you, or in the ash.
+    pub fn waits_next<'a>(&self, data: &'a Data) -> Option<&'a str> {
+        let place = self.place();
+        let seen = self.plan[..=(self.room as usize).min(self.plan.len() - 1)].iter().any(|p| p.act == place.act && p.kind == Stop::Boss);
+        if self.ash > 0 || seen { None } else { data.run.act[place.act].boss.first().map(|m| m.as_str()) }
+    }
     /// How many times more health everybody has here, and how much harder they hit.
     pub fn tough(&self, data: &Data) -> f32 {
         let act = &data.run.act[self.place().act];

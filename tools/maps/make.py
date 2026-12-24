@@ -124,6 +124,7 @@ def the_flood():
     m.boss = """
 [room.boss]
 name = "The Entrudo"
+face = "barrel"
 wax = 1.8
 keep = 6
 every = 1.8
@@ -186,6 +187,7 @@ def kings_avenue():
     m.boss = """
 [room.boss]
 name = "The King"
+face = "head_6"
 wax = 2.6
 keep = 7
 every = 1.6

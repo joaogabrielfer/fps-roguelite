@@ -20,6 +20,7 @@ who = { reveller = 4 }
 
 [room.boss]
 name = "The Judges"
+face = "head_5"
 wax = 1.6                       # full candles you get for killing all of them, bit by bit
 keep = 5                        # about this many others are always there
 every = 1.6
@@ -36,6 +37,7 @@ seat = [
 extra = { at = [-2.3, 6.4, -17.8], rule = "miss" }      # who else sits there when they know you
 legs = [[-6.0, 0.0, -15.4], [6.0, 0.0, -15.4]]
 stand = "stand"
+stand_model = "judges_stand"
 down_at = [0.0, 0.0, -17.0]     # where the stand lies once both are broken
 down_size = [14.4, 1.2, 4.4]
 creak = 0.9                     # seconds before it falls
@@ -78,11 +80,15 @@ look = "invisible"
 id = "stand"
 at = [0.0, 5.8, -17.0]
 size = [14.4, 0.6, 4.4]
-look = "invisible"
+look = "stand"
 [[box]]
 at = [0.0, 0.0, -19.7]
 size = [15.2, 11.0, 1.0]
-look = "block"
+look = "balcony"
+[[prop]]
+model = "curtains"
+at = [0.0, 6.4, -19.2]
+size = [15.2, 4.6, 0.5]
 
 # --- The steps on both sides ---
 [[box]]

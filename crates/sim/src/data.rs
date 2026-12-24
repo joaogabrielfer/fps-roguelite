@@ -967,6 +967,9 @@ pub struct RailDef {
 #[serde(deny_unknown_fields)]
 pub struct BossDef {
     pub name: String,
+    /// The model of their face, for the posters and the clock.
+    #[serde(default)]
+    pub face: String,
     /// Hurting them to death gives back this many full candles.
     pub wax: f32,
     /// Once the waves are over there are always about this many others. More every `every` seconds.
@@ -993,6 +996,9 @@ pub struct JudgesDef {
     pub legs: Vec<Vec3>,
     /// The `id` of the box they sit on, and where that is once the legs are broken.
     pub stand: String,
+    /// What hangs on it.
+    #[serde(default)]
+    pub stand_model: String,
     pub down_at: Vec3,
     pub down_size: Vec3,
     /// Seconds from the last leg to the fall.

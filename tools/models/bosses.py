@@ -191,7 +191,7 @@ def hold_5():
     at = v(0.15, -0.78, -0.27)
     m = tube([at + v(0, 0.16, 0.10), at + v(0, -0.16, -0.10), at + v(0, -0.42, -0.26)], [0.020, 0.020, 0.016], 7, "wood")
     way = turn(x=122)
-    disc = lathe([(-0.018, 0.02), (-0.018, 0.235), (0.018, 0.235), (0.018, 0.02)], 18, ["lace", "gold", "lace"], smooth=25)
+    disc = lathe([(-0.018, 0.0), (-0.018, 0.235), (0.018, 0.235), (0.018, 0.0)], 18, ["lace", "gold", "lace"], smooth=25)
     c = at + v(0, -0.62, -0.385)
     m = m + disc.moved(c, way)
     for s in (-1, 1):
@@ -210,7 +210,7 @@ def body_6():
     """Momo, who eats for everybody."""
     m = robe([(0.02, 0.78, 0.66), (0.3, 0.76, 0.66), (0.65, 0.74, 0.68), (0.95, 0.68, 0.64), (1.2, 0.60, 0.50), (1.4, 0.46, 0.34), (1.54, 0.22, 0.20)], 4, 10, 0.05, lambda u, w: "gold" if w < 0.08 else ("velvet" if 0.62 < u < 0.88 or int(u * 20) % 2 else "robe2"), 0.02)
     # A belly with buttons.
-    m = m + sculpt([(ball((0, 0.78, -0.26), (0.50, 0.44, 0.46)), "satin", 0)], 0.04, 420, smooth=60)
+    m = m + sculpt([(ball((0, 0.78, -0.26), (0.50, 0.44, 0.46)), "velvet", 0)], 0.04, 420, smooth=60)
     for i in range(4):
         y = 1.05 - i * 0.17
         z = -0.26 - 0.46 * math.sqrt(max(0, 1 - ((y - 0.78) / 0.44) ** 2)) - 0.005
@@ -419,6 +419,30 @@ def stand_leg():
     return m
 
 
+def judges_stand():
+    """What hangs on the stand of the Judges: a skirt with folds, knobs, and lights along the edge. The floor is part of the map."""
+    m = Mesh()
+    w, front, top = 7.2, 2.2, 0.0       # from the middle of its floor
+    # The skirt: it goes out and in, and hangs lower between the knobs.
+    low = lambda x: 1.30 + 0.45 * abs(math.sin(x / w * math.pi * 1.5))
+    fold = lambda x: 0.10 + 0.07 * math.sin(x * 9.0)
+    for back in (0, 1):
+        def f(u, t, back=back):
+            x = (-w + 2 * w * u) * (-1 if back else 1)
+            return (x, -0.02 - low(x) * t, front + fold(x) * (0.6 + 0.6 * t) - 0.03 * back)
+        m = m + sheet(f, 72, 5, lambda u, t: "gold" if t > 0.85 else ["cloth0", "velvet"][int(u * 16) % 2], smooth=60)
+    m = m + tube([(-w - 0.1, 0.02, front + 0.08), (w + 0.1, 0.02, front + 0.08)], 0.12, 8, "gold")
+    for x in (-4.6, 0.0, 4.6):
+        m = m + flower(v(x, -0.35, front + 0.26), 0.62, "lace", "red", turn(y=180)) + flower(v(x, -0.35, front + 0.34), 0.36, "gold", "red", turn(y=180))
+    for x in (-w, -2.3, 2.3, w):
+        m = m + sculpt([(ball((0, 0, 0), 0.24), "gold", 0)], 0.05, 200).moved((x, 0.04, front + 0.10))
+    # Lights at their feet.
+    for i in range(9):
+        x = -6.0 + i * 1.5
+        m = m + lathe([(0.0, 0.16), (0.10, 0.19), (0.13, 0.0)], 10, "gold").moved((x, 0.0, front - 0.22)) + lathe([(0.10, 0.045), (0.24, 0.055), (0.30, 0.0)], 8, "lace").moved((x, 0.0, front - 0.22)) + lathe([(0.30, 0.0), (0.36, 0.045), (0.50, 0.0)], 6, "glow").moved((x, 0.0, front - 0.22))
+    return m
+
+
 def king_float():
     """What hangs on the King's float. The steps themselves are part of the map: 14 long, and it drives both ways."""
     m = Mesh()
@@ -540,7 +564,7 @@ MODELS = {
     "body_4": (body_4, 0.40), "head_4": (head_4, 0.24), "arm_4": (lambda: arm(1), 0.20),
     "body_5": (body_5, 0.35), "head_5": (head_5, 0.22), "arm_5": (arm_5, 0.20), "hold_5": (hold_5, 0.15),
     "body_6": (body_6, 0.45), "head_6": (head_6, 0.24), "arm_6": (arm_6, 0.20), "hold_6": (hold_6, 0.15),
-    "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5),
+    "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "judges_stand": (judges_stand, 0.6),
     "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
     "dress_pot": (dress_pot, 0.15), "dress_nails": (dress_nails, 0.10), "dress_crackers": (dress_crackers, 0.12),
     "dress_torch": (lambda: dress_torches(1), 0.12), "dress_torches": (lambda: dress_torches(2), 0.12),

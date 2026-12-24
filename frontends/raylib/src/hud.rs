@@ -98,6 +98,8 @@ pub fn spread(at: &mut [f32], wide: &[f32], gap: f32, edges: (f32, f32)) {
     }
 }
 
+mod night;
+
 impl<'a> Hud<'a> {
     pub fn new(w: i32, h: i32, print: &'a Print) -> Hud<'a> {
         Hud { w: w as f32, h: h as f32, u: (h as f32 / 540.0).round().max(1.0) as i32, print }
@@ -543,13 +545,7 @@ impl<'a> Hud<'a> {
         let left = sim.enemies.iter().filter(|e| e.alive()).count() + r.coming();
         let place = r.place();
         let act = &sim.data.run.act[place.act].name;
-        let mut t = if place.kind == Stop::Calm { String::new() } else { format!("{act}   room {} of {}", r.fights + 1, rooms(r)) };
-        if r.phase == Phase::Fight && left <= 5 && left > 0 && r.wave_is_last(sim) {
-            t += &format!("   {left} left");
-        }
-        if !r.waits() {
-            self.say_mid(&t, mid, self.px(12.0), 1, DIM);
-        }
+        let under = self.night(sim, view, left) + self.boss(sim, view);
         if view.arrived < 2.4 && !r.waits() {
             self.say_mid(&sim.map_def().name, mid, self.h * 0.22, 4, PAPER);
             if r.plan.get((r.room as usize).wrapping_sub(1)).is_none_or(|p| p.act != place.act) {
@@ -563,7 +559,10 @@ impl<'a> Hud<'a> {
             self.say_mid(&format!("{}   work on your weapon", c.name("talk")), mid, self.h * 0.66, 2, GOLD);
         }
         if r.phase == Phase::Clear && place.kind != Stop::Calm && view.arrived > 1.0 && !view.doors.read() {
-            self.say_mid("The way out is open", mid, self.h * 0.11, 2, GOLD);
+            self.say_mid("The way out is open", mid, self.px(20.0) + under, 2, GOLD);
+            if let Some(b) = r.plan.get(r.room as usize + 1).filter(|p| p.kind == Stop::Boss).and_then(|p| sim.data.maps[&p.map].room.as_ref()?.boss.as_ref()) {
+                self.say_mid(&format!("{} waits behind it", b.name), mid, self.px(47.0) + under, 1, PAPER);
+            }
         } else if r.neighbour.is_some() {
             if view.pulled < 3.0 {
                 self.say_mid("They pulled at your mask", mid, self.h * 0.24, 2, RED);
@@ -664,7 +663,7 @@ impl<'a> Hud<'a> {
             let across = x + wide - pad - left;
             let mut ty = self.lines(why, left, top, across, INK) + self.px(8.0);
             let time = format!("{}:{:02}", r.time as u32 / 60, r.time as u32 % 60);
-            for (big, small) in [(format!("{} of {}", (r.fights + 1).min(rooms(r)), rooms(r)), "rooms"), (time, "minutes"), (r.kills.to_string(), "kills")] {
+            for (big, small) in [((r.fights + 1).to_string(), if r.fights == 0 { "room" } else { "rooms" }), (time, "minutes"), (r.kills.to_string(), "kills")] {
                 self.write(&big, left, ty, 2, INK);
                 self.write(small, left + self.width(&big, 2) + self.px(7.0), ty + self.px(8.0), 1, INK);
                 ty += self.px(23.0);
@@ -920,11 +919,6 @@ impl<'a> Hud<'a> {
             self.write(l, self.w * 0.5 - self.width(l, 1) * 0.5, y, 1, if bad { [255, 130, 105] } else { GOLD });
         }
     }
-}
-
-/// How many rooms with a fight a run has.
-pub fn rooms(r: &sim::run::Run) -> u32 {
-    r.plan.iter().filter(|p| p.kind != Stop::Calm).count() as u32
 }
 
 /// Seconds of play, as text for the report.

@@ -460,7 +460,7 @@ impl Doors {
         }).collect()
     }
 
-    pub fn draw(&self, g: &Gfx, sim: &Sim, eye: Vec3) {
+    pub fn draw(&self, g: &Gfx, sim: &Sim, eye: Vec3, poster: Option<(&Mesh, &Mesh, Mat4)>) {
         for (p, lit) in self.stand.iter().filter(|p| p.0.model == "sign") {
             if let Some(k) = self.kinds.get(&p.look) {
                 g.probe(lit);
@@ -479,7 +479,14 @@ impl Doors {
                 for d in [-1.0, 1.0] {
                     // Thrown open onto the street, so you see it from the side too. The right wing is the left one in a mirror.
                     let hinge = Mat4::from_translation(v(-DOOR_HALF, 0.0, 0.15)) * Mat4::from_rotation_y(-swing(from));
-                    g.draw(&self.wings[k], to * Mat4::from_scale(v(-d, 1.0, 1.0)) * hinge);
+                    let wing = to * Mat4::from_scale(v(-d, 1.0, 1.0)) * hinge;
+                    g.draw(&self.wings[k], wing);
+                    // Somebody pasted who comes next on the left one.
+                    if let Some((paper, face, on)) = poster.filter(|_| k == 1 && d < 0.0) {
+                        let at = wing * Mat4::from_translation(v(DOOR_HALF * 0.50, 1.86, 0.075)) * Mat4::from_rotation_z(0.045) * Mat4::from_scale(Vec3::splat(0.62));
+                        g.draw(paper, at);
+                        g.draw(face, at * on);
+                    }
                 }
             }
             let sign = to * Mat4::from_translation(SIGN);
@@ -623,9 +630,16 @@ fn sheet(hud: &Hud, x: f32, y: f32, w: f32, h: f32, a: f32) {
 
 /// Draws a sign from the front, for the notes.
 fn stamp(program: &Program, sign: &Mesh) -> ffi::RenderTexture2D {
+    portrait(program, sign, Mat4::from_rotation_x(0.10) * Mat4::from_rotation_y(-0.30))
+}
+/// The same for somebody's face.
+pub fn face(sign: &Mesh) -> ffi::RenderTexture2D {
+    let program = Program::new(Some(include_str!("shaders/scene.vs")), include_str!("shaders/stamp.fs"));
+    portrait(&program, sign, Mat4::from_rotation_x(0.06) * Mat4::from_rotation_y(PI - 0.30))
+}
+fn portrait(program: &Program, sign: &Mesh, turn: Mat4) -> ffi::RenderTexture2D {
     let raw = &sign.raw;
     let at = unsafe { std::slice::from_raw_parts(raw.vertices, raw.vertexCount as usize * 3) };
-    let turn = Mat4::from_rotation_x(0.10) * Mat4::from_rotation_y(-0.30);
     let colors = unsafe { std::slice::from_raw_parts(raw.colors, raw.vertexCount as usize * 4) };
     // Without its chains, which look like swords in a small picture.
     let chain = hex(CHAIN);

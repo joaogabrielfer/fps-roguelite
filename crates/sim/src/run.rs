@@ -57,6 +57,12 @@ pub enum End {
     /// The King is dead.
     Won,
 }
+impl End {
+    /// You're home, and everything you carried is too.
+    pub fn home(self) -> bool {
+        matches!(self, End::Won | End::Left)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Neighbour {

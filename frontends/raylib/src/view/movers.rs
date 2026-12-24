@@ -17,8 +17,8 @@ pub enum What {
     /// The box with this name. Only its top is seen.
     Water(String),
     /// Standing, and as it lies there once it fell.
-    Stand,
-    Fallen,
+    Stand(String, Vec3),
+    Fallen(String, Vec3),
 }
 
 /// What moves on this map, each with its own shapes at the place where the map has them.
@@ -49,7 +49,10 @@ pub fn parts(def: &MapDef, solid: &Solid, looks: &BTreeMap<String, Look>) -> Vec
         all.push((What::Water(f.water.clone()), s));
     }
     if let Some(j) = room.boss.as_ref().and_then(|b| b.judges.as_ref()) {
-        for (what, fallen) in [(What::Stand, false), (What::Fallen, true)] {
+        let Some(b) = def.boxes.iter().find(|b| b.id == j.stand) else { return all };
+        let up = What::Stand(j.stand_model.clone(), b.at + Vec3::Y * b.size.y);
+        let down = What::Fallen(j.stand_model.clone(), j.down_at + Vec3::Y * j.down_size.y);
+        for (what, fallen) in [(up, false), (down, true)] {
             let Ok(solid) = sim::map::built(def, fallen) else { continue };
             let mut s = Shape::default();
             models::level(&mut s, solid.brushes.iter().filter(|b| b.id == j.stand), looks);
@@ -94,13 +97,13 @@ impl View {
                     // It rocks a little.
                     Vec3::new((self.time * 0.5).sin() * 0.35, top + 0.02 + (self.time * 1.1).sin() * 0.03, (self.time * 0.37).cos() * 0.35)
                 }
-                What::Stand | What::Fallen => {
+                What::Stand(model, on) | What::Fallen(model, on) => {
                     let down = match sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind) {
                         Some(sim::boss::Kind::Judges(j)) => j.fallen,
                         _ => None,
                     };
-                    match (what, down) {
-                        (What::Stand, None) => {
+                    let by = match (what, down) {
+                        (What::Stand(..), None) => {
                             // It shakes before it goes.
                             let creak = match sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind) {
                                 Some(sim::boss::Kind::Judges(j)) => j.creak.is_some() as u8 as f32,
@@ -108,9 +111,14 @@ impl View {
                             };
                             Vec3::new((self.time * 47.0).sin(), (self.time * 31.0).sin() - 1.0, 0.0) * 0.06 * creak
                         }
-                        (What::Fallen, Some(_)) => Vec3::ZERO,
+                        (What::Fallen(..), Some(_)) => Vec3::ZERO,
                         _ => continue,
+                    };
+                    if let Some(m) = self.things.get(model) {
+                        let look = crowd::Look { light: self.light_of(super::FLOATS), ..Default::default() };
+                        crowd.add(m, 0, Mat4::from_translation(*on + by), &look);
                     }
+                    by
                 }
             };
             g.baked(true);
@@ -131,10 +139,112 @@ impl View {
     }
 }
 
+/// Sheets of paper with whoever waits next pressed into them.
+pub struct Posters {
+    paper: Mesh,
+    /// The steps of the King's float, for far away.
+    steps: Mesh,
+    faces: BTreeMap<String, (Mesh, Mat4)>,
+}
+impl Posters {
+    pub fn new(files: &crate::files::Files, data: &sim::Data) -> Result<Posters, String> {
+        let mut s = Shape::default();
+        // Torn at the bottom, in the colours of a print.
+        let (w, h) = (0.62, 0.86);
+        let edge = |i: usize| (i as f32 / 8.0 - 0.5) * 2.0;
+        let mut p = vec![Vec3::new(w, h, 0.0), Vec3::new(-w, h, 0.0)];
+        p.extend((0..=8).map(|i| Vec3::new(edge(i) * w, -h + [0.0, 0.05, 0.01, 0.09, 0.03, 0.0, 0.06, 0.02, 0.04][i], 0.0)));
+        let back = Vec3::NEG_Z;
+        s.poly(&p, back, hex("#d9c79c"), Paint::Cloth);
+        let quad = |s: &mut Shape, x: [f32; 2], y: [f32; 2], z: f32, c: crate::gfx::Rgb| {
+            s.poly(&[Vec3::new(x[0], y[0], z), Vec3::new(x[1], y[0], z), Vec3::new(x[1], y[1], z), Vec3::new(x[0], y[1], z)], back, c, Paint::Cloth);
+        };
+        quad(&mut s, [-w + 0.06, w - 0.06], [-0.52, h - 0.06], 0.004, hex("#a8322c"));
+        // Rays behind the head.
+        for i in 0..18 {
+            let a = |i: f32| i / 18.0 * std::f32::consts::TAU;
+            let (c, r) = (Vec3::new(0.0, 0.14, 0.008), 0.52);
+            let q = |t: f32| c + Vec3::new((t.cos() * r * 1.3).clamp(-w + 0.08, w - 0.08), (t.sin() * r * 1.4).clamp(-0.64, h - 0.22), 0.0);
+            if i % 2 == 0 {
+                s.tri([c, q(a(i as f32)), q(a(i as f32 + 1.0))], back, hex("#d99a3a"), Paint::Cloth);
+            }
+        }
+        // Lines where the name would be, for whoever can read them.
+        for (x, y) in [(0.44, -0.62), (0.30, -0.73)] {
+            quad(&mut s, [-x, x], [y - 0.028, y + 0.028], 0.004, hex("#33202a"));
+        }
+        let mut steps = Shape::default();
+        for (y, z, w, d) in [(0.0, 0.0, 8.0, 14.0), (1.4, -0.4, 6.2, 9.6), (2.8, -0.8, 4.6, 5.4)] {
+            steps.block(Vec3::new(0.0, y, z), Vec3::new(w, 1.36, d), hex("#8e2f38"), Paint::Cloth);
+            steps.block(Vec3::new(0.0, y + 1.22, z), Vec3::new(w + 0.1, 0.18, d + 0.1), hex("#f2c04a"), Paint::Cloth);
+        }
+        let mut faces = BTreeMap::new();
+        for (id, m) in &data.maps {
+            let Some(b) = m.room.as_ref().and_then(|r| r.boss.as_ref()).filter(|b| !b.face.is_empty()) else { continue };
+            let mesh = models::thing(files, &b.face)?;
+            let raw = &mesh.raw;
+            let at = unsafe { std::slice::from_raw_parts(raw.vertices, raw.vertexCount as usize * 3) };
+            let (low, high) = at.chunks(3).map(|p| Vec3::new(p[0], p[1], p[2])).fold((Vec3::MAX, Vec3::MIN), |(a, b), p| (a.min(p), b.max(p)));
+            let (mid, size) = ((low + high) * 0.5, high - low);
+            let k = (1.02 / size.x).min(1.18 / size.y);
+            // Turned to the street, and nearly flat.
+            let to = Mat4::from_translation(Vec3::new(0.0, 0.16, 0.055)) * Mat4::from_scale(Vec3::new(k, k, 0.10 / size.z)) * Mat4::from_rotation_y(std::f32::consts::PI) * Mat4::from_translation(-mid);
+            faces.insert(id.clone(), (mesh, to));
+        }
+        Ok(Posters { paper: s.build(), steps: steps.build(), faces })
+    }
+}
+
+impl View {
+    /// The poster of whoever waits next: its paper, the face, and where that is on it.
+    pub(super) fn poster(&self, sim: &Sim) -> Option<(&Mesh, &Mesh, Mat4)> {
+        let map = sim.run.as_ref()?.waits_next(&sim.data)?;
+        let (face, to) = self.print.faces.get(map)?;
+        Some((&self.print.paper, face, *to))
+    }
+
+    /// The King, over the roofs from the first minute, on his way here. Until it's his turn.
+    pub(super) fn horizon(&self, g: &Gfx, sim: &Sim, eye: Vec3, fog: f32) {
+        let crowd = &mut Crowd::default();
+        let Some(r) = &sim.run else { return };
+        let acts = &sim.data.run.act;
+        if r.beat || r.ash > 0 || sim.map_def().room.as_ref().is_some_and(|r| r.boss.as_ref().is_some_and(|b| b.king.is_some())) {
+            return;
+        }
+        let k = (r.time / 60.0 / r.due(&sim.data, acts.len() - 1).max(1.0)).clamp(0.0, 1.0);
+        let Some(float) = self.things.get("king_float") else { return };
+        // Straight ahead of where you come in, a bit to the side of the moon, and as far as the land goes.
+        let far = 170.0 - 70.0 * k;
+        let yaw = sim.map_def().spawn.yaw.to_radians() - 0.30;
+        let dir = sim::look_dir(yaw, 0.0);
+        let size = 6.4 - 0.6 * k;
+        let beat = (self.time * 1.15).fract();
+        let sway = (self.time * 0.55).sin() * 0.03;
+        let at = eye.with_y(0.0) + dir * far + Vec3::Y * (13.0 + 5.0 * k + (beat * std::f32::consts::PI).sin() * 0.35);
+        let look = crowd::Look { light: crate::light::Probe { around: Vec3::splat(0.42), lamps: Vec3::new(0.5, 0.3, 0.12), moon: 0.5 }, ..Default::default() };
+        let base = Mat4::from_scale_rotation_translation(Vec3::splat(size), glam::Quat::from_rotation_y(yaw + std::f32::consts::PI) * glam::Quat::from_rotation_z(sway), at);
+        crowd.add(float, 0, base, &look);
+        let who = self.who(6, 0);
+        let king = base * Mat4::from_scale_rotation_translation(Vec3::splat(3.4 / models::PERSON_HEIGHT), glam::Quat::IDENTITY, Vec3::new(0.0, 4.2, -0.6));
+        crowd.add(&who.body, 0, king, &look);
+        crowd.add(&who.head, 0, king * Mat4::from_translation(models::NECK), &look);
+        for side in [-1.0, 1.0] {
+            let arm = king * Mat4::from_scale_rotation_translation(Vec3::new(side, 1.0, 1.0), glam::Quat::from_rotation_z(0.5 * side + sway * 4.0), Vec3::new(models::SHOULDER.x * side, models::SHOULDER.y, models::SHOULDER.z));
+            crowd.add(&who.arm, 0, arm, &look);
+        }
+        // The air between you and him gets thinner.
+        g.fog(far * (1.0 + 0.9 * k));
+        g.crowd(crowd);
+        g.probe(&look.light);
+        g.draw(&self.print.steps, base);
+        g.fog(fog);
+    }
+}
+
 /// Everything in one piece: who can't walk, what hangs on the floats, and what people wear.
 pub fn things(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<String, Many>, String> {
     let rooms = data.maps.values().flat_map(|m| &m.room);
-    let floats = rooms.flat_map(|r| r.rail.iter().map(|r| &r.model).chain(r.boss.iter().flat_map(|b| &b.king).map(|k| &k.model)));
+    let floats = rooms.flat_map(|r| r.rail.iter().map(|r| &r.model).chain(r.boss.iter().flat_map(|b| &b.king).map(|k| &k.model)).chain(r.boss.iter().flat_map(|b| &b.judges).map(|j| &j.stand_model)));
     let worn = data.enemies.values().flat_map(|e| &e.dress).map(|d| &d.model);
     let whole = data.enemies.values().map(|e| &e.model).filter(|m| models::THINGS.contains(&m.as_str()));
     let mut names: Vec<&String> = floats.chain(worn).chain(whole).filter(|n| !n.is_empty()).collect();

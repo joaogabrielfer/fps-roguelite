@@ -506,6 +506,7 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
             "cart" => cart(s, p, &mut r),
             // These move, so view.rs and doors.rs draw them.
             "person" | "sign" | "big_mask" => {}
+            "curtains" => curtains(s, &mut g, p),
             "crypt" => crypt(s, &mut g, p, &mut r),
             "cross" => cross(s, p, &mut r),
             "fence" => fence(s, p.at, p.to, &mut r),
@@ -521,6 +522,46 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
         }
     }
     g
+}
+
+/// Heavy cloth in folds on a wall, open in the middle a little, with a board of gold above and three lamps that hang in front.
+fn curtains(s: &mut Shape, g: &mut Glow, p: &PropDef) {
+    let k = turned(p);
+    let (w, h, d) = (p.size.x, p.size.y, p.size.z);
+    let (red, dark, gold) = (hex("#b8322f"), hex("#6d1a2a"), hex("#d79a35"));
+    let n = (w / 0.30) as usize;
+    let at = |i: usize, y: f32| {
+        let x = (i as f32 / n as f32 - 0.5) * w;
+        // Pulled to the sides, further down more than further up.
+        let part = (0.5 - y / h).max(0.0) * 0.9 * x.signum() * (1.0 - x.abs() / w * 2.0);
+        k(x + part, y, d * (0.45 + if i % 2 == 0 { 0.30 } else { -0.10 }))
+    };
+    for i in 0..n {
+        for j in 0..3 {
+            let (a, b) = (h * j as f32 / 3.0, h * (j + 1) as f32 / 3.0);
+            let c = if (i / 2) % 7 == 3 { dark } else { red };
+            s.poly(&[at(i, a), at(i + 1, a), at(i + 1, b), at(i, b)], k(0.0, h * 0.5, -3.0), shade(c, if i % 2 == 0 { 1.0 } else { 0.72 }), Paint::Cloth);
+        }
+    }
+    // Swags along the top, three of them, and the board they hang from.
+    for i in 0..3 {
+        let mid = (i as f32 - 1.0) * w / 3.0;
+        for j in 0..10 {
+            let q = |j: usize| (mid + (j as f32 / 10.0 - 0.5) * w / 3.0, 0.55 + 0.75 * (j as f32 / 10.0 * PI).sin());
+            let ((x0, l0), (x1, l1)) = (q(j), q(j + 1));
+            s.poly(&[k(x0, h - l0, d * 0.95), k(x1, h - l1, d * 0.95), k(x1, h, d * 0.8), k(x0, h, d * 0.8)], k(0.0, h, -3.0), if j % 2 == 0 { dark } else { shade(red, 0.85) }, Paint::Cloth);
+            s.poly(&[k(x0, h - l0 - 0.14, d * 0.98), k(x1, h - l1 - 0.14, d * 0.98), k(x1, h - l1, d * 0.98), k(x0, h - l0, d * 0.98)], k(0.0, h, -3.0), gold, Paint::Cloth);
+        }
+    }
+    slab(s, &k, [0.0, h - 0.12, d * 0.5], [w + 0.4, 0.42, d * 1.3], gold, Paint::Wood);
+    for i in 0..3 {
+        let x = (i as f32 - 1.0) * w * 0.303;
+        let top = k(x, h, 1.9);
+        s.tube::<4>(k(x, h + 0.1, 0.2), top, 0.05, 0.04, hex("#2b2436"), Paint::Metal);
+        s.lathe(top - Vec3::Y * 0.55, &[[0.0, 0.42, 0.42], [0.10, 0.34, 0.34], [0.32, 0.14, 0.14], [0.55, 0.03, 0.03]], 10, &[hex("#2f7f78"), hex("#25645f")], 0.0, &mut Rng::new(i as u64));
+        s.block(top - Vec3::Y * 0.68, v(0.22, 0.20, 0.22), FLAME, Paint::Glow);
+        g.lamp(top - Vec3::Y * 0.9, FLAME, 4.6, 9.0);
+    }
 }
 
 /// A small stone house for the dead, with a door that nobody closed well.

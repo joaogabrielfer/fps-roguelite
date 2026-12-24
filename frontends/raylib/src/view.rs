@@ -342,8 +342,11 @@ pub struct View {
     splats: Vec<Many>,
     blob: Many,
     neighbour: Mesh,
+    /// The faces of whoever waits, by the name of their map.
+    pub faces: BTreeMap<String, raylib::ffi::RenderTexture2D>,
     /// Who and what comes in one piece.
     things: BTreeMap<String, Many>,
+    print: movers::Posters,
     /// How far everything on rails was one tick ago.
     rails: Vec<Vec3>,
     /// The houses you leave through.
@@ -443,6 +446,11 @@ fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
 }
 
+fn faces(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<String, raylib::ffi::RenderTexture2D>, String> {
+    let all = data.maps.iter().filter_map(|(id, m)| Some((id, &m.room.as_ref()?.boss.as_ref()?.face))).filter(|f| !f.1.is_empty());
+    all.map(|(id, f)| Ok((id.clone(), crate::doors::face(&models::thing(files, f)?)))).collect()
+}
+
 impl View {
     pub fn new(sim: &Sim, g: &mut Gfx, files: &Files) -> Result<View, String> {
         let pic = Picture::load(&sim.data.raw)?;
@@ -473,7 +481,9 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
+            faces: faces(files, &sim.data)?,
             things: movers::things(files, &sim.data)?,
+            print: movers::Posters::new(files, &sim.data)?,
             rails: vec![],
             doors: Doors::new(files, &sim.data.raw)?,
             masks: sim.data.masks.keys().filter_map(|id| Some((id.clone(), models::mask(files, id)?))).collect(),
@@ -1078,7 +1088,7 @@ impl View {
                     snd.play("cleared", 1.0, 1.0);
                 }
                 Event::Over { end } => {
-                    snd.play(if *end == sim::run::End::Won { "won" } else { "lost" }, 1.0, 1.0);
+                    snd.play(if end.home() { "won" } else { "lost" }, 1.0, 1.0);
                 }
                 Event::Lap { best, .. } => snd.play(if *best { "streak" } else { "landed" }, 1.0, 1.0),
                 Event::Wave => snd.play("wave", 1.0, 1.0),
@@ -1359,6 +1369,7 @@ impl View {
         let me = std::iter::once((ME, p.pos + Vec3::Y * 1.2));
         let floats = self.scenes[&self.now].movers.iter().filter_map(|(w, _)| match w {
             movers::What::Float(i, _, mid) => Some((FLOATS + *i as u32, *mid + sim.solid.moved.get(i - 1).copied().unwrap_or_default() + Vec3::Y * 3.5)),
+            movers::What::Stand(_, on) => Some((FLOATS, *on + Vec3::new(0.0, 0.8, 1.6))),
             _ => None,
         });
         for (id, at) in me.chain(floats).chain(sim.enemies.iter().map(|e| (e.id, e.pos + Vec3::Y * 1.0))) {
@@ -1522,7 +1533,7 @@ impl View {
             if let Some(land) = &scene.land {
                 g.draw(land, Mat4::IDENTITY);
             }
-            self.doors.draw(g, sim, eye);
+            self.doors.draw(g, sim, eye, self.poster(sim));
             // Only where nothing stands in front of it.
             g.behind(|| g.draw(&scene.sky, Mat4::from_translation(eye)));
             let mut stains = Crowd::default();
@@ -1541,6 +1552,7 @@ impl View {
             self.movers(g, sim, k, &mut crowd);
             g.crowd(&crowd);
             g.crowd(&shadows);
+            self.horizon(g, sim, eye, far);
             if let Some(q) = ghost.filter(|_| set.ghost && sim.lap.running).and_then(|h| h.at(sim.lap.ticks as f32 + k)) {
                 self.ghost(g, q, eye);
             }
@@ -1809,7 +1821,7 @@ impl View {
             let at = b.at + b.vel * (k - 1.0) * DT;
             if wet && !b.yours || b.wax {
                 // A ball of wax with water in it. The big one has a ring of gold: hit it, and it goes back.
-                let shell = if b.wax { hex("#f0dfae") } else { [hex("#3f9f94"), hex("#d0503e"), hex("#e0a83c"), hex("#6487c8")][(b.vel.x.abs() * 10.0) as usize % 4] };
+                let shell = if b.wax { hex("#b59a62") } else { [hex("#3f9f94"), hex("#d0503e"), hex("#e0a83c"), hex("#6487c8")][(b.vel.x.abs() * 10.0) as usize % 4] };
                 let r = if b.wax { 0.52 } else { 0.27 };
                 loose.orb(at, r, self.time * 5.0, shell, Paint::Mask);
                 if b.wax {
