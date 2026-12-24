@@ -114,6 +114,7 @@ look = "post"
 at = [-15.5, 2.5, -4.0]
 size = [5.0, 0.3, 30.0]
 look = "planks"
+weak = true
 [[box]]
 at = [-13.3, 0.0, -14.0]
 size = [0.4, 2.5, 0.4]
@@ -135,6 +136,7 @@ look = "planks"
 at = [15.5, 2.5, 4.0]
 size = [5.0, 0.3, 30.0]
 look = "planks"
+weak = true
 [[box]]
 at = [13.3, 0.0, -6.0]
 size = [0.4, 2.5, 0.4]
@@ -158,6 +160,7 @@ look = "planks"
 at = [0.0, 6.1, -26.5]
 size = [38.0, 0.3, 7.0]
 look = "planks"
+weak = true
 [[box]]
 at = [-12.0, 0.0, -23.4]
 size = [0.45, 6.1, 0.45]

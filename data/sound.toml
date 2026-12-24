@@ -332,6 +332,13 @@ dip = 0.3
 [small_down]
 vary = 0.0
 dip = 0.6
+[heave]
+vary = 0.06
+[clang]
+vary = 0.08
+[through]
+vary = 0.04
+dip = 0.3
 [borrowed]
 vary = 0.0
 dip = 0.5

@@ -218,6 +218,11 @@ pub enum Event {
     Angry { enemy: u32, at: Vec3 },
     /// It fell.
     SmallDown { at: Vec3 },
+    /// The ball on its chain sets off, from this side, and meets somebody.
+    Heave { at: Vec3, side: f32 },
+    Clang { at: Vec3 },
+    /// A wooden floor you slammed through: its middle, and how large it was.
+    Through { at: Vec3, size: Vec3 },
     /// You did what a judge forbids.
     Broke { rule: crate::data::Rule },
     /// The last leg of the stand is gone,
@@ -324,6 +329,8 @@ pub struct Sim {
     pub teeth: Vec<Tooth>,
     /// Ground that burns.
     pub fires: Vec<crate::candle::Fire>,
+    /// What hangs on your whip, with Ball and Chain.
+    pub iron: Option<crate::heavy::Iron>,
     pub run: Option<Run>,
     /// The floats of this map, in its order.
     pub carts: Vec<crate::rails::Cart>,
@@ -365,6 +372,7 @@ impl Sim {
             balls: vec![],
             teeth: vec![],
             fires: vec![],
+            iron: None,
             run: None,
             carts: vec![],
             lap: Lap::default(),
@@ -489,6 +497,9 @@ impl Sim {
         if self.run.as_ref().is_some_and(|r| r.has(crate::data::Stat::Speed) && r.since_kill < 3.0) {
             m.run.soft_cap *= 1.5;
         }
+        if crate::night::wears(self, "penitent") && self.enemies.iter().any(|e| e.alive() && e.pos.distance(self.player.pos) < 5.0) {
+            m.run.speed *= 0.85;
+        }
         if let Some(r) = &self.run {
             let falls = !self.player.on_ground && self.player.vel.y < 0.0 && !self.player.slamming;
             if falls && self.arms.since_attack.min(self.arms.since_second) < 0.7 {
@@ -508,9 +519,11 @@ impl Sim {
             items::fly_along(self);
         }
         self.stomp();
+        crate::heavy::floors(self);
         self.ram();
         self.bell();
         weapon::step(self, &input, pressed);
+        crate::heavy::step(self);
         crate::rails::step(self);
         crate::boss::step(self);
         crate::small::step(self);
@@ -527,7 +540,7 @@ impl Sim {
             let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
             let fast = if crate::night::wears(self, "runaway") { 1.25 } else { 1.0 };
             let rises = if crate::night::wears(self, "fallen") { 2.0 } else { 1.0 };
-            Hunt { nav, field, full: busy >= most, last, you, fast, rises }
+            Hunt { nav, field, full: busy >= most, last, you, fast, rises, slow: r.power("penitent") }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, you.pos, &mut self.rng, floor, hunt);
         self.thrown();
@@ -723,6 +736,7 @@ impl Sim {
 
     pub(crate) fn go(&mut self, at: Vec3, yaw: f32) {
         self.let_go();
+        self.iron = None;
         let held = self.player.held;
         self.player = Player::new(at, yaw.to_radians());
         self.player.held = held;
@@ -1098,6 +1112,7 @@ impl Sim {
     fn make_room(&mut self) {
         let p = &self.player;
         let r = self.data.movement.body.width * 0.5;
+        let stands = self.run.as_ref().is_some_and(|r| r.stands());
         let mut out = Vec3::ZERO;
         for e in self.enemies.iter_mut().filter(|e| e.alive() && !e.grabbed) {
             let d = &self.data.enemies[&e.kind];
@@ -1106,7 +1121,7 @@ impl Sim {
             let l = away.length();
             if l < min && p.pos.y < e.pos.y + d.height && p.pos.y + 1.0 > e.pos.y {
                 let dir = if l > 0.01 { away / l } else { Vec3::X };
-                if d.stays() {
+                if d.stays() && !(stands && d.small) {
                     // These don't, so you do.
                     out -= dir * (min - l);
                     continue;

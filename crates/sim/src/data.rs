@@ -1177,6 +1177,9 @@ pub struct BoxDef {
     /// Polished: how little your feet hold on it, from 0 to 1.
     #[serde(default)]
     pub slick: f32,
+    /// Wood that somebody heavy can slam through. It breaks in pieces of about five metres.
+    #[serde(default)]
+    pub weak: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]

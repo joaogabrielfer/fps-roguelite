@@ -153,6 +153,8 @@ pub struct Run {
     pub(crate) others: BTreeMap<String, (Vec<String>, Vec<String>)>,
     /// This room has this many times more people.
     pub fuller: f32,
+    /// On your feet, no faster than they carry you.
+    pub walks: bool,
     /// Somebody big in this room, whoever waits in the next one, and the acts that had one.
     pub small: Option<crate::small::Small>,
     pub(crate) waits: Option<crate::small::Waits>,
@@ -339,6 +341,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         practice: false,
         others: BTreeMap::new(),
         fuller: 1.0,
+        walks: false,
         small: None,
         waits: None,
         small_acts: BTreeSet::new(),
@@ -480,6 +483,15 @@ pub fn refresh(sim: &mut Sim) {
     }
     let mut m = data.movement.clone();
     m.run.speed *= 1.0 + r.get(Stat::Speed);
+    if r.part("ball_and_chain") {
+        // It has to come along.
+        m.run.speed *= 0.667;
+    }
+    if r.item("ballast") {
+        m.run.speed *= crate::items::much(&data, "ballast", 1);
+        m.ram.land_reach *= crate::items::much(&data, "ballast", 2);
+        m.ram.land_push *= crate::items::much(&data, "ballast", 2);
+    }
     m.slide.drag *= 1.0 - r.power("eel");
     m.slide.drag_min *= 1.0 - r.power("eel");
     let wide = 1.0 + r.power("fallen");
@@ -763,6 +775,10 @@ pub fn step(sim: &mut Sim) {
             _ => {}
         }
     }
+    let walks = crate::heavy::walks(sim);
+    let Some(r) = &mut sim.run else { return };
+    r.walks = walks;
+    let vigil = walks && r.stitched("vigil");
     let high = r.stitched("high_flame") && !sim.player.on_ground;
     let glove = if r.item("left_glove") { crate::items::much(&data, "left_glove", 0) } else { 1.0 };
     for (crash, second) in kills {
@@ -770,7 +786,7 @@ pub fn step(sim: &mut Sim) {
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
-        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
+        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
         r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
         if r.curse != Some(Curse::DryMouth) {
             r.heal(d.body.kill);
@@ -948,6 +964,10 @@ pub fn print(sim: &Sim, mut add: impl FnMut(Vec3)) {
     add(Vec3::new(r.teeth as f32, r.parts.len() as f32, r.masks.iter().map(|m| m.got + m.level as f32 * 1000.0).sum()));
     for t in &sim.teeth {
         add(t.at);
+    }
+    if let Some(i) = &sim.iron {
+        add(i.at);
+        add(i.vel);
     }
     if let Some(b) = &r.boss {
         boss::print(b, &mut add);

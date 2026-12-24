@@ -9,6 +9,7 @@ pub mod collide;
 pub mod data;
 pub mod enemy;
 pub mod gifts;
+pub mod heavy;
 pub mod items;
 pub mod map;
 pub mod nav;

@@ -145,6 +145,8 @@ struct Shown {
     line: Vec<Vec3>,
     /// Your other hand, if it holds the cord.
     left: Option<Mat4>,
+    /// The iron ball, if that's what hangs on it. It stands next to your foot.
+    ball: Option<Vec3>,
     /// Where every place is.
     places: Vec<(String, Vec3)>,
 }
@@ -382,7 +384,14 @@ impl View {
         let mut slid = 0.0;
         let mut reload = 0.0;
         let kick_soon = def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
-        if whip {
+        if let Some(w) = sim.iron.as_ref().and_then(|i| i.swing.as_ref()).filter(|_| whip) {
+            // The whole arm goes around with it.
+            let q = w.turn.clamp(-1.6, 1.6);
+            turn += Vec3::new(0.20, -q * 0.55, -q * 0.30);
+            at += Vec3::new(q * 0.10 - 0.05, 0.04, -0.10 * (1.0 - q.abs() / 1.6));
+        } else if whip && sim.iron.is_some() {
+            turn.x += 0.10;
+        } else if whip {
             turn.x += 0.35;
             // Back, then through, then home.
             let t = a.since_attack.min(a.since_second);
@@ -520,7 +529,14 @@ impl View {
             let newest = self.cracks.iter().rev().find(|c| c.whip && c.age < time).map(|c| c.age);
             // Far away everything is small, and the end is what hurts.
             let big = 1.9;
-            if let Some(e) = hold {
+            if let Some((ball, None)) = self.iron.get().map(|b| (b, hold)) {
+                let end = super::movers::eye_of(ball, sim.player.pos + Vec3::Y);
+                let z = (end - eye).dot(fwd).max(0.3);
+                let to = self.near(eye, end, fwd, up);
+                let slack = (2.6 - ball.distance(eye)).clamp(0.0, 1.6) * if sim.iron.as_ref().is_some_and(|i| i.swing.is_some()) { 0.0 } else { 0.10 };
+                let small = self.lens * (0.12 + (z / 30.0).min(1.0) * 0.2) / z;
+                chain(&rope(muzzle, to, up, right, -slack * TINY * 2.0 - 0.001, 0.0), (TINY * 0.46, small), &mut loose);
+            } else if let Some(e) = hold {
                 let d = &sim.data.enemies[&e.kind];
                 let line = rope(muzzle, self.near(eye, e.pos + Vec3::Y * d.height * 0.25, fwd, up), up, right, 0.02, 0.0);
                 self.cord(wear, parts, &line, TINY, thick, big, up, &mut loose, &mut set);
@@ -649,9 +665,22 @@ impl View {
         let wear = self.kit.weapon(&def.model);
         let you = Mat4::from_rotation_y(yaw);
         let to_world = you * self.kit.held(&def.model, parts, true)?.present;
-        let mut out = Shown { to_world, unit: to_world.x_axis.truncate().length(), line: vec![], left: None, places: vec![] };
+        let mut out = Shown { to_world, unit: to_world.x_axis.truncate().length(), line: vec![], left: None, ball: None, places: vec![] };
         let mut put = |name: &str, at: Vec3| out.places.push((name.into(), at));
-        if wear.bare.cord {
+        if wear.bare.cord && wear.hides(parts, "Cord") {
+            // Your other hand carries the chain, and the ball waits on the ground.
+            let s = you.inverse().transform_point3(to_world.transform_point3(wear.place(parts, "Cord", false).0));
+            let hand = Vec3::new(-0.33, 1.10, s.z.min(-0.50));
+            let ball = Vec3::new(-0.52, BALL, -0.42);
+            let end = super::movers::eye_of(Vec3::ZERO, Vec3::new(0.0, 0.7, -1.0)) * (BALL / sim::heavy::IRON) + ball;
+            let bow = |a: Vec3, b: Vec3, d: f32| (0..=8).map(move |i| i as f32 / 8.0).map(move |t| a.lerp(b, t) - Vec3::Y * (t * PI).sin() * d);
+            out.line = bow(s, hand, 0.10).chain(bow(hand, end, 0.0).skip(1)).map(|q| you.transform_point3(q)).collect();
+            out.left = Some(you * Mat4::from_translation(hand) * Mat4::from_scale(Vec3::splat(out.unit)));
+            out.ball = Some(ball);
+            put("Handle", to_world.transform_point3(wear.place(parts, "Handle", false).0 + wear.places.get("Handle").map_or(Vec3::ZERO, |p| Vec3::from(p.point))));
+            put("Cord", you.transform_point3(hand.lerp(end, 0.4)));
+            put("Tip", you.transform_point3(ball));
+        } else if wear.bare.cord {
             let c = wear.cord(parts);
             // From the handle to your left hand, in loops down from there, and the end hangs free.
             let s = you.inverse().transform_point3(to_world.transform_point3(wear.place(parts, "Cord", false).0));
@@ -829,7 +858,14 @@ impl View {
             } else if let Some(h) = fit.and_then(|f| f.left.as_ref()) {
                 self.holding(h, gun.to_world, shoulder(-1.0), elbow(-1.0), s, &mut set);
             }
-            if whip {
+            if let Some(b) = shown.ball {
+                let line: Vec<Vec3> = shown.line.iter().map(|p| to.transform_point3(*p)).collect();
+                chain(&line, (0.7, 0.8), loose);
+                if let Some(m) = self.things.get("iron_ball") {
+                    let turn = Mat4::from_mat3(super::movers::faces(Vec3::ZERO, Vec3::new(0.0, 0.7, -1.0)));
+                    set.push((m.first(), to * Mat4::from_rotation_y(look.0) * Mat4::from_translation(b) * turn * Mat4::from_scale(Vec3::splat(BALL))));
+                }
+            } else if whip {
                 let line: Vec<Vec3> = shown.line.iter().map(|p| to.transform_point3(*p)).collect();
                 self.cord(wear, parts, &line, gun.unit, 1.25, 1.0, Vec3::Y, loose, &mut set);
                 let c = wear.cord(parts);
@@ -891,7 +927,12 @@ impl View {
         let held = a.holding.and_then(|id| sim.enemy(id)).map(|e| (e.pos + Vec3::Y * 0.6, 1.0));
         let newest = self.cracks.iter().rev().find(|c| c.whip && c.age < 0.22).map_or(9.0, |c| c.age);
         let all: Vec<(Vec3, f32)> = held.map_or_else(|| self.cracks.iter().filter(|c| c.whip && c.age == newest).map(|c| (c.to, c.age / 0.22)).collect(), |h| vec![h]);
-        for &(to, q) in all.iter().filter(|_| whip) {
+        let ball = self.iron.get().filter(|_| whip && !posing && held.is_none());
+        if let Some(b) = ball {
+            let end = super::movers::eye_of(b, feet + Vec3::Y);
+            chain(&rope(muzzle, end, Vec3::Y, Vec3::X, -0.25, 0.0), (0.7, 1.0), loose);
+        }
+        for &(to, q) in all.iter().filter(|_| whip && ball.is_none()) {
             let end = muzzle.lerp(to, (q * 3.2).min(1.0));
             let wave = (1.0 - q * 2.0).max(0.0) * 0.5;
             let line: Vec<Vec3> = (0..=18)
@@ -905,7 +946,7 @@ impl View {
                 loose.cube(end, 0.12 * (1.0 - q), self.time * 9.0, hex("#ffe0a0"), Paint::Glow);
             }
         }
-        if whip && all.is_empty() {
+        if whip && all.is_empty() && ball.is_none() && !(posing && wear.hides(parts, "cord")) {
             let c = wear.cord(parts);
             let start = wear.place(parts, "Cord", false).0;
             for tail in [0.0, 1.0, -1.0].into_iter().take(c.tails.clamp(1, 3)) {
@@ -948,6 +989,33 @@ fn rope(a: Vec3, b: Vec3, up: Vec3, right: Vec3, bend: f32, side: f32) -> Vec<Ve
             a.lerp(b, t) + up * (t * PI).sin() * bend + right * side * (t * TAU).sin() * bend * 0.8
         })
         .collect()
+}
+
+/// How thick the iron ball is when you show it. Smaller, or nobody would see your feet.
+const BALL: f32 = 0.27;
+
+/// Links along a line, each turned against the last. `size` is a metre at its start and at its end.
+fn chain(line: &[Vec3], size: (f32, f32), l: &mut Loose) {
+    let n = 17;
+    let at = |t: f32| {
+        let f = t.clamp(0.0, 0.9999) * (line.len() - 1) as f32;
+        line[f as usize].lerp(line[f as usize + 1], f.fract())
+    };
+    for i in 0..n {
+        let t = i as f32 / n as f32;
+        let (a, b) = (at(t - 0.012), at(t + 1.0 / n as f32 + 0.012));
+        let d = (b - a).normalize_or(Vec3::Y);
+        let (x, y) = d.any_orthonormal_pair();
+        let m = size.0 + (size.1 - size.0) * (t + 0.5 / n as f32);
+        let out = if i % 2 == 0 { x } else { y } * 0.034 * m;
+        let c = hex(if i % 2 == 0 { "#565864" } else { "#3f414b" });
+        let (p, q) = (a + (b - a) * 0.18, b - (b - a) * 0.18);
+        for s in [-1.0, 1.0] {
+            l.stick(p + out * s, q + out * s, 0.0125 * m, 0.0125 * m, c, Paint::Metal);
+            l.stick(p + out * s, a, 0.0125 * m, 0.0115 * m, c, Paint::Metal);
+            l.stick(q + out * s, b, 0.0125 * m, 0.0115 * m, c, Paint::Metal);
+        }
+    }
 }
 
 /// The crack itself, a small star.

@@ -60,6 +60,7 @@ fn mask_colours(id: &str) -> Palette {
         "bride" => ["#efe8dc", "#d98a8a", "#a89a90", "#efe8dc", "#a32a35", "#cfc4b8", "#cfc4b8", "#cfc4b8", "#d9c08a"],
         "butcher" => ["#cf8a80", "#a83a34", "#8a4a44", "#cf8a80", "#7a1d22", "#a32a2d", "#a32a2d", "#a32a2d", "#c98d2c"],
         "beggar" => ["#a5854f", "#8a5a3a", "#6a5030", "#a5854f", "#4a2b1d", "#7a4a3a", "#5a5a4a", "#6a4a35", "#8f7a3f"],
+        "penitent" => ["#a89a86", "#7d5a50", "#5e5248", "#9a8470", "#6a332e", "#6a2230", "#4a2a3a", "#3a3140", "#4a4652"],
         "runaway" => ["#b07a45", "#c23a2c", "#5a3018", "#b07a45", "#7a1d27", "#2f7f78", "#c23a2c", "#4e2560", "#e0b040"],
         _ => return palette(4),
     })

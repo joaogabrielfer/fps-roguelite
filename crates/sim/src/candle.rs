@@ -269,6 +269,10 @@ pub(crate) fn moved(sim: &mut Sim, input: &Input) {
         r.flame.last_fire = p.pos;
         sim.fires.push(Fire { at: p.pos, wide: 1.2, left: much(&data, "greased_soles", 1), damage: data.run.burn.fire, next: 0.0 });
     }
+    // With Ballast the ground burns where you came down.
+    if burning && p.on_ground && r.item("ballast") && sim.events.iter().any(|e| matches!(e, Event::Land { slam: true, .. })) {
+        sim.fires.push(Fire { at: p.pos, wide: much(&data, "ballast", 4), left: much(&data, "ballast", 5), damage: data.run.burn.fire, next: 0.0 });
+    }
     // Coffin Springs send you up again.
     if let Some(fall) = landed.filter(|_| p.on_ground && input.has(Input::JUMP) && r.item("coffin_springs")) {
         let up = (fall * much(&data, "coffin_springs", 0)).clamp(data.movement.jump.speed, much(&data, "coffin_springs", 1));

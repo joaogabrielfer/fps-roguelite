@@ -30,6 +30,8 @@ pub struct Brush {
     pub rides: usize,
     /// How little your feet hold here, from 0 to 1.
     pub slick: f32,
+    /// Wood that breaks when somebody heavy slams on it.
+    pub weak: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -63,7 +65,7 @@ impl Brush {
                 planes.push(Plane { n, d });
             }
         }
-        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0, bell: false, rides: 0, slick: 0.0 })
+        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0, bell: false, rides: 0, slick: 0.0, weak: false })
     }
 
     /// The height of the top at a point seen from above, if there is one and it isn't too steep to stand on.

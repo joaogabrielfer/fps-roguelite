@@ -188,7 +188,7 @@ struct Plan {
 impl Plan {
     fn new(def: &MapDef, solid: &Solid, looks: &BTreeMap<String, Look>, night: Night, quietly: bool) -> Plan {
         let mut s = Shape::default();
-        models::level(&mut s, solid.brushes.iter().filter(|b| !movers::own(def, &b.id, b.rides)), looks);
+        models::level(&mut s, solid.brushes.iter().filter(|b| !b.weak && !movers::own(def, &b.id, b.rides)), looks);
         let mut glow = models::props(&mut s, &def.prop, solid);
         doors::houses(&mut s, &mut glow, def.room.as_ref().map_or(&[], |r| &r.exit[..]));
         let mut stops = solid.clone();
@@ -399,6 +399,8 @@ pub struct View {
     rings: Vec<Ring>,
     /// How much everything sways after the Rum Cake, 0 to 1.
     drunk: f32,
+    /// Where the iron ball is in this picture.
+    iron: std::cell::Cell<Option<Vec3>>,
     stains: VecDeque<Stain>,
     layer: u32,
     cracks: Vec<Crack>,
@@ -497,6 +499,7 @@ impl View {
             shared: vec![],
             rings: vec![],
             drunk: 0.0,
+            iron: Default::default(),
             flare: 0.0,
             thump: 0.0,
             spilled: 0,
@@ -1007,6 +1010,36 @@ impl View {
                         self.puff(*at + Vec3::Y * 2.2, 7.0);
                         let b = self.bits.last_mut().unwrap();
                         (b.size, b.color) = (b.size * 1.6, hex(["#7fb0c4", "#cfb27a", "#d0503e"][i % 3]));
+                    }
+                }
+                Event::Heave { side, .. } => {
+                    snd.play_from("heave", 1.0, 1.0, 0.5 + side * 0.18);
+                    self.shake = self.shake.max(0.12);
+                }
+                Event::Clang { at } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("clang", loud.max(0.5), 1.0, side);
+                    self.shake = self.shake.max(0.45);
+                    self.rumble = (0.5, 0.12);
+                    for _ in 0..8 {
+                        self.puff(*at, 5.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.size, b.color, b.left) = (b.size * 0.45, hex("#ffd58a"), b.left * 0.5);
+                    }
+                }
+                Event::Through { at, size } => {
+                    snd.play("through", 1.0, 1.0);
+                    self.shake = self.shake.max(1.1);
+                    self.rumble = (1.0, 0.3);
+                    for i in 0..40 {
+                        let r = &mut self.rng;
+                        let p = *at + Vec3::new(r.range(-0.5, 0.5) * size.x, 0.0, r.range(-0.5, 0.5) * size.z);
+                        if i % 2 == 0 {
+                            self.splinters(p, Vec3::NEG_Y * 9.0, 2);
+                        } else {
+                            self.puff(p, 2.4);
+                            self.bits.last_mut().unwrap().size *= 2.2;
+                        }
                     }
                 }
                 Event::Small { calm: false, .. } => snd.play("small", 1.0, 1.0),
@@ -1706,6 +1739,8 @@ impl View {
             self.folk(eye, dots, &mut crowd, &mut shadows);
             self.big_masks(&mut crowd);
             self.movers(g, sim, k, &mut crowd);
+            self.iron.set(sim.iron.as_ref().map(|i| if i.was.distance(i.at) > 2.0 { i.at } else { i.was.lerp(i.at, k) }));
+            self.ball(sim, &mut crowd, &mut shadows);
             g.crowd(&crowd);
             g.crowd(&shadows);
             self.horizon(g, sim, eye, far);

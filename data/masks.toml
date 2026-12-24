@@ -175,3 +175,22 @@ text = "Above 15 m/s nobody can tell where you're going"
 [runaway.stitch.wake]
 name = "Wake"
 text = "Teeth fly after you from anywhere"
+
+[penitent]
+name = "The Penitent"
+text = "slower people close to you"
+crowd = "slow you down when they're close"
+grows = "Grows when you kill while walking"
+by = "walk_kills"
+first = 8
+more = 15.0
+amounts = [0.15, 0.55]
+[penitent.stitch.heavy_tread]
+name = "Heavy Tread"
+text = "While you walk every hit takes a third less"
+[penitent.stitch.procession]
+name = "Procession"
+text = "Everybody you slow down takes 30% more"
+[penitent.stitch.vigil]
+name = "Vigil"
+text = "Kills while you walk feed the candle twice as much"

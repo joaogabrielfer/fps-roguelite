@@ -226,6 +226,11 @@ name = "Comet Tail"
 text = "The longer you burned your candle, the further letting go throws you"
 much = [6.5, 26, 1.1]           # for every second, the most, and steering in the air
 
+[ballast]
+kind = "gear"
+name = "Ballast"
+text = "Nothing pushes you, and a slam goes through wooden floors, with everybody on them. 20% more health, a bit slower. While you burn your candle the ground burns where you slam"
+much = [1.2, 0.95, 1.3, 40, 4.5, 3.0] # health, running speed, how wide and hard slams are, what a broken floor does, how wide the fire is, how long
 # --- For the revolver -------------------------------------------------------------
 
 [held_breath]

@@ -294,6 +294,11 @@ pub(crate) fn take(sim: &mut Sim, id: &str) {
             }
         }
         "letter_to_yourself" => lay_letter(sim),
+        "ballast" => {
+            let k = much(&data, id, 0);
+            (r.most_health, r.health) = (r.most_health * k, r.health * k);
+            refresh(sim);
+        }
         _ => {}
     }
 }
@@ -306,6 +311,10 @@ pub(crate) fn drop(sim: &mut Sim, id: &str) {
     let Some(r) = &mut sim.run else { return };
     r.items.retain(|i| i != id);
     match id {
+        "ballast" => {
+            r.most_health /= much(&sim.data, id, 0).max(0.1);
+            r.health = r.health.min(r.most_health);
+        }
         "understudy" if r.quirks.main.take().is_some() && !r.practice => sim.bag.clear(),
         "wedding_rings" => r.quirks.pair = None,
         "letter_to_yourself" => r.quirks.letter = None,

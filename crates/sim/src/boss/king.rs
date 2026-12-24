@@ -163,8 +163,7 @@ pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick:
             sim.events.push(Event::Swing { enemy: k.king, hit: near });
             if near {
                 let push = to.normalize_or(Vec3::Z) * 13.0;
-                sim.player.push(push, 30.0);
-                sim.player.vel.y = sim.player.vel.y.max(6.0);
+                sim.shoved(push, 6.0);
                 sim.harm(d.hand[2], at);
             }
         }
@@ -172,8 +171,7 @@ pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick:
             sim.events.push(Event::Quake { at, wide: d.quake[1] });
             // Everything he stands on shakes: jump, and it's nothing.
             if sim.player.on_ground && to.length() < d.quake[1] && (me.y - at.y).abs() < 7.0 {
-                sim.player.vel.y = sim.player.vel.y.max(8.0);
-                sim.player.on_ground = false;
+                sim.shoved(Vec3::ZERO, 8.0);
                 sim.harm(d.quake[2], at);
             }
         }

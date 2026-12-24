@@ -81,6 +81,7 @@ look = "ramp"
 at = [4.5, 8.1, -8.0]
 size = [4.2, 0.3, 14.0]
 look = "planks"
+weak = true
 [[box]]
 at = [2.7, 5.6, -9.0]
 size = [0.3, 2.5, 0.3]
@@ -101,6 +102,7 @@ look = "post"
 at = [-4.5, 5.3, 7.0]
 size = [4.2, 0.3, 14.0]
 look = "planks"
+weak = true
 [[box]]
 at = [-6.3, 2.8, 6.0]
 size = [0.3, 2.5, 0.3]

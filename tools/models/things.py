@@ -249,6 +249,41 @@ def mask_runaway():
     return m
 
 
+def mask_penitent():
+    # A thin face that has been walking for days. The eyes are bound, and on the brow there are candles for whoever comes behind.
+    g = [(ball((0, 0.08, 0), (0.225, 0.33, 0.19)), "skin", 0), (ball((0, -0.20, -0.06), (0.135, 0.19, 0.13)), "skin", 0.10), (stick((0, 0.09, -0.19), (0, -0.06, -0.265), 0.020, 0.036), "nose", 0.03),
+         (path(curve([(-0.075, -0.205, -0.17), (0, -0.180, -0.205), (0.075, -0.205, -0.17)], 5), 0.014), "ink", 0.004, "cut")]
+    for d in (-1, 1):
+        g += [(ball((d * 0.150, -0.07, -0.125), (0.055, 0.12, 0.05)), "", 0.05, "cut"), (ball((d * 0.155, 0.035, -0.135), (0.075, 0.035, 0.05)), "cheek", 0.03), (path(curve([(d * 0.04, 0.235, -0.185), (d * 0.12, 0.205, -0.175), (d * 0.20, 0.13, -0.12)], 4), 0.024), "brow", 0.02)]
+        # Wax that ran down like tears.
+        g += [(path(curve([(d * 0.105, 0.06, -0.200), (d * 0.115, -0.04, -0.190), (d * 0.108, -0.13, -0.165)], 4), [0.012, 0.011, 0.010, 0.011, 0.012, 0.013, 0.014, 0.016, 0.018]), "white", 0.006)]
+    m = sculpt(g, 0.0125, 1400, smooth=45)
+    # The cloth over the eyes, with a knot and two ends that hang down.
+    n = 30
+    def band(u, w):
+        a = u * TAU
+        k = 1 + 0.035 * math.sin(a * 7 + w * 5)
+        return (math.cos(a) * 0.236 * k, 0.175 - 0.105 * w + 0.012 * math.sin(a * 2), math.sin(a) * 0.212 * k)
+    m = m + sheet(band, n, 4, "cloth0", wrap=True, smooth=40)
+    for i, x in enumerate((0.03, -0.05)):
+        m = m + tube(curve([(x, 0.12, 0.20), (x * 2.4 + 0.03, -0.02, 0.27), (x * 3, -0.26, 0.24), (x * 3.6, -0.40 - 0.06 * i, 0.27)], 4), [0.030, 0.034, 0.036, 0.036, 0.036, 0.034, 0.032, 0.032, 0.030, 0.028, 0.026, 0.024, 0.02][:len(curve([(0, 0, 0), (0, 1, 0), (0, 2, 0), (0, 3, 0)], 4))], 6, "cloth0", flat=0.4)
+    # Thorns: iron, bent by hand.
+    r = random.Random(12)
+    for k in range(2):
+        p = [(math.cos(a) * (0.245 + 0.012 * k), 0.268 + 0.030 * math.sin(a * 5 + k * 2.4), math.sin(a) * (0.215 + 0.012 * k)) for a in np.arange(25) / 24 * TAU]
+        m = m + tube(p, 0.0145, 5, "trim", caps=False)
+    for i in range(15):
+        a = i / 15 * TAU + 0.2
+        o = v(math.cos(a), 0, math.sin(a))
+        c = v(o[0] * 0.25, 0.268 + 0.030 * math.sin(a * 5), o[2] * 0.22)
+        m = m + tube([c, c + o * 0.075 + v(0, r.uniform(-0.05, 0.07), 0)], [0.013, 0.002], 5, "trim")
+    # Candles that have burned for different times.
+    for x, z, h in ((-0.125, -0.10, 0.11), (-0.045, -0.145, 0.17), (0.055, -0.140, 0.08), (0.130, -0.085, 0.14)):
+        y = 0.08 + 0.33 * math.sqrt(max(0, 1 - (x / 0.225) ** 2 - (z / 0.19) ** 2)) - 0.02
+        m = m + tube([(x, y - 0.03, z), (x, y + h, z)], [0.034, 0.029], 8, "white") + sculpt([(ball((x, y, z), (0.052, 0.022, 0.048)), "white", 0)], 0.012, 60) + tube([(x, y + h, z), (x + 0.004, y + h + 0.022, z)], 0.005, 4, "ink") + lathe([(0.0, 0.003), (0.030, 0.017), (0.085, 0.001)], 6, "eye").moved((x, y + h + 0.014, z))
+    return m
+
+
 MASKS = {k[5:]: f for k, f in list(globals().items()) if k.startswith("mask_")}
 
 
@@ -1010,7 +1045,25 @@ def laid_shotgun():
 
 # The parts that bring another second attack have a file of their own.
 import seconds
-PARTS += seconds.CARDS["whip"] + seconds.CARDS["shotgun"]
+def ball_and_chain():
+    """The ball in front, and the chain up to the iron on the end of the handle."""
+    m = seconds.iron_ball(True).moved((0.12, -0.36, -0.08), turn(y=-160) @ turn(x=8, z=8), 0.40)
+    line = curve([(0.06, 0.06, 0.14), (-0.10, 0.22, 0.10), (-0.36, 0.20, 0.0), (-0.46, 0.42, -0.02), (-0.24, 0.60, 0.0)], 10)
+    far = np.cumsum([0] + [np.linalg.norm(b - a) for a, b in zip(line, line[1:])])
+    n = 10
+    for i in range(n):
+        at = lambda t: np.array([np.interp(t * far[-1], far, [q[k] for q in line]) for k in range(3)])
+        p, w = at((i + 0.5) / n), at(min((i + 0.9) / n, 1)) - at((i + 0.1) / n)
+        w = w / np.linalg.norm(w)
+        side = np.cross(w, v(0, 0, 1))
+        flat = v(0, 0, 1) if i % 2 else side
+        flat = flat / np.linalg.norm(flat)
+        r = np.stack([flat, np.cross(w, flat), w], axis=1)
+        m = m + seconds.link((0, 0, 0), 0.042, 0.052, 0.021, False, None, "steel" if i % 2 else "steel2").moved(p, r)
+    return m + handle((0.62, 0.80, 0.02), (-0.10, 0.62, 0.0), 0.070, "leather") + tube([(-0.02, 0.64, 0), (-0.20, 0.595, 0)], 0.105, 14, "steel2")
+
+
+PARTS += seconds.CARDS["whip"] + seconds.CARDS["shotgun"] + [ball_and_chain]
 # And so has the revolver, with everything that goes on it.
 import revolver
 PARTS += revolver.CARDS

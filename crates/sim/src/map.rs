@@ -68,6 +68,22 @@ pub fn built(map: &MapDef, fallen: bool) -> Result<Solid, String> {
     let floats: Vec<&str> = float.into_iter().chain(map.room.iter().flat_map(|r| &r.rail).map(|r| r.float.as_str())).collect();
     let rides = |id: &str| floats.iter().position(|f| id.starts_with(f)).map_or(0, |i| i + 1);
     for (i, b) in map.boxes.iter().enumerate() {
+        if b.weak {
+            // Side by side along the longer side.
+            let along = if b.size.x > b.size.z { Vec3::X } else { Vec3::Z };
+            let long = b.size.dot(along);
+            let n = (long / 5.0).round().max(1.0);
+            for k in 0..n as usize {
+                let at = b.at + along * (((k as f32 + 0.5) / n - 0.5) * long);
+                let size = b.size - along * (long - long / n);
+                let mut piece = Brush::new(box_planes(at, size, 0.0), &b.look, &format!("weak_{i}_{k}")).ok_or(format!("box {i} {} has no volume", b.id))?;
+                // Where a door stands the floor holds.
+                let door = |d: &Vec3| (d.y - piece.max.y).abs() < 0.8 && d.x > piece.min.x - 0.5 && d.x < piece.max.x + 0.5 && d.z > piece.min.z - 0.5 && d.z < piece.max.z + 0.5;
+                piece.weak = !map.room.as_ref().is_some_and(|r| r.door.iter().any(door));
+                brushes.push(piece);
+            }
+            continue;
+        }
         let down = stand.filter(|d| d.stand == b.id);
         let (at, size) = down.map_or((b.at, b.size), |d| (d.down_at, d.down_size));
         let mut brush = Brush::new(box_planes(at, size, b.yaw), &b.look, &b.id)

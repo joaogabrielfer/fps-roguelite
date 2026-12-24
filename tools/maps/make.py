@@ -22,7 +22,7 @@ def three_terraces():
         m.ramp(x, y, z, w, 2.8, d, "-z")
     m.note("Arbours. Run along the top of one and the fall is twice as deep")
     for x, y, z in [(4.5, 5.6, -8.0), (-4.5, 2.8, 7.0)]:
-        m.box(x, y + 2.5, z, 4.2, 0.3, 14, "planks")
+        m.box(x, y + 2.5, z, 4.2, 0.3, 14, "planks", weak=True)
         for dx in (-1.8, 1.8):
             for dz in (-1, 5.8):
                 m.box(x + dx, y, z + dz, 0.3, 2.5, 0.3, "post")
@@ -257,12 +257,12 @@ def float_shed():
             m.box(x, 0, z, 3.4, 0.9, 0.7, "post")
     m.note("Galleries along both walls")
     for s in (-1, 1):
-        m.box(s * 15.5, 2.5, s * 4, 5, 0.3, 30, "planks")
+        m.box(s * 15.5, 2.5, s * 4, 5, 0.3, 30, "planks", weak=True)
         for z in (-10, 0, 10):
             m.box(s * 13.3, 0, s * 4 + z, 0.4, 2.5, 0.4, "post")
         m.ramp(s * 15.5, 0, s * -15, 4, 2.8, 8, "+z" if s > 0 else "-z", "planks")
     m.note("The loft, and beams you can run on")
-    m.box(0, 6.1, -26.5, 38, 0.3, 7, "planks")
+    m.box(0, 6.1, -26.5, 38, 0.3, 7, "planks", weak=True)
     for x in (-12, -4, 4, 12):
         m.box(x, 0, -23.4, 0.45, 6.1, 0.45, "post")
     for z in (-12, 4, 18):
@@ -331,8 +331,8 @@ def the_club():
     m.box(0, -2, 0, 52, 2, 60, "parquet", slick=0.8)
     m.note("The balcony, all the way around")
     for s in (-1, 1):
-        m.box(s * 15, 6.1, 0, 5, 0.3, 42, "balcony")
-        m.box(0, 6.1, s * 18.5, 25, 0.3, 5, "balcony")
+        m.box(s * 15, 6.1, 0, 5, 0.3, 42, "balcony", weak=True)
+        m.box(0, 6.1, s * 18.5, 25, 0.3, 5, "balcony", weak=True)
         for z in (-15.5, -5, 5, 15.5):
             m.box(s * 12.8, 0, z, 0.7, 6.1, 0.7, "church")
     m.note("Two staircases, with a landing")

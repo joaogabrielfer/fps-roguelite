@@ -26,6 +26,7 @@
 #     In the hand also: spin = turns a second around the way the weapon points (roll = around its own x instead),
 #     and jump = how far it leaps up when you reload.
 #   hides = [...]   pieces of the weapon it takes the place of: hand, handle, barrels, body, stock, pump, wood, cord or tip
+#                   a place with a capital letter hides whatever sits there
 #   moves = { Muzzle = { hand = [0, 0, -0.4], laid = [-0.4, 0, 0], size = 1.2 } }    pushes another place away, and makes what's there larger
 #   holds = [...]   moves the whole weapon in your hand, so that something large stays out of the way
 #   cord = { ... }  how the cord of the whip looks in your hand:
@@ -244,6 +245,13 @@ laid = [{ file = "on_fishermans_reel" }]
 [whip.wrecking_ball]
 hand = [{ file = "on_wrecking_ball" }]
 laid = [{ file = "on_wrecking_ball" }]
+
+[whip.ball_and_chain]
+hand = [{ file = "on_ball_and_chain" }]
+laid = [{ file = "on_ball_and_chain" }]
+# The chain takes the place of the cord, and of whatever kind of cord you had.
+hides = ["cord", "Cord", "tip"]
+moves = { Tip = { laid = [0.425, 0.060, 0.0] }, Cord = { laid = [0.10, 0.085, 0.0] } }
 
 [whip.drovers_cord]
 laid = [{ file = "on_drovers_cord" }]

@@ -32,6 +32,13 @@ place = "Handle"
 rank = 2
 text = "Second attack: the one you caught circles you. The faster you move, the harder it hits"
 second = "wrecking_ball"
+[ball_and_chain]
+name = "Ball and Chain"
+place = "Handle"
+rank = 2
+text = "You run a third slower, and drag an iron ball. It sweeps wide and stops for nobody"
+times = { damage = 2.6, cooldown = 1.8, range = 0.62, sweet_from = 0.44 }
+set = { sweet_damage = 1.6 }
 [drovers_cord]
 name = "Drover's Cord"
 place = "Cord"

@@ -248,7 +248,7 @@ impl Weapon {
     pub fn on<'a>(&'a self, ids: &'a [String], laid: bool) -> Vec<On<'a>> {
         let ends: Vec<Vec3> = std::iter::once(Vec3::ZERO).chain(self.worn(ids).flat_map(|(_, p)| p.ends.iter().map(|e| Vec3::from(*e)))).collect();
         let mut out = vec![];
-        for (id, p) in self.worn(ids) {
+        for (id, p) in self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)) {
             let (place, big) = self.place(ids, &p.place, laid);
             for piece in if laid { &p.laid } else { &p.hand } {
                 for end in ends.iter().take(if laid && p.place == "Tip" { ends.len() } else { 1 }) {
@@ -268,6 +268,6 @@ impl Weapon {
         self.worn(ids).filter_map(|(_, p)| p.grips.get(hand)).fold(start, |g, o| Some(g.unwrap_or_default().with(o)))
     }
     pub fn cord(&self, ids: &[String]) -> Cord {
-        self.worn(ids).find_map(|(_, p)| p.cord.clone()).unwrap_or_default()
+        self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)).find_map(|(_, p)| p.cord.clone()).unwrap_or_default()
     }
 }

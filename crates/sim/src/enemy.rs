@@ -36,6 +36,8 @@ pub struct Hunt<'a> {
     pub fast: f32,
     /// And gets up so many times faster.
     pub rises: f32,
+    /// How much slower everyone close to you is, with the Penitent.
+    pub slow: f32,
 }
 
 /// Where something at `speed` meets you if you keep doing what you're doing. It takes between `least` and `most` seconds.
@@ -319,10 +321,11 @@ pub fn step_all(
                 } else {
                     e.held += DT;
                 }
+                let slow = 1.0 - hunt.as_ref().map_or(0.0, |h| crate::heavy::slowed(h.slow, far));
                 let want = match e.act {
-                    Act::Rush { dir, .. } => dir * def.attack.as_ref().map_or(0.0, |a| a.speed),
+                    Act::Rush { dir, .. } => dir * def.attack.as_ref().map_or(0.0, |a| a.speed) * slow,
                     Act::Wind(_) | Act::Rest(_) => push * 0.3,
-                    Act::None if near > stop_at => go * def.speed * hunt.as_ref().map_or(1.0, |h| h.fast) + push,
+                    Act::None if near > stop_at => go * def.speed * hunt.as_ref().map_or(1.0, |h| h.fast) * slow + push,
                     // Backs off a little to let others through.
                     Act::None if near < stop_at - 1.2 && stop_at < 5.0 && hunt.is_some() => -dir * def.speed * 0.5 + push,
                     Act::None => push,

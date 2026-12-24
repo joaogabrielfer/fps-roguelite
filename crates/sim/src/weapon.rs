@@ -337,6 +337,9 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         let gust = Attack { shape: Shape::Cone, angle: 100.0, range: 5.0, push: 13.0, lift: 4.0, returns: 24.0, ..Default::default() };
         hit(sim, data, &gust, false);
     }
+    if crate::heavy::swing(sim, &def) {
+        return;
+    }
     hit(sim, data, &def, false);
     if sim.run.as_mut().is_some_and(|r| std::mem::take(&mut r.twice)) {
         hit(sim, data, &def, false);

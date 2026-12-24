@@ -213,7 +213,7 @@ impl Run {
     }
     /// Half your health with one stitch, all of it without.
     fn body(&mut self, data: &Data) {
-        self.most_health = (data.run.body.health + self.get(Stat::Health)) * if self.stitched("till_death") { 0.5 } else { 1.0 };
+        self.most_health = (data.run.body.health + self.get(Stat::Health)) * if self.stitched("till_death") { 0.5 } else { 1.0 } * if self.item("ballast") { crate::items::much(data, "ballast", 0) } else { 1.0 };
         self.health = self.health.min(self.most_health);
     }
     /// What masks always add to a hit, when you move this fast.
@@ -321,6 +321,9 @@ pub fn notice(sim: &mut Sim, kills: &[Vec3]) {
     }
     if slide {
         grow(sim, "slide_kills", kills.len() as f32);
+    }
+    if crate::heavy::walks(sim) {
+        grow(sim, "walk_kills", kills.len() as f32);
     }
     grow(sim, "slams", slams as f32);
     grow(sim, "crits", crits as f32);
@@ -995,6 +998,9 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
         d *= much;
     }
     d = r.lifted(d, speed);
+    if r.stitched("procession") && sim.enemies.iter().any(|e| e.id == id && e.pos.distance(me) < crate::heavy::NEAR) {
+        d *= 1.3;
+    }
     if r.stitched("held_breath") && r.air > 1.5 {
         d *= 3.0;
         r.air = 0.0;
@@ -1014,6 +1020,9 @@ pub fn soften(sim: &mut Sim, damage: f32) -> f32 {
     let mut d = damage * if r.curse == Some(Curse::ThinSkin) { 1.5 } else { 1.0 };
     if r.stitched("shed_skin") && r.slide > 0.0 && r.slide < 0.5 {
         return 0.0;
+    }
+    if r.stitched("heavy_tread") && r.walks {
+        d *= 0.67;
     }
     if r.stitched("veil") && !r.veil_torn {
         r.veil_torn = true;

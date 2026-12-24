@@ -19,11 +19,18 @@ pub enum What {
     /// Standing, and as it lies there once it fell.
     Stand(String, Vec3),
     Fallen(String, Vec3),
+    /// A piece of floor that breaks, until it did.
+    Weak(String),
 }
 
 /// What moves on this map, each with its own shapes at the place where the map has them.
 pub fn parts(def: &MapDef, solid: &Solid, looks: &BTreeMap<String, Look>) -> Vec<(What, Shape)> {
     let mut all = vec![];
+    for b in solid.brushes.iter().filter(|b| b.weak) {
+        let mut s = Shape::default();
+        models::level(&mut s, std::iter::once(b), looks);
+        all.push((What::Weak(b.id.clone()), s));
+    }
     let Some(room) = &def.room else { return all };
     let king = room.boss.iter().flat_map(|b| &b.king).map(|k| (k.float.clone(), k.model.clone()));
     for (i, (id, model)) in king.chain(room.rail.iter().map(|r| (r.float.clone(), r.model.clone()))).enumerate() {
@@ -92,6 +99,8 @@ impl View {
                     }
                     by
                 }
+                What::Weak(id) if !sim.solid.brushes.iter().any(|b| b.id == *id) => continue,
+                What::Weak(_) => Vec3::ZERO,
                 What::Water(id) => {
                     let top = sim.solid.brushes.iter().find(|b| b.id == *id).map_or(-9.0, |b| b.max.y);
                     // It rocks a little.
@@ -126,6 +135,18 @@ impl View {
             g.baked(true);
             g.draw(mesh, Mat4::from_translation(at));
             g.baked(false);
+        }
+    }
+
+    /// The iron ball on the end of your chain. Its face is asleep, and turned to you.
+    pub(super) fn ball<'a>(&'a self, sim: &Sim, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
+        let (Some(at), Some(m)) = (self.iron.get(), self.things.get("iron_ball")) else { return };
+        let turn = faces(at, sim.player.pos + Vec3::Y);
+        let look = crowd::Look { light: self.light_of(super::ME), ..Default::default() };
+        crowd.add(m, 0, Mat4::from_translation(at) * Mat4::from_mat3(turn) * Mat4::from_scale(Vec3::splat(sim::heavy::IRON)), &look);
+        let (far, hit) = sim.solid.ray(at, Vec3::NEG_Y, 8.0);
+        if let Some(h) = hit {
+            shadows.add(&self.blob, 0, models::lay(at - Vec3::Y * far + h.n * 0.03, h.n, 0.0, 1.05 * (1.0 - far / 10.0)), &look);
         }
     }
 
@@ -243,6 +264,18 @@ impl View {
     }
 }
 
+/// How the ball lies here with its chain going there.
+pub fn faces(at: Vec3, to: Vec3) -> glam::Mat3 {
+    let z = (to - at).normalize_or(Vec3::Y);
+    let x = Vec3::Y.cross(z).normalize_or(Vec3::X);
+    glam::Mat3::from_cols(x, z.cross(x), z)
+}
+/// Where the chain comes into it.
+pub fn eye_of(at: Vec3, to: Vec3) -> Vec3 {
+    let a = 40f32.to_radians();
+    at + faces(at, to) * Vec3::new(0.0, a.sin(), a.cos()) * sim::heavy::IRON * 1.2
+}
+
 /// Everything in one piece: who can't walk, what hangs on the floats, and what people wear.
 pub fn things(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<String, Many>, String> {
     let rooms = data.maps.values().flat_map(|m| &m.room);
@@ -252,6 +285,8 @@ pub fn things(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<
     let mut names: Vec<&String> = floats.chain(worn).chain(whole).filter(|n| !n.is_empty()).collect();
     names.sort();
     names.dedup();
+    let ball = "iron_ball".to_string();
+    names.push(&ball);
     names.into_iter().map(|n| Ok((n.clone(), models::copies(files, n)?))).collect()
 }
 

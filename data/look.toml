@@ -137,6 +137,7 @@ bride = { paint = "#8797a4", cloth = "#71808e" }
 butcher = { paint = "#8e2e2c", cloth = "#73302f" }
 beggar = { paint = "#74734a", cloth = "#5e5f42" }
 runaway = { paint = "#9c4f2a", cloth = "#8a4c30" }
+penitent = { paint = "#6b5a86", cloth = "#574a70" }
 # Level-ups are prints. A Worn one only has the first of these colours, a Fine one has both, and a Royal one gold too.
 [deck.levels]
 damage = ["red", "slate"]
@@ -290,4 +291,5 @@ bride = { scene = "leaves", colors = ["#6a7a90", "#e8e0dc"], turn = 3 }
 butcher = { scene = "flames", colors = ["#7a1820", "#d85a3c"], wave = 0.6 }
 beggar = { scene = "rings", colors = ["#5a5236", "#b8a878"], wave = 0.4 }
 runaway = { scene = "streaks", colors = ["#a8481e", "#f0c060"], wave = 0.4 }
+penitent = { scene = "rays", colors = ["#3a2c52", "#a08a6a"], turn = 3 }
 luck = { scene = "party", colors = ["#246a50", "#f0c45a"], turn = 2 }

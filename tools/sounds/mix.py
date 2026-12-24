@@ -648,6 +648,14 @@ def nights():
     # Papier-mache on cobblestones, and everything it had on it.
     a = mix((rec("stomp_01.ogg"), 1, 0), (tone(1.1, 90, 28, 6, 4), 2, 0), (pitch(rec("rustle07.flac", 0.9, 0.7), 0.6), -1, 0.0), (fall(rec("bfh1_wood_hit_02.ogg"), 10), -2, 0.04), (fall(rec("bfh1_wood_hit_01.ogg"), 12), -4, 0.22), (brass((50, 57, 62, 66), 0.35, 1.3), -4, 0.30), (run_up("bone", (74, 78, 81, 86), 0.08, 6), -7, 0.34), (fall(note("chime", 74, 1.4), 2.5), -10, 0.62))
     save("small_down", room(grit(a, 1.3), "small down", 1.2, 3400, -14), -12)
+    # An iron ball on a chain: it leaves the ground, it meets somebody, and a floor that didn't hold.
+    links = [(fall(pitch(rec("bfh1_metal_hit_03.ogg"), 1.3 + (i % 3) * 0.22), 26), -13 + i * 0.4, i * 0.040) for i in range(8)]
+    a = mix((swell(band(noise("heave", 0.55), 70, 700), 0.24, 0.22), 1, 0), (tone(0.5, 60, 96, 5, 3), -5, 0.02), *links)
+    save("heave", room(band(a, 45, 4200), "heave", 0.6, 2600, -17), -15)
+    a = mix((fall(pitch(rec("bfh1_metal_hit_03.ogg"), 0.5), 9), 0, 0), (rec("stomp_01.ogg"), 0, 0), (tone(0.4, 110, 40, 12, 9), 1, 0), (fall(band(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v1_rr1_Mid.wav", 0, 0.8), 250, 2600), 7), -9, 0.003))
+    save("clang", room(grit(a, 1.4), "clang", 0.6, 2800, -16), -13)
+    a = mix((fall(rec("bfh1_wood_hit_02.ogg"), 9), 1, 0), (fall(rec("bfh1_wood_hit_01.ogg"), 9), 0, 0.03), (fall(rec("wooded_box_open.ogg"), 7), -3, 0.05), (rec("stomp_01.ogg"), 1, 0), (tone(0.8, 90, 30, 8, 5), 1, 0), (fall(rec("bfh1_wood_hit_03.ogg"), 12), -5, 0.22), (fall(rec("bfh1_wood_hit_01.ogg"), 14), -8, 0.36), (fall(rec("bfh1_rock_falling_05.ogg", 0, 1.0), 4), -9, 0.10))
+    save("through", room(grit(a, 1.5), "through", 0.9, 2600, -15), -11.5)
     # Somebody else puts your mask on.
     b = note("bell", 51, 2.0, 0.6)
     a = mix((swell(pitch(rec("rustle07.flac", 0.9, 0.7), 1.1)[::-1], 0.3, 0.05), -2, 0), (fall(rec("wooden_01.ogg"), 8), -3, 0.35), (fall(b, 1.8), -5, 0.38), (swell(rec("qubodup-GhostMoan03.wav", 0, 1.8), 0.5, 0.8), -9, 0.3))

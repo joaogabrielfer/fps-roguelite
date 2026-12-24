@@ -507,6 +507,12 @@ def judges_stand():
     return m
 
 
+def iron_ball():
+    """On the end of the whip, for a slow build. 1 thick to each side."""
+    import seconds
+    return seconds.iron_ball(False)
+
+
 def king_float():
     """What hangs on the King's float. The steps themselves are part of the map: 14 long, and it drives both ways."""
     m = Mesh()
@@ -630,7 +636,7 @@ MODELS = {
     "body_6": (body_6, 0.45), "head_6": (head_6, 0.24), "arm_6": (arm_6, 0.20), "hold_6": (hold_6, 0.15),
     "body_7": (body_7, 0.40), "head_7": (head_7, 0.24), "arm_7": (arm_7, 0.20),
     "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "judges_stand": (judges_stand, 0.6),
-    "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
+    "iron_ball": (iron_ball, 0.3), "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
     "dress_pot": (dress_pot, 0.15), "dress_nails": (dress_nails, 0.10), "dress_crackers": (dress_crackers, 0.12),
     "dress_torch": (lambda: dress_torches(1), 0.12), "dress_torches": (lambda: dress_torches(2), 0.12),
 }

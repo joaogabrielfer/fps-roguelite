@@ -285,8 +285,7 @@ fn turn(sim: &mut Sim, s: &mut Small, e: &crate::enemy::Enemy, me: &crate::playe
             let before = sim.run.as_ref().map_or(0.0, |r| r.health);
             sim.harm(damage, e.pos);
             if sim.run.as_ref().is_some_and(|r| r.health < before) {
-                sim.player.push(-dir * 14.0, 30.0);
-                sim.player.vel.y = sim.player.vel.y.max(5.0);
+                sim.shoved(-dir * 14.0, 5.0);
             }
         }
         // Whoever stands in the way flies.
@@ -317,8 +316,7 @@ fn quake(sim: &mut Sim, s: &Small, e: &crate::enemy::Enemy, me: &crate::player::
     }
     sim.events.push(Event::Quake { at: e.pos, wide });
     if me.on_ground && flat(me.pos - e.pos).length() < wide && (me.pos.y - e.pos.y).abs() < 3.0 {
-        sim.player.vel.y = sim.player.vel.y.max(8.0);
-        sim.player.on_ground = false;
+        sim.shoved(Vec3::ZERO, 8.0);
         sim.harm(damage, e.pos);
     }
 }
