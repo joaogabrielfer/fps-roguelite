@@ -10,9 +10,9 @@ The songs have the same length and speed, and D as home. Their chords, riffs, dr
 needs its own `plan` in data/sound.toml, or what you earn is out of tune.
 
     stomp   heavy and half as fast, in a dirty major. The riff pushes a sixteenth after the beat, like big drums do
-    chase   fast, in sevens over a straight snare. Trumpets ask, saxophones answer, and once everybody stops dead
+    chase   fast, in sevens over a straight snare. Trumpets ask, saxophones answer, and once only the drums go on
 
-The game doesn't play the two yet, so move their files out of data/sounds.
+The game plays the ones in `songs` in data/sound.toml.
 
 DIR comes from fetch.sh. The layers go to data/sounds, and data/sound.toml says when each one is heard.
 
@@ -49,7 +49,7 @@ PLAN = ("Dm Dm Dm Dm Bb Bb C C Dm Dm Dm Dm Gm Gm Eb A "
         "Dm Dm Eb Dm Dm Dm Eb A "
         "Dm Dm Dm Dm Bb C Gm A").split()
 if SONG == "stomp":
-    # Major, but dirty: the fourth is too high and the seventh too low, the scale of the dry country here.
+    # Major with a low seventh, the scale of the dry country here (mixolydian).
     PLAN = ("D D D D C C D D D D D D G G C D "
             "G G D D C C G D Em Em Bm Bm C C A A "
             "D D Eb D D D Eb A "
@@ -288,6 +288,10 @@ def drums():
         if big:
             beat(low, big, h, bar, g["big"][bar % 2], -5)
         beat(street, caixa, hc, bar, g["caixa"][q] if bar not in B1 else g["caixa"][q].replace("8", "7"), -4 if bar in A2 else -5.5, -0.12)
+        if SONG == "chase" and bar in (15, 47):
+            beat(street, caixa, hc, bar, ".... ..56 6677 8899", 3, -0.12)
+            for s, t, v in ((6, 0, 7), (7, 0, 7), (8, 1, 8)):
+                put(high, toms[t].hit(v), h.at(bar, s), h.db(v), (t - 1) * -0.5)
         if fill:
             for s, t, v in [(9, 0, 8), (10, 0, 8), (12, 1, 9), (13, 1, 8), (14, 2, 9), (15, 2, 9)] if bar != 47 else [(8, 0, 9), (9, 0, 8), (10, 0, 9), (11, 1, 8), (12, 1, 9), (13, 2, 8), (14, 2, 9), (15, 2, 9)]:
                 put(high, toms[t].hit(v), h.at(bar, s), h.db(v) - 1, (t - 1) * -0.5)
@@ -324,9 +328,10 @@ PUSH = [(0, 0, 2.6, "o"), (3, 0, 1, "m"), (4, 0, 1, "m"), (6, 0, 1.7, "o"), (8, 
 OPEN = [(0, 0, 5.8, "o"), (6, 0, 5.8, "o"), (12, 0, 2.0, "o"), (14, 0, 1.9, "o")]
 
 if SONG == "stomp":
-    # Down on the one, and then always a sixteenth late. It stumbles over the high fourth on its way up.
+    # Down on the one, and then always a sixteenth late. Every open note goes with what the tune sings over it: with
+    # guitars this dirty, two notes that rub sound out of tune. João heard that at once.
     late = lambda a, b, c, d: [(0, a, 3.4, "o"), (4, 0, 1, "m"), (5, b, 2.6, "o"), (8, 0, 1, "m"), (9, c, 2.6, "o"), (12, 0, 1, "m"), (13, d, 2.4, "o")]
-    RIFF = [late(0, 0, -2, 0), late(0, 5, 6, 7), late(0, 0, -2, 0), late(0, 10, 7, 6)]
+    RIFF = [late(0, 0, 7, 0), late(0, 0, -2, 7), late(0, -2, 0, -2), late(0, 7, 5, 0)]
     PUSH = late(0, 0, 0, 0)
     OPEN = [(0, 0, 4.8, "o"), (5, 0, 3.8, "o"), (9, 0, 3.8, "o"), (13, 0, 2.8, "o")]
 elif SONG == "chase":
@@ -353,7 +358,7 @@ def riff(bar):
         return [(s, 38 + k, l, w) for s, k, l, w in RIFF[bar % 4]]
     line = OPEN if bar in B1 else PUSHES[bar % 2] if SONG == "chase" else PUSH
     out = [(s, root + k, l, w) for s, k, l, w in line]
-    if after != root and abs(after - root) > 1:
+    if after != root and abs(after - root) > 1 and (SONG != "stomp" or bar in B1):
         # One step before the next chord.
         out[-1] = (out[-1][0], after + (1 if after < root else -1) if bar not in B1 else root, 1.9, "o")
     return out
@@ -403,8 +408,7 @@ def guitars():
                 k = k if k >= 38 else k + 12
                 if bar in BREAK and side == 1:
                     continue
-                fifth = SONG != "stomp" or bar in B1 or (k + 7) % 12 not in (1, 3)
-                voices = ([(k, 0), (k + 7, -2), (k + 12, -3)] if fifth else [(k, 0), (k + 12, -2)]) if w == "o" else [(k, 0), (k + 7, -6)]
+                voices = [(k, 0), (k + 7, -2), (k + 12, -3)] if w == "o" else [(k, 0), (k + 7, -6)]
                 at = h.at(bar, s)
                 down = 1 if s % 4 < 2 else -1
                 for i, (n, db) in enumerate(voices[::down]):
@@ -498,12 +502,12 @@ LONG = [
 ]
 
 if SONG == "stomp":
-    # It comes down through the low seventh and slips on the high fourth. Sung on the late sixteenths, like the riff.
+    # It comes down through the low seventh, the way people sing in the dry country. Sung on the late sixteenths, like the riff.
     TUNE = [
         [(0, 74, 2), (3, 74, 1), (5, 72, 3), (9, 69, 3), (13, 66, 3)],
-        [(1, 66, 1), (2, 68, 1), (3, 69, 4), (9, 72, 3), (13, 69, 3)],
+        [(1, 66, 1), (2, 67, 1), (3, 69, 4), (9, 72, 3), (13, 69, 3)],
         [(0, 74, 2), (3, 74, 1), (5, 76, 3), (9, 74, 3), (13, 72, 3)],
-        [(0, 69, 1), (1, 68, 1), (2, 66, 1), (3, 68, 1), (5, 69, 3), (9, 74, 7)],
+        [(0, 69, 1), (1, 67, 1), (2, 66, 1), (3, 67, 1), (5, 69, 3), (9, 74, 7)],
     ]
     # Wide and slow over the heavy kit. The top is in the ninth to the twelfth bar.
     LONG = [
@@ -961,13 +965,14 @@ LAYERS = [pulse, street, drums, bass, guitars, heat, flow, near, menu, stall]
 def main():
     for layer in LAYERS:
         name = "band_" + (SONG + "_" if SONG else "") + layer.__name__
-        if SONG and layer not in (pulse, street, drums, bass, guitars, heat, flow):
+        if SONG and layer not in (pulse, street, drums, bass, guitars, heat, flow, near):
             continue
         if ONLY and layer.__name__ not in ONLY:
             continue
         a = layer()
-        if SONG == "chase" and layer in (drums, bass, guitars, heat):
-            # Everybody stops in the middle of the bar, as if somebody took a picture (fotografia). And on.
+        if SONG == "chase" and layer in (bass, guitars, heat):
+            # Everybody stops in the middle of the bar, as if somebody took a picture (fotografia). The drums don't: they
+            # carry you over it. With them it was a hole, and João thought something was broken.
             for bar in (15, 47):
                 i, j, n = int((bar * 16 + 6) * STEP), int((bar * 16 + 11.7) * STEP), int(0.03 * R)
                 a[:, i:j] *= np.concatenate([np.linspace(1, 0.02, n), np.full(j - i - 2 * n, 0.02), np.linspace(0.02, 1, n)])

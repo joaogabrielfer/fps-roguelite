@@ -1,5 +1,5 @@
 """Clips for João to hear before anything is in the game: three songs, one song in five places, the same sounds in
-five places, a night in a minute, and how the two new songs grow (7 and 8). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
+five places, a night in a minute, and how the two new songs grow (7 and 8), and what goes on after a fight (9). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
 ~/.cache/fps-songs/examples. ONLY="4 5" makes just those.
 """
 import sys, os, subprocess
@@ -41,7 +41,7 @@ def out(name,a,want=-16):
     print(name,"%.1fs"%(a.shape[1]/R),"lufs %.1f top %.2f"%(lufs(a),np.abs(a).max())," ".join("%.0f"%x for x in e),flush=True)
 FIGHT=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=1,heat=1,flow=.5,near=.4)
 def fight(song,g=FIGHT): return sum(stem(song,l)*v for l,v in g.items())
-WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8").split()
+WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8 9").split()
 def of(x,a,b): return x[:,int(a*BAR):int(b*BAR)]
 
 def grow(song,name):
@@ -53,6 +53,15 @@ def grow(song,name):
     for l,p in G.items(): o+=of(stem(song,l),a,b)*curve(n,*p)
     print({s:round(x*BAR/R,1) for s,x in dict(calm=0,fight=2,hot=4,wide=12,stop=11.4).items()})
     out(name,fade(o,.3,2.5),-15)
+def fights():
+    """Two fights and what stays after them, with the numbers of [[band.rest]] and a new song for the second one."""
+    f=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=.8,heat=1,flow=.3)
+    parts=[("stomp",f,8,4),("stomp",dict(pulse=.8,street=.5,bass=.9),12,3),("chase",f,0,4),("chase",dict(pulse=.8,street=.3,heat=.55),4,4),("chase",f,8,4),("chase",dict(pulse=.8,street=.3,flow=.8),12,3)]
+    o=np.concatenate([of(fight(s,g),a,a+n) for s,g,a,n in parts],1); x=0; at=[]
+    for k,(s,g,a,n) in enumerate(parts):
+        at.append(round(x*BAR/R,1)); add(o,snd("cleared") if k%2 else snd("door") if k==2 else o[:,:1]*0,x*BAR/R,-6); x+=n
+    print("fight, rest, fight, ...",at); out("9_two_fights",fade(o,.05,2.5),-16)
+if "9" in WANT: fights()
 if "7" in WANT: grow("stomp","7_stomp")
 if "8" in WANT: grow("chase","8_chase")
 

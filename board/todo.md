@@ -202,9 +202,11 @@ Not checked yet: how all the new sounds sound (nobody listened), bosses and smal
 João: "i want more diversity and better musics and sound". And after six clips: "in general i liked the songs. if you are going to use more than one, you should mix up the melody a bit, not only the beat. and by react dynamically i meant it can change the intensity, etc. i liked the whole night, it represents a bit what i want."
 
 - [x] First clips: three songs, places, a night in a minute (24 December)
-- [~] **Two new songs with their own melody, in our style,** the street only colours them. `SONG=stomp` (heavy, half as fast, dirty major) and `SONG=chase` (fast, in sevens, trumpets ask and saxophones answer, one dead stop). They replace the maracatu and the frevo. Clips sent, waiting for João's answer
-- [ ] Put the songs João likes into the game: which one plays where, and its chords in `data/sound.toml`
-- [ ] **Intensity**: a night that grows and falls like the clip of the whole night
+- [x] **Two new songs with their own melody, in our style,** the street only colours them. `SONG=stomp` (heavy, half as fast) and `SONG=chase` (fast, in sevens). João: "i like both, lets work with those 2"
+    - Mended: the first half of the heavy one was out of tune, because guitar and tune rubbed against each other. The dead stop in the fast one was meant to be there, but felt weird: now the drums go on through it
+- [x] Both are in the game. **Proposal:** they take turns, two rooms each (`song_rooms`). The song from before isn't played any more, its files are still there
+- [x] **Intensity like in Hades, first part:** drums in every fight, and after it they stop and one of five parts of the band goes on, never the same twice in a row. Which five is a proposal
+- [ ] **Intensity, second part, ask first:** a song moves on to a bigger part the closer you are to the boss, all of it for the boss, and an ending when the boss is down
 - [ ] More diversity in general, also in the sounds. Ask first what João wants to hear differently
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 

@@ -159,11 +159,13 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 
 ### The band
 
-- The music is one piece in D minor, 140 beats a minute, in layers: `sounds/band_drums.ogg` and so on. All of them run together all the time, so they never get out of step. Only their loudness changes, on a beat.
+- `songs` in `sound.toml` says which songs there are. They take turns, `song_rooms` rooms each, and change on a bar. `""` in the list is the first song the game had, the files without a name in them.
+- Every song is one piece, 140 beats a minute, in layers: `sounds/band_stomp_drums.ogg` and so on. All of them run together all the time, so they never get out of step. Only their loudness changes, on a beat. `menu` and `stall` belong to all songs.
+- When a fight is over the drums stop, and one `[[band.rest]]` goes on until the next one. Which one is a surprise, but never the same twice in a row.
 - `[band.calm]`, `[band.fight]` and the others in `sound.toml` say how loud each layer is then. A layer can follow `heat`, `flow`, `near` or `tired`.
 - Any sound can make the fight hotter (`heat`), show that you move well (`flow`), push the band back (`dip`), knock it (`knock`), or make it hold its breath and come back with everything (`hold`).
-- A layer can have any length that is a whole number of bars. `plan` has the chord of each bar, and `[band.chords]` the notes that go with it. New music needs a new plan.
-- `python3 -I tools/sounds/music.py DIR drums` makes one layer again. The notes are written in there as numbers.
+- A layer can have any length that is a whole number of bars. `plan` in `[band.song.NAME]` has the chord of each bar, and `[band.chords]` the notes that go with it. New music needs a new plan.
+- `SONG=stomp python3 -I tools/sounds/music.py DIR drums` makes one layer again. The notes are written in there as numbers.
 
 ## A new room
 

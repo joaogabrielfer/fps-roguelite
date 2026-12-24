@@ -1536,3 +1536,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 117. Our style first, 2026-12-24
 
 > and remember to have the main genres like frevo and maracatu be more secondary, where our music style is the main thing.
+
+### 118. Both songs stay, 2026-12-24
+
+> the heavy ones sometimes feel too much out of tune, but from the middle to the end is pretty nice. liked a lot the second one too. i like both, lets work with those 2. i like how hades does intensity. just there is an weird silence at aboout 0:18 on the second one. idk if its intencional
