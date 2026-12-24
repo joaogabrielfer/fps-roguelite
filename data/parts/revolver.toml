@@ -1,0 +1,79 @@
+# Parts for the revolver. See whip.toml for how they work. `weapon` replaces numbers outside of [attack].
+# What they do is in crates/sim/src/revolver.rs.
+
+[seventh_chamber]
+name = "Seventh Chamber"
+place = "Cylinder"
+rank = 0
+text = "One more shot. The last one in there is always critical"
+weapon = { magazine = 7 }
+[lazy_susan]
+name = "Lazy Susan"
+place = "Cylinder"
+rank = 1
+text = "In the air a shell comes back every half second"
+[merry_go_round]
+name = "Merry-Go-Round"
+place = "Cylinder"
+rank = 2
+text = "Holds twelve and can't be reloaded. Every kill puts two back"
+weapon = { magazine = 12 }
+[long_nose]
+name = "Long Nose"
+place = "Barrel"
+rank = 0
+text = "The further away they are, the harder it hits"
+times = { range = 1.4 }
+[trick_shot]
+name = "Trick Shot"
+place = "Barrel"
+rank = 1
+text = "A shot that hits nobody bounces off the wall to somebody"
+[needles_eye]
+name = "Needle's Eye"
+place = "Barrel"
+rank = 2
+text = "Goes through everyone in a line, and hits harder with each"
+set = { pierce = true }
+[cold_thumb]
+name = "Cold Thumb"
+place = "Hammer"
+rank = 0
+text = "Hold to load up a shot, up to three times the damage"
+[dead_eye]
+name = "Dead Eye"
+place = "Hammer"
+rank = 1
+text = "Second attack: hold to look closer. While you slide time runs at half speed, and kills keep it going"
+second = "dead_eye"
+[echo]
+name = "Echo"
+place = "Hammer"
+rank = 1
+text = "Every shot comes again half a second later, from where you were"
+[high_noon]
+name = "High Noon"
+place = "Hammer"
+rank = 2
+text = "Second attack: a shot that finds somebody. In the air it picks up to six, and hits them all when you land"
+second = "high_noon"
+[twirl]
+name = "Twirl"
+place = "Grip"
+rank = 0
+text = "Hold reload in the air to fall slower. It's loaded when you land"
+[hot_foot]
+name = "Hot Foot"
+place = "Grip"
+rank = 1
+text = "Shoot at the ground and you go up"
+[glass_eye]
+name = "Glass Eye"
+place = "Grip"
+rank = 1
+text = "Every shot you aim in the air is critical"
+[dead_mans_hand]
+name = "Dead Man's Hand"
+place = "Grip"
+rank = 2
+text = "After five kills without a miss, the next shot kills anyone who isn't a boss"

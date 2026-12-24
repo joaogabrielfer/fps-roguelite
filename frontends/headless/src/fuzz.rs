@@ -31,7 +31,7 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
             g.forget();
             if room && g.sim.run.as_ref().is_none_or(|r| matches!(r.phase, sim::run::Phase::Over(_))) {
                 let second = any_second(&g, &mut r);
-                fault = g.tick(&[second, Command::Run(["whip", "shotgun"][r.next_u32() as usize % 2].into())]).err();
+                fault = g.tick(&[second, Command::Run(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())]).err();
                 // Not always from the first room, or the last ones are never seen.
                 let n = r.next_u32() % g.sim.run.as_ref().map_or(1, |r| r.plan.len() as u32);
                 fault = fault.or(g.tick(&[Command::Room(n)]).err());
@@ -164,7 +164,7 @@ fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
                     0 => Command::Crowd(20),
                     5 => any_second(g, r),
                     1 => Command::ClearCrowd,
-                    2 => Command::Weapon(["whip", "shotgun"][r.next_u32() as usize % 2].into()),
+                    2 => Command::Weapon(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into()),
                     3 if !places.is_empty() => Command::Place(places[r.next_u32() as usize % places.len()].clone()),
                     _ => Command::Restart,
                 };
@@ -194,7 +194,7 @@ fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
                 1 => s("slam_on"),
                 2 => Step { near: Some(2.0), slide: true, ..s("go_to") },
                 3 if r.unit() < 0.3 => Step {
-                    command: Some(Command::Weapon(["whip", "shotgun"][r.next_u32() as usize % 2].into())),
+                    command: Some(Command::Weapon(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())),
                     ..s("command")
                 },
                 _ => Step { near: Some(r.range(1.0, 7.8)), times: Some(3), ..s("attack") },

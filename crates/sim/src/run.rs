@@ -145,7 +145,7 @@ pub struct Run {
     pub since_kill: f32,
     /// Kills that followed each other.
     pub streak: u32,
-    sure_crit: bool,
+    pub(crate) sure_crit: bool,
     wave: usize,
     /// Who still has to come out.
     queue: Vec<(String, u32)>,
@@ -417,7 +417,8 @@ pub fn refresh(sim: &mut Sim) {
         a.push *= 1.0 + r.get(Stat::Shove);
         a.lift *= 1.0 + r.get(Stat::Shove) * 0.5;
     }
-    w.reload /= 1.0 + r.get(Stat::Handling) + r.power("beggar");
+    let quicker = 1.0 + r.get(Stat::Handling) + r.power("beggar");
+    (w.reload, w.by_one) = (w.reload / quicker, w.by_one / quicker);
     if w.magazine > 1 {
         w.magazine = (w.magazine as f32 * (1.0 + r.get(Stat::Capacity))).round() as u32;
     }

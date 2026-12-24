@@ -202,6 +202,9 @@ pub struct Weapon {
     pub magazine: u32,
     #[serde(default)]
     pub reload: f32,
+    /// Shells go in one by one, each this long, after `reload` seconds to open it. 0 loads everything at the end of `reload`.
+    #[serde(default)]
+    pub by_one: f32,
     /// Seconds before it can be used after taking it out.
     #[serde(default)]
     pub draw: f32,
@@ -308,6 +311,24 @@ pub struct Attack {
     pub fuse: f32,
     pub blast: f32,
     pub blast_damage: f32,
+    /// Damage is multiplied by this for the head. Above 0 it's a gun with a cylinder, see `revolver.rs`.
+    pub head: f32,
+    /// Every shot makes the next one this many degrees wilder, and that wears off by `calms` a second. Not in a slide with `steady`.
+    pub bloom: f32,
+    pub calms: f32,
+    pub steady: bool,
+    /// It goes on by itself with this many seconds between, until nothing is left. For `finds`, seconds for one more.
+    pub every: f32,
+    /// Hold to look closer for this many seconds, and wait `rest` afterwards. Time runs at `slows`, with `sliding` only then.
+    /// Kills give `gives` seconds back.
+    pub aims: f32,
+    pub rest: f32,
+    pub slows: f32,
+    pub sliding: bool,
+    pub gives: f32,
+    /// Hold, and it finds somebody this many degrees around where you look. In the air up to `marks` of them.
+    pub finds: f32,
+    pub marks: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -330,6 +351,9 @@ pub struct Enemy {
     /// Not one of the many. For things that turn normal people into special ones and back.
     #[serde(default)]
     pub special: bool,
+    /// What kills anybody at once doesn't kill them.
+    #[serde(default)]
+    pub boss: bool,
     pub health: f32,
     pub width: f32,
     pub height: f32,

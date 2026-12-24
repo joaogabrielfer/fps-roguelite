@@ -1,0 +1,78 @@
+name = "Revolver"
+model = "revolver"
+magazine = 6
+reload = 0.4            # to open it. Then every missing shell takes `by_one`, and the ones you didn't fire stay in
+by_one = 0.21           # shooting stops it, with whatever is in there by then
+draw = 0.25
+second_name = "fan_the_hammer"
+places = ["Cylinder", "Barrel", "Hammer", "Grip"]
+
+# One heavy shot, exact. The next one right after it isn't, unless you slide.
+[attack]
+shape = "line"
+pellets = 1
+damage = 36.0
+head = 2.0              # this many times as much to the head
+range = 70.0
+thickness = 0.10
+cost = 1
+cooldown = 0.36
+spread = 0.0
+bloom = 2.6             # every shot makes the next one this many degrees wilder
+calms = 6.0             # and that wears off by this many degrees a second
+steady = true           # not while you slide
+push = 7.0
+lift = 1.5
+recoil = 0.0
+
+# The rest of the cylinder in under a second.
+[second]
+text = "The rest of the cylinder in under a second. It isn't very exact"
+shape = "line"
+pellets = 1
+damage = 28.0
+head = 2.0
+range = 45.0
+thickness = 0.14
+cost = 1
+cooldown = 0.35
+spread = 5.0
+every = 0.12            # seconds between two shots
+push = 6.0
+lift = 1.5
+
+# These come with items and parts.
+[others.held_breath]
+text = "Hold to look closer. Time runs a third slower for a second and a half"
+aims = 1.5              # seconds you can do it, in your own time
+rest = 5.0              # and until you can again
+slows = 0.667           # how fast time runs
+[others.dead_eye]
+text = "Hold to look closer. While you slide time runs at half speed, for two seconds. Kills give some back"
+aims = 2.0
+rest = 5.0
+slows = 0.5
+sliding = true          # only then
+gives = 0.5             # seconds for every kill
+[others.sure_shot]
+text = "Hold for half a second. The shot finds whoever is closest to where you look"
+damage = 55.0
+range = 60.0
+cost = 1
+finds = 50.0            # it looks for somebody this many degrees around where you aim
+windup = 0.5
+cooldown = 0.7
+push = 13.0
+lift = 3.0
+[others.high_noon]
+text = "Hold for a sure shot. In the air it picks one more every third of a second, and hits them all when you land or let go"
+damage = 60.0
+range = 60.0
+cost = 1
+finds = 70.0
+windup = 0.5
+every = 0.333
+marks = 6
+cooldown = 0.6
+push = 13.0
+lift = 4.0

@@ -13,6 +13,7 @@ pub mod map;
 pub mod nav;
 pub mod player;
 pub mod replay;
+pub mod revolver;
 pub mod run;
 pub mod weapon;
 pub mod world;

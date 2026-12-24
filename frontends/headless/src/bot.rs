@@ -74,7 +74,9 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         .iter()
         .filter(|e| e.alive())
         .map(|e| {
-            let mid = e.middle(&s.data.enemies[&e.kind]);
+            let kind = &s.data.enemies[&e.kind];
+            // Whoever has a gun that likes heads aims at heads.
+            let mid = if run.gear.attack.head > 1.0 && e.down <= 0.0 { e.pos + Vec3::Y * kind.height * 0.82 } else { e.middle(kind) };
             let far = mid.distance(eye);
             let turn = angle_diff(angles_to(mid - eye).0, g.hands.yaw).abs();
             let hidden = !sees(mid);
@@ -112,7 +114,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let gun = run.gear.magazine > 0;
     let reach = run.gear.attack.range;
     // Where this weapon works best.
-    let want = if gun { 5.0 } else { reach * 0.88 };
+    let want = if run.gear.attack.head > 1.0 { 11.0 } else if gun { 5.0 } else { reach * 0.88 };
     b.turn_in = b.turn_in.saturating_sub(1);
     if b.turn_in == 0 {
         b.side = -b.side;

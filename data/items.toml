@@ -190,3 +190,18 @@ kind = "gear"
 name = "Comet Tail"
 text = "The longer you burned your candle, the further letting go throws you"
 much = [6.5, 26, 1.1]           # for every second, the most, and steering in the air
+
+# --- For the revolver -------------------------------------------------------------
+
+[held_breath]
+kind = "item"
+name = "Held Breath"
+text = "Second attack: hold to look closer. Time runs a third slower for a second and a half"
+weapon = "revolver"
+second = "held_breath"
+[sure_shot]
+kind = "item"
+name = "Sure Shot"
+text = "Second attack: hold for half a second, and the shot finds whoever is closest to where you look"
+weapon = "revolver"
+second = "sure_shot"

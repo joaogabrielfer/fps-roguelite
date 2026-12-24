@@ -335,6 +335,7 @@ fn shipped() -> toml::Table {
     for (k, s) in [
         ("whip", include_str!("../../../data/weapons/whip.toml")),
         ("shotgun", include_str!("../../../data/weapons/shotgun.toml")),
+        ("revolver", include_str!("../../../data/weapons/revolver.toml")),
     ] {
         w.insert(k.into(), toml::Value::Table(s.parse().unwrap_or_default()));
     }

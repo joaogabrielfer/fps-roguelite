@@ -140,6 +140,20 @@ pub enum Event {
     Met { enemy: u32, at: Vec3 },
     Reloading,
     Reloaded,
+    /// A reload that was stopped halfway, to shoot with what is in there.
+    Closed,
+    /// You look closer now, or stopped.
+    Closer { on: bool },
+    /// The hammer goes back for a shot that finds somebody, and whom it has.
+    Cocking,
+    Marked { enemy: u32 },
+    /// A shot can't be loaded up any further.
+    Cocked,
+    /// A shot of yours went on from this wall, or came again from here.
+    Ricochet { at: Vec3 },
+    Echo { at: Vec3 },
+    /// Kills without a miss. One more than it takes: that was the shot.
+    Hand { count: u32 },
     Gate { index: usize, seconds: f32 },
     Lap { seconds: f32, best: bool },
     /// Fell out of the map and was put back.
@@ -449,6 +463,7 @@ impl Sim {
         enemy::step_all(&mut self.enemies, &data, &self.solid, you.pos, &mut self.rng, floor, hunt);
         self.thrown();
         self.fuses();
+        crate::revolver::killed(self);
         self.make_room();
         self.course();
         if self.player.pos.y < floor {
