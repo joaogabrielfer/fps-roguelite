@@ -497,7 +497,7 @@ pub fn fight(sim: &mut Sim) {
                     let beside = matches!(o.act, Act::Rush { dir: q, .. } if q.dot(dir) > 0.7);
                     if !beside && d.length() < wide && d.dot(dir) > 0.0 && (o.pos.y - e.pos.y).abs() < 1.2 && !e.thrown_hits.contains(&o.id) {
                         let push = dir * 8.0 + Vec3::Y * 4.0;
-                        knocked.push((o.id, Hurt { damage: a.damage, push, sweet: false, crit: false, knock: true, crash: false }));
+                        knocked.push((o.id, Hurt { damage: a.damage, push, sweet: false, crit: false, knock: true, crash: false, burn: false }));
                     }
                 }
                 if hit || left <= 0.0 {

@@ -221,6 +221,32 @@ dip = 0.5
 vary = 0.0
 tuned = 1
 dip = 0.5
+# Burning the candle on purpose.
+[ignite]
+heat = 0.10
+rest = 0.08
+[hiss]
+[fizzle]
+rest = 0.15
+[singe]
+loud = 0.8
+rest = 0.07
+[ring]
+rest = 0.10
+dip = 0.35
+[snuffed]
+vary = 0.0
+dip = 0.8          # the band goes quiet with the light
+[comet]
+heat = 0.08
+flow = 0.15
+[dash]
+[offering]
+vary = 0.0
+tuned = 1
+[wax]
+vary = 0.0
+tuned = 1
 [known]            # the Neighbour is here
 knock = 0.8
 vary = 0.0
@@ -363,6 +389,7 @@ under_top = 500          # and everything above this many Hz is gone
 tired_loud = 0.7         # the same when your candle is nearly out
 tired_top = 2500
 tired_bottom = 300
+burn_speed = 1.09        # they play this much faster while you burn your candle
 tired_speed = 0.84       # and it plays slower and lower
 # The chord of each bar, so that everything you earn is in tune with it.
 plan = """

@@ -490,6 +490,44 @@ def carried():
     save("along", a, -18)
 
 
+def burning():
+    """Your candle, when you burn it on purpose. Fire is real, and the notes are the band's."""
+    six = 60 / 140 / 4
+    fire = lambda name, k=1.0, *a: pitch(rec(name, *a), k)
+    # It catches: a breath of air, then the flame stands up, with a low push under it.
+    a = mix((swell(band(noise("draw", 0.22), 300, 2600), 0.16, 0.04), -8, 0), (swell(fire("spell_fire_03.ogg", 0.75), 0.02, 0.5), 0, 0.10), (tone(0.5, 60, 150, 6, 6), -1, 0.09), (fall(tom(15), 9), -5, 0.10), (run_up("tines", (50, 57, 62, 69), six / 2, 6), -10, 0.12))
+    save("ignite", room(a, "ignite", 0.5, 4200, -17), -15)
+    # Let go: wax runs over the wick.
+    a = mix((fall(band(noise("wet", 0.8), 2400, 9000), 5.5), 0, 0), (fall(band(noise("wet2", 0.5), 700, 2400), 10), -5, 0), (tone(0.18, 170, 70, 20, 18), -4, 0))
+    save("hiss", a, -23)
+    # Not enough of it: two sparks and nothing.
+    a = mix((fall(band(noise("no1", 0.12), 1800, 7000), 40), 0, 0), (fall(band(noise("no2", 0.2), 1500, 6000), 26), -3, 0.09), (fall(note("wood", 50, 0.3), 14), -4, 0.09))
+    save("fizzle", a, -22)
+    # Somebody stands in it.
+    for i in range(3):
+        a = mix((fall(band(noise("fry%d" % i, 0.32), 1200, 7500), 11 + 2 * i), 0, 0), (fall(band(noise("cloth%d" % i, 0.2), 200, 900), 16), -3, 0.01))
+        save("singe_%d" % (i + 1), a, -25)
+    # A ring of fire that jumps out.
+    a = mix((kick(), 0, 0), (swell(fire("spell_fire_03.ogg", 0.62), 0.004, 0.5), 0, 0), (fall(band(noise("whirl", 0.7), 160, 1600), 6), -3, 0.02), (tone(0.6, 120, 40, 6, 5), -2, 0), (fall(note("bell", 50, 1.4, 0.6), 3), -13, 0))
+    save("ring", room(a, "square", 0.8, 3200, -14), -14)
+    # Put out between two fingers. The street holds its breath.
+    a = mix((fall(rec("contact1.wav"), 30), -5, 0), (fall(band(noise("fingers", 0.5), 1800, 7000), 9), -3, 0.03), (swell(band(noise("held", 1.2), 90, 420), 0.10, 0.8), -7, 0.06), (fall(note("bow", 38, 1.2, 0.3), 2.0), -10, 0.05))
+    save("snuffed", room(a, "dark", 1.4, 1800, -13), -18)
+    # Letting go throws you: all of the fire at once, and the horns see you off.
+    a = mix((kick(), 2, 0), (swell(fire("spell_fire_03.ogg", 0.9), 0.003, 0.4), 0, 0), (swell(band(noise("gone", 0.9), 400, 3600), 0.05, 0.6), -3, 0.02), (tone(0.7, 70, 240, 5, 4), -2, 0.01), (brass((50, 57, 62, 69), 0.6, 0.9), -6, 0.02))
+    save("comet", room(a, "roofs", 0.9, 3800, -14), -13.5)
+    # One quick step: cloth and air.
+    a = mix((swell(pitch(rec("rustle07.flac", 0.9, 0.3), 1.5), 0.02, 0.12), 0, 0), (swell(band(noise("step", 0.28), 600, 4200), 0.05, 0.16), -2, 0), (tone(0.2, 90, 160, 14, 12), -3, 0))
+    save("dash", a, -19)
+    # Teeth on a clay plate, and a small bell for whoever left them.
+    keys = [(fall(note("glass", k, 0.4), 16), -6 - i, i * 0.045) for i, k in enumerate((86, 81, 89, 84, 93))]
+    a = mix(*keys, (fall(note("wood", 57, 0.3), 14), -3, 0), (fall(note("bell", 74, 1.8, 0.6), 2.4), -5, 0.16), (fall(note("chime", 81, 1.4), 3), -8, 0.16 + six))
+    save("offering", room(a, "chapel", 1.2, 3600, -14), -17.5)
+    # A taller candle: poured wax, and an organ that goes up a step.
+    a = mix((swell(band(noise("pour", 0.8), 250, 1500), 0.2, 0.4), -6, 0), (run_up("tines", (50, 57, 62, 65, 69, 74), six, 3), -2, 0.10), (swell(note("bow", 50, 2.0, 0.4), 0.3, 1.0), -8, 0.1), (swell(note("bow", 57, 2.0, 0.4), 0.4, 1.0), -9, 0.1 + 2 * six), (fall(note("bell", 74, 2.0, 0.6), 2), -8, 0.10 + 5 * six))
+    save("wax", room(a, "chapel", 1.3, 3400, -13), -17)
+
+
 # ---------- without an end ----------
 
 def loops():
@@ -528,6 +566,6 @@ def level(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, loops):
+    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, loops):
         part()
     print("from:", *sorted(USED))

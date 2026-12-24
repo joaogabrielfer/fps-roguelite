@@ -482,7 +482,8 @@ impl<'a> Hud<'a> {
             } else if view.opened < 4.0 {
                 self.say_mid("Somebody knows who you are", mid, self.h * 0.24, 2, RED);
             }
-            self.say_mid("Kill to feed the candle, or finish the room", mid, self.h * 0.24 + self.px(27.0), 1, PAPER);
+            let way = if r.goes_at(&sim.data).is_some() { "Feed your candle up to the bright ring and they go" } else { "They know the way now. Only leaving this room helps" };
+            self.say_mid(way, mid, self.h * 0.24 + self.px(27.0), 1, PAPER);
         }
         // Where the last ones are, unless you're looking at them.
         if r.phase == Phase::Fight && left <= sim.data.run.room.last && r.coming() == 0 && r.wave_is_last(sim) {
@@ -612,7 +613,25 @@ impl<'a> Hud<'a> {
     }
 
     /// Explains something once, the first time it matters. The game waits.
-    pub fn tip(&self, c: &Controls, age: f32) {
+    pub fn tip(&self, c: &Controls, what: &str, age: f32) {
+        let (title, lines) = match what {
+            "burn" => (
+                "You can burn it",
+                [
+                    format!("Hold {}: you pick up speed at once, and run half again as fast.", c.name("burn")),
+                    "Your candle goes four times as fast while you do. It stops by itself in the red part.".into(),
+                    "The fuller your candle, the faster you can get.".into(),
+                ],
+            ),
+            _ => (
+                "Your candle is going out",
+                [
+                    "Every kill feeds it. When it's this low, a kill feeds it twice as much.".into(),
+                    "The more of them are around, the faster it burns.".into(),
+                    "If it goes out, your neighbour comes for your mask.".into(),
+                ],
+            ),
+        };
         rect(0.0, 0.0, self.w, self.h, INK, 0.6 * (age * 6.0).min(1.0));
         let paper: Rgb = [226, 176, 92];
         let (wide, high) = (self.px(560.0).min(self.w * 0.94), self.px(250.0));
@@ -624,13 +643,9 @@ impl<'a> Hud<'a> {
             self.print.picture("go", x + pad, y + (high - side) * 0.5, side, side, INK, None, 1.0);
             let left = x + pad + side + self.px(22.0);
             let across = x + wide - pad - left;
-            self.fit("Your candle is going out", left, y + self.px(26.0), across, self.px(38.0), INK);
+            self.fit(title, left, y + self.px(26.0), across, self.px(38.0), INK);
             let mut ty = y + self.px(74.0);
-            for s in [
-                "Every kill feeds it. When it's this low, a kill feeds it twice as much.",
-                "The more of them are around, the faster it burns.",
-                "If it goes out, your neighbour comes for your mask.",
-            ] {
+            for s in &lines {
                 ty = self.lines(s, left, ty, across, INK) + self.px(6.0);
             }
             let go = format!("{}   go on", c.name("jump"));
@@ -764,7 +779,7 @@ impl<'a> Hud<'a> {
         let lines = [
             format!("{} jump   {} slide, and slam in the air", c.name("jump"), c.name("slide")),
             "Press slide right as you land: the fall becomes speed. Press jump: it becomes height.".into(),
-            format!("{} attack   {} second attack", c.name("attack"), c.name("second")),
+            format!("{} attack   {} second attack   {} burn your candle", c.name("attack"), c.name("second"), c.name("burn")),
             format!("{} table: put anything on you, take it off, change the second attack", c.name("bag")),
             if c.on_pad {
                 format!("{} other weapon   {} time trial   {} adds 20 runners", c.name("swap"), c.name("restart"), c.name("crowd"))

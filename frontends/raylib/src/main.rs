@@ -81,7 +81,7 @@ For tests, without showing a window:
                           Then SECONDS is how far it's turned, in degrees, and --room its colours
   --laid whip/a,b         the weapon as it lies in a menu, with these parts. The last one glows if there's a + in front
   --size 1280x720   --feel EFFECT=OPTION
-  --tip                   with the explanation of the candle on top
+  --tip candle            with the explanation of the candle on top, or of burn
   --cards damage:2,item/rooster   with these to choose from. 0 to 2 for Worn to Royal. With --stall they cost something
   --give mask/eel,part/x  after getting these, and with --teeth 60
   --wax 0.25              with this much of the candle left
@@ -95,7 +95,8 @@ For tests, without showing a window:
   --take part             choosing what is behind such a door
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
-  --act attack:0.1        this long after pressing a button: attack, second, reload or jump
+  --act attack:0.1        this long after pressing a button: attack, second, reload, jump, burn or gear,
+                          or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
                           for these arrows, one after the other
@@ -118,12 +119,15 @@ struct Args {
     room: Option<u32>,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
-    tip: bool,
+    tip: Option<String>,
     cards: Vec<Card>,
     give: Vec<Card>,
     teeth: Option<u32>,
     /// Holds what `--bag` points at.
     hold: bool,
+    /// Running from the button on, and looking back in the picture.
+    ahead: bool,
+    back: bool,
     /// A mask that just reached this level, like eel:4.
     grew: Option<(String, u32)>,
     grew_age: Option<f32>,
@@ -231,13 +235,15 @@ fn args() -> Result<Args, String> {
                 let v: Vec<f32> = v()?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
                 a.from = Some(v.try_into().map_err(|_| "--from wants X,Y,Z,YAW,PITCH")?);
             }
-            "--tip" => a.tip = true,
+            "--tip" => a.tip = Some(v()?),
             "--cards" => {
                 a.cards = cards_named(&v()?)?;
             }
             "--give" => a.give = cards_named(&v()?)?,
             "--teeth" => a.teeth = v()?.parse().ok(),
             "--hold" => a.hold = true,
+            "--ahead" => a.ahead = true,
+            "--back" => a.back = true,
             "--grew-age" => a.grew_age = v()?.parse().ok(),
             "--grew" => a.grew = v()?.split_once(':').and_then(|(m, l)| Some((m.into(), l.parse().ok()?))),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
@@ -248,7 +254,11 @@ fn args() -> Result<Args, String> {
             "--act" => {
                 let s = v()?;
                 let (what, t) = s.split_once(':').ok_or("--act wants BUTTON:SECONDS")?;
-                let b = match what { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, _ => return Err(format!("no button \"{what}\"")) };
+                // Several at once with a +, like burn+gear.
+                let mut b = 0;
+                for one in what.split('+') {
+                    b |= match one { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, "burn" => Input::BURN, "gear" => Input::GEAR, _ => return Err(format!("no button \"{one}\"")) };
+                }
                 a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
             }
             "--benchmark" => a.benchmark = true,
@@ -523,7 +533,7 @@ fn play() -> Result<(), String> {
     let mut shown = 0.0f32;
     let mut still = 0;
     // Seconds an explanation has been on screen. The game waits for it.
-    let mut tip: Option<f32> = None;
+    let mut tip: Option<(&str, f32)> = None;
     // Start over with this weapon. Empty means the grey room.
     let mut again: Option<String> = None;
     let mut place = 0;
@@ -931,17 +941,21 @@ fn play() -> Result<(), String> {
             unsafe { ffi::ToggleBorderlessWindowed() };
         }
 
-        // The first time the candle gets low, early in a run.
-        let low = sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight && r.room < 3 && r.wax < sim.data.run.candle.low);
-        if low && tip.is_none() && !choosing && !set.no_tips && watching.is_none() && !set.seen.iter().any(|s| s == "candle") {
-            tip = Some(0.0);
+        // The first time the candle gets low, early in a run. And in the second room, that you can burn it.
+        let new = |what: &str| !set.seen.iter().any(|s| s == what);
+        if tip.is_none() && !choosing && !set.no_tips && watching.is_none() && let Some(r) = sim.run.as_ref().filter(|r| r.phase == Phase::Fight && !r.practice) {
+            if r.room < 3 && r.wax < sim.data.run.candle.low && new("candle") {
+                tip = Some(("candle", 0.0));
+            } else if r.room >= 1 && r.time > 1.5 && r.light() > 0.5 && !r.flame.burning && new("burn") {
+                tip = Some(("burn", 0.0));
+            }
         }
-        if !menu.open && let Some(age) = &mut tip {
+        if !menu.open && let Some((what, age)) = &mut tip {
             *age += dt;
             // A moment first, so a jump you were already doing doesn't close it unread.
             if *age > 0.7 && keys.hit("jump") {
+                set.seen.push(what.to_string());
                 tip = None;
-                set.seen.push("candle".into());
                 set.save(&root);
                 keys.forget();
             }
@@ -1340,8 +1354,8 @@ fn play() -> Result<(), String> {
                 panels.draw(&hud);
             }
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), shown);
-            if let Some(age) = tip {
-                hud.tip(&keys, age);
+            if let Some((what, age)) = tip {
+                hud.tip(&keys, what, age);
             }
             hud.effect(&feel, effect, effect_age);
         } else {
@@ -1571,6 +1585,7 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         // Quiet from the grey room on, and only what falls can be heard.
         rain: feel.get("rain", "amount"),
         storm: feel.sky.storm,
+        burning: run.is_some_and(|r| r.flame.burning),
         drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (r.time * 1.3).sin()),
     }
 }
@@ -1599,6 +1614,12 @@ fn see(sim: &mut Sim, what: &str) {
                 (r.wax, r.quirks.stub) = (0.0, 4.0);
             }
             Event::Stub
+        }
+        "offering" => {
+            if let Some(r) = &mut sim.run {
+                r.flame.offers.push(me + ahead * 4.0);
+            }
+            return;
         }
         "letter" => {
             if let Some(r) = &mut sim.run {
@@ -1659,6 +1680,7 @@ fn shots(
                 if let Some((button, ago)) = args.act {
                     let left = when - tick as f32 * DT;
                     hands.buttons = if left <= ago + DT * 0.5 && (args.hold || left > ago - 0.05) { button } else { 0 };
+                    hands.z = (args.ahead && left <= ago + 0.5) as u8 as f32;
                     if button == Input::RELOAD && left > ago {
                         sim.arms.loaded = sim.arms.loaded.min(1);
                     }
@@ -1805,7 +1827,7 @@ fn shots(
             console.open = !last.is_empty() || !t.contains(';');
             console.typed(last);
         }
-        view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
+        view.draw(g, sim, feel, set, (hands.yaw + if args.back { std::f32::consts::PI } else { 0.0 }, hands.pitch), 1.0, laps.best.as_ref(), size, None);
         print.letters(feel);
         if table.open {
             for _ in 0..20 {
@@ -1870,8 +1892,8 @@ fn shots(
             if console.open {
                 console.draw(&hud, &Now { sim, feel, changed: &none }, 1.0);
             }
-            if args.tip {
-                hud.tip(keys, 9.0);
+            if let Some(what) = &args.tip {
+                hud.tip(keys, what, 9.0);
             }
             if tick < 240 && !sim.in_run() && args.table.is_none() {
                 hud.hints(keys, 1.0);

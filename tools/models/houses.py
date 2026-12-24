@@ -113,6 +113,42 @@ def sign_vault():
     return m.moved((0, -0.06, 0), None, 1.72) + chain(0, 1.25, 1.55)
 
 
+def sign_wax():
+    """Three tall candles on one iron arm, as over a chandler's door. The one in the middle is still growing."""
+    m = Mesh()
+    for x, h, r in ((-0.86, 1.05, 0.20), (0, 1.75, 0.27), (0.86, 0.85, 0.20)):
+        # Wax, uneven at the top, with runs down its side.
+        g = [(stick((0, -0.72, 0), (0, -0.72 + h, 0), r * 1.06, r * 0.92), "wax", 0)]
+        for i in range(6):
+            a = i / 6 * TAU + h
+            low = -0.72 + h * (0.35 + 0.45 * ((i * 5) % 6) / 6)
+            c, d = math.cos(a) * r * 0.98, math.sin(a) * r * 0.98
+            g += [(path(curve([(c * 0.8, -0.72 + h + 0.02, d * 0.8), (c, -0.76 + h, d), (c * 1.04, low, d * 1.04)], 3), [0.055] * 5 + [0.085] * 2), "wax2", 0.03)]
+        m = m + sculpt(g, 0.026, 420, smooth=42).moved((x, 0, 0))
+        top = -0.72 + h
+        m = m + tube([(x, top - 0.02, 0), (x, top + 0.13, 0)], 0.028, 5, "ink")
+        m = m + lathe([(top + 0.07, 0.03), (top + 0.22, 0.135), (top + 0.36, 0.10), (top + 0.62, 0.0)], 7, "eye", "y", 20).moved((x, 0, 0))
+        # The plate it stands on.
+        m = m + lathe([(-0.80, 0.0), (-0.80, r * 1.25), (-0.72, r * 1.75), (-0.68, r * 1.75), (-0.72, 0.0)], 10, "brass", "y", 25).moved((x, 0, 0))
+    m = m + tube([(-1.15, -0.86, 0), (1.15, -0.86, 0)], 0.062, 6, "iron")
+    for d in (-1, 1):
+        m = m + tube(curve([(d * 1.15, -0.86, 0), (d * 1.36, -0.70, 0), (d * 1.34, 0.2, 0), (d * 1.20, 1.0, 0)], 4), 0.050, 6, "iron")
+        m = m + chain(d * 1.20, 0.98, 1.55)
+    return m
+
+
+def inside_wax():
+    # A rack where candles hang to dry, and the largest one on the floor.
+    m = tube([(-1.45, 2.35, -2.95), (1.45, 2.35, -2.95)], 0.045, 6, "wood") + table(1.3, 0.80, 0.80, -2.6).moved((-0.95, 0, 0))
+    for i in range(9):
+        x, h = -1.28 + i * 0.32, 0.62 + 0.14 * ((i * 7) % 4)
+        m = m + lathe([(2.28 - h, 0.0), (2.28 - h, 0.075), (2.22, 0.052), (2.26, 0.0)], 7, "wax", "y", 40).moved((x, 0, -2.95)) + tube([(x, 2.22, -2.95), (x, 2.36, -2.95)], 0.010, 4, "ink")
+    big = [(stick((0, 0.0, 0), (0, 1.45, 0), 0.36, 0.31), "wax", 0)] + [(path(curve([(math.cos(a) * 0.27, 1.44, math.sin(a) * 0.27), (math.cos(a) * 0.34, 1.35, math.sin(a) * 0.34), (math.cos(a) * 0.38, 0.35 + 0.17 * (i % 4), math.sin(a) * 0.38)], 3), [0.05] * 5 + [0.085] * 2), "wax2", 0.03) for i, a in enumerate(np.arange(7) / 7 * TAU)]
+    m = m + sculpt(big, 0.03, 500, smooth=42).moved((0.72, 0, -2.35))
+    m = m + tube([(0.72, 1.42, -2.35), (0.72, 1.58, -2.35)], 0.025, 5, "ink") + lathe([(1.52, 0.02), (1.66, 0.105), (1.78, 0.08), (2.02, 0.0)], 7, "eye", "y", 20).moved((0.72, 0, -2.35))
+    return m + light(-1.30, 0.80, -2.55, 0.34) + light(-0.95, 0.80, -2.72, 0.50) + light(-0.62, 0.80, -2.5, 0.20) + light(1.38, 0.0, -2.0, 0.40)
+
+
 def anvil():
     g = [(box((0.06, 0.16, 0), (0.42, 0.115, 0.17), 0.02), "silver", 0), (box((0, -0.06, 0), (0.17, 0.16, 0.12), 0.02), "silver2", 0.09), (box((0, -0.27, 0), (0.34, 0.075, 0.20), 0.02), "silver2", 0.05),
          (stick((-0.36, 0.17, 0), (-0.86, 0.225, 0), 0.115, 0.02), "silver", 0.03), (box((0, 0.36, 0), (1.2, 0.09, 1)), "steel", 0.0, "cut")]

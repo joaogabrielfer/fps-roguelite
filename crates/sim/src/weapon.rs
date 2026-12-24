@@ -237,7 +237,7 @@ fn spin(sim: &mut Sim, data: &Data, def: &Attack, rate: f32) {
     for (id, to) in near {
         let (damage, crit) = crate::run::worth(sim, id, def.damage * 0.6);
         let push = crate::player::flat(to).normalize_or_zero() * def.push + Vec3::Y * def.lift;
-        sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false, crash: false });
+        sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false, crash: false, burn: false });
     }
 }
 
@@ -383,7 +383,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {
                     push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);
                 }
-                sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false });
+                sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false, burn: false });
                 bowl(sim, id, bowls && force > 0.4);
                 if def.fuse > 0.0
                     && let Some(e) = sim.enemy_mut(id).filter(|e| e.alive())
@@ -434,7 +434,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     e.fling();
                     e.loads = def.loads;
                 }
-                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false });
+                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false, burn: false });
                 bowl(sim, id, bowls);
             }
             if def.returns > 0.0 {
@@ -501,7 +501,7 @@ fn ring(sim: &mut Sim, data: &Data, def: &Attack) {
         // Nearly the same height for everybody, so they are up there together.
         let weight = data.enemies[&sim.enemy(id).unwrap().kind].weight;
         let push = (crate::player::flat(to).normalize_or_zero() * def.push + Vec3::Y * def.lift) * weight.sqrt();
-        sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false });
+        sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false, burn: false });
         let most = sim.weapon().map_or(0, |w| w.magazine);
         if def.loads > 0 && sim.arms.loaded < most {
             sim.arms.loaded = (sim.arms.loaded + def.loads).min(most);
@@ -529,7 +529,7 @@ fn snap(sim: &mut Sim, data: &Data, def: &Attack, already: &[u32], places: &[Vec
             done.push(id);
             let (damage, crit) = crate::run::worth(sim, id, def.damage * def.snap_damage);
             let push = to.normalize_or_zero() * def.push + Vec3::Y * def.lift;
-            sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false, crash: false });
+            sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: false, crash: false, burn: false });
         }
     }
 }
@@ -600,7 +600,7 @@ fn meet(sim: &mut Sim, data: &Data) {
     sim.player.vel = Vec3::new(on.x, sim.player.vel.y.max(5.0), on.z);
     sim.events.push(Event::Met { enemy: id, at: middle });
     let (damage, crit) = crate::run::worth(sim, id, def.damage * harder);
-    sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true });
+    sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true, burn: false });
 }
 
 /// Whoever hangs on the line knocks over those you swing them into.
@@ -639,10 +639,10 @@ fn flail(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
         if let Some(e) = sim.enemy_mut(other) {
             e.second = true;
         }
-        sim.hurt(other, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true });
+        sim.hurt(other, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true, burn: false });
         // The one you hold only takes a little, so you can go on for a while.
         let back = if def.orbit > 0.0 { 0.03 } else { 0.15 };
-        sim.hurt(id, Hurt { damage: c.hurts(speed) * back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+        sim.hurt(id, Hurt { damage: c.hurts(speed) * back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
     }
 }
 
@@ -688,7 +688,7 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         sim.arms.cooldown = crate::items::wait(sim, def.cooldown);
         sim.events.push(Event::Threw { enemy: id });
         let (damage, crit) = crate::run::worth(sim, id, def.damage * harder);
-        sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: false });
+        sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: false, burn: false });
     } else if circles {
         // Around you, faster the faster you move. Walls stop them, and then they catch up.
         let speed = 15.0 + sim.player.speed() * 0.8;

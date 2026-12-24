@@ -62,6 +62,17 @@ pick = "light"
 2_light = { degrees = 8.0 }
 3_strong = { degrees = 20.0 }
 
+[burn_view]
+name = "Wider view while you burn the candle"
+about = "Holding the button for burning opens the view, on top of what speed does."
+group = "Camera"
+order = 5
+pick = "light"
+[burn_view.options]
+1_off = { degrees = 0.0 }
+2_light = { degrees = 9.0 }
+3_strong = { degrees = 17.0 }
+
 [walk_bob]
 name = "Bob while running"
 about = "The view goes up and down with your steps."

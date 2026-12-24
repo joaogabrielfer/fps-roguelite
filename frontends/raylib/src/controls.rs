@@ -39,7 +39,7 @@ pub struct Stick {
     pub slow_angle: f32,
 }
 
-const ACTIONS: [(&str, u8); 7] = [
+const ACTIONS: [(&str, u8); 8] = [
     ("jump", Input::JUMP),
     ("slide", Input::SLIDE),
     ("attack", Input::ATTACK),
@@ -47,6 +47,7 @@ const ACTIONS: [(&str, u8); 7] = [
     ("reload", Input::RELOAD),
     ("gear", Input::GEAR),
     ("gear2", Input::GEAR2),
+    ("burn", Input::BURN),
 ];
 
 fn key_code(n: &str) -> Option<Button> {

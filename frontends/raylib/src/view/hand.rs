@@ -9,6 +9,14 @@ use crate::models::Model;
 /// Models that are drawn together, and where.
 type Set<'a> = Vec<(&'a Mesh, Mat4)>;
 
+/// Where the elbow goes between a shoulder and a wrist, and which way it really points.
+fn elbow(from: Vec3, to: Vec3, out: Vec3, size: f32) -> (Vec3, Vec3) {
+    let d = to - from;
+    let long = (0.37 * size).max(d.length() * 0.5 + 0.004 * size);
+    let out = (out - d * out.dot(d) / d.length_squared().max(1e-9)).normalize_or(Vec3::NEG_Y);
+    (from + d * 0.5 + out * (long * long - d.length_squared() * 0.25).max(0.0).sqrt(), out)
+}
+
 /// One hand that holds something, in the space of what it holds.
 struct Hand {
     closed: Mesh,
@@ -199,10 +207,7 @@ impl View {
     }
     /// An arm from the shoulder to a wrist. The elbow goes to where `out` points.
     fn reach<'a>(&'a self, from: Vec3, to: Vec3, out: Vec3, size: f32, set: &mut Set<'a>) {
-        let d = to - from;
-        let long = (0.37 * size).max(d.length() * 0.5 + 0.004 * size);
-        let out = (out - d * out.dot(d) / d.length_squared().max(1e-9)).normalize_or(Vec3::NEG_Y);
-        let elbow = from + d * 0.5 + out * (long * long - d.length_squared() * 0.25).max(0.0).sqrt();
+        let (elbow, out) = elbow(from, to, out, size);
         for (m, a, b) in [(&self.held.arm[0], from, elbow), (&self.held.arm[1], elbow, to)] {
             set.push((m, Mat4::from_translation(a) * along(b - a, out) * Mat4::from_scale(Vec3::new(size, size, a.distance(b)))));
         }
@@ -282,29 +287,60 @@ impl View {
         // Fed, it swells for a moment.
         let (fat, high) = (0.50 * wide * (1.0 + self.flare * 0.22), self.high(wide));
         g.draw(&self.held.plate, stand * Mat4::from_scale(Vec3::splat(0.34 * wide)));
-        g.draw(&self.held.cage, stand * Mat4::from_scale(Vec3::new(0.62 * wide, (0.010 + TALL) * wide, 0.62 * wide)));
+        let tall = TALL * self.squeeze();
+        g.draw(&self.held.cage, stand * Mat4::from_scale(Vec3::new(0.62 * wide, (0.010 + tall) * wide, 0.62 * wide)));
+        self.cage_top(stand, tall * wide, wide, unit, loose);
         g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(fat, high, fat)));
-        if full > 0.0 {
+        let out = self.blaze.out;
+        if full > 0.0 && out < 0.9 {
             // Fed, it leaps. Nearly out, it shrinks and grows with the light.
-            let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (0.6 + 0.4 * breath.min(3.0));
+            let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (1.0 - out) * (1.0 + 0.95 * self.blaze.on * (1.0 + 0.12 * (self.time * 23.0).sin())) * (0.6 + 0.4 * breath.min(3.0));
             let grow = 0.44 * (0.42 + 0.58 * (full * 1.6).min(1.0)) * wild;
             let lean = Quat::from_rotation_z((self.time * 7.0).sin() * 0.12 - self.sway.0 * 1.5);
             g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.30 + grow * 0.3, grow, 0.30 + grow * 0.3) * wide, lean, Vec3::Y * high));
         }
-        if self.dying > 0.0 || full <= 0.0 {
+        self.melting(stand, high, fat, wide, unit, loose);
+        if self.dying > 0.0 || full <= 0.0 || out > 0.1 {
             // Smoke from a wick that wants to go out.
             for i in 0..22 {
                 let t = (self.time * 0.45 + i as f32 / 22.0).fract();
                 let wave = (t * 8.0 - self.time * 3.0).sin() * 0.020 * t;
                 let at = stand.transform_point3(Vec3::new(wave, high + 0.035 + t * 0.17, wave * 0.6));
-                let r = unit * (0.0025 + 0.0045 * t) * (1.0 - t).sqrt() * (0.5 + 0.5 * self.dying.max((full <= 0.0) as u32 as f32));
+                let r = unit * (0.0025 + 0.0045 * t) * (1.0 - t).sqrt() * (0.5 + 0.5 * self.dying.max((full <= 0.0) as u32 as f32).max(out * 1.6));
                 loose.cube(at, r, t * 5.0 + i as f32, hex("#b9aebb"), Paint::Glow);
             }
         }
     }
+    /// A taller candle is drawn taller, but not by all of it, or it would stand in front of the street.
+    fn squeeze(&self) -> f32 {
+        (1.0 + 0.45 * (self.most - 1.0)) / self.most
+    }
+    /// What a taller candle adds to the cage, and how much wax makes the Neighbour go.
+    fn cage_top(&self, stand: Mat4, one: f32, wide: f32, unit: f32, l: &mut Loose) {
+        let r = 0.105 * 0.62 * wide;
+        let at = |a: f32, y: f32, k: f32| stand.transform_point3(Vec3::new(a.cos() * r * k, y, a.sin() * r * k));
+        let ring = |y: f32, thick: f32, c: Rgb, paint: Paint, l: &mut Loose| {
+            for i in 0..12 {
+                let q = |i: usize| i as f32 / 12.0 * TAU;
+                l.stick(at(q(i), y, 1.0), at(q(i + 1), y, 1.0), unit * thick, unit * thick, c, paint);
+            }
+        };
+        if self.most > 1.01 {
+            let brass = hex("#d09a48");
+            for a in [0.35, PI - 0.35] {
+                l.stick(at(a, one, 1.0), at(a, one * self.most, 1.0), unit * 0.005, unit * 0.005, brass, Paint::Plain);
+            }
+            ring(one * self.most, 0.006, brass, Paint::Plain, l);
+        }
+        if let Some(goes) = self.goes_at {
+            // Up to here, and they're gone.
+            let shine = 0.5 + 0.5 * (self.time * 6.0).sin();
+            ring(one * goes, 0.007 + 0.003 * shine, if shine > 0.5 { [255, 240, 176] } else { [255, 200, 90] }, Paint::Glow, l);
+        }
+    }
     /// How high the wax is right now.
     fn high(&self, wide: f32) -> f32 {
-        (0.010 + self.wax * TALL) * wide * (1.0 + self.flare * 0.08)
+        (0.010 + self.wax * TALL * self.squeeze()) * wide * (1.0 + self.flare * 0.08)
     }
     /// Where the candle stands when it's on the weapon, and how large it is there.
     fn stand(&self, wear: &Weapon, parts: &[String]) -> (Vec3, f32) {
@@ -426,17 +462,26 @@ impl View {
 
         let mut loose = Loose::default();
         let mut set: Set = vec![];
+        let mut lines: Vec<Vec<Vec3>> = vec![];
         self.armed(&Gun { name: &def.model, parts, to_world, unit: TINY, slid, reload }, sim, &mut set);
         // Your arms come from below, and the elbows go out.
         let arm = |side: f32| (tiny.transform_point3(Vec3::new(side * 0.44, -0.74, -0.06)), tiny.transform_vector3(Vec3::new(side, -0.8, 0.0)));
         let fit = self.kit.held(&def.model, parts, false);
         if let Some(h) = fit.and_then(|f| f.right.as_ref()) {
             self.holding(h, to_world, arm(1.0).0, arm(1.0).1, TINY, &mut set);
+            let wrist = to_world.transform_point3(h.wrist);
+            let bend = elbow(arm(1.0).0, wrist, arm(1.0).1, TINY).0;
+            // From the knuckles on, because that is what you see of this arm.
+            lines.push(vec![to_world.transform_point3(Vec3::ZERO), wrist, wrist.lerp(bend, 0.5), bend]);
         }
         if apart {
             set.push((&self.held.stick, tiny * resting));
             if let Some(h) = &self.kit.candle {
                 self.holding(h, tiny * resting, arm(-1.0).0, arm(-1.0).1, TINY, &mut set);
+                let wrist = (tiny * resting).transform_point3(h.wrist);
+                // They come out of the flame, bend over the plate and go down the arm.
+                let top = candle.transform_point3(Vec3::Y * self.high(wide));
+                lines.push(vec![top, top.lerp(wrist, 0.5), wrist, elbow(arm(-1.0).0, wrist, arm(-1.0).1, TINY).0, arm(-1.0).0]);
             }
         } else if let Some(h) = fit.and_then(|f| f.left.as_ref()) {
             self.holding(h, to_world * Mat4::from_translation(Vec3::Z * slid), arm(-1.0).0, arm(-1.0).1, TINY, &mut set);
@@ -504,6 +549,11 @@ impl View {
         g.camera(&cam, 0.004, 40.0, |g| {
             set.iter().for_each(|(m, at)| g.draw(m, *at));
             self.candle(g, feel, candle, wide, TINY, &mut loose);
+            for line in &lines {
+                // The one that starts at the flame has the candle to go around.
+                let (wide, arm) = if line.len() > 4 { (0.074, 0.050) } else { (0.070, 0.066) };
+                self.strings(line, (wide * TINY, arm * TINY), TINY, up, &mut loose);
+            }
             self.fly(candle.transform_point3(Vec3::Y * (self.high(wide) + 0.045)), eye, fwd, up, &mut loose);
             if let Some(leg) = leg {
                 g.draw(&self.held.boot, leg);

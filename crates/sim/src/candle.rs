@@ -322,7 +322,7 @@ pub(crate) fn step(sim: &mut Sim) {
     sim.fires.retain(|f| f.left > 0.0);
     let k = strong(&data, sim.run.as_ref());
     for (id, damage) in hits {
-        sim.hurt(id, Hurt { damage: damage * k, ..Default::default() });
+        sim.hurt(id, Hurt { damage: damage * k, burn: true, ..Default::default() });
     }
 
     let me = sim.player.pos;

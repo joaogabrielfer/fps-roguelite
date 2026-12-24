@@ -214,6 +214,8 @@ pub enum Event {
     Burn { on: bool, long: f32 },
     /// You wanted to, but there isn't enough of it.
     Fizzle,
+    /// Somebody stands in a fire.
+    Singed { enemy: u32, damage: f32, at: Vec3 },
     /// Fire around you.
     Flare { at: Vec3, wide: f32, what: candle::Flare },
     /// You put it out. Nobody sees you.
@@ -235,6 +237,8 @@ pub struct Hurt {
     pub knock: bool,
     /// It comes from flying into something, not from a weapon.
     pub crash: bool,
+    /// It comes from standing in a fire.
+    pub burn: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -652,7 +656,7 @@ impl Sim {
         self.enemy_mut(id).unwrap().since_bounce = 0.0;
         self.events.push(Event::Bounce { enemy: id });
         let damage = if slam { s.damage } else { 0.0 };
-        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam });
+        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam, burn: false });
         let d = &legs.ram;
         if slam && fall > d.land_from {
             let mut hits = vec![];
@@ -697,7 +701,7 @@ impl Sim {
             e.down = e.down.max(0.9);
         }
         let at = e.middle(d);
-        self.events.push(Event::Hit { enemy: id, damage: h.damage, sweet: h.sweet, crit: h.crit, at });
+        self.events.push(if h.burn { Event::Singed { enemy: id, damage: h.damage, at } } else { Event::Hit { enemy: id, damage: h.damage, sweet: h.sweet, crit: h.crit, at } });
         if e.health <= 0.0 {
             e.health = 0.0;
             e.dead_for = 0.0;
@@ -832,7 +836,7 @@ impl Sim {
                 self.events.push(Event::Loaded);
             }
             let damage = d.least + (hard - d.from).max(0.0) * d.damage;
-            self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+            self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
         }
         if !all.is_empty() {
             candle::rammed(self);
@@ -876,7 +880,7 @@ impl Sim {
         }
         for (id, speed, at) in walls {
             self.events.push(Event::Crash { enemy: id, at, speed, into: None });
-            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
         }
         for (i, from, id, speed, damage, vel, at) in hits {
             let t = &mut self.enemies[i];
@@ -902,13 +906,13 @@ impl Sim {
                     self.events.push(Event::Loaded);
                 }
             }
-            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: true });
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: true, burn: false });
             if let Some(e) = self.enemy_mut(id).filter(|e| !e.thrown) {
                 e.fling();
                 e.loads = loads;
                 e.thrown_hits = seen;
             }
-            self.hurt(from, Hurt { damage: damage * c.back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+            self.hurt(from, Hurt { damage: damage * c.back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
         }
     }
 
@@ -943,7 +947,7 @@ impl Sim {
         for (id, damage) in torn {
             let Some(e) = self.enemy(id) else { continue };
             let push = flat(me - e.pos).normalize_or_zero() * 5.0 + Vec3::Y * 1.5;
-            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: false, crash: false });
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: false, crash: false, burn: false });
         }
     }
 

@@ -24,6 +24,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use toml::{Table, Value};
 
+mod blaze;
 mod hand;
 
 pub struct Picture {
@@ -406,6 +407,10 @@ pub struct View {
     beat: f32,
     /// The candle as drawn. It follows the real one, so you see it grow.
     wax: f32,
+    /// How tall it can get, and how full it has to be for the Neighbour to go.
+    most: f32,
+    goes_at: Option<f32>,
+    blaze: blaze::Blaze,
     /// Jumps to 1 when a kill feeds the candle.
     flare: f32,
     /// How loud a heartbeat is that should sound now.
@@ -440,6 +445,9 @@ impl View {
             dying: 0.0,
             beat: 0.9,
             wax: 0.85,
+            most: 1.0,
+            goes_at: None,
+            blaze: Default::default(),
             souls: vec![],
             shared: vec![],
             rings: vec![],
@@ -853,6 +861,9 @@ impl View {
                 },
                 Event::Door { kind } => {
                     snd.play("door", 1.0, 1.0);
+                    if *kind == sim::data::DoorKind::Wax {
+                        snd.play("wax", 1.0, 1.0);
+                    }
                     if *kind == sim::data::DoorKind::Cursed {
                         snd.play("curse", 1.0, 1.0);
                     }
@@ -956,6 +967,82 @@ impl View {
                         self.puff(p.pos + Vec3::Y * 0.5, 2.5);
                         let b = self.bits.last_mut().unwrap();
                         (b.color, b.glow) = (hex(["#f2e6c4", "#ffd070"][i % 2]), true);
+                    }
+                }
+                Event::Burn { on: true, .. } => {
+                    snd.play("ignite", 1.0, 1.0);
+                    self.flare = self.flare.max(0.9);
+                    self.rumble = (0.5, 0.12);
+                }
+                Event::Burn { on: false, long } => snd.play("hiss", (0.45 + long * 0.2).min(1.0), 1.0),
+                Event::Fizzle => {
+                    snd.play("fizzle", 1.0, 1.0);
+                    self.flare = self.flare.max(0.35);
+                }
+                Event::Singed { enemy, damage, at } => {
+                    match self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy && n.age < 0.6 && !n.kill) {
+                        Some(n) => (n.damage, n.age, n.at) = (n.damage + damage, 0.0, *at),
+                        None => {
+                            let side = self.rng.range(-1.0, 1.0);
+                            self.numbers.push(Number { enemy: *enemy, at: *at, damage: *damage, sweet: false, crit: false, kill: false, age: 0.0, side });
+                        }
+                    }
+                    let (loud, side) = heard(*at);
+                    snd.play_from("singe", 0.3 + 0.7 * loud, 1.0, side * 0.5);
+                    for i in 0..4 {
+                        self.puff(*at, 2.5);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow) = (hex(["#ffd070", "#ff8a30"][i % 2]), true);
+                    }
+                }
+                Event::Flare { at, wide, what } => {
+                    let big = !matches!(what, sim::candle::Flare::Bellows);
+                    snd.play("ring", if big { 1.0 } else { 0.75 }, if big { 1.0 } else { 1.2 });
+                    self.shake = self.shake.max(if big { 0.9 } else { 0.4 });
+                    self.flare = self.flare.max(1.0);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.2, wide: *wide, age: 0.0, color: hex("#ffb83c") });
+                    for i in 0..34 {
+                        let (s, c) = (i as f32 / 34.0 * PI * 2.0).sin_cos();
+                        let up = self.rng.range(0.5, 4.0);
+                        self.puff(*at + Vec3::Y * 0.4, 1.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.vel, b.size, b.left) = (Vec3::new(s, 0.0, c) * wide * 4.0 + Vec3::Y * up, b.size * 1.7, 0.42);
+                        (b.color, b.glow) = (hex(["#fff0b0", "#ffb842", "#e86022"][i % 3]), true);
+                    }
+                }
+                Event::Snuffed => snd.play("snuffed", 1.0, 1.0),
+                Event::Comet { hard } => {
+                    let k = hard / 26.0;
+                    snd.play("comet", 0.5 + 0.5 * k, 1.15 - 0.2 * k);
+                    self.fov_extra += 6.0 + 9.0 * k;
+                    self.shake = self.shake.max(0.5 + 0.6 * k);
+                    self.rumble = (1.0, 0.2);
+                    for i in 0..24 {
+                        self.puff(p.pos + Vec3::Y * 0.5, 5.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow, b.size) = (hex(["#fff0b0", "#ffb842", "#e86022"][i % 3]), true, b.size * 1.6);
+                    }
+                }
+                Event::Dash { from, copy, .. } => {
+                    snd.play("dash", 1.0, 1.0);
+                    self.fov_extra += 6.0;
+                    if *copy {
+                        snd.play("ignite", 0.8, 0.85);
+                    }
+                    for _ in 0..10 {
+                        self.puff(*from + Vec3::Y * 0.6, 3.0);
+                    }
+                }
+                Event::Boing { .. } => {
+                    snd.play("bounce", 1.0, 0.9);
+                    self.rumble = (0.4, 0.1);
+                }
+                Event::Offering { at, .. } => {
+                    snd.play("offering", 1.0, 1.0);
+                    for i in 0..16 {
+                        self.puff(*at + Vec3::Y * 0.3, 3.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow) = (hex(["#f2b632", "#fff0b0"][i % 2]), true);
                     }
                 }
                 Event::Neighbour { here } => {
@@ -1101,7 +1188,7 @@ impl View {
 
         let fast = ((speed - m.run.speed) / 22.0).clamp(0.0, 1.0);
         let slam = if p.slamming { feel.get("slam_camera", "fov") } else { 0.0 };
-        self.fov_extra = ease(self.fov_extra, fast * feel.get("speed_view", "degrees") + slam, 7.0, dt);
+        self.fov_extra = ease(self.fov_extra, fast * feel.get("speed_view", "degrees") + slam + self.blaze.on * feel.get("burn_view", "degrees"), 7.0, dt);
         let rough = if p.sliding { feel.get("slide_camera", "shake") } else { 0.0 }
             + if p.slamming { feel.get("slam_camera", "shake") } else { 0.0 };
         self.shake = (self.shake * (-feel.get("shake", "fade").max(1.0) * dt).exp()).max(rough);
@@ -1233,6 +1320,7 @@ impl View {
         self.shared.retain(|s| s.2 < SHARED);
         self.drunk = ease(self.drunk, sim.run.as_ref().is_some_and(|r| r.quirks.sways) as u8 as f32, 0.9, dt);
         self.burn(sim, feel, dt);
+        self.blaze(sim, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
         let far = sim.run.as_ref().map_or(open, |r| {
@@ -1298,6 +1386,7 @@ impl View {
         self.souls.clear();
         self.shared.clear();
         self.rings.clear();
+        self.calm();
         self.numbers.clear();
         self.markers.clear();
         self.hurts.clear();
@@ -1385,7 +1474,7 @@ impl View {
         self.lens_at = (eye, fwd, up, aspect);
         self.lens = half(Self::tall(self.pic.weapon_fov, aspect)) / self.half_view;
         let flicker = 1.0 + (self.time * 11.0).sin() * 0.04 + (self.time * 17.3).sin() * 0.05;
-        let lit = self.level(sim) * (1.0 + self.flare * 1.4) * self.breath(feel);
+        let lit = self.level(sim) * (1.0 + self.flare * 1.4) * (1.0 + 0.45 * self.blaze.on) * self.breath(feel);
         let far = self.far * lens.map_or(1.0, |l| l.fog);
         let air = Air { candle: self.pic.air.candle * flicker * lit * lens.map_or(1.0, |l| l.light * 1.8), far, ..self.pic.air };
         let scene = &self.scenes[&self.now];
@@ -1434,6 +1523,7 @@ impl View {
             self.dangers(sim, k, &mut loose);
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
+            self.embers(g, sim, feel, eye, look, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);
@@ -1515,6 +1605,8 @@ impl View {
     /// Everything about the candle that changes on its own.
     fn burn(&mut self, sim: &Sim, feel: &Feel, dt: f32) {
         self.wax = ease(self.wax, wax(sim), 9.0, dt);
+        self.most = ease(self.most, sim.run.as_ref().map_or(1.0, |r| r.most_wax), 5.0, dt);
+        self.goes_at = sim.run.as_ref().filter(|r| r.neighbour.is_some()).and_then(|r| r.goes_at(&sim.data));
         if wax(sim) <= 0.0 && self.wax < 0.004 {
             self.wax = 0.0;
         }
@@ -1543,7 +1635,7 @@ impl View {
         let low = sim.data.run.candle.low.max(0.05);
         let near = ((self.wax - low * 0.82) / (low * 0.36)).clamp(0.0, 1.0);
         let near = near * near * (3.0 - 2.0 * near);
-        (0.45 + 0.55 * (self.wax * 1.25).min(1.0)) * (0.30 + 0.70 * near) * (0.35 + 0.65 * (self.wax / low).min(1.0))
+        (1.0 - 0.72 * self.blaze.out) * (0.45 + 0.55 * (self.wax * 1.25).min(1.0)) * (0.30 + 0.70 * near) * (0.35 + 0.65 * (self.wax / low).min(1.0))
     }
 
     /// One heartbeat, strong and then weaker. 0 to 1.

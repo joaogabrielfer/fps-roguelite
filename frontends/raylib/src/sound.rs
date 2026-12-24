@@ -13,12 +13,13 @@ use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 86] = [
+const ONCE: [&str; 96] = [
     "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
     "open", "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
     "deal", "hover", "note", "read", "flip", "flip_worn", "flip_fine", "flip_royal", "take_worn", "take_fine", "take_royal", "take_mask", "take_stitch", "take_part", "sack", "take_hook", "take_drink", "leave",
     "take_item", "take_relic", "take_single", "drum", "drum_all", "crow", "again", "shared", "kneel", "stub", "letter", "along",
+    "ignite", "hiss", "fizzle", "singe", "ring", "snuffed", "comet", "dash", "offering", "wax",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 /// The layers of the band, `band_pulse.ogg` and so on. The night and the rain are two more, they only have no beat.
@@ -464,6 +465,8 @@ pub struct Scene {
     pub storm: f32,
     /// How drunk the band is: -1 too slow, 1 too fast.
     pub drunk: f32,
+    /// You burn your candle: they play faster.
+    pub burning: bool,
 }
 
 pub struct Sounds {
@@ -909,7 +912,7 @@ impl Sounds {
         let open = if scene.under { get("under_top", 500.0) } else { 20000.0 };
         ASKED.top.set(open.min(20000.0 * (get("tired_top", 2500.0) / 20000.0).powf(gone)).max(50.0));
         ASKED.bottom.set(20.0 * (get("tired_bottom", 300.0) / 20.0).max(1.0).powf(gone));
-        let speed = ((1.0 - (1.0 - get("tired_speed", 0.84)) * gone) * (1.0 + 0.05 * scene.drunk)).clamp(0.3, 2.0);
+        let speed = ((1.0 - (1.0 - get("tired_speed", 0.84)) * gone) * (1.0 + 0.05 * scene.drunk) * if scene.burning { get("burn_speed", 1.09) } else { 1.0 }).clamp(0.3, 2.0);
         ASKED.speed.set(speed);
         ASKED.beat.set(RATE as f32 * 60.0 / get("beats", 140.0).max(20.0));
         ASKED.come.set(get("come", 1.0));
@@ -1200,7 +1203,7 @@ mod tests {
         // The band in a hot fight, eight seconds of it.
         let layers: Vec<Piece> = LAYERS.iter().map(|n| piece(&std::fs::read(data().join(if matches!(*n, "night" | "rain") { format!("sounds/{n}.ogg") } else { format!("sounds/band_{n}.ogg") })).unwrap()).unwrap()).collect();
         (s.heat, s.flow) = (0.7, 0.5);
-        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0 }, 0.016);
+        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
         let mut music = vec![0.0; RATE as usize * 8 * 2];
         Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
         let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();
