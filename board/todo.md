@@ -206,7 +206,9 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - Mended: the first half of the heavy one was out of tune, because guitar and tune rubbed against each other. The dead stop in the fast one was meant to be there, but felt weird: now the drums go on through it
 - [x] Both are in the game. **Proposal:** they take turns, two rooms each (`song_rooms`). The song from before isn't played any more, its files are still there
 - [x] **Intensity like in Hades, first part:** drums in every fight, and after it they stop and one of five parts of the band goes on, never the same twice in a row. Which five is a proposal
-- [ ] **Intensity, second part, ask first:** a song moves on to a bigger part the closer you are to the boss, all of it for the boss, and an ending when the boss is down
+- [x] **Intensity, second part** (message 119): a song starts small in the first rooms of an act and gets bigger, the boss has all of it, and when the boss is down the last chords come once and then it's quiet until you go on. **Proposals:** a third of the act each, by time. Which bars belong to which
+- [~] **One full song of two minutes for showcase:** `chase` is one now, 2:18. Sent, waiting for what João thinks of its parts
+- [ ] The heavy song is still 48 bars and an end. Make it a whole song too, if João likes the first one
 - [ ] More diversity in general, also in the sounds. Ask first what João wants to hear differently
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 

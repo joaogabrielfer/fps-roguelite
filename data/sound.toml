@@ -510,18 +510,42 @@ Em = [0, 2, 5, 7, 9]
 Bm = [0, 2, 4, 7, 9]
 A7 = [-1, 2, 5, 7, 9]
 
+# How far a song goes. The first number is the bar it starts from, the second the first one it doesn't play any more. It
+# goes round in there, and at the end only once. small, middle and big are a third of an act each.
 [band.song.stomp]        # heavy and half as fast
+small = [0, 8]           # the riff
+middle = [0, 16]         # and the tune
+big = [0, 32]            # and the wide part
+boss = [8, 48]           # and the street drums, all of it
+end = [48, 51]
 plan = """
 D D D D C C D D D D D D G G C D
 G G D D C C G D Em Em Bm Bm C C A7 A7
 D D Eb D D D Eb A7
-D D D D G C A7 A7"""
-[band.song.chase]        # fast, in sevens
+D D D D G C A7 A7
+G D D"""
+[band.song.chase]        # fast, in sevens. A whole song of more than two minutes
+small = [0, 16]          # the beginning and the riff
+middle = [8, 24]         # the riff and the tune
+big = [8, 40]            # and the chorus
+boss = [16, 76]          # tune, chorus, street drums, solo, the climb and the chorus twice
+end = [78, 81]
 plan = """
+Dm Dm Dm Dm Dm Dm Eb A
 Dm Dm Dm Dm F F Gm A Dm Dm Dm Dm Bb Gm Eb A
 Gm C F Bb Eb A Dm Dm Gm C F Bb Eb Gm A A
 Dm Dm Eb Dm Dm Dm Eb A
-Dm Dm Dm Dm Bb Gm Eb A"""
+Dm Dm Bb C Dm Dm Gm A
+Gm A Bb D
+Gm C F Bb Eb A Dm Dm Gm C F Bb Eb Gm A A
+Dm Dm Bb Dm Dm"""
+
+# In a normal fight not everybody plays yet: these layers are this much of what they would be.
+[band.few.small]
+heat = 0.35
+guitars = 0.85
+[band.few.middle]
+heat = 0.75
 
 # When a fight is over the drums stop, and one of these goes on until the next one. Never the same twice in a row.
 [[band.rest]]            # the bass alone, and the others far away
@@ -556,7 +580,6 @@ bass = { by = "heat", from = 0.2, full = 0.5 }
 heat = { by = "heat", from = 0.7, full = 0.9 }
 [band.stall]
 stall = 1.0
-pulse = 0.5
 plan = "Dm Dm Bb C Dm Dm Gm A Bb C Dm Dm Gm A Dm Dm"
 [band.fight]
 pulse = 0.7
@@ -567,6 +590,22 @@ guitars = { by = "heat", from = 0.15, full = 0.4 }
 heat = { by = "heat", from = 0.5, full = 0.75 }
 flow = { by = "flow", from = 0.15, full = 0.9 }
 near = { by = "near", from = 0.6, full = 4.0 }
+[band.boss]              # everybody, from the first blow to the last
+pulse = 0.7
+street = 0.2
+drums = 1.0
+bass = 1.0
+guitars = 1.0
+heat = 1.0
+flow = { by = "flow", from = 0.15, full = 0.9 }
+near = { by = "near", from = 0.6, full = 4.0, loud = 0.7 }
+[band.end]               # the boss is down: the last chords, once, and then nobody plays until you go on
+pulse = 0.7
+street = 0.3
+drums = 1.0
+bass = 1.0
+guitars = 1.0
+heat = 1.0
 [band.quiet]             # the King's last drum is broken, and the street stops to watch
 [band.ash]               # the further you walk, the fewer of them come along
 pulse = 0.8

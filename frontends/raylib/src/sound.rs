@@ -178,6 +178,8 @@ struct Asked {
     bottom: Dial,
     /// Which song. They change at the start of a bar, and a new one starts from its beginning.
     song: AtomicU32,
+    /// Which bars of it, packed by `pages`. 0 is all of it, round and round.
+    part: AtomicU32,
     /// How far it steps back for a moment, 0 to 1.
     dip: Dial,
     /// How hard it was knocked, 0 to 1: slower, lower and dull, like a hand on the record.
@@ -196,6 +198,7 @@ static ASKED: Asked = Asked {
     top: Dial::new(0x469c_4000), // 20000
     bottom: Dial::new(0x41a0_0000), // 20
     song: AtomicU32::new(0),
+    part: AtomicU32::new(0),
     dip: Dial::new(0),
     knock: Dial::new(0),
     beat: Dial::new(0x4693_a800), // 18900: 140 beats a minute
@@ -233,6 +236,9 @@ struct Player {
     left: usize,
     leaving: f32,
     ahead: f64,
+    /// The part it's in, and that it was an end and is over.
+    part: u32,
+    done: bool,
     beat: i64,
     now: [f32; LAYERS.len()],
     /// Where each layer is going. This only changes on a beat.
@@ -263,6 +269,8 @@ impl Player {
             left: 0,
             leaving: 0.0,
             ahead: 0.0,
+            part: 0,
+            done: false,
             beat: -1,
             now: [0.0; LAYERS.len()],
             goal: [0.0; LAYERS.len()],
@@ -313,6 +321,39 @@ impl Player {
         turn
     }
 
+    /// At the start of every bar: which song and which part of it goes on. Gives how far to jump, in samples. It only
+    /// ever goes forward, because everything that waits counts on that.
+    fn turn_page(&mut self, band: &[Piece], song: usize, part: u32, bar: f64) -> f64 {
+        let long = of_song(band, song, 0).or(band.first()).map_or(1, |b| b.len().max(1)) as f64;
+        let (from, to, end) = open_pages(part);
+        let here = (self.at.rem_euclid(long) / bar) as usize;
+        let (other, new) = (song != self.song, part != self.part);
+        if other || new {
+            self.done = false;
+        }
+        self.part = part;
+        let go = if other || new && end {
+            true
+        } else if from == to || self.done || (from..to).contains(&here) {
+            false
+        } else {
+            // An end is only played once.
+            self.done = end;
+            !end
+        };
+        if !go {
+            return 0.0;
+        }
+        let on = (from as f64 * bar - self.at).rem_euclid(long);
+        // A little too far into the bar is not a whole round.
+        let on = if long - on < bar * 0.5 { 0.0 } else { on };
+        (self.left, self.song, self.leaving, self.ahead) = (self.song, song, 1.0, on);
+        for w in &mut self.waiting {
+            w.1 += on;
+        }
+        on
+    }
+
     /// Adds the next piece of music. `rate` is how many samples a second the speakers take.
     fn add(&mut self, band: &[Piece], asked: &Asked, all: &mut [f32], rate: f32) {
         let per = |seconds: f32| 1.0 - (-1.0 / (seconds * rate)).exp();
@@ -333,13 +374,12 @@ impl Player {
             let mut sixteenth = (self.at / beat * 4.0) as i64;
             let mut turn = false;
             let song = asked.song.load(Ordering::Relaxed) as usize;
-            if song != self.song && sixteenth != self.step && sixteenth % 16 == 0 {
-                // On to the next beginning. It only ever goes forward, because everything that waits counts on that.
-                let long = band.first().map_or(1, |b| b.len().max(1)) as f64;
-                let on = (long - self.at % long) % long;
-                (self.left, self.song, self.leaving, self.ahead) = (self.song, song, 1.0, on);
-                self.at += on;
-                sixteenth = (self.at / beat * 4.0) as i64;
+            if sixteenth != self.step && sixteenth % 16 == 0 {
+                let on = self.turn_page(band, song, asked.part.load(Ordering::Relaxed), beat * 4.0);
+                if on != 0.0 {
+                    self.at += on;
+                    sixteenth = (self.at / beat * 4.0) as i64;
+                }
             }
             if sixteenth != self.step {
                 self.step = sixteenth;
@@ -369,7 +409,7 @@ impl Player {
             self.pushed += (self.dip - self.pushed) * up;
             self.knock -= self.knock * slow;
             self.knocked += (self.knock - self.knocked) * up;
-            let breath = if self.waiting.iter().any(|w| w.0.hold > 0.0) { 0.0 } else { 1.0 };
+            let breath = if self.done || self.waiting.iter().any(|w| w.0.hold > 0.0) { 0.0 } else { 1.0 };
             self.breath += (breath - self.breath) * if breath > self.breath { up } else { soon };
             if n % 16 == 0 {
                 self.top *= (top_goal / self.top).powf(1.0 - (1.0 - soon).powi(16));
@@ -435,6 +475,14 @@ fn step_up(notes: &[f32], n: usize) -> f32 {
     if notes.is_empty() { 1.0 } else { 2f32.powf((notes[n % notes.len()] + 12.0 * (n / notes.len()) as f32) / 12.0) }
 }
 
+/// Bars of a song as one number: from, up to but without, and whether it's an end, which is played only once.
+fn pages(from: usize, to: usize, end: bool) -> u32 {
+    (from as u32) << 16 | (to as u32 & 0x7fff) | if end { 0x8000 } else { 0 }
+}
+fn open_pages(p: u32) -> (usize, usize, bool) {
+    ((p >> 16) as usize, (p & 0x7fff) as usize, p & 0x8000 != 0)
+}
+
 /// A layer as this song has it, or nothing if it has none of its own.
 fn of_song(band: &[Piece], song: usize, layer: usize) -> Option<&Piece> {
     if song == 0 || layer >= OWN {
@@ -494,6 +542,8 @@ pub struct Scene {
     pub mood: &'static str,
     /// How many rooms of this run you have been in. The songs take turns.
     pub room: usize,
+    /// How far the song may go: `small`, `middle`, `big`, `boss` or `end`. Nothing if it doesn't matter.
+    pub part: &'static str,
     /// How many are after you, and how many of them are close. Somebody at arm's length is 1.
     pub people: usize,
     pub near: f32,
@@ -927,7 +977,7 @@ impl Sounds {
         // When a fight is over the drums stop and somebody goes on alone, never the same as the last time.
         let rests = self.table.get("band").and_then(|b| b.get("rest")?.as_array()).map_or(0, |r| r.len());
         if scene.mood != self.mood {
-            if matches!(self.mood, "fight" | "ash" | "quiet") && scene.mood == "calm" && rests > 0 {
+            if matches!(self.mood, "fight" | "ash") && scene.mood == "calm" && rests > 0 {
                 let mut n = self.rng.next_u32() as usize % rests;
                 if n == self.rested {
                     n = (n + 1) % rests;
@@ -945,7 +995,7 @@ impl Sounds {
             heat -= get("heat_cools", 0.06) * dt;
             flow -= get("flow_cools", 0.15) * dt;
         }
-        if scene.mood == "fight" {
+        if matches!(scene.mood, "fight" | "boss") {
             heat = heat.max((scene.people as f32 * get("heat_people", 0.03) + scene.near * get("heat_near", 0.05)).min(get("heat_most", 0.6)));
         }
         let (from, full) = (get("flow_from", 14.0), get("flow_full", 34.0));
@@ -960,6 +1010,10 @@ impl Sounds {
         // The songs take turns, a few rooms each.
         let song = scene.room / get("song_rooms", 2.0).max(1.0) as usize % self.songs.len().max(1);
         ASKED.song.store(song as u32, Ordering::Relaxed);
+        let bars = self.songs.get(song).and_then(|n| numbers(table?.get("song")?.get(n)?.get(scene.part)?)).filter(|b| b.len() == 2);
+        ASKED.part.store(bars.map_or(0, |b| pages(b[0] as usize, b[1] as usize, scene.part == "end")), Ordering::Relaxed);
+        // In the first rooms not everybody is there yet.
+        let few = table.and_then(|b| b.get("few")?.get(scene.part)?.as_table());
         for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT) {
             let loud = rest.or(mood).and_then(|l| l.get(*name)).map_or(0.0, |v| match v.as_table() {
                 None => number(v).unwrap_or(0.0),
@@ -980,6 +1034,7 @@ impl Sounds {
             // A storm wakes the band up, and on a dry night it plays less.
             let more = table.and_then(|b| b.get(if scene.storm > 0.0 { "storm" } else { "dry" })?.get(*name)).and_then(number).unwrap_or(0.0);
             let fights = scene.mood == "fight";
+            let loud = loud * if fights { few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0) } else { 1.0 };
             ASKED.layers[i].set((loud + if fights { more * scene.storm.abs() } else { 0.0 }).max(0.0));
         }
         let crowd = (scene.people as f32 / get("crowd", 24.0)).min(1.0);
@@ -1147,6 +1202,7 @@ mod tests {
             come: Dial::new(2f32.to_bits()),
             go: Dial::new(4f32.to_bits()),
             song: AtomicU32::new(0),
+            part: AtomicU32::new(0),
             beats: AtomicU32::new(0),
         };
         a.layers[0].set(first);
@@ -1210,6 +1266,38 @@ mod tests {
     }
 
     #[test]
+    fn a_part_goes_round_and_an_end_is_played_once() {
+        // Four bars of 4000 samples.
+        let mut band = counting();
+        band[0] = vec![[1000, 1000]; 16000];
+        let a = asked(1.0, 0.0);
+        let mut p = Player::new();
+        let bar = |p: &Player| (p.at / 4000.0) as usize % 4;
+        a.part.store(pages(1, 3, false), Ordering::Relaxed);
+        let mut heard = vec![];
+        for _ in 0..6 {
+            run(&mut p, &band, &a, 2000);
+            heard.push(bar(&p));
+            run(&mut p, &band, &a, 2000);
+        }
+        assert_eq!(heard, [1, 2, 1, 2, 1, 2]);
+        // It gets bigger without a jump, and the end comes on the next bar.
+        a.part.store(pages(1, 4, false), Ordering::Relaxed);
+        run(&mut p, &band, &a, 2000);
+        assert_eq!(bar(&p), 3);
+        a.part.store(pages(2, 4, true), Ordering::Relaxed);
+        run(&mut p, &band, &a, 4000);
+        assert_eq!((bar(&p), p.done), (2, false));
+        run(&mut p, &band, &a, 40000);
+        assert!(p.done && p.breath < 0.01, "it didn't stop");
+        run(&mut p, &band, &a, 20000);
+        assert!(p.done, "it began again");
+        a.part.store(pages(0, 2, false), Ordering::Relaxed);
+        run(&mut p, &band, &a, 6000);
+        assert!(!p.done && p.breath > 0.9 && bar(&p) < 2);
+    }
+
+    #[test]
     fn every_song_has_its_files_and_a_chord_for_every_bar() {
         let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
         let band = &t["band"];
@@ -1219,7 +1307,12 @@ mod tests {
         }
         for s in &songs {
             let plan: Vec<&str> = band["song"][s.as_str()]["plan"].as_str().unwrap().split_whitespace().collect();
-            assert_eq!(plan.len(), 48, "{s}");
+            let file = piece(&std::fs::read(data().join(format!("sounds/band_{s}_pulse.ogg"))).unwrap()).unwrap();
+            assert_eq!(plan.len() * 16 * 4725, file.len(), "{s}: a chord for every bar");
+            for part in ["small", "middle", "big", "boss", "end"] {
+                let b = numbers(&band["song"][s.as_str()][part]).unwrap();
+                assert!(b[0] < b[1] && b[1] as usize <= plan.len(), "{s}: {part}");
+            }
             for c in plan {
                 assert!(band["chords"].get(c).is_some(), "{s}: no notes for {c}");
             }
@@ -1232,7 +1325,7 @@ mod tests {
         let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
-        let at = |mood| Scene { mood, room: 0, people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let at = |mood| Scene { mood, room: 0, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
         let mut last = None;
         for _ in 0..20 {
             s.heat = 1.0;
@@ -1358,7 +1451,7 @@ mod tests {
         // The band in a hot fight, eight seconds of it.
         let layers: Vec<Piece> = files_of(&["stomp".into()]).iter().map(|n| piece(&std::fs::read(data().join(format!("sounds/{n}.ogg"))).unwrap()).unwrap()).collect();
         (s.heat, s.flow) = (0.7, 0.5);
-        s.band(&Scene { mood: "fight", room: 0, people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
+        s.band(&Scene { mood: "fight", room: 0, part: "", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
         let mut music = vec![0.0; RATE as usize * 8 * 2];
         Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
         let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();

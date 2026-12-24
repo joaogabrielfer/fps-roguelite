@@ -1,5 +1,6 @@
 """Clips for João to hear before anything is in the game: three songs, one song in five places, the same sounds in
-five places, a night in a minute, and how the two new songs grow (7 and 8), and what goes on after a fight (9). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
+five places, a night in a minute, and how the two new songs grow (7 and 8), what goes on after a fight (9), a whole song (10), and one
+that grows towards the boss (11). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
 ~/.cache/fps-songs/examples. ONLY="4 5" makes just those.
 """
 import sys, os, subprocess
@@ -41,11 +42,12 @@ def out(name,a,want=-16):
     print(name,"%.1fs"%(a.shape[1]/R),"lufs %.1f top %.2f"%(lufs(a),np.abs(a).max())," ".join("%.0f"%x for x in e),flush=True)
 FIGHT=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=1,heat=1,flow=.5,near=.4)
 def fight(song,g=FIGHT): return sum(stem(song,l)*v for l,v in g.items())
-WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8 9").split()
+WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8 9 10 11").split()
 def of(x,a,b): return x[:,int(a*BAR):int(b*BAR)]
 
 def grow(song,name):
-    a,b=4,26; n=(b-a)*BAR; o=np.zeros((2,n))
+    a,b=(12,34) if song=="chase" else (4,26);  # chase has a beginning first
+    n=(b-a)*BAR; o=np.zeros((2,n))
     # calm, then people come, then hot, then everything
     G=dict(pulse=[(0,1),(2,.7),(22,.7)],street=[(0,1),(1.8,1),(2,.3),(22,.3)],
       bass=[(0,0),(1.9,0),(2,1),(22,1)],drums=[(0,0),(1,0),(1.05,.45),(1.95,.45),(2,1),(22,1)],
@@ -56,12 +58,29 @@ def grow(song,name):
 def fights():
     """Two fights and what stays after them, with the numbers of [[band.rest]] and a new song for the second one."""
     f=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=.8,heat=1,flow=.3)
-    parts=[("stomp",f,8,4),("stomp",dict(pulse=.8,street=.5,bass=.9),12,3),("chase",f,0,4),("chase",dict(pulse=.8,street=.3,heat=.55),4,4),("chase",f,8,4),("chase",dict(pulse=.8,street=.3,flow=.8),12,3)]
+    parts=[("stomp",f,8,4),("stomp",dict(pulse=.8,street=.5,bass=.9),12,3),("chase",f,8,4),("chase",dict(pulse=.8,street=.3,heat=.55),12,4),("chase",f,16,4),("chase",dict(pulse=.8,street=.3,flow=.8),20,3)]
     o=np.concatenate([of(fight(s,g),a,a+n) for s,g,a,n in parts],1); x=0; at=[]
     for k,(s,g,a,n) in enumerate(parts):
         at.append(round(x*BAR/R,1)); add(o,snd("cleared") if k%2 else snd("door") if k==2 else o[:,:1]*0,x*BAR/R,-6); x+=n
     print("fight, rest, fight, ...",at); out("9_two_fights",fade(o,.05,2.5),-16)
 if "9" in WANT: fights()
+def whole():
+    """The fast song from the first note to the last, as a band would play it."""
+    n=stem("chase","pulse").shape[1]; o=np.zeros((2,n))
+    G=dict(pulse=[(0,1),(8,.8),(40,.8),(41,1),(47,1),(48,.6),(81,.6)],street=[(0,1),(4,.7),(8,.2),(40,.2),(41,.9),(47,.9),(48,.1),(81,.2)],
+      drums=[(0,.7),(7,.85),(8,.9),(23.9,.9),(24,1),(39.9,1),(40.1,.65),(44,.65),(47.9,.95),(48,1),(55.9,1),(56,.7),(59.9,1),(60,1.1),(81,1.1)],bass=[(0,.7),(4,.8),(8,.85),(24,.95),(40,.7),(47,.7),(48,1),(56,.8),(60,1.05),(81,1.05)],guitars=[(0,.9),(8,.95),(16,.8),(23.9,.8),(24,1),(40,.7),(47,.7),(48,.85),(56,.7),(59.9,.95),(60,1.1),(81,1.1)],heat=[(0,.8),(8,.7),(16,.9),(24,1),(40,.7),(47,.7),(48,1.1),(56,.7),(59.9,1),(60,1.15),(81,1.15)],
+      flow=[(0,0),(24,0),(25,.35),(39,.35),(40,0),(59,0),(60,.65),(76,.65),(77,.3),(81,.3)],near=[(0,0),(39,0),(41,.5),(47,.5),(48,0),(56,0),(59.5,.9),(60,0),(81,0)])
+    for l,p in G.items(): o+=stem("chase",l)*curve(n,*p)
+    print({s:round(x*BAR/R,1) for s,x in dict(begin=0,kick=2,all=4,riff=8,tune=16,chorus=24,street=40,solo=48,climb=56,chorus2=60,end=76,last=79).items()})
+    out("10_whole_song",o,-15)
+def bigger():
+    """One song on its way to the boss: the same fight in the first rooms, in the middle, just before, and the boss itself."""
+    base=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=1,heat=1,flow=.3)
+    parts=[(dict(base,heat=.35,guitars=.85),4,12),(dict(base,heat=.75),16,22),(base,24,30),(dict(base,flow=.6),56,68),(base,78,81)]
+    print([round(sum(b-a for _,a,b in parts[:i])*BAR/R,1) for i in range(len(parts))])
+    out("11_towards_the_boss",np.concatenate([of(fight("chase",g),a,b) for g,a,b in parts],1),-15)
+if "10" in WANT: whole()
+if "11" in WANT: bigger()
 if "7" in WANT: grow("stomp","7_stomp")
 if "8" in WANT: grow("chase","8_chase")
 

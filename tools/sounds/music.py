@@ -6,13 +6,14 @@
     SONG=chase python3 -I tools/sounds/music.py DIR    # and one more
 
 It's always our band: two tired guitars, a kit, a bass, brass and a viola. The street (maracatu, frevo) only colours it.
-The songs have the same length and speed, and D as home. Their chords, riffs, drums and tunes are their own, so each one
+The songs have the same speed, and D as home. Their lengths, chords, riffs, drums and tunes are their own, so each one
 needs its own `plan` in data/sound.toml, or what you earn is out of tune.
 
     stomp   heavy and half as fast, in a dirty major. The riff pushes a sixteenth after the beat, like big drums do
     chase   fast, in sevens over a straight snare. Trumpets ask, saxophones answer, and once only the drums go on
 
-The game plays the ones in `songs` in data/sound.toml.
+`chase` is a whole song of more than two minutes: beginning, riff, tune, chorus, street drums, guitar solo, climb, a
+bigger chorus and an end. The game plays the ones in `songs` in data/sound.toml, in pieces.
 
 DIR comes from fetch.sh. The layers go to data/sounds, and data/sound.toml says when each one is heard.
 
@@ -36,7 +37,6 @@ from base import *  # noqa: E402,F403
 SONG = os.environ.get("SONG", "")
 STEP = 4725
 BARS = 48
-WHOLE = BARS * 16 * STEP
 
 # What each bar stands on: the bass note, and the chord as notes of the scale.
 CHORDS = {
@@ -53,15 +53,51 @@ if SONG == "stomp":
     PLAN = ("D D D D C C D D D D D D G G C D "
             "G G D D C C G D Em Em Bm Bm C C A A "
             "D D Eb D D D Eb A "
-            "D D D D G C A A").split()
+            "D D D D G C A A "
+            "G D").split()
 elif SONG == "chase":
     # The middle falls from chord to chord in fifths and never seems to land.
     PLAN = ("Dm Dm Dm Dm F F Gm A Dm Dm Dm Dm Bb Gm Eb A "
             "Gm C F Bb Eb A Dm Dm Gm C F Bb Eb Gm A A "
             "Dm Dm Eb Dm Dm Dm Eb A "
-            "Dm Dm Dm Dm Bb Gm Eb A").split()
+            "Dm Dm Dm Dm Bb Gm Eb A "
+            "Dm Dm Dm Dm Dm Dm Eb A "
+            "Dm Dm Bb C Dm Dm Gm A "
+            "Gm A Bb D "
+            "Gm C F Bb Eb Gm A A "
+            "Dm Dm Bb Dm").split()
 HOME_CHORD = "D" if SONG == "stomp" else "Dm"
 A1, B1, BREAK, A2 = range(0, 16), range(16, 32), range(32, 40), range(40, 48)
+# More parts that a finished song has. The bars above are what is written, ROLE is the order they are played in, and an
+# empty bar at the end lets the last chord ring. data/sound.toml says which of them are heard where in a night.
+INTRO, SOLO, BUILD, TOP, STABS, LAST = (), (), (), (), None, None
+ROLE = list(range(BARS))
+if SONG == "stomp":
+    STABS, LAST = 48, 49
+    ROLE += [48, 49, None]
+elif SONG == "chase":
+    INTRO, SOLO, BUILD, TOP, STABS, LAST = range(48, 56), range(56, 64), range(64, 68), range(68, 76), 78, 79
+    B1 = [*B1, *TOP]
+    #        intro          riff and tune  chorus          street drums    solo            climb           chorus twice    the end
+    ROLE = [*range(48, 56), *range(0, 16), *range(16, 32), *range(32, 40), *range(56, 64), *range(64, 68), *range(16, 24), *range(68, 80), None]
+WHOLE = len(ROLE) * 16 * STEP
+SHIFT = 0
+
+
+def bars(only=None):
+    """The written bars in the order they are played. Hands know from SHIFT where that is."""
+    global SHIFT
+    for real, bar in enumerate(ROLE):
+        if bar is not None and (only is None or bar in only):
+            SHIFT = real - bar
+            yield bar
+    SHIFT = 0
+
+
+def then(bar):
+    """The chord of the bar that is played after this one."""
+    after = ROLE[(bar + SHIFT + 1) % len(ROLE)]
+    return PLAN[bar if after is None else after]
 
 
 # ---------- circles ----------
@@ -155,7 +191,7 @@ class Hands:
 
     def at(self, bar, step):
         ms = self.late + float(np.clip(self.r.normal(0, self.loose), -2.2 * self.loose, 2.2 * self.loose)) + self.LEAN[int(step) % 4] * self.lean
-        return (bar * 16 + step) * STEP + ms * R / 1000
+        return ((bar + SHIFT) * 16 + step) * STEP + ms * R / 1000
 
     def db(self, v):
         """`v` from 1 to 9 is how hard, as dB."""
@@ -239,7 +275,8 @@ GROOVE = {
 def drums():
     """The kit, with a street snare rolling behind it."""
     g = GROOVE[SONG]
-    big = Drum("rusty/Samples/tom_22/mallet", [("cl", 0), ("oh", -4)], long=0.7, tune=1.173) if g["big"] else None
+    slow = Drum("rusty/Samples/tom_22/mallet", [("cl", 0), ("oh", -4)], long=0.7, tune=1.173) if SONG else None
+    big = slow if g["big"] else None
     kick = Drum("rusty/Samples/kick_24/kick", [("kick", 0), ("oh", -7), ("sn", -16)])
     snare = Drum("rusty/Samples/snare_14/center", [("top", 0), ("btm", -9), ("oh", -1)])
     crack = Drum("rusty/Samples/snare_14/rimshot", [("top", 0), ("btm", -9), ("oh", -1)])
@@ -253,8 +290,49 @@ def drums():
     low, high, metal, street = silence(), silence(), silence(), silence()
     h, hc = Hands("kit", 0, 1.6), Hands("caixa", 3, 2.6, 1.0, 1.3)
 
-    for bar in range(BARS):
+    for bar in bars():
         q = bar % 4
+        if bar in INTRO:
+            # Hats first, then the kick, then the roll.
+            k = bar - 48
+            beat(metal, hat, h, bar, "8.6. 7.6. 8.6. 7.65", -10 + min(k, 4), 0.35)
+            if k >= 2:
+                beat(low, kick, h, bar, "9... .... .... ...." if k < 4 else "9... 8... 9... 8...", -1)
+            if k >= 4:
+                beat(street, caixa, hc, bar, g["caixa"][q], -10 + k, -0.12)
+            if k == 7:
+                for s, t in ((8, 0), (9, 0), (10, 1), (11, 1), (12, 1), (13, 2), (14, 2), (15, 2)):
+                    put(high, toms[t].hit(8), h.at(bar, s), -2, (t - 1) * -0.5)
+            continue
+        if bar in SOLO:
+            # Half as fast, like the heavy song. It says hello.
+            o = GROOVE["stomp"]
+            beat(low, kick, h, bar, o["kick"][q])
+            beat(low, slow, h, bar, o["big"][0], -5)
+            beat(high, crack, h, bar, o["crack"] if bar != 63 else ".... .... 9.89 8999", 0)
+            beat(high, snare, h, bar, o["ghost"][bar % 2], -3)
+            beat(metal, loose, h, bar, o["open"], -5, 0.35)
+            if bar in (56, 60):
+                put(metal, crash.hit(9), h.at(bar, 0), 0, -0.45)
+            continue
+        if bar in BUILD:
+            # Twice as many strokes every bar.
+            k = bar - 64
+            beat(low, kick, h, bar, "9... 9... 9... 9...")
+            beat(high, crack, h, bar, ["9... 9... 9... 9...", "9.7. 9.7. 9.7. 9.7.", "8.8. 8.8. 8.8. 9.9.", "7777 8888 8888 9999"][k], -4 + k)
+            beat(street, caixa, hc, bar, "6666 6666 7777 7777", -6 + 2 * k, -0.12)
+            continue
+        if bar in (STABS, LAST):
+            for s, _, _, _ in riff(bar):
+                put(low, kick.hit(9), h.at(bar, s), 0)
+                put(high, crack.hit(9), h.at(bar, s), -1)
+                put(metal, crash.hit(9), h.at(bar, s), 0 if bar == LAST else -4, -0.45)
+            if bar == LAST:
+                put(metal, china.hit(9), h.at(bar, 0), -3, 0.5)
+                put(high, toms[2].hit(9), h.at(bar, 0), 0)
+            else:
+                beat(street, caixa, hc, bar, "9368 3693 6893 8888", -3, -0.12)
+            continue
         if bar in BREAK:
             # The kit stops. What's left is the big drums of a maracatu and the roll.
             k = bar - 32
@@ -295,7 +373,7 @@ def drums():
         if fill:
             for s, t, v in [(9, 0, 8), (10, 0, 8), (12, 1, 9), (13, 1, 8), (14, 2, 9), (15, 2, 9)] if bar != 47 else [(8, 0, 9), (9, 0, 8), (10, 0, 9), (11, 1, 8), (12, 1, 9), (13, 2, 8), (14, 2, 9), (15, 2, 9)]:
                 put(high, toms[t].hit(v), h.at(bar, s), h.db(v) - 1, (t - 1) * -0.5)
-        if bar in (0, 8, 16, 24, 40):
+        if bar in (0, 8, 16, 24, 40, 68, 72, 76) or SHIFT > 40 and bar % 4 == 0:
             put(metal, crash.hit(9), h.at(bar, 0), -1, -0.45)
         if bar in (4, 12, 20, 28, 44):
             put(metal, china.hit(8), h.at(bar, 0), -5, 0.5)
@@ -351,7 +429,16 @@ elif SONG == "chase":
 def riff(bar):
     """(sixteenth, key, length, how) for this bar."""
     root = CHORDS[PLAN[bar]][0]
-    after = CHORDS[PLAN[(bar + 1) % BARS]][0]
+    after = CHORDS[then(bar)][0]
+    if bar == LAST:
+        return [(0, 38, 15.5, "o")]
+    if bar == STABS:
+        return [(0, 31, 3.4, "o"), (5, 36, 2.6, "o"), (9, 33, 2.6, "o"), (13, 33, 2.4, "o")] if SONG == "stomp" else [(s, k, 1.8, "o") for s, k in ((0, 34), (3, 34), (6, 36), (9, 36), (12, 33), (14, 33))]
+    if bar in INTRO[:4]:
+        # Only the hand on the strings: you know the rhythm before you know the notes.
+        return [(s, 38, 1, "m") for s, _, _, _ in RIFF[bar % 4]]
+    if bar in SOLO:
+        return [(s, root + k, l, w) for s, k, l, w in ((0, 0, 3.4, "o"), (4, 0, 1, "m"), (5, 0, 2.6, "o"), (8, 0, 1, "m"), (9, -2 if root == 38 else 0, 2.6, "o"), (12, 0, 1, "m"), (13, 3 if root == 38 else 0, 2.4, "o"))]
     if bar in BREAK:
         return [(0, 38, 15.5, "o")] if bar % 2 == 0 else [(0, 38, 7.5, "o"), (11, 38, 2.4, "o"), (14, 39, 1.8, "o")]
     if PLAN[bar] == HOME_CHORD and bar not in B1:
@@ -369,12 +456,14 @@ def bass():
     short = Player("growlybass/staccato", r"\.wav", -12)
     out, sub = silence(), silence()
     h = Hands("bass", 4, 2.0)
-    for bar in range(BARS):
+    for bar in bars():
         if bar in B1:
             root = CHORDS[PLAN[bar]][0]
-            after = CHORDS[PLAN[(bar + 1) % BARS]][0]
+            after = CHORDS[then(bar)][0]
             line = [(0, root, 2, 9), (3, root, 1, 7), (4, root, 2, 8), (6, root + 12, 1.5, 7), (8, root, 2, 8), (11, root, 1, 7), (12, root + 7, 1.8, 8), (14, after + (1 if after < root else -1 if after > root else 12), 1.8, 7)]
             line = [(s, k if k > 30 else k + 12, l, v) for s, k, l, v in line]
+        elif bar in INTRO[:4]:
+            line = [(0, 38, 14, 7)] if bar % 2 == 0 else []
         else:
             line = [(s, k, l * (1.0 if w == "o" else 0.75), 9 if w == "o" else 7) for s, k, l, w in riff(bar)]
         for s, k, l, v in line:
@@ -403,10 +492,10 @@ def guitars():
     for side in range(2):
         di = silence()
         h = Hands("guitar%d" % side, 2 + side * 5, 2.8)
-        for bar in range(BARS):
+        for bar in bars():
             for s, k, l, w in riff(bar):
                 k = k if k >= 38 else k + 12
-                if bar in BREAK and side == 1:
+                if (bar in BREAK or bar in INTRO[:4]) and side == 1:
                     continue
                 voices = [(k, 0), (k + 7, -2), (k + 12, -3)] if w == "o" else [(k, 0), (k + 7, -6)]
                 at = h.at(bar, s)
@@ -432,7 +521,7 @@ def guitars():
     stick = Player("vcsl/Chordophones/Composite Chordophones/Strumstick/Finger", r"rr1", 0)
     h = Hands("viola", 0, 2.6, 0.7, 1.2)
     walk = [0, 2, 1, 3, 2, 1, 4, 2, 3, 1, 2, 0, 3, 2, 4, 1]
-    for bar in [*B1, *BREAK]:
+    for bar in bars([*B1, *BREAK]):
         tones = CHORDS[PLAN[bar]][1]
         ladder = [k for k in range(50, 80) if k % 12 in tones][:5]
         for s, i in enumerate(walk):
@@ -445,8 +534,9 @@ def guitars():
             put(v, steel.note(k, long, 0.08), at, h.db(hard), -0.15)
             put(v, stick.note(k + 12 + 0.06, long, 0.08), at + 0.006 * R, h.db(hard) - 7, 0.2)
     # The end of the riff in the break: the viola says the first half of the tune, alone.
-    for bar, line in zip(BREAK, [TUNE[0], TUNE[1], [], [], TUNE[0], TUNE[3], [], []]):
-        for s, k, l in line:
+    for bar in bars([*BREAK, *INTRO[:4]]):
+        # And it's the first one there when the song begins.
+        for s, k, l in TUNE[bar % 4] if bar in INTRO else [TUNE[0], TUNE[1], [], [], TUNE[0], TUNE[3], [], []][bar - 32]:
             for d, db, side in ((0, 0, -0.1), (12.05, -8, 0.15)):
                 put(v, steel.note(k + d, (l + 1) * STEP / R, 0.12), h.at(bar, s) + (d > 0) * 0.008 * R, h.db(9) + db + 3, side)
     v = shape(v, (90, -20), (200, -3), (500, -1), (1500, 1), (3000, -1), (6000, 0), (12000, -5))
@@ -455,16 +545,13 @@ def guitars():
     v = v + level(around(v, "arcade", 0.9, 4200, 0, 0.02), -31)
     # In A only the guitars play, so the two are weighed by section.
     wide = level(wide, -20)
-    out = wide * bars_at(((*A1, *A2), 0), (B1, -2.5), (BREAK, -6)) + v * 10 ** (-5.5 / 20)
+    out = wide * bars_at(((*A1, *A2), 0), (B1, -2.5), (BREAK, -6), (INTRO, -2), (SOLO, -1.5), (BUILD, -2)) + v * 10 ** (-5.5 / 20)
     return level(shape(out, (90, -1), (170, -3), (320, -3), (900, -2), (2000, 1), (6000, 2)), -21.5)
 
 
 def bars_at(*parts):
     """A line that is this many dB in these bars, and moves in between."""
-    x = np.zeros(BARS)
-    for bars, db in parts:
-        for b in bars:
-            x[b] = db
+    x = np.array([next((db for some, db in parts if b in some), 0.0) for b in ROLE])
     g = np.repeat(10 ** (x / 20), 16 * STEP)
     n = len(g)
     t = np.minimum(np.arange(n), n - np.arange(n)) / R
@@ -574,13 +661,34 @@ elif SONG == "chase":
         [(0, 73, 1), (1, 76, 1), (2, 79, 1), (3, 81, 2), (12, 81, 1), (13, 79, 1), (14, 76, 1), (15, 73, 1)],
     ]
     HOME = {**dict(zip(range(12, 16), END)), **dict(zip(range(44, 48), END))}
+    three = lambda *k: [(s, k[s % 3], 1) for s in range(15)]
+    # The guitar alone. It begins by screaming, tries to talk, and runs out of patience in threes.
+    HOME.update(zip(SOLO, [
+        [(0, 81, 6), (6, 79, 2), (8, 77, 3), (11, 74, 5)],
+        [(0, 77, 1), (1, 79, 1), (2, 81, 1), (3, 84, 3), (6, 81, 2), (8, 79, 1), (9, 77, 1), (10, 74, 1), (11, 72, 1), (12, 74, 4)],
+        [(0, 82, 4), (4, 86, 6), (10, 84, 2), (12, 82, 4)],
+        [(0, 84, 3), (3, 82, 1), (4, 79, 2), (6, 76, 4), (10, 79, 1), (11, 81, 1), (12, 84, 4)],
+        three(86, 81, 77) + [(15, 74, 1)],
+        three(84, 81, 74) + [(15, 77, 1)],
+        [(s, (82, 79, 74)[s % 3], 1) for s in range(9)] + [(9, 86, 3), (12, 84, 2), (14, 82, 2)],
+        [(0, 81, 1), (1, 82, 1), (2, 81, 1), (3, 79, 1), (4, 76, 1), (5, 79, 1), (6, 76, 1), (7, 73, 1), (8, 76, 8)],
+    ]))
+
+    def climb(bar, start):
+        """Up the stairs, four at a time and one back."""
+        notes = {"A": (2, 4, 5, 7, 9, 10, 1), "D": (2, 4, 6, 7, 9, 10, 0)}.get(PLAN[bar], (2, 4, 5, 7, 9, 10, 0))
+        steps = [k for k in range(start, 96) if k % 12 in notes]
+        return [(s, steps[s // 4 + s % 4], 1) for s in range(16)]
+
+    HOME.update({b: climb(b, k) for b, k in zip(BUILD, (62, 64, 67, 69))})
+    HOME.update({76: TUNE[0], 77: TUNE[3]})
 # In these bars the saxophones answer, and everybody else shuts up.
-WIND = (17, 19, 21, 10, 11, 42, 43) if SONG == "chase" else ()
+WIND = (17, 19, 21, 10, 11, 42, 43, 64, 65) if SONG == "chase" else ()
 
 
 def tune(bar):
     if bar in B1:
-        return LONG[bar - 16]
+        return LONG[bar - 16 if bar < 32 else bar - 60]
     if bar in range(8, 12) or bar in range(40, 44):
         return TUNE[bar % 4]
     if SONG and bar not in BREAK:
@@ -643,16 +751,44 @@ def heat():
             a = a * (0.62 + 0.38 * np.exp(-t * 7) + 0.42 * t ** 2)
         put(brass, a, who[i].at(bar, s), who[i].db(hard) - (2 if low else 0), side)
 
-    def sing(bar, s, k, l):
+    def sing(bar, s, k, l, db=0):
         """The guitar sings the same an octave up in the strings, and slides into the long ones."""
         a = twang.note(k, l * STEP / R, 0.05)
         t = np.arange(len(a)) / R
         wob = 1 + 0.006 * np.sin(TAU * 5.6 * t) * np.clip((t - 0.16) * 5, 0, 1) - (0.045 * np.exp(-t * 45) if l > 2 else 0)
-        put(lead, np.interp(np.cumsum(wob), np.arange(len(a)), a) * np.exp(t * 0.8), who[4].at(bar, s) - 0.004 * R, 0)
+        put(lead, np.interp(np.cumsum(wob), np.arange(len(a)), a) * np.exp(t * 0.8), who[4].at(bar, s) - 0.004 * R, db)
 
-    for bar in range(BARS):
+    def chord(bar, s, l, root, hard=9):
+        """Everybody on one chord, the trumpets on top."""
+        tones = CHORDS[{34: "Bb", 36: "C", 33: "A", 31: "Gm" if SONG == "chase" else "G", 38: HOME_CHORD}[root]][1]
+        top = [k for k in range(82, 60, -1) if k % 12 in tones]
+        for i, k in ((0, top[0]), (1, top[1]), (2, top[2] - 12), (3, top[0] - 24)):
+            blow(i, bar, s, k, l, hard, (-0.4, 0.4, 0.15, -0.15)[i])
+
+    for bar in bars():
         line = tune(bar)
-        for s, k, l in line:
+        # The second time around nobody waits for an answer: the saxophones run under the tune.
+        again_ = SONG == "chase" and bar in B1 and SHIFT > 40 or bar in TOP
+        if again_ and bar not in WIND:
+            for s, k, l in runs(bar):
+                put(reeds, sax.note(k - 12, l * STEP / R, 0.04), who[5].at(bar, s), who[5].db(7), -0.35)
+        if bar in SOLO:
+            for s, k, l in line:
+                sing(bar, s, k, l, 7)
+            for i, k in ((2, 50), (3, 57)):
+                blow(i, bar, 0, under(k + 3, bar, 1), 15, 5, (0.3, -0.3)[i - 2])
+        if bar in INTRO[4:]:
+            for i, k in ((2, 50), (3, 57)):
+                blow(i, bar, 0, under(k + 3, bar, 1), 15, 4 + bar - 52, (0.3, -0.3)[i - 2])
+        if bar in (STABS, LAST):
+            for s, root, l, _ in riff(bar):
+                chord(bar, s, min(l, 14), root)
+            if bar == LAST:
+                sing(bar, 0, 81, 14)
+        for s, k, l in line if bar not in SOLO else ():
+            if again_ and bar in WIND:
+                blow(0, bar, s, k, l, 7, -0.35)
+                blow(1, bar, s, k - 12, l, 7, 0.4)
             hard = 9 if s in (0, 3, 6) else 8
             if bar in WIND:
                 for t, i, side in ((k - 12, 4, 0.35), (under(k - 12, bar), 5, -0.35)):
@@ -700,7 +836,7 @@ def heat():
                 sec = min(l * STEP / R, 0.42)
                 put(reeds, tuba.note(k, sec, 0.06), who[5].at(bar, s), who[5].db(8), 0.0)
                 put(reeds, sax.note(k + 12, sec, 0.05), who[4].at(bar, s), who[4].db(8) - 2, -0.3)
-        if bar in (3, 11, 15, 23, 31, 43):
+        if bar in (3, 11, 15, 23, 31, 43, 55):
             put(brass, drop.note(next(k for k in (57, 58, 55, 59) if k % 12 in CHORDS[PLAN[bar]][1]), 0.75, 0.1), who[3].at(bar, 13), 0, 0.3)
 
     brass = shape(brass, (90, -16), (200, -2), (500, 0), (1200, 1.5), (2600, 0), (4200, -4), (8000, -5), (14000, -14))
@@ -708,6 +844,9 @@ def heat():
     reeds = amp(shape(level(reeds, -19), (60, -8), (120, 0), (900, 1), (3000, -4), (6000, -12)), 2.6, 0.18)
     lead = shape(amp(shape(level(lead, -18), (120, -14), (400, 0), (1200, 4), (4000, 2)), 12.0), (150, -26), (320, -3), (800, 1), (1700, 1.5), (3000, -3), (4600, -12), (7000, -32), (12000, -60))
     lead = lead + level(around(lead, "echo", 1.1, 2600, 0, 0.11), lufs(lead) - 9)
+    if SOLO:
+        # Overdrive makes everything as loud as everything else, so the solo comes forward only after it.
+        lead = lead * bars_at((SOLO, 5.0))
 
     # Hands: shaken, scraped and slapped sixteenths, and a pair of big drums from a maracatu.
     p = silence()
@@ -716,7 +855,9 @@ def heat():
     conga = Drum("virtuosity/Samples/perc/close/conga", [("", 0)], r"HitN_(51|101)", long=0.4, tune=1.061)
     big = Drum("rusty/Samples/tom_22/mallet", [("cl", 0), ("oh", -4)], long=0.9, tune=1.173)
     ht = Hands("shake", 0, 3, 1.0, 1.4)
-    for bar in range(BARS):
+    for bar in bars():
+        if bar in INTRO[:4] or bar in (STABS, LAST):
+            continue
         beat(p, cab, ht, bar, "7354 7354 7354 7365", -9, 0.55)
         if bar in BREAK and bar < 36:
             beat(p, big, ht, bar, ["9... .... ..7. ....", "9..7 .... 8... ..7."][bar % 2], 0, 0.0)
@@ -749,7 +890,7 @@ def pulse():
         [(0, 50, 9), (3, 57, 6), (6, 62, 8), (10, 60, 7), (12, 57, 5), (15, 57, 4)],
         [(0, 50, 8), (3, 57, 6), (6, 67, 7), (8, 65, 7), (10, 62, 7), (12, 60, 5), (14, 57, 5)],
     ]
-    for bar in range(BARS):
+    for bar in bars():
         beat(low, big, h, bar, ["9... ..7. .... ....", "9... ..7. ..6. ...."][bar % 2])
         beat(air, cab, ht, bar, "5243 5243 5243 5254", -4, 0.4)
         beat(air, brush, ht, bar, "..3. 6..3 ..3. 6.3.", 0, -0.3)
@@ -782,11 +923,11 @@ def street():
     d = silence()
     who = [Hands("far%d" % i, 4 * i, 6, 0.6, 1.5) for i in range(4)]
     hd = Hands("fardrums", 0, 4, 1.0, 1.5)
-    for bar in range(BARS):
+    for bar in bars():
         beat(d, caixa, hd, bar, CAIXA[bar % 4], -5)
         beat(d, big, hd, bar, ["6... 9... 6... 9..7", "6... 9..6 ..6. 9..."][bar % 2], 1)
         # In the first bars they play the tune too, so you know it long before it comes close.
-        line = TUNE[bar] if bar < 4 else tune(bar)
+        line = TUNE[bar % 4] if bar < 4 or bar in INTRO[:4] else tune(bar)
         for s, k, l in line:
             sec = l * STEP / R
             for i, (n, p) in enumerate(((k + 0.08, sus if l > 2 else stac), (k - 0.09, sus if l > 2 else stac), (k - 12, long))):
@@ -827,7 +968,7 @@ def flow():
     h, ht = Hands("flow", 0, 1.6, 0.5, 1.0), Hands("flowhands", 0, 2.5, 1.0, 1.4)
     # Up in threes, and a different way down in every second bar.
     ways = [[0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4, 3, 2, 1], [5, 4, 3, 4, 3, 2, 3, 2, 1, 2, 3, 4, 5, 6, 5, 4]]
-    for bar in range(BARS):
+    for bar in bars():
         tones = CHORDS[PLAN[bar]][1]
         ladder = [k for k in range(62, 98) if k % 12 in tones]
         for s, i in enumerate(ways[bar % 2]):
@@ -854,7 +995,7 @@ def near():
     big = Drum("rusty/Samples/tom_22/mallet", [("cl", 0), ("oh", -6)], long=0.5, tune=1.173)
     strings, low, heart = silence(), silence(), silence()
     h, hh = Hands("near", 0, 6), Hands("nearheart", 0, 1.5)
-    for bar in range(BARS):
+    for bar in bars():
         root, tones = CHORDS[PLAN[bar]]
         root = root if root >= 38 else root + 12
         fifth = [k for k in range(root + 5, root + 12) if k % 12 in tones][-1]
@@ -956,13 +1097,20 @@ def stall():
                 plucked(steel, stick, v, h, start + i, s, k, l + 2, 9, 0.1)
     v = shape(v, (80, -14), (180, -2), (600, 0), (2500, 0), (6000, -2), (12000, -8))
     out = level(v, -22) + level(p, -29)
-    return level(out + level(around(out, "awning", 0.45, 3800, 0, 0.007), -33), -23.5)
+    out = level(out + level(around(out, "awning", 0.45, 3800, 0, 0.007), -33), -23.5)
+    # The pulse is in here too, because it has to run on when a song doesn't. It comes round every four bars.
+    soft, over = pulse(), int(0.1 * R)
+    under_, x = soft[:, :n].copy(), np.linspace(0, 1, over)
+    under_[:, :over] = under_[:, :over] * x + soft[:, n:n + over] * (1 - x)
+    return out + 0.5 * under_
 
 
 LAYERS = [pulse, street, drums, bass, guitars, heat, flow, near, menu, stall]
 
 
 def main():
+    if SONG:
+        print("plan =", " ".join(PLAN[b] if b is not None else HOME_CHORD for b in ROLE))
     for layer in LAYERS:
         name = "band_" + (SONG + "_" if SONG else "") + layer.__name__
         if SONG and layer not in (pulse, street, drums, bass, guitars, heat, flow, near):
@@ -973,9 +1121,14 @@ def main():
         if SONG == "chase" and layer in (bass, guitars, heat):
             # Everybody stops in the middle of the bar, as if somebody took a picture (fotografia). The drums don't: they
             # carry you over it. With them it was a hole, and João thought something was broken.
-            for bar in (15, 47):
+            for bar in (r for r, b in enumerate(ROLE) if b in (15, 47)):
                 i, j, n = int((bar * 16 + 6) * STEP), int((bar * 16 + 11.7) * STEP), int(0.03 * R)
                 a[:, i:j] *= np.concatenate([np.linspace(1, 0.02, n), np.full(j - i - 2 * n, 0.02), np.linspace(0.02, 1, n)])
+        if LAST is not None:
+            # On the last chord the far ones stop too, and it rings out into the empty bar.
+            end = ROLE.index(LAST) * 16 * STEP
+            soft = layer in (pulse, street, flow, near)
+            a = a * np.interp(np.arange(a.shape[1]), [0, end, end + 3 * STEP, end + 10 * STEP, WHOLE - 6 * STEP, WHOLE - 1], [1, 1, 0.4 if soft else 1, 0 if soft else 1, 0 if soft else 0.5, 0])
         a = ceiling(a)
         # As numbers too, to look at and to mix the films with.
         if os.environ.get("STEMS"):

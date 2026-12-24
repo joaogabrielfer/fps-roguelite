@@ -1613,13 +1613,34 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         Some(Phase::Over(end)) if end.home() => "won",
         Some(Phase::Over(_)) => "lost",
         _ if sim::boss::quiet(sim) => "quiet",
+        // The boss has all of the band, and when it's down they play the end.
+        Some(_) if run.is_some_and(|r| r.boss.as_ref().is_some_and(|b| b.over.is_some())) => "end",
+        Some(Phase::Fight) if run.is_some_and(|r| r.boss.is_some()) => "boss",
         Some(Phase::Fight) if run.is_some_and(|r| r.ash > 0) => "ash",
         Some(Phase::Fight) => "fight",
         _ if sim.map_def().room.as_ref().is_some_and(|r| r.stall.is_some()) => "stall",
         _ => "calm",
     };
+    // The songs grow while a boss comes closer: a third of the act each.
+    let part = match run {
+        _ if matches!(mood, "end" | "boss") => mood,
+        _ if mood == "stall" => "",
+        Some(r) if r.place().kind == sim::run::Stop::Boss => "boss",
+        Some(r) if r.ash == 0 => {
+            let due = |act: usize| r.due(&sim.data, act) * 60.0;
+            let act = r.place().act;
+            let from = if act > 0 { due(act - 1) } else { 0.0 };
+            match (r.time - from) / (due(act) - from).max(1.0) {
+                x if x < 0.33 => "small",
+                x if x < 0.66 => "middle",
+                _ => "big",
+            }
+        }
+        _ => "big",
+    };
     sound::Scene {
         mood,
+        part,
         room: run.map_or(0, |r| r.room as usize),
         people: sim.enemies.iter().filter(|e| e.alive()).count(),
         near: sim.enemies.iter().filter(|e| e.alive()).map(|e| (1.15 - e.pos.distance(sim.player.pos) / 13.0).clamp(0.0, 1.0)).sum(),

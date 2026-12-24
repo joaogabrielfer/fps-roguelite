@@ -161,6 +161,7 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 
 - `songs` in `sound.toml` says which songs there are. They take turns, `song_rooms` rooms each, and change on a bar. `""` in the list is the first song the game had, the files without a name in them.
 - Every song is one piece, 140 beats a minute, in layers: `sounds/band_stomp_drums.ogg` and so on. All of them run together all the time, so they never get out of step. Only their loudness changes, on a beat. `menu` and `stall` belong to all songs.
+- A song is written once from beginning to end, and the night plays pieces of it. `small`, `middle`, `big`, `boss` and `end` in `[band.song.NAME]` say from which bar to which. The first three are a third of an act each, and `[band.few.…]` says who plays less then. `boss` is for the boss, and `end` comes once when it's down. After it nobody plays until you go on.
 - When a fight is over the drums stop, and one `[[band.rest]]` goes on until the next one. Which one is a surprise, but never the same twice in a row.
 - `[band.calm]`, `[band.fight]` and the others in `sound.toml` say how loud each layer is then. A layer can follow `heat`, `flow`, `near` or `tired`.
 - Any sound can make the fight hotter (`heat`), show that you move well (`flow`), push the band back (`dip`), knock it (`knock`), or make it hold its breath and come back with everything (`hold`).

@@ -1540,3 +1540,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 118. Both songs stay, 2026-12-24
 
 > the heavy ones sometimes feel too much out of tune, but from the middle to the end is pretty nice. liked a lot the second one too. i like both, lets work with those 2. i like how hades does intensity. just there is an weird silence at aboout 0:18 on the second one. idk if its intencional
+
+### 119. Songs that grow, and one full song, 2026-12-24
+
+> yes, build the second part, songs get bigger towards the boss. also lets have more real state of songs. i want at least one "full" 2-min one. in reality we would combine parts of it, but i want one big one for showcase

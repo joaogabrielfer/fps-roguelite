@@ -82,7 +82,8 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
   - **Our own style comes first.** Frevo, maracatu and other real styles only colour it.
   - **Every song has its own melody,** not only its own beat.
   - **Two songs to work with:** a heavy one, half as fast, and a fast one in sevens.
-  - **Intensity like in Hades:** in a fight the drums come in, after it they stop and a part of the band goes on, each time another one.
+  - **Intensity like in Hades:** in a fight the drums come in, after it they stop and a part of the band goes on, each time another one. **Songs get bigger towards the boss,** and the boss gets all of it.
+  - **At least one full song of two minutes,** as a showcase. The game uses parts of it.
   - The music is made the way a musician would: with research and interesting ideas.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
@@ -616,3 +617,4 @@ Two on the way, then the King.
 | 2026-12-24 | Things to wear are not a priority. Sound and music get their own round later: more different, better, and reacting strongly to where you are. João wants to hear examples first |
 | 2026-12-24 | João heard the first clips. The songs are good in general, the whole night is close to what João wants. Each song needs its own melody, our style comes first and the real styles stay behind it. Reacting means intensity. Sounds don't change with the ground, kills sound the same everywhere, nothing for under water. The Fitting waits, only the music for now, in small rounds |
 | 2026-12-24 | The heavy song and the fast song are the ones to work with. The heavy one was out of tune in its first half, the silence in the fast one felt wrong: both mended. Intensity as in Hades |
+| 2026-12-24 | Songs get bigger towards the boss. João wants songs that are real songs, and at least one full one of two minutes to show |
