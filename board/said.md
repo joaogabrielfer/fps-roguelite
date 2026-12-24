@@ -1524,3 +1524,15 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 114. Something to hear, 2026-12-24
 
 > and then send some examles here for me to hear
+
+### 115. After hearing the six clips, 2026-12-24
+
+> dont need to change the sound of everything based off the ground. kills dont make sense to change. in general i liked the songs. if you are going to use more than one, you should mix up the melody a bit, not only the beat. and by react dynamically i meant it can change the intensity, etc. i liked the whole night, it represents a bit what i want. just would be nice more diversity in general. and why would we have sounds for under water? dont want to do the fitting for now, lets only finish tidying up the music for tonight. i also felt this last turn you were doing too much on your own. on the next ones, i want more back and forth for feedback and other design rounds, instead of creating all at once
+
+### 116. Be creative with the music, 2026-12-24
+
+> make sure you be creative on the music and reseach and use interesting stuff, as a musician would
+
+### 117. Our style first, 2026-12-24
+
+> and remember to have the main genres like frevo and maracatu be more secondary, where our music style is the main thing.

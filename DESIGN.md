@@ -78,7 +78,10 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
 - Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
 - **The music** has the quick, rewarding sounds of a survivors-like, the quality of Hades and a faint memory of frevo. It reacts to how you play.
-- **More music, and all sound follows the place.** João wants more different and better songs and sounds, and all of it very reactive to the surroundings. It comes after the Fitting, and there are examples to hear first.
+- **More music, and it follows the night.** João wants more different and better songs and sounds. Reacting means above all that **the intensity changes**: calm, people come, hot, the candle nearly out, silence, everything back. The clip of a whole night was the closest to it so far.
+  - **Our own style comes first.** Frevo, maracatu and other real styles only colour it.
+  - **Every song has its own melody,** not only its own beat.
+  - The music is made the way a musician would: with research and interesting ideas.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
 ## Scope
@@ -535,6 +538,7 @@ Two on the way, then the King.
 
 ## Rejected, don't propose again
 
+- Sounds that change with the ground you stand on, kills that sound different in different places, sounds for under water (24 December)
 - Borrowed Saint (relic), Juggler (revolver)
 - Extra pins for winning, on top of the 10
 - A button that explains what you look at. Pointing at things explains enough
@@ -608,3 +612,4 @@ Two on the way, then the King.
 | 2026-12-23 | João tried burning and the gear: burning is on Left Shift, gear on Q and F. The flames were like string, now they are strong, warm and wrap arms and hands. Greased Soles were too easy to stop |
 | 2026-12-24 | João tried the revolver and the soles: Fan the Hammer only goes on while you hold it. Looking closer waits less. Sure Shot takes a quarter of a second and has no wait afterwards, and what makes second attacks ready sooner makes that quarter shorter. Greased Soles hardly steer on the ground, the air is where you move with them. Burning works in the grey room. C slides too |
 | 2026-12-24 | Things to wear are not a priority. Sound and music get their own round later: more different, better, and reacting strongly to where you are. João wants to hear examples first |
+| 2026-12-24 | João heard the first clips. The songs are good in general, the whole night is close to what João wants. Each song needs its own melody, our style comes first and the real styles stay behind it. Reacting means intensity. Sounds don't change with the ground, kills sound the same everywhere, nothing for under water. The Fitting waits, only the music for now, in small rounds |

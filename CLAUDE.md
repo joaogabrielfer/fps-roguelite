@@ -28,6 +28,7 @@ João designs this game over many long conversations, and conversations get cut 
 
 ## Always
 
+- **Small rounds.** João wants more back and forth: show one piece or a design first, wait for the answer, then build the next. Don't make everything at once.
 - Plans are a page João can mark and copy a report from. Keep old pages and their pictures.
 - Plain, simple sentences, because everything gets translated to Portuguese.
 - João's picture and feel settings are the defaults. Keep tries as options in the settings.

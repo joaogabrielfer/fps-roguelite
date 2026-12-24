@@ -1,5 +1,5 @@
 """Clips for João to hear before anything is in the game: three songs, one song in five places, the same sounds in
-five places, and a night in a minute. Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
+five places, a night in a minute, and how the two new songs grow (7 and 8). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
 ~/.cache/fps-songs/examples. ONLY="4 5" makes just those.
 """
 import sys, os, subprocess
@@ -41,21 +41,33 @@ def out(name,a,want=-16):
     print(name,"%.1fs"%(a.shape[1]/R),"lufs %.1f top %.2f"%(lufs(a),np.abs(a).max())," ".join("%.0f"%x for x in e),flush=True)
 FIGHT=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=1,heat=1,flow=.5,near=.4)
 def fight(song,g=FIGHT): return sum(stem(song,l)*v for l,v in g.items())
-WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6").split()
+WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8").split()
 def of(x,a,b): return x[:,int(a*BAR):int(b*BAR)]
 
-for i,(s,n) in enumerate([("","song_now"),("maracatu","song_maracatu"),("frevo","song_frevo")]):
+def grow(song,name):
+    a,b=4,26; n=(b-a)*BAR; o=np.zeros((2,n))
+    # calm, then people come, then hot, then everything
+    G=dict(pulse=[(0,1),(2,.7),(22,.7)],street=[(0,1),(1.8,1),(2,.3),(22,.3)],
+      bass=[(0,0),(1.9,0),(2,1),(22,1)],drums=[(0,0),(1,0),(1.05,.45),(1.95,.45),(2,1),(22,1)],
+      guitars=[(0,0),(1.95,0),(2,1),(22,1)],heat=[(0,0),(3.95,0),(4,1),(22,1)],flow=[(0,0),(12,0),(13,.6),(22,.6)])
+    for l,p in G.items(): o+=of(stem(song,l),a,b)*curve(n,*p)
+    print({s:round(x*BAR/R,1) for s,x in dict(calm=0,fight=2,hot=4,wide=12,stop=11.4).items()})
+    out(name,fade(o,.3,2.5),-15)
+if "7" in WANT: grow("stomp","7_stomp")
+if "8" in WANT: grow("chase","8_chase")
+
+for i,(s,n) in enumerate([("","song_now"),("stomp","song_stomp"),("chase","song_chase")]):
     if str(i+1) in WANT: out("%d_%s"%(i+1,n), fade(of(fight(s),16,33)),-15)
 
 if "4" in WANT:
-    song=of(fight("maracatu"),16,40); N=song.shape[1]; L=N/R
+    song=of(fight("stomp"),16,40); N=song.shape[1]; L=N/R
     def wet(a,name,long,dark,w,**k): return around(a,name,long,dark,w,**k)
     street=song+wet(song,"street",.7,3200,-13)
     shed=shape(song,(60,3),(200,3),(700,1),(3000,-3),(9000,-9))*.75+wet(song,"shed",.32,2200,-4,first=.004,low=120)
     roof=shape(song,(40,-22),(150,-14),(400,-5),(1200,0),(4000,-4),(12000,-14))*.55+wet(song,"roof",1.7,2600,-13,first=.09)
     under=shape(song,(40,5),(150,4),(350,-6),(800,-22),(3000,-44))*1.1
     # the ash: a worn tape, slower and lower, with fewer players
-    few=of(sum(stem("maracatu",l)*v for l,v in dict(pulse=.8,street=.5,bass=.6,heat=.35).items()),32,40)
+    few=of(sum(stem("stomp",l)*v for l,v in dict(pulse=.8,street=.5,bass=.6,heat=.35).items()),32,40)
     t=np.arange(int(few.shape[1]/.84)); pos=t*.84+ (math.sin(1)*0+np.sin(t/R*TAU*.55)*90+np.sin(t/R*TAU*3.1)*7)
     ash=np.stack([np.interp(np.clip(pos,0,few.shape[1]-1),np.arange(few.shape[1]),c) for c in few])
     ash=shape(ash,(60,-6),(250,0),(1800,0),(3500,-10),(9000,-30))
@@ -115,7 +127,7 @@ if "6" in WANT:
       flow=[(0,0),(13,0),(14,.7),(18,.7),(18.5,0),(29,0),(30,.7),(36,.7)],
       near=[(0,0),(9,0),(11,.6),(18,.6),(19,.2),(23,.2),(24,0),(36,0)])
     for l,p in G.items():
-        s=stem("maracatu",l); s=np.concatenate([s[:,8*BAR:],s],1)[:,:n]; o+=s*curve(n,*p)
+        s=stem("stomp",l); s=np.concatenate([s[:,8*BAR:],s],1)[:,:n]; o+=s*curve(n,*p)
     dull=shape(o,(40,-14),(200,-6),(300,0),(1800,0),(2600,-8),(7000,-30))
     k=curve(n,(0,0),(18,0),(18.5,1),(24,1),(24.1,0),(36,0)); o=o*(1-k)+dull*k
     o=level(o,-16); L=n/R

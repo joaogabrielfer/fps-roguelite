@@ -197,17 +197,16 @@ Not checked yet: how all the new sounds sound (nobody listened), bosses and smal
 - [ ] **Akimbo**: the candle is wrapped to your arm, no burning, no more wax `[p-akimbo]`
 - [ ] **The smith does it all**, "but different tents for those" `[t-tents] [t-who]`. Ash can be found, very rarely `[t-ash]`
 
-**7. Sound and music, after the Fitting** (message 113)
+**7. Sound and music, now** (messages 113 to 117). The Fitting waits: "dont want to do the fitting for now, lets only finish tidying up the music for tonight"
 
-João: "work on the sound and songs later. i want more diversity and better musics and sound (all being very reactive with the ambients)". And: "send some examles here for me to hear".
+João: "i want more diversity and better musics and sound". And after six clips: "in general i liked the songs. if you are going to use more than one, you should mix up the melody a bit, not only the beat. and by react dynamically i meant it can change the intensity, etc. i liked the whole night, it represents a bit what i want."
 
-- [~] **Examples to hear first**, before anything of it goes into the game. Six clips sent on 24 December: the song of now, a maracatu, a frevo, one song in five places, the same sounds in five places, a night in a minute. Waiting for João's answer
-- [ ] **More songs**, so that a night doesn't sound the same from beginning to end
-- [ ] **Better music**: tunes you remember, players who sound like people
-- [ ] **Better and more different sounds** for what you do and what happens
-- [ ] **Everything reacts to where you are**: every place has its own air, echo and noises, and the band sounds different in a shed, on a roof or between houses. Also to the weather, the time of the night, the crowd, the candle and the boss
-
-A start: `SONG=maracatu` or `SONG=frevo python3 -I tools/sounds/music.py DIR` makes another song with the same length, speed and chords. It isn't in the game yet.
+- [x] First clips: three songs, places, a night in a minute (24 December)
+- [~] **Two new songs with their own melody, in our style,** the street only colours them. `SONG=stomp` (heavy, half as fast, dirty major) and `SONG=chase` (fast, in sevens, trumpets ask and saxophones answer, one dead stop). They replace the maracatu and the frevo. Clips sent, waiting for João's answer
+- [ ] Put the songs João likes into the game: which one plays where, and its chords in `data/sound.toml`
+- [ ] **Intensity**: a night that grows and falls like the clip of the whole night
+- [ ] More diversity in general, also in the sounds. Ask first what João wants to hear differently
+- Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.
 
