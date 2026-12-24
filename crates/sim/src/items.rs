@@ -93,7 +93,7 @@ impl Run {
     }
     /// How many parts fit on your weapon.
     pub fn most_parts(&self, data: &Data) -> usize {
-        data.run.parts.most + self.item("third_arm") as usize
+        data.run.parts.most.min(if self.night.has("two_parts") { 2 } else { 99 }) + self.item("third_arm") as usize
     }
 }
 
@@ -185,6 +185,7 @@ fn left(sim: &Sim, kind: ItemKind) -> Vec<Card> {
     let Some(w) = data.weapons.get(main) else { return vec![] };
     let fits = |id: &str, d: &ItemDef| {
         d.kind == kind
+            && !d.boss
             && !r.item(id)
             && !r.quirks.gone.iter().any(|g| g == id)
             && (d.weapon.is_empty() || d.weapon == *main)
@@ -229,7 +230,7 @@ pub(crate) fn for_sale(sim: &mut Sim) -> Option<Card> {
 
 /// Whether something rare lies behind the door you took.
 pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
-    if matches!(door, DoorKind::Onward | DoorKind::Shop) {
+    if matches!(door, DoorKind::Onward | DoorKind::Shop | DoorKind::Home | DoorKind::Ash) {
         return;
     }
     let d = sim.data.run.items.clone();
@@ -259,7 +260,7 @@ fn again(r: &mut Run, data: &Data, door: DoorKind) -> u32 {
         DoorKind::Cursed => r.gifts.push_back(Gift::Royal),
         DoorKind::Vault => return vault,
         DoorKind::Wax => gifts::taller(r, data),
-        DoorKind::Onward | DoorKind::Shop => {}
+        DoorKind::Onward | DoorKind::Shop | DoorKind::Home | DoorKind::Ash => {}
     }
     0
 }

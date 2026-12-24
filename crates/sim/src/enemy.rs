@@ -32,6 +32,10 @@ pub struct Hunt<'a> {
     /// Only the last few are left. They come all the way.
     pub last: bool,
     pub you: &'a Player,
+    /// Everybody runs this many times as fast.
+    pub fast: f32,
+    /// And gets up so many times faster.
+    pub rises: f32,
 }
 
 /// Where something at `speed` meets you if you keep doing what you're doing. It takes between `least` and `most` seconds.
@@ -94,6 +98,11 @@ pub struct Enemy {
     /// It flew into a wall just now, and has already lost a tooth that way.
     pub into_wall: bool,
     pub toothless: bool,
+    /// What it wears, counted from 1, and whether the first hit still goes into that.
+    pub dress: u32,
+    pub pot: bool,
+    /// Hits or runs that still follow this one.
+    pub more: u32,
 }
 
 impl Enemy {
@@ -129,6 +138,9 @@ impl Enemy {
             kneel: 0.0,
             into_wall: false,
             toothless: false,
+            dress: 0,
+            pot: false,
+            more: 0,
         }
     }
     pub fn alive(&self) -> bool {
@@ -168,6 +180,9 @@ pub fn step_all(
         e.since_ram = (e.since_ram + DT).min(9.0);
         (e.crash, e.into_wall) = (0.0, false);
         e.kneel = (e.kneel - DT).max(0.0);
+        if def.fixed() {
+            (e.vel, e.down, e.thrown) = (Vec3::Y * e.vel.y.min(0.0), 0.0, false);
+        }
         if !e.alive() {
             e.dead_for += DT;
             if def.respawn > 0.0 && !e.crowd && e.dead_for >= def.respawn {
@@ -177,7 +192,7 @@ pub fn step_all(
             }
         }
         if e.down > 0.0 && e.on_ground {
-            e.down = (e.down - DT).max(0.0);
+            e.down = (e.down - DT * hunt.as_ref().map_or(1.0, |h| h.rises)).max(0.0);
         }
 
         let to = flat(player - e.pos);
@@ -263,7 +278,7 @@ pub fn step_all(
                 let want = match e.act {
                     Act::Rush { dir, .. } => dir * def.attack.as_ref().map_or(0.0, |a| a.speed),
                     Act::Wind(_) | Act::Rest(_) => push * 0.3,
-                    Act::None if near > stop_at => go * def.speed + push,
+                    Act::None if near > stop_at => go * def.speed * hunt.as_ref().map_or(1.0, |h| h.fast) + push,
                     // Backs off a little to let others through.
                     Act::None if near < stop_at - 1.2 && stop_at < 5.0 && hunt.is_some() => -dir * def.speed * 0.5 + push,
                     Act::None => push,
@@ -305,6 +320,10 @@ pub fn step_all(
                 }
                 let want = if back.length() > 0.3 { back.clamp_length_max(1.0) * 3.0 } else { Vec3::ZERO } + push;
                 e.vel += (want - flat(e.vel)) * (10.0 * DT);
+            }
+            Mind::Sit if awake => {
+                let turn = crate::angle_diff(angles_to(to).0, e.yaw);
+                e.yaw += turn.clamp(-5.0 * DT, 5.0 * DT);
             }
             _ => {
                 if e.on_ground {
@@ -378,6 +397,9 @@ pub struct Ball {
     pub age: f32,
     /// Sent back by you. It only hurts them.
     pub yours: bool,
+    /// Any hit sends it back to this one.
+    pub home: Option<u32>,
+    pub wax: bool,
 }
 
 /// How hard balls are pulled down. Less than you, so they hang in the air and can be read.
@@ -386,7 +408,7 @@ pub const BALL_PULL: f32 = 9.0;
 const LOB: f32 = 0.9;
 
 /// How to throw a ball so it lands on something, in a high curve.
-fn lob(from: Vec3, to: Vec3, speed: f32) -> Vec3 {
+pub(crate) fn lob(from: Vec3, to: Vec3, speed: f32) -> Vec3 {
     let d = flat(to - from);
     let time = (d.length() / speed).max(LOB);
     let up = (to.y - from.y) / time + 0.5 * BALL_PULL * time;
@@ -408,8 +430,14 @@ pub fn fight(sim: &mut Sim) {
         let d = |i: usize| sim.enemies[i].pos.distance_squared(feet);
         d(*a).total_cmp(&d(*b)).then(a.cmp(b))
     });
-    let alive = sim.enemies.iter().filter(|e| e.alive()).count();
-    let last = alive <= data.run.room.last && sim.run.as_ref().is_some_and(|r| r.coming() == 0);
+    let last = sim.last_ones();
+    // The judges' signs.
+    let no = |id: &str| sim.run.as_ref().is_some_and(|r| r.item(id));
+    let (no_rush, no_spit) = (no("sign_rush"), no("sign_spit"));
+    let soft = if no("sign_claw") { crate::items::much(&data, "sign_claw", 0) } else { 1.0 };
+    // Masks of yours that everybody wears by now.
+    let wears = |id: &str| crate::night::wears(sim, id);
+    let (slides, begs, cheats, heals, takes) = (wears("eel"), wears("beggar"), wears("cheat"), wears("butcher"), wears("toothless"));
     let mut harm: Vec<(f32, Vec3)> = vec![];
     let mut knocked: Vec<(u32, Hurt)> = vec![];
     for i in order {
@@ -428,10 +456,14 @@ pub fn fight(sim: &mut Sim) {
         let rise = feet.y - e.pos.y;
         // Up where you can't get easily, they come down first.
         let away = sim.run.as_ref().is_some_and(|r| r.nav().0.out_of_reach(e.pos, feet));
-        let near = |reach: f32| far < reach && rise < def.height * 0.85 && rise > -1.7;
+        let wears = e.dress.checked_sub(1).and_then(|i| def.dress.get(i as usize));
+        let longer = wears.map_or(0.0, |d| d.reach) + if slides && a.kind == BlowKind::Claw { 1.2 } else { 0.0 };
+        let near = |reach: f32| far < reach + longer && rise < def.height * 0.85 && rise > -1.7;
+        let rest = |t: f32| if begs { t * 0.5 } else { t };
         let next = match e.act {
             Act::None => {
-                let start = busy < limit && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
+                let never = def.fixed() || no_rush && a.kind == BlowKind::Rush || no_spit && a.kind == BlowKind::Spit;
+                let start = !never && busy < limit && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
                     BlowKind::Claw => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),
@@ -453,6 +485,7 @@ pub fn fight(sim: &mut Sim) {
                 if start {
                     busy += 1;
                     sim.events.push(Event::Warn { enemy: e.id, what: a.kind, at: e.pos });
+                    sim.enemies[i].more = a.hits.saturating_sub(1) + wears.map_or(0, |d| d.runs);
                     Act::Wind(0.0)
                 } else {
                     Act::None
@@ -465,9 +498,16 @@ pub fn fight(sim: &mut Sim) {
                     let hit = near(a.reach) && real;
                     sim.events.push(Event::Swing { enemy: e.id, hit });
                     if hit {
-                        harm.push((a.damage, e.pos));
+                        harm.push((a.damage * soft, e.pos));
                     }
-                    Act::Rest(a.rest)
+                    if e.more > 0 {
+                        busy += 1;
+                        sim.events.push(Event::Warn { enemy: e.id, what: a.kind, at: e.pos });
+                        sim.enemies[i].more -= 1;
+                        Act::Wind(a.windup - a.apart)
+                    } else {
+                        Act::Rest(rest(a.rest))
+                    }
                 }
                 BlowKind::Rush => {
                     let goal = meet(e.pos, &you, a.lead, a.speed, 0.0, a.time);
@@ -480,9 +520,14 @@ pub fn fight(sim: &mut Sim) {
                     let goal = meet(e.pos, &you, a.lead, a.speed, LOB, 3.0);
                     let goal = goal.with_y(goal.y.min(e.pos.y.max(goal.y - 2.0)));
                     let vel = lob(from, goal, a.speed);
-                    sim.balls.push(Ball { at: from, vel, damage: a.damage, burst: a.burst, age: 0.0, yours: false });
+                    let n = 1 + wears.map_or(0, |d| d.balls);
+                    for i in 0..n {
+                        let turn = (i as f32 - (n - 1) as f32 * 0.5) * 0.24;
+                        let vel = glam::Quat::from_rotation_y(turn) * vel;
+                        sim.balls.push(Ball { at: from, vel, damage: a.damage, burst: a.burst, age: 0.0, yours: false, home: None, wax: false });
+                    }
                     sim.events.push(Event::Spat { enemy: e.id, at: from });
-                    Act::Rest(a.rest)
+                    Act::Rest(rest(a.rest))
                 }
             },
             Act::Rush { dir, left } => {
@@ -491,7 +536,7 @@ pub fn fight(sim: &mut Sim) {
                     harm.push((a.damage, e.pos));
                 }
                 // No brakes: whoever else is in the way gets run over.
-                for o in sim.enemies.iter().filter(|o| o.id != e.id && o.alive() && o.down <= 0.0) {
+                for o in sim.enemies.iter().filter(|o| o.id != e.id && o.alive() && o.down <= 0.0 && !data.enemies[&o.kind].fixed()) {
                     let d = flat(o.pos - e.pos);
                     let wide = (def.width + data.enemies[&o.kind].width) * 0.5 + 0.1;
                     let beside = matches!(o.act, Act::Rush { dir: q, .. } if q.dot(dir) > 0.7);
@@ -502,7 +547,15 @@ pub fn fight(sim: &mut Sim) {
                 }
                 if hit || left <= 0.0 {
                     busy -= 1;
-                    Act::Rest(a.rest)
+                    if e.more > 0 && !hit {
+                        // Turns around and runs again.
+                        busy += 1;
+                        sim.events.push(Event::Warn { enemy: e.id, what: a.kind, at: e.pos });
+                        sim.enemies[i].more -= 1;
+                        Act::Wind(a.windup * 0.25)
+                    } else {
+                        Act::Rest(rest(a.rest))
+                    }
                 } else {
                     Act::Rush { dir, left: left - DT }
                 }
@@ -523,7 +576,20 @@ pub fn fight(sim: &mut Sim) {
         sim.hurt(id, h);
     }
     for (damage, from) in harm {
-        sim.harm(damage, from);
+        let twice = cheats && sim.rng.unit() < 0.2;
+        let before = sim.run.as_ref().map_or(0.0, |r| r.health);
+        sim.harm(if twice { damage * 2.0 } else { damage }, from);
+        if sim.run.as_ref().is_none_or(|r| r.health >= before) {
+            continue;
+        }
+        if heals {
+            for e in sim.enemies.iter_mut().filter(|e| e.alive() && !data.enemies[&e.kind].fixed()) {
+                e.health += data.enemies[&e.kind].health * 0.25;
+            }
+        }
+        if let Some(r) = sim.run.as_mut().filter(|_| takes) {
+            r.teeth = r.teeth.saturating_sub(3);
+        }
     }
     fly(sim);
 }
@@ -543,8 +609,21 @@ fn fly(sim: &mut Sim) {
             (e.middle(d), d.width * 0.5, d.height * 0.5)
         })
         .collect();
+    let homes: Vec<(u32, Vec3, f32)> = sim.enemies.iter().filter(|e| e.alive() && sim.data.enemies[&e.kind].fixed()).map(|e| (e.id, e.middle(&sim.data.enemies[&e.kind]), sim.data.enemies[&e.kind].width)).collect();
+    let mut home = vec![];
     sim.balls.retain_mut(|b| {
         b.age += DT;
+        // On its way back it finds its way.
+        if let Some((id, at, wide)) = b.home.filter(|_| b.yours).and_then(|h| homes.iter().find(|x| x.0 == h)) {
+            let to = *at - b.at;
+            if to.length() < wide * 0.5 + 0.8 {
+                home.push((*id, b.at));
+                return false;
+            }
+            b.vel = to.normalize() * 34.0;
+            b.at += b.vel * DT;
+            return true;
+        }
         b.vel.y -= BALL_PULL * DT;
         let d = b.vel * DT;
         let t = solid.trace(b.at, d, Vec3::splat(0.15)).t;
@@ -560,6 +639,9 @@ fn fly(sim: &mut Sim) {
         }
         true
     });
+    for (enemy, at) in home {
+        sim.events.push(Event::Back { enemy, at });
+    }
     for b in landed {
         if b.yours {
             crate::run::blast(sim, b.at, b.burst * 1.4, b.damage * 2.5);

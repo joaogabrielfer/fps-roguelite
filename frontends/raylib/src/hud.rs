@@ -645,7 +645,8 @@ impl<'a> Hud<'a> {
         let Phase::Over(end) = r.phase else { return };
         rect(0.0, 0.0, self.w, self.h, INK, 0.66 * (age * 3.0).min(1.0));
         let (title, why, cut, paper): (_, _, _, Rgb) = match end {
-            End::Won => ("Every room is quiet", "That was all of them. The rest of the town isn't built yet.", "won", [240, 200, 96]),
+            End::Won => ("The King is dead", "You rang the bell and went home. The drums stopped behind you.", "won", [240, 200, 96]),
+            End::Left => ("You went home", "With everything you carried. The King is still out there.", "won", [206, 196, 164]),
             End::Killed => ("You're dead", "It's Tuesday morning again.", "killed", [214, 128, 122]),
             End::Unmasked => ("They took your mask off", "Your neighbour knew it was you all along.", "unmasked", [150, 170, 184]),
         };

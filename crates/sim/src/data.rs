@@ -21,6 +21,7 @@ pub struct Data {
     /// By weapon.
     pub parts: BTreeMap<String, BTreeMap<String, PartDef>>,
     pub items: BTreeMap<String, ItemDef>,
+    pub night: NightDef,
     /// Everything that was read, for parts of the program that have their own files (feel, controls, look).
     pub raw: Table,
     pub mods: Vec<String>,
@@ -345,6 +346,8 @@ pub enum Mind {
     Stand,
     Chase,
     Hover,
+    /// Sits there. Nothing moves it.
+    Sit,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -385,9 +388,44 @@ pub struct Enemy {
     /// This many come out side by side.
     #[serde(default)]
     pub row: u32,
+    /// Slams on it until it's broken, whatever they do otherwise.
+    #[serde(default)]
+    pub slams: f32,
+    /// Who comes out of it when it dies.
+    #[serde(default)]
+    pub splits: BTreeMap<String, u32>,
+    /// What it can wear in later acts, one for each.
+    #[serde(default)]
+    pub dress: Vec<Dress>,
     /// Without one it's a dummy.
     #[serde(default)]
     pub attack: Option<Blow>,
+}
+/// Something they wear, and what it changes.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Dress {
+    pub name: String,
+    /// The first hit only knocks it off.
+    pub pot: bool,
+    /// Reaches this much further.
+    pub reach: f32,
+    /// Runs this many times more, one after the other.
+    pub runs: u32,
+    /// Spits this many balls more.
+    pub balls: u32,
+    /// Something falls to the ground when they die, and bursts: how much it hurts, and how wide.
+    pub bang: [f32; 2],
+}
+impl Enemy {
+    /// Nothing pushes, throws or catches it.
+    pub fn fixed(&self) -> bool {
+        self.mind == Mind::Sit
+    }
+    /// Something you can break, not somebody.
+    pub fn thing(&self) -> bool {
+        self.fixed() && self.attack.is_none()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
@@ -423,6 +461,9 @@ pub struct Blow {
     pub burst: f32,
     pub swallow: f32,
     pub swallow_damage: f32,
+    /// This many hits in a row, so many seconds apart.
+    pub hits: u32,
+    pub apart: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -449,9 +490,10 @@ pub struct RunDef {
 pub struct ActDef {
     pub name: String,
     pub rooms: Vec<String>,
-    pub length: u32,
-    #[serde(default)]
-    pub boss: String,
+    /// Minutes into a normal night. The room in which they pass is the last one before the boss.
+    pub until: f32,
+    /// Maps with a boss. One of them is it tonight.
+    pub boss: Vec<String>,
     #[serde(default)]
     pub after: String,
     /// This many times more people than `[room]` says, with this much more health, who hurt this much more.
@@ -461,9 +503,68 @@ pub struct ActDef {
     pub tougher: f32,
     #[serde(default = "one")]
     pub harder: f32,
+    /// Who else comes among the normal ones, and which part of them.
+    #[serde(default)]
+    pub others: BTreeMap<String, f32>,
 }
 fn one() -> f32 {
     1.0
+}
+/// How long nights are, what makes them harder, and what comes after the King.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NightDef {
+    pub minutes: [f32; 3],
+    pub names: [String; 3],
+    pub tougher: [f32; 3],
+    pub harder: [f32; 3],
+    pub bosses: [f32; 3],
+    pub ahead: f32,
+    pub arm: Vec<ArmDef>,
+    pub ready: Vec<ReadyDef>,
+    pub ash: AshDef,
+}
+impl NightDef {
+    pub fn step(&self, id: &str) -> Option<&StepDef> {
+        self.arm.iter().flat_map(|a| &a.step).find(|s| s.id == id)
+    }
+}
+/// One arm of the tree. Its steps open one after the other.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmDef {
+    pub id: String,
+    pub name: String,
+    pub step: Vec<StepDef>,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepDef {
+    pub id: String,
+    pub name: String,
+    pub text: String,
+    #[serde(default)]
+    pub much: Vec<f32>,
+}
+/// A night that is put together already.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReadyDef {
+    pub id: String,
+    pub name: String,
+    pub text: String,
+    pub with: Vec<String>,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AshDef {
+    pub candle: f32,
+    pub tougher: f32,
+    pub harder: f32,
+    pub pays: f32,
+    pub exit: u32,
+    pub bosses: u32,
+    pub fine: usize,
 }
 /// What a door has behind it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -480,6 +581,10 @@ pub enum DoorKind {
     Wax,
     /// Nothing, only the way on.
     Onward,
+    /// The way home, with everything you have.
+    Home,
+    /// Past the King, into the ash.
+    Ash,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -570,6 +675,9 @@ pub struct MaskDef {
     /// The amount is a number, not a percentage.
     #[serde(default)]
     pub whole: bool,
+    /// What it does for everybody else, once they wear it in the ash.
+    #[serde(default)]
+    pub crowd: String,
     #[serde(default)]
     pub stitch: BTreeMap<String, StitchDef>,
 }
@@ -637,6 +745,9 @@ pub struct ItemDef {
     /// Only for weapons with a second attack.
     #[serde(default)]
     pub fighting: bool,
+    /// Only a boss leaves it.
+    #[serde(default)]
+    pub boss: bool,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -651,7 +762,7 @@ impl RunDef {
     /// Every map a run can go to, each once, in the order you can get there.
     pub fn maps(&self) -> Vec<&String> {
         let mut out: Vec<&String> = vec![];
-        for id in self.act.iter().flat_map(|a| a.rooms.iter().chain([&a.boss, &a.after])).chain([&self.shop.map]) {
+        for id in self.act.iter().flat_map(|a| a.rooms.iter().chain(&a.boss).chain([&a.after])).chain([&self.shop.map]) {
             if !id.is_empty() && !out.contains(&id) {
                 out.push(id);
             }
@@ -683,6 +794,8 @@ pub struct CandleDef {
     pub seconds: f32,
     pub crowd: f32,
     pub faster: f32,
+    /// Never this many times faster than in the first room.
+    pub faster_most: f32,
     pub kill: f32,
     pub low: f32,
     pub low_refill: f32,
@@ -726,6 +839,8 @@ pub struct RoomRules {
     pub attackers_most: usize,
     pub last: usize,
     pub arrive: f32,
+    /// The part of everybody who wears something from the second act on.
+    pub dressed: f32,
 }
 impl RoomRules {
     /// How many times more people a room has after this many fights. It grows slower and slower.
@@ -816,6 +931,146 @@ pub struct Room {
     pub stall: Option<Spot>,
     /// Where somebody works on your weapon.
     pub smith: Option<Spot>,
+    pub boss: Option<BossDef>,
+    pub rail: Vec<RailDef>,
+}
+/// A float on rails that you can push: hit it, or run into it.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct RailDef {
+    /// Every box whose id begins like this belongs to it.
+    pub float: String,
+    /// The middle of its floor and how big it is, for whoever stands in the way.
+    pub mid: Vec3,
+    pub size: Vec3,
+    /// This far to both sides from where the map has it.
+    pub way: Vec3,
+    /// How much of your speed it takes on, what a hit gives it, the most of it, and what it loses every second.
+    pub light: f32,
+    pub hit: f32,
+    pub most: f32,
+    pub drag: f32,
+    /// Faster than this it runs people over, for this much damage per m/s.
+    pub from: f32,
+    pub damage: f32,
+}
+/// Somebody at the end of an act. One of `judges`, `flood` and `king` says how the fight goes.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BossDef {
+    pub name: String,
+    /// Hurting them to death gives back this many full candles.
+    pub wax: f32,
+    /// Once the waves are over there are always about this many others. More every `every` seconds.
+    pub keep: usize,
+    pub every: f32,
+    pub who: BTreeMap<String, u32>,
+    /// Items they leave behind. You take one.
+    #[serde(default)]
+    pub drop: Vec<String>,
+    pub judges: Option<JudgesDef>,
+    pub flood: Option<FloodDef>,
+    pub king: Option<KingDef>,
+}
+/// Three on a stand. Each of them forbids something, and all of them throw fire when you do it anyway.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JudgesDef {
+    /// Who sits there, and what holds the stand up.
+    pub judge: String,
+    pub leg: String,
+    pub seat: Vec<Seat>,
+    /// Who else sits there once they know you.
+    pub extra: Option<Seat>,
+    pub legs: Vec<Vec3>,
+    /// The `id` of the box they sit on, and where that is once the legs are broken.
+    pub stand: String,
+    pub down_at: Vec3,
+    pub down_size: Vec3,
+    /// Seconds from the last leg to the fall.
+    pub creak: f32,
+    /// Seconds on the ground, seconds slower than `slow`, and misses in a row that are too much.
+    pub ground: f32,
+    pub still: f32,
+    pub slow: f32,
+    pub misses: f32,
+    /// How many balls they throw together, seconds between two of them, and seconds of peace after that.
+    pub balls: u32,
+    pub apart: f32,
+    pub peace: f32,
+}
+/// A barrel in a street that floods. The water stops at one height after the other and hurts whoever stands in it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FloodDef {
+    pub barrel: String,
+    /// It floats around this point, this far out, once in so many seconds.
+    pub at: Vec3,
+    pub out: f32,
+    pub round: f32,
+    /// The box that is the water, and how high its top gets step by step. The first is a dry street.
+    pub water: String,
+    pub levels: Vec<f32>,
+    /// Seconds until the next step, how fast it rises, what it does to you and how often.
+    pub every: f32,
+    pub rise: f32,
+    pub hurts: f32,
+    pub again: f32,
+    /// Balls of wax: seconds between two, how many with the extra trick, how fast, what they do to you, how wide.
+    pub throws: f32,
+    pub many: u32,
+    pub fast: f32,
+    pub damage: f32,
+    pub burst: f32,
+    /// What one that you send back does to it, and seconds it is open after that. Open, everything hurts it `soft` times more.
+    pub back: f32,
+    pub open: f32,
+    pub soft: f32,
+}
+/// The King on his float. While the drums play nobody dies.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KingDef {
+    pub king: String,
+    pub cart: String,
+    pub carts: u32,
+    /// Where he sits on the float.
+    pub seat: Vec3,
+    /// Every box whose id begins like this is the float. It goes back and forth this far, this fast.
+    pub float: String,
+    pub way: Vec3,
+    pub speed: f32,
+    /// The drums go around it in a circle like this, once in so many seconds.
+    pub ring: [f32; 2],
+    pub round: f32,
+    /// Seconds between two things he does: with drums, and without.
+    pub calm: f32,
+    pub angry: f32,
+    /// The staff on the floor: the warning, how wide, what it does.
+    pub quake: [f32; 3],
+    /// Fire: the warning, how many balls, how fast, what each does, how wide.
+    pub fire: [f32; 5],
+    /// The hand: the warning, how far it goes, what it does.
+    pub hand: [f32; 3],
+}
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Seat {
+    pub at: Vec3,
+    pub rule: Rule,
+}
+/// What a judge forbids.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Rule {
+    /// Staying on the ground.
+    Ground,
+    /// Standing still.
+    Still,
+    /// Reloading. With a weapon that doesn't, it's `Miss`.
+    Reload,
+    /// Hitting nobody.
+    Miss,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -857,6 +1112,9 @@ pub struct BoxDef {
     /// Slam on it and everybody stops to listen.
     #[serde(default)]
     pub bell: bool,
+    /// Polished: how little your feet hold on it, from 0 to 1.
+    #[serde(default)]
+    pub slick: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -962,6 +1220,7 @@ impl Data {
             masks: parts(&raw, "masks")?,
             parts: parts(&raw, "parts")?,
             items: part(raw.get("items").cloned(), "items")?,
+            night: part(raw.get("night").cloned(), "night")?,
             raw,
             mods,
         };
@@ -995,6 +1254,10 @@ impl Data {
                 return Err(format!("enemies/{id}: weight and width must be more than 0, and height at least width"));
             }
         }
+        let kinds = self.enemies.values().flat_map(|e| e.splits.keys()).chain(self.run.act.iter().flat_map(|a| a.others.keys()));
+        if let Some(k) = kinds.into_iter().find(|k| !self.enemies.contains_key(*k)) {
+            return Err(format!("there is no enemy called \"{k}\""));
+        }
         for (id, map) in &self.maps {
             for e in &map.enemy {
                 if !self.enemies.contains_key(&e.kind) {
@@ -1011,13 +1274,24 @@ impl Data {
                     return Err(format!("maps/{id}: a wave has \"{k}\", which is no enemy"));
                 }
             }
+            if let Some(b) = map.room.as_ref().and_then(|r| r.boss.as_ref()) {
+                self.check_boss(map, b).map_err(|e| format!("maps/{id}: {e}"))?;
+            }
+            for r in map.room.iter().flat_map(|r| &r.rail) {
+                if r.float.is_empty() || r.way.length() < 0.1 || !map.boxes.iter().any(|b| b.id.starts_with(&r.float)) {
+                    return Err(format!("maps/{id}: the rail \"{}\" needs a way, and boxes whose id begins like that", r.float));
+                }
+            }
             if map.course.as_ref().is_some_and(|c| c.gate.len() < 2) {
                 return Err(format!("maps/{id}: a course needs at least two gates"));
             }
         }
         for a in &self.run.act {
-            if a.rooms.is_empty() || a.length == 0 {
-                return Err(format!("run: the act \"{}\" needs rooms and a length", a.name));
+            if a.rooms.is_empty() || a.boss.is_empty() || a.until.is_nan() {
+                return Err(format!("run: the act \"{}\" needs rooms, a boss and minutes", a.name));
+            }
+            if let Some(b) = a.boss.iter().find(|b| self.maps.get(*b).and_then(|m| m.room.as_ref()).is_none_or(|r| r.boss.is_none())) {
+                return Err(format!("run: nobody waits in \"{b}\", it needs a [room.boss]"));
             }
             if !a.after.is_empty() && self.maps.get(&a.after).is_none_or(|m| m.room.as_ref().is_none_or(|r| r.exit.is_empty())) {
                 return Err(format!("run: \"{}\" has to be a map with a [room] and an exit", a.after));
@@ -1042,7 +1316,7 @@ impl Data {
                 return Err(format!("items: {id}: there is no weapon \"{}\" with a second attack \"{}\"", i.weapon, i.second));
             }
         }
-        for r in self.run.act.iter().flat_map(|a| a.rooms.iter().chain((!a.boss.is_empty()).then_some(&a.boss))) {
+        for r in self.run.act.iter().flat_map(|a| a.rooms.iter().chain(&a.boss)) {
             let Some(room) = self.maps.get(r).map(|m| &m.room) else {
                 return Err(format!("run: there is no map \"{r}\""));
             };
@@ -1050,8 +1324,46 @@ impl Data {
                 return Err(format!("maps/{r}: to be in a run it needs a [room] with doors, exits and waves"));
             }
         }
+        let n = &self.night;
+        if n.minutes.iter().any(|m| *m <= 0.0) || n.ash.exit == 0 || n.ash.bosses == 0 {
+            return Err("night: minutes, exit and bosses must be more than 0".into());
+        }
+        if let Some(w) = n.ready.iter().flat_map(|r| &r.with).find(|w| n.step(w).is_none()) {
+            return Err(format!("night: there is no step \"{w}\" in any arm"));
+        }
         if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 {
             return Err("run: it needs a room, three cards and a candle that lasts more than 0 seconds".into());
+        }
+        Ok(())
+    }
+}
+
+impl Data {
+    fn check_boss(&self, map: &MapDef, b: &BossDef) -> Result<(), String> {
+        let there = |k: &String| self.enemies.contains_key(k).then_some(()).ok_or(format!("the boss needs \"{k}\", which is no enemy"));
+        let fixed = |k: &String| there(k).and_then(|_| self.enemies[k].fixed().then_some(()).ok_or(format!("\"{k}\" needs mind = \"sit\"")));
+        let boxed = |id: &String| map.boxes.iter().any(|x| x.id.starts_with(id.as_str())).then_some(()).ok_or(format!("there is no box with the id \"{id}\""));
+        b.who.keys().try_for_each(there)?;
+        if let Some(i) = b.drop.iter().find(|i| !self.items.contains_key(*i)) {
+            return Err(format!("the boss leaves \"{i}\", which is no item"));
+        }
+        if b.who.is_empty() || [b.judges.is_some(), b.flood.is_some(), b.king.is_some()].iter().filter(|x| **x).count() != 1 {
+            return Err("a boss needs others who come, and one of [room.boss.judges], flood and king".into());
+        }
+        if let Some(j) = &b.judges {
+            (fixed(&j.judge)?, fixed(&j.leg)?, boxed(&j.stand)?);
+            if j.seat.is_empty() || self.enemies[&j.judge].attack.is_none() {
+                return Err("the judges need seats, and an attack".into());
+            }
+        }
+        if let Some(f) = &b.flood {
+            (fixed(&f.barrel)?, boxed(&f.water)?);
+            if f.levels.is_empty() {
+                return Err("the flood needs at least one level".into());
+            }
+        }
+        if let Some(k) = &b.king {
+            (fixed(&k.king)?, fixed(&k.cart)?, boxed(&k.float)?);
         }
         Ok(())
     }

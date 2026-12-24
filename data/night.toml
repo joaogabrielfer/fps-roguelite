@@ -1,0 +1,106 @@
+# How long a night is, what makes it harder, and what comes after the King.
+
+# Minutes of a normal night, the long one and the longest one. The `until` of every act in run.toml is about a normal
+# night and gets longer with it. Each has to be won before the next one opens.
+minutes = [20.0, 25.0, 30.0]
+names = ["The Night", "The Long Night", "The Longest Night"]
+tougher = [1.0, 1.12, 1.25]     # everyone has this many times more health,
+harder = [1.0, 1.08, 1.16]      # hurts you this many times more,
+bosses = [1.0, 1.25, 1.6]       # and bosses have this many times more health
+ahead = 0.35                    # a boss also comes when only so many minutes are left until then
+
+# Handicaps. They open once the longest night is won. In each arm the first one is open, and winning with one opens the next.
+[[arm]]
+id = "crowd"
+name = "The Crowd"
+[[arm.step]]
+id = "fuller"
+name = "Fuller Streets"
+text = "Many more people from the second act on"
+much = [1.35]                   # this many times more
+[[arm.step]]
+id = "early"
+name = "Special Ones Early"
+text = "Everyone who only comes later is there from the first act on"
+[[arm.step]]
+id = "dressed"
+name = "Well Dressed"
+text = "Everybody wears what they would wear one act later"
+
+[[arm]]
+id = "bosses"
+name = "The Bosses"
+[[arm.step]]
+id = "tricks"
+name = "They Remember You"
+text = "Every boss knows one more trick"
+[[arm.step]]
+id = "again"
+name = "Not Yet"
+text = "Every boss gets up once more"
+much = [0.4]                    # with this part of their health
+[[arm.step]]
+id = "two"
+name = "Two at Once"
+text = "Another boss waits at the end of the second act"
+
+[[arm]]
+id = "candle"
+name = "The Candle"
+[[arm.step]]
+id = "short"
+name = "A Shorter Candle"
+text = "Your candle is a third shorter"
+much = [0.667]
+[[arm.step]]
+id = "stays"
+name = "A Long Visit"
+text = "The Neighbour stays until your candle is much fuller"
+much = [0.15]                   # so much more
+[[arm.step]]
+id = "no_mercy"
+name = "No Mercy"
+text = "Kills give no extra wax when your candle is nearly out"
+
+[[arm]]
+id = "you"
+name = "You"
+[[arm.step]]
+id = "two_parts"
+name = "Two Parts"
+text = "Only two parts fit on your weapon"
+[[arm.step]]
+id = "no_shop"
+name = "Closed Tonight"
+text = "No stall and no smith behind the doors"
+[[arm.step]]
+id = "red_doors"
+name = "Red Doors"
+text = "Every door has a price"
+
+# Nights that are put together already.
+[[ready]]
+id = "fat_tuesday"
+name = "Fat Tuesday"
+text = "Everything about the crowd"
+with = ["fuller", "early", "dressed"]
+[[ready]]
+id = "command_performance"
+name = "Command Performance"
+text = "Everything about the bosses"
+with = ["tricks", "again", "two"]
+[[ready]]
+id = "blackout"
+name = "Blackout"
+text = "Everything about the candle"
+with = ["short", "stays", "no_mercy"]
+
+# After the King, for those who walk on.
+[ash]
+candle = 2.0                    # burns this many times faster
+tougher = 1.2                   # every room everybody has this many times more health than in the last one,
+harder = 1.06                   # hurts you more,
+pays = 1.25                     # and teeth are worth more
+exit = 3                        # a way home every so many rooms
+bosses = 6                      # and two bosses, one after the other, every so many
+fine = 1                        # level-ups are never worse than this: 0 Worn, 1 Fine, 2 Royal

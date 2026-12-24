@@ -26,6 +26,10 @@ pub struct Brush {
     /// Landing on it throws you this many metres up.
     pub bounce: f32,
     pub bell: bool,
+    /// Which of the things that move it belongs to, counted from 1. 0 for what stays where it is. See [`Solid::moved`].
+    pub rides: usize,
+    /// How little your feet hold here, from 0 to 1.
+    pub slick: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -59,7 +63,7 @@ impl Brush {
                 planes.push(Plane { n, d });
             }
         }
-        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0, bell: false })
+        Some(Brush { planes, faces, min, max, look: look.into(), visible: look != "invisible", id: id.into(), bounce: 0.0, bell: false, rides: 0, slick: 0.0 })
     }
 
     /// The height of the top at a point seen from above, if there is one and it isn't too steep to stand on.
@@ -123,16 +127,24 @@ fn corners(planes: &[Plane]) -> Vec<Vec3> {
 #[derive(Clone, Debug, Default)]
 pub struct Solid {
     pub brushes: Vec<Brush>,
+    /// How far everything that moves is from where the map has it. The first is number 1 of [`Brush::rides`].
+    pub moved: Vec<Vec3>,
 }
 
 impl Solid {
+    /// How far this one is from where the map has it.
+    pub fn off(&self, b: &Brush) -> Vec3 {
+        if b.rides == 0 { Vec3::ZERO } else { self.moved.get(b.rides - 1).copied().unwrap_or_default() }
+    }
     /// Moves a box with half-size `half` from `from` by `delta`. `half` of zero is a ray.
     pub fn trace(&self, from: Vec3, delta: Vec3, half: Vec3) -> Hit {
-        let to = from + delta;
-        let lo = from.min(to) - half - Vec3::splat(0.05);
-        let hi = from.max(to) + half + Vec3::splat(0.05);
+        let still = from;
+        let reach = half + Vec3::splat(0.05);
         let mut best = Hit { t: 1.0, n: Vec3::ZERO, brush: usize::MAX, stuck: false };
         for (i, b) in self.brushes.iter().enumerate() {
+            let from = still - self.off(b);
+            let to = from + delta;
+            let (lo, hi) = (from.min(to) - reach, from.max(to) + reach);
             if b.min.cmpgt(hi).any() || b.max.cmplt(lo).any() {
                 continue;
             }
@@ -181,7 +193,7 @@ impl Solid {
 
     /// Whether a box at `at` overlaps something, and what.
     pub fn inside(&self, at: Vec3, half: Vec3) -> Option<usize> {
-        self.brushes.iter().position(|b| b.planes.iter().all(|p| at.dot(p.n) - p.d - p.n.abs().dot(half) < -0.001))
+        self.brushes.iter().position(|b| b.planes.iter().all(|p| (at - self.off(b)).dot(p.n) - p.d - p.n.abs().dot(half) < -0.001))
     }
 
     /// Distance to the first solid thing along `dir`, up to `max`.

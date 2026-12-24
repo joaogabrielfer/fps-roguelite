@@ -5,6 +5,7 @@
 [buzzard]
 name = "The Buzzard"
 text = "slower falls while you attack"
+crowd = "two more of them attack at once"
 grows = "Grows when you kill from the air"
 by = "air_kills"
 first = 8
@@ -23,6 +24,7 @@ text = "Kills from the air feed the candle twice as much"
 [eel]
 name = "The Eel"
 text = "longer slides"
+crowd = "slide at you from further away"
 grows = "Grows when you kill while sliding"
 by = "slide_kills"
 first = 9
@@ -41,6 +43,7 @@ text = "Running into people doesn't slow you down any more"
 [fallen]
 name = "The Fallen"
 text = "wider and harder slams"
+crowd = "get up twice as fast"
 grows = "Grows with everyone you slam into or away"
 by = "slams"
 first = 22
@@ -60,6 +63,7 @@ text = "Slams work from half the height"
 [toothless]
 name = "The Toothless"
 text = "damage for every ten teeth you carry"
+crowd = "every hit takes 3 teeth from you"
 grows = "Grows when you pick up teeth"
 by = "teeth"
 first = 20
@@ -78,6 +82,7 @@ text = "Every tooth heals you a little"
 [cheat]
 name = "The Cheat"
 text = "critical chance"
+crowd = "one hit in five hurts twice as much"
 grows = "Grows with critical hits"
 by = "crits"
 first = 12
@@ -96,6 +101,7 @@ text = "One more card at every level-up"
 [bride]
 name = "The Porcelain Bride"
 text = "damage when you're nearly dead"
+crowd = "the first hit does nothing to them"
 grows = "Grows when you hurt people below half your health"
 by = "hurt_damage"
 first = 400
@@ -114,6 +120,7 @@ text = "Half your health, and everything you do hurts 60% more"
 [butcher]
 name = "The Butcher"
 text = "health for every kill up close"
+crowd = "heal a little whenever you are hit"
 grows = "Grows when you kill up close"
 by = "close_kills"
 first = 16
@@ -133,6 +140,7 @@ text = "A kill up close pulls the next one in"
 [beggar]
 name = "The Beggar"
 text = "faster reload"
+crowd = "attack twice as often"
 grows = "Grows when you reload an empty gun"
 by = "empty_reloads"
 first = 7
@@ -152,6 +160,7 @@ text = "Reloading an empty gun bursts around you"
 [runaway]
 name = "The Runaway"
 text = "damage for every m/s above running"
+crowd = "run a quarter faster"
 grows = "Grows with every metre at high speed"
 by = "fast_metres"
 first = 200

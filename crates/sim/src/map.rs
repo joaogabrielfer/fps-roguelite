@@ -56,12 +56,26 @@ pub fn is_door(b: &Brush) -> bool {
 }
 
 pub fn build(map: &MapDef) -> Result<Solid, String> {
+    built(map, false)
+}
+
+/// `fallen`: whatever can fall down in this map did.
+pub fn built(map: &MapDef, fallen: bool) -> Result<Solid, String> {
     let mut brushes = vec![];
+    let boss = map.room.as_ref().and_then(|r| r.boss.as_ref());
+    let stand = boss.and_then(|b| b.judges.as_ref()).filter(|_| fallen);
+    let float = boss.and_then(|b| b.king.as_ref()).map(|k| k.float.as_str());
+    let floats: Vec<&str> = float.into_iter().chain(map.room.iter().flat_map(|r| &r.rail).map(|r| r.float.as_str())).collect();
+    let rides = |id: &str| floats.iter().position(|f| id.starts_with(f)).map_or(0, |i| i + 1);
     for (i, b) in map.boxes.iter().enumerate() {
-        let mut brush = Brush::new(box_planes(b.at, b.size, b.yaw), &b.look, &b.id)
+        let down = stand.filter(|d| d.stand == b.id);
+        let (at, size) = down.map_or((b.at, b.size), |d| (d.down_at, d.down_size));
+        let mut brush = Brush::new(box_planes(at, size, b.yaw), &b.look, &b.id)
             .ok_or(format!("box {i} {} has no volume", b.id))?;
         brush.bounce = b.bounce;
         brush.bell = b.bell;
+        brush.slick = b.slick;
+        brush.rides = rides(&b.id);
         brushes.push(brush);
     }
     for (i, r) in map.ramp.iter().enumerate() {
@@ -77,7 +91,9 @@ pub fn build(map: &MapDef) -> Result<Solid, String> {
         // The sloped side takes the place of the top and of the low end, which would have no height.
         planes.retain(|p| p.n.y < 0.5 && p.n.dot(-dir) < 0.5);
         planes.push(Plane { n, d: n.dot(low) });
-        brushes.push(Brush::new(planes, &r.look, &r.id).ok_or(format!("ramp {i} {} has no volume", r.id))?);
+        let mut brush = Brush::new(planes, &r.look, &r.id).ok_or(format!("ramp {i} {} has no volume", r.id))?;
+        brush.rides = rides(&r.id);
+        brushes.push(brush);
     }
     for p in map.prop.iter().filter(|p| p.solid) {
         let mut b = Brush::new(box_planes(p.at, p.size, p.yaw), "invisible", &p.id)
@@ -90,10 +106,10 @@ pub fn build(map: &MapDef) -> Result<Solid, String> {
     let (doors, walls): (Vec<Brush>, Vec<Brush>) = houses.into_iter().partition(is_door);
     brushes.extend(walls);
     brushes.extend(doors);
-    Ok(Solid { brushes })
+    Ok(Solid { brushes, moved: vec![Vec3::ZERO; floats.len()] })
 }
 
-fn box_planes(at: Vec3, size: Vec3, yaw: f32) -> Vec<Plane> {
+pub(crate) fn box_planes(at: Vec3, size: Vec3, yaw: f32) -> Vec<Plane> {
     let mid = at + Vec3::Y * size.y * 0.5;
     let h = size * 0.5;
     let (s, c) = libm::sincosf(yaw.to_radians());

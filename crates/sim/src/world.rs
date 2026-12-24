@@ -7,6 +7,7 @@ use crate::enemy::{self, Ball, Enemy, Hunt};
 use crate::player::{Input, Player, flat};
 use crate::gifts::{self, Tooth};
 use crate::items::{self, Grave};
+use crate::night::Night;
 use crate::run::{self, Card, End, Phase, Run};
 use crate::weapon::{self, Arms};
 use crate::{DT, HZ, Rng, candle, map};
@@ -26,8 +27,12 @@ pub enum Command {
     Place(String),
     /// Goes to the start of the course, or begins the run again.
     Restart,
+    /// What the next run is like: how long, and how hard.
+    Night(Night),
     /// Starts a run with this weapon.
     Run(String),
+    /// Goes to this map as the next room of the run, for testing.
+    Visit(String),
     /// Goes straight to a room of the run, for testing. The first is 0.
     Room(u32),
     /// Takes a card. The first is 0.
@@ -124,6 +129,8 @@ pub enum Event {
     Hit { enemy: u32, damage: f32, sweet: bool, crit: bool, at: Vec3 },
     /// `crash`: it died from being knocked about, which feeds the candle more.
     Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool },
+    /// What they had on their head flies off, and that was all.
+    Pot { enemy: u32, at: Vec3, push: Vec3 },
     /// You went into somebody at this speed.
     Ram { enemy: u32, at: Vec3, speed: f32 },
     /// Somebody who was flying hit another one, or a wall or the floor.
@@ -186,6 +193,31 @@ pub enum Event {
     Sold { part: String, got: u32 },
     /// Nothing happened: the sack is full, or else the weapon.
     NoRoom { sack: bool },
+    /// You sent a float off, or it reached the end of its rails.
+    Shoved { at: Vec3, speed: f32 },
+    Buffer { at: Vec3, speed: f32 },
+    /// You passed a way home, and now they all wear this mask of yours.
+    Borrowed { mask: String },
+    /// The boss gets up once more.
+    GotUp { at: Vec3 },
+    /// The water rises, or runs off a bit, to this height. You stand in it.
+    Rising { to: f32 },
+    Drains { to: f32 },
+    Wet { at: Vec3 },
+    /// A ball you hit is back where it came from.
+    Back { enemy: u32, at: Vec3 },
+    /// The drums stopped, or began again.
+    Silence { on: bool },
+    /// The King's staff on the floor.
+    Quake { at: Vec3, wide: f32 },
+    /// You did what a judge forbids.
+    Broke { rule: crate::data::Rule },
+    /// The last leg of the stand is gone,
+    Creak { at: Vec3 },
+    /// and now it's down.
+    Collapsed { at: Vec3 },
+    /// You pulled yourself to somebody who doesn't move.
+    Hauled { enemy: u32, at: Vec3 },
     /// Not enough teeth for that.
     Poor,
     Door { kind: crate::data::DoorKind },
@@ -283,6 +315,8 @@ pub struct Sim {
     /// Ground that burns.
     pub fires: Vec<crate::candle::Fire>,
     pub run: Option<Run>,
+    /// The floats of this map, in its order.
+    pub carts: Vec<crate::rails::Cart>,
     pub lap: Lap,
     /// The second attacks you chose, by weapon.
     pub seconds: std::collections::BTreeMap<String, String>,
@@ -290,6 +324,8 @@ pub struct Sim {
     kit: std::collections::BTreeMap<String, Weapon>,
     /// For trying things out: nothing hurts you and the candle doesn't burn.
     pub safe: bool,
+    /// What the next run is like.
+    pub night: Night,
     /// Where you died last time.
     pub grave: Option<Grave>,
     /// The tick of the last beat.
@@ -320,10 +356,12 @@ impl Sim {
             teeth: vec![],
             fires: vec![],
             run: None,
+            carts: vec![],
             lap: Lap::default(),
             seconds: Default::default(),
             kit: Default::default(),
             safe: false,
+            night: Night::default(),
             grave: None,
             beat: 0,
             rng: Rng::new(seed),
@@ -352,7 +390,7 @@ impl Sim {
         if self.run.as_ref().is_some_and(|r| r.flame.out > 0.0) {
             return 0;
         }
-        self.data.run.room.at_once(self.run.as_ref().map_or(0, |r| r.fights))
+        self.data.run.room.at_once(self.run.as_ref().map_or(0, |r| r.fights)) + if crate::night::wears(self, "buzzard") { 2 } else { 0 }
     }
 
     pub fn map_def(&self) -> &MapDef {
@@ -362,7 +400,12 @@ impl Sim {
     /// Swaps in edited data while playing. Everything keeps its place unless the map itself changed.
     pub fn set_data(&mut self, data: Arc<Data>) -> Result<(), String> {
         let def = data.maps.get(&self.map).ok_or("the current map was removed")?;
-        let solid = Arc::new(map::build(def)?);
+        let fallen = self.run.as_ref().and_then(|r| r.boss.as_ref()).is_some_and(|b| matches!(&b.kind, crate::boss::Kind::Judges(j) if j.fallen.is_some()));
+        let mut solid = map::built(def, fallen)?;
+        if solid.moved.len() == self.solid.moved.len() {
+            solid.moved = self.solid.moved.clone();
+        }
+        let solid = Arc::new(solid);
         self.enemies.retain(|e| data.enemies.contains_key(&e.kind));
         if !data.weapons.contains_key(&self.arms.weapon) {
             self.arms = Arms::new(data.weapons.keys().next().unwrap(), &data);
@@ -407,6 +450,15 @@ impl Sim {
         self.enemies.iter_mut().find(|e| e.id == id)
     }
 
+    /// Everyone who is up and about, without those who only sit there.
+    pub fn crowd(&self) -> usize {
+        self.enemies.iter().filter(|e| e.alive() && !self.data.enemies[&e.kind].fixed()).count()
+    }
+    /// Only a few are left and nobody else comes.
+    pub(crate) fn last_ones(&self) -> bool {
+        self.run.as_ref().is_some_and(|r| r.coming() == 0 && r.boss.is_none()) && self.crowd() <= self.data.run.room.last
+    }
+
     /// Advances the game by one tick.
     pub fn step(&mut self, input: &Input, commands: &[Command]) {
         let mut input = input.clean();
@@ -414,7 +466,7 @@ impl Sim {
         self.tick += 1;
         for c in commands {
             self.command(c);
-            if matches!(c, Command::Place(_) | Command::Restart | Command::Run(_) | Command::Room(_)) {
+            if matches!(c, Command::Place(_) | Command::Restart | Command::Run(_) | Command::Room(_) | Command::Visit(_)) {
                 // Arriving somewhere also decides where you look, whatever the hands were doing.
                 (input.yaw, input.pitch) = (self.player.yaw, 0.0);
             }
@@ -436,6 +488,8 @@ impl Sim {
         }
         let pressed = input.buttons & !self.player.held;
         let released = self.player.held & !input.buttons;
+        crate::boss::before(self);
+        crate::rails::before(self);
         let along = items::before(self, &input, pressed, &mut m);
         candle::before(self, &input, pressed, released, &mut m);
         self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
@@ -447,18 +501,22 @@ impl Sim {
         self.ram();
         self.bell();
         weapon::step(self, &input, pressed);
+        crate::rails::step(self);
+        crate::boss::step(self);
         let floor = self.map_def().floor;
         if self.in_run() {
             enemy::fight(self);
         }
         let most = self.attackers();
         let ghost = candle::seen(self);
+        let last = self.last_ones() && ghost.is_none();
         let you = ghost.as_ref().unwrap_or(&self.player);
         let hunt = self.run.as_ref().filter(|r| !r.practice).map(|r| {
             let (nav, field) = r.nav();
             let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
-            let alive = self.enemies.iter().filter(|e| e.alive()).count();
-            Hunt { nav, field, full: busy >= most, last: alive <= data.run.room.last && r.coming() == 0 && ghost.is_none(), you }
+            let fast = if crate::night::wears(self, "runaway") { 1.25 } else { 1.0 };
+            let rises = if crate::night::wears(self, "fallen") { 2.0 } else { 1.0 };
+            Hunt { nav, field, full: busy >= most, last, you, fast, rises }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, you.pos, &mut self.rng, floor, hunt);
         self.thrown();
@@ -477,6 +535,7 @@ impl Sim {
 
     fn command(&mut self, c: &Command) {
         match c {
+            Command::Night(n) => self.night = n.clean(&self.data),
             Command::Run(w) => run::start(self, w),
             Command::Pick(i) => run::pick(self, *i),
             Command::Leave => gifts::leave(self),
@@ -554,8 +613,13 @@ impl Sim {
                 }
                 run::refresh(self);
             }
-            Command::Room(n) if self.in_run() => run::enter(self, *n, 0.0),
-            Command::Room(_) => {}
+            Command::Room(n) if self.in_run() => {
+                let n = (*n).min(200);
+                crate::night::stretch(self, n as usize);
+                run::enter(self, n, 0.0)
+            }
+            Command::Visit(map) if self.in_run() => run::visit(self, map),
+            Command::Room(_) | Command::Visit(_) => {}
             Command::Restart if self.in_run() => {
                 let main = self.run.as_ref().and_then(|r| r.quirks.main.clone());
                 let w = main.unwrap_or(self.arms.weapon.clone());
@@ -670,7 +734,9 @@ impl Sim {
         self.player.bounce(&data.movement);
         self.enemy_mut(id).unwrap().since_bounce = 0.0;
         self.events.push(Event::Bounce { enemy: id });
-        let damage = if slam { s.damage } else { 0.0 };
+        let kind = &data.enemies[&self.enemy(id).unwrap().kind];
+        let breaks = if kind.slams > 0.0 { kind.health * self.run.as_ref().map_or(1.0, |r| r.tough(&data)) / kind.slams + 1.0 } else { 0.0 };
+        let damage = if slam { s.damage.max(breaks) } else { 0.0 };
         self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam, burn: false });
         let d = &legs.ram;
         if slam && fall > d.land_from {
@@ -692,6 +758,7 @@ impl Sim {
             self.share(id, other, h.damage);
         }
         let second = self.arms.now_second;
+        let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
         if !h.crash {
@@ -704,19 +771,31 @@ impl Sim {
         if h.damage <= 0.0 {
             return;
         }
-        e.health -= h.damage;
+        // The pot takes the first one.
+        if std::mem::take(&mut e.pot) {
+            e.since_hurt = 0.0;
+            let at = e.pos + Vec3::Y * d.height;
+            self.events.push(Event::Pot { enemy: id, at, push: h.push });
+            return;
+        }
+        let damage = h.damage * soft;
+        e.health -= damage;
+        if spares && e.health < 1.0 {
+            // They fall down, and get up again.
+            (e.health, e.down) = (1.0, e.down.max(2.2));
+        }
         e.since_hurt = 0.0;
         // Hit while taking a breath: they swallow it.
         let blow = d.attack.as_ref().filter(|a| a.kind == BlowKind::Spit && a.swallow > 0.0);
         let swallowed = blow.filter(|_| matches!(e.act, enemy::Act::Wind(_))).cloned();
-        if swallowed.is_some() {
+        if swallowed.is_some() && !spares {
             e.health = 0.0;
         }
         if h.knock {
             e.down = e.down.max(0.9);
         }
         let at = e.middle(d);
-        self.events.push(if h.burn { Event::Singed { enemy: id, damage: h.damage, at } } else { Event::Hit { enemy: id, damage: h.damage, sweet: h.sweet, crit: h.crit, at } });
+        self.events.push(if h.burn { Event::Singed { enemy: id, damage, at } } else { Event::Hit { enemy: id, damage, sweet: h.sweet, crit: h.crit, at } });
         if e.health <= 0.0 {
             e.health = 0.0;
             e.dead_for = 0.0;
@@ -732,6 +811,31 @@ impl Sim {
             if let Some(a) = swallowed {
                 run::blast(self, at, a.swallow, a.swallow_damage);
             }
+            self.leaves(id);
+        }
+    }
+
+    /// What is left of somebody: those who were inside, and what was tied to them.
+    fn leaves(&mut self, id: u32) {
+        let data = self.data.clone();
+        let Some(e) = self.enemy(id) else { return };
+        let (d, at, yaw, dress) = (&data.enemies[&e.kind], e.pos, e.yaw, e.dress as usize);
+        let mut i = 0;
+        for (kind, n) in &d.splits {
+            for _ in 0..*n {
+                let (s, c) = libm::sincosf(yaw + i as f32 * 2.1);
+                i += 1;
+                let id = self.add_enemy(kind, at + Vec3::Y * 0.1, yaw);
+                let tough = self.run.as_ref().map_or(1.0, |r| r.tough(&data));
+                if let Some(e) = self.enemy_mut(id) {
+                    (e.crowd, e.act, e.vel) = (true, enemy::Act::Rest(0.7), Vec3::new(s * 4.5, 4.5, c * 4.5));
+                    e.health *= tough;
+                }
+                self.events.push(Event::Came { enemy: id, at });
+            }
+        }
+        if let Some(b) = dress.checked_sub(1).and_then(|i| d.dress.get(i)).filter(|b| b.bang[0] > 0.0 && self.in_run()) {
+            self.balls.push(Ball { at: at + Vec3::Y * d.height * 0.6, vel: Vec3::Y * 5.0, damage: b.bang[0], burst: b.bang[1], age: 0.0, yours: false, home: None, wax: false });
         }
     }
 
@@ -970,6 +1074,7 @@ impl Sim {
     fn make_room(&mut self) {
         let p = &self.player;
         let r = self.data.movement.body.width * 0.5;
+        let mut out = Vec3::ZERO;
         for e in self.enemies.iter_mut().filter(|e| e.alive() && !e.grabbed) {
             let d = &self.data.enemies[&e.kind];
             let away = flat(e.pos - p.pos);
@@ -977,12 +1082,24 @@ impl Sim {
             let l = away.length();
             if l < min && p.pos.y < e.pos.y + d.height && p.pos.y + 1.0 > e.pos.y {
                 let dir = if l > 0.01 { away / l } else { Vec3::X };
+                if d.fixed() {
+                    // These don't, so you do.
+                    out -= dir * (min - l);
+                    continue;
+                }
                 let push = ((min - l) * 30.0 + flat(p.vel).dot(dir).max(0.0) * 0.6).min(14.0);
                 let now = e.vel.dot(dir);
                 if now < push {
                     e.vel += dir * (push - now);
                 }
             }
+        }
+        if out != Vec3::ZERO {
+            let m = &self.data.movement;
+            let free = self.solid.trace(p.middle(m), out, p.half(m)).t;
+            let n = out.normalize();
+            self.player.pos += out * (free - 0.01).max(0.0);
+            self.player.vel -= n * self.player.vel.dot(n).min(0.0);
         }
     }
 

@@ -3,7 +3,7 @@
 use crate::data::{Data, DoorKind, ItemDef, ItemKind, PartDef, Stat, Weapon};
 use crate::enemy::Enemy;
 use crate::player::flat;
-use crate::run::{Phase, Place, Run, Stop, blast, refresh};
+use crate::run::{End, Phase, Place, Run, Stop, blast, refresh};
 use crate::world::{Event, Sim};
 use crate::{DT, Rng};
 use glam::Vec3;
@@ -54,6 +54,8 @@ pub enum Ask {
     /// Your weapon on the smith's table. The cards are the parts on it, then those in your sack.
     /// Choosing one takes it off or puts it on. [`bench`] has all of it by place.
     Smith,
+    /// The boss is dead.
+    Boss,
 }
 
 /// Something waiting to be chosen.
@@ -64,6 +66,8 @@ pub enum Gift {
     Royal,
     Swap(String),
     Found(Card),
+    /// What a boss leaves behind. You take one of these.
+    Drop(Vec<String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -356,8 +360,9 @@ pub fn clocks(sim: &mut Sim) {
 pub fn teeth(sim: &mut Sim, kills: &[Vec3]) {
     let data = sim.data.clone();
     let d = &data.run.teeth;
+    let pays = sim.run.as_ref().map_or(1.0, |r| r.pays(&data));
     for &at in kills {
-        if sim.rng.unit() < d.chance && sim.teeth.len() < 120 {
+        if sim.rng.unit() < d.chance * pays && sim.teeth.len() < 120 {
             let (s, c) = libm::sincosf(sim.rng.range(0.0, std::f32::consts::TAU));
             sim.teeth.push(Tooth { at, vel: Vec3::new(s * 2.5, 5.0, c * 2.5), age: 0.0, coming: false });
         }
@@ -416,8 +421,8 @@ pub fn doors(sim: &mut Sim) {
     let d = &data.run.doors;
     let exits = data.maps[&sim.map].room.as_ref().map_or(0, |r| r.exit.len());
     let Some(r) = &mut sim.run else { return };
-    if r.place().kind == Stop::Calm {
-        r.doors = vec![DoorKind::Onward; exits];
+    if let Some(ways) = crate::night::ways(r, &data, exits) {
+        r.doors = ways;
         return;
     }
     let r = &*r;
@@ -445,16 +450,25 @@ pub fn doors(sim: &mut Sim) {
     while out.len() < exits {
         out.push(DoorKind::Vault);
     }
+    if r.night.has("red_doors") && r.curse.is_none() && !plain && r.room > 0 {
+        out.fill(DoorKind::Cursed);
+    }
     let curse = Curse::ALL[sim.rng.next_u32() as usize % 3];
     let Some(r) = &mut sim.run else { return };
     // One of them can lead to the stall, but never all of them.
     let shop = &data.run.shop;
-    if !shop.map.is_empty() && r.shop_rest == 0 && r.fights >= shop.from && out.len() > 1 && sim.rng.unit() < shop.chance {
+    if !shop.map.is_empty() && !r.night.has("no_shop") && r.shop_rest == 0 && r.fights >= shop.from && out.len() > 1 && sim.rng.unit() < shop.chance {
         let i = sim.rng.next_u32() as usize % out.len();
         out[i] = DoorKind::Shop;
         r.shop_rest = shop.rest;
     }
     r.shop_rest = r.shop_rest.saturating_sub(1);
+    // In the ash one of them goes home now and then.
+    if crate::night::exit_here(r, &data)
+        && let Some(d) = out.last_mut()
+    {
+        *d = DoorKind::Home;
+    }
     (r.doors, r.offered_curse) = (out, curse);
 }
 
@@ -468,6 +482,18 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         paid += r.teeth.div_ceil(10);
     }
     r.fuller = 1.0;
+    if door == DoorKind::Home {
+        // With everything.
+        let end = if r.beat { End::Won } else { End::Left };
+        r.phase = Phase::Over(end);
+        sim.events.push(Event::Door { kind: door });
+        sim.events.push(Event::Over { end });
+        return;
+    }
+    if r.doors.contains(&DoorKind::Home) && r.ash > 0 {
+        crate::night::refuse(sim);
+    }
+    let Some(r) = &mut sim.run else { return };
     match door {
         DoorKind::Part => r.gifts.push_back(Gift::Part),
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
@@ -483,10 +509,13 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         }
         // One more place on the way, right after this one.
         DoorKind::Shop => {
-            let here = Place { map: data.run.shop.map.clone(), act: r.place().act, kind: Stop::Calm };
+            let here = Place { map: data.run.shop.map.clone(), act: r.place().act, kind: Stop::Calm, ash: r.place().ash };
             r.plan.insert(r.room as usize + 1, here);
         }
-        DoorKind::Onward => {}
+        DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
+    }
+    if paid > 0 {
+        paid = (paid as f32 * r.pays(&data)).round() as u32;
     }
     sim.events.push(Event::Door { kind: door });
     crate::items::behind(sim, door);
@@ -595,6 +624,11 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
             }
             (Ask::Door(DoorKind::Cursed), out)
         }
+        Gift::Drop(all) => {
+            let r = sim.run.as_ref()?;
+            let new = all.into_iter().filter(|i| data.items.contains_key(i) && !r.item(i));
+            (Ask::Boss, new.map(|i| Card { what: Thing::Item(i), rank: 1, price: 0 }).collect())
+        }
         Gift::Swap(id) => {
             let r = sim.run.as_ref()?;
             let cards = r.parts.iter().map(|p| part(p, r)).collect();
@@ -678,7 +712,7 @@ pub fn leave(sim: &mut Sim) {
     let most = sim.data.run.parts.sack;
     let Sim { run: Some(r), events, .. } = sim else { return };
     match std::mem::take(&mut r.ask) {
-        Ask::LevelUp => return,
+        Ask::LevelUp | Ask::Boss => return,
         // It isn't lost, and the smith is still there.
         Ask::Swap(new) => {
             r.stow(new, most, events);
@@ -940,7 +974,7 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
     }
     if r.stitched("clean_cut") {
         let full = |e: &Enemy| sim.data.enemies[&e.kind].health;
-        if let Some(e) = sim.enemies.iter().find(|e| e.id == id).filter(|e| e.pos.distance(me) < 4.0 && e.health < full(e) / 3.0) {
+        if let Some(e) = sim.enemies.iter().find(|e| e.id == id).filter(|e| e.pos.distance(me) < 4.0 && e.health < full(e) / 3.0 && !sim.data.enemies[&e.kind].fixed()) {
             d = d.max(e.health);
         }
     }

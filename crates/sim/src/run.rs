@@ -1,15 +1,17 @@
 //! A run: acts and rooms, the candle, level-ups and the Neighbour. What the doors give is in `gifts`. Without one, a game is only practice.
 
+use crate::boss::{self, Boss};
 use crate::data::{Movement, Stat, Weapon};
 use crate::enemy::Ball;
 use crate::gifts::{self, Ask, Curse, Gift, Thing, Worn};
 use crate::nav::{Field, Nav};
+use crate::night::{self, Night};
 use crate::player::flat;
 use crate::world::{Event, Hurt, Sim, Timed};
 use crate::{DT, map};
 use glam::Vec3;
 use serde::Serialize;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 pub use crate::gifts::Card;
@@ -28,6 +30,8 @@ pub struct Place {
     pub map: String,
     pub act: usize,
     pub kind: Stop,
+    /// Past the King.
+    pub ash: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -48,6 +52,9 @@ pub enum End {
     Killed,
     /// The Neighbour took the mask off.
     Unmasked,
+    /// Home before the King, with everything.
+    Left,
+    /// The King is dead.
     Won,
 }
 
@@ -61,14 +68,24 @@ pub struct Neighbour {
 #[derive(Clone, Debug)]
 pub struct Run {
     pub weapon: String,
-    /// Everywhere this run goes, in order.
+    /// How long this night is and what makes it harder.
+    pub night: Night,
+    /// Everywhere this run went, and where it goes next once that is known.
     pub plan: Vec<Place>,
+    /// Rooms that don't come again until the others have been there.
+    pub(crate) seen: BTreeSet<String>,
+    /// The King is dead, and how many rooms you are into the ash.
+    pub beat: bool,
+    pub ash: u32,
+    /// Ways home you didn't take, and the masks everybody else wears because of that.
+    pub refused: u32,
+    pub worn_by_all: Vec<String>,
     /// Where you are on it. The first is 0.
     pub room: u32,
     /// How many fights came before this one. They get harder with it.
     pub fights: u32,
     pub phase: Phase,
-    /// Seconds played, without the pauses.
+    /// The big clock: seconds played, without the pauses and the quiet places.
     pub time: f32,
     pub health: f32,
     pub most_health: f32,
@@ -109,6 +126,7 @@ pub struct Run {
     pub quirks: crate::items::Quirks,
     /// A second attack chosen by hand, for trying things out.
     pub(crate) forced: Option<String>,
+    pub boss: Option<Boss>,
     pub teeth: u32,
     /// What the ways out of this room offer, in the order of the map.
     pub doors: Vec<crate::data::DoorKind>,
@@ -146,9 +164,9 @@ pub struct Run {
     /// Kills that followed each other.
     pub streak: u32,
     pub(crate) sure_crit: bool,
-    wave: usize,
+    pub(crate) wave: usize,
     /// Who still has to come out.
-    queue: Vec<(String, u32)>,
+    pub(crate) queue: Vec<(String, u32)>,
     next_out: f32,
     /// The weapon and the body with every card counted in.
     pub gear: Arc<Weapon>,
@@ -213,8 +231,33 @@ pub fn start(sim: &mut Sim, weapon: &str) {
     let Some(new) = blank(sim, weapon, &BTreeMap::new()) else { return };
     sim.arms = crate::weapon::Arms::new(weapon, &data);
     sim.bag.clear();
-    sim.run = Some(Run { plan: plan(sim), ..new });
+    let night = sim.night.clone();
+    if let Some(seed) = night.seed {
+        sim.rng = crate::Rng::new(seed);
+    }
+    // The very first room is always the same one: it is where you learn to walk.
+    let first = data.run.act[0].rooms[0].clone();
+    let plan = vec![Place { map: first.clone(), act: 0, kind: Stop::Room, ash: false }];
+    let mut r = Run { plan, night, seen: BTreeSet::from([first]), ..new };
+    if let Some(k) = r.night.much(&data, "short") {
+        (r.most_wax, r.wax) = (k, k);
+    }
+    sim.run = Some(r);
     enter(sim, 0, 0.0);
+}
+
+/// Goes to a map as the next room, whatever would have come. For testing.
+pub(crate) fn visit(sim: &mut Sim, map: &str) {
+    let data = sim.data.clone();
+    let Some(def) = data.maps.get(map).and_then(|m| m.room.as_ref()) else { return };
+    let Some(r) = &mut sim.run else { return };
+    let map = map.to_string();
+    let act = data.run.act.iter().position(|a| a.rooms.contains(&map) || a.boss.contains(&map) || a.after == map).unwrap_or(r.place().act);
+    let kind = if def.boss.is_some() { Stop::Boss } else if def.wave.is_empty() { Stop::Calm } else { Stop::Room };
+    r.plan.truncate(r.room as usize + 1);
+    r.plan.push(Place { map, act, kind, ash: false });
+    let next = r.room + 1;
+    enter(sim, next, 0.0);
 }
 
 /// You at the start of a run, with nothing yet.
@@ -224,7 +267,13 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
     let d = &data.run;
     Some(Run {
         weapon: weapon.into(),
-        plan: vec![Place { map: sim.map.clone(), act: 0, kind: Stop::Calm }],
+        night: Night::default(),
+        plan: vec![Place { map: sim.map.clone(), act: 0, kind: Stop::Calm, ash: false }],
+        seen: BTreeSet::new(),
+        beat: false,
+        ash: 0,
+        refused: 0,
+        worn_by_all: vec![],
         room: 0,
         fights: 0,
         phase: Phase::Clear,
@@ -257,6 +306,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         items: vec![],
         quirks: Default::default(),
         forced: None,
+        boss: None,
         teeth: 0,
         doors: vec![],
         offered_curse: Curse::ThinSkin,
@@ -298,7 +348,7 @@ pub(crate) fn raise(r: &mut Run, data: &crate::Data, stat: Stat, rank: usize) {
     if rank == 2 && !r.has(stat) {
         r.royal.push(stat);
         if stat == Stat::Wax {
-            r.most_wax = 1.25 + r.flame.taller;
+            r.most_wax += 0.25;
         }
     }
     r.five |= rank == 2 && stat == Stat::Luck;
@@ -310,38 +360,15 @@ pub(crate) fn raise(r: &mut Run, data: &crate::Data, stat: Stat, rank: usize) {
 /// Forgets every card of a kind.
 pub(crate) fn lower(r: &mut Run, stat: Stat) {
     r.raised.remove(&stat);
+    let had = r.has(stat);
     r.royal.retain(|s| *s != stat);
-    if stat == Stat::Wax {
-        r.most_wax = 1.0 + r.flame.taller;
+    if stat == Stat::Wax && had {
+        r.most_wax = (r.most_wax - 0.25).max(0.3);
         r.wax = r.wax.min(r.most_wax);
     }
     if !r.has(Stat::Health) {
         r.shield = 0.0;
     }
-}
-
-/// The way through the night: every act's rooms in a new order, never the same one twice in a row.
-fn plan(sim: &mut Sim) -> Vec<Place> {
-    let data = sim.data.clone();
-    let mut out: Vec<Place> = vec![];
-    for (act, a) in data.run.act.iter().enumerate() {
-        let mut left: Vec<&String> = vec![];
-        for i in 0..a.length {
-            if left.is_empty() {
-                left = a.rooms.iter().collect();
-            }
-            let fits: Vec<usize> = (0..left.len()).filter(|k| out.last().is_none_or(|p| p.map != *left[*k])).collect();
-            // The very first room is always the same one: it is where you learn to walk.
-            let k = if act == 0 && i == 0 || fits.is_empty() { 0 } else { fits[sim.rng.next_u32() as usize % fits.len()] };
-            out.push(Place { map: left.remove(k).clone(), act, kind: Stop::Room });
-        }
-        for (map, kind) in [(&a.boss, Stop::Boss), (&a.after, Stop::Calm)] {
-            if !map.is_empty() {
-                out.push(Place { map: map.clone(), act, kind });
-            }
-        }
-    }
-    out
 }
 
 /// Goes into a room. You keep your speed.
@@ -361,6 +388,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     sim.enemies.clear();
     sim.balls.clear();
     sim.teeth.clear();
+    sim.carts.clear();
     sim.go(def.spawn.at, def.spawn.yaw);
     sim.player.vel = crate::look_dir(sim.player.yaw, 0.0) * speed;
     let Some(r) = &mut sim.run else { return };
@@ -369,22 +397,26 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     }
     r.room = number;
     r.fights = r.plan[..number as usize].iter().filter(|p| p.kind != Stop::Calm).count() as u32;
+    r.ash = r.plan[..=number as usize].iter().filter(|p| p.ash).count() as u32;
     let calm = place.kind == Stop::Calm;
     r.phase = if calm { Phase::Clear } else { Phase::Arriving(data.run.room.arrive) };
     r.veil_torn = false;
     r.after = None;
     r.doors.clear();
     r.stock.clear();
-    r.wax = r.wax.max(data.run.candle.start);
+    r.wax = r.wax.max(data.run.candle.start.min(r.most_wax));
     r.neighbour = None;
     r.wave = 0;
     r.queue.clear();
     r.nav = Arc::new(nav);
     r.field = Arc::default();
+    r.boss = None;
     sim.events.push(Event::Room { number });
+    boss::enter(sim);
     crate::items::enter(sim);
     crate::candle::enter(sim);
     if calm {
+        night::grow(sim);
         gifts::doors(sim);
     }
     if def.room.as_ref().is_some_and(|r| r.stall.is_some()) {
@@ -558,10 +590,11 @@ fn deal(sim: &mut Sim) {
     let luck = r.get(Stat::Luck) / l.luck.max(0.1);
     let royal = l.royal * (1.0 + luck);
     let fine = l.fine * (1.0 + luck * 0.5);
+    let least = if r.ash > 0 { data.night.ash.fine.min(2) } else { 0 };
     while r.cards.len() < n && !left.is_empty() {
         let stat = left.swap_remove(sim.rng.next_u32() as usize % left.len());
         let roll = sim.rng.unit();
-        let rank = if roll < royal { 2 } else if roll < royal + fine { 1 } else { 0 };
+        let rank = if roll < royal { 2 } else if roll < royal + fine { 1 } else { 0 }.max(least);
         r.cards.push(Card { what: Thing::Stat(stat), rank, price: 0 });
     }
     // Now and then somebody left a mask between the cards, or something else.
@@ -654,10 +687,9 @@ impl Sim {
             return;
         }
         let mercy = self.data.run.body.mercy;
-        let harder = self.data.run.room.harder;
-        let act = self.act().harder;
+        let data = self.data.clone();
         let Some(r) = self.run.as_mut().filter(|r| r.since_hurt >= mercy && !r.waits()) else { return };
-        let damage = damage * (1.0 + harder * r.fights as f32) * act;
+        let damage = damage * r.hard(&data);
         r.since_hurt = 0.0;
         let damage = if self.held_in_front(from, damage) { 0.0 } else { gifts::soften(self, damage) };
         if damage <= 0.0 {
@@ -687,7 +719,7 @@ pub fn step(sim: &mut Sim) {
     if matches!(r.phase, Phase::Over(_)) {
         return;
     }
-    r.time += DT;
+    night::clock(r);
     for t in [&mut r.since_hurt, &mut r.since_perfect, &mut r.since_kill] {
         *t = (*t + DT).min(9.0);
     }
@@ -696,6 +728,8 @@ pub fn step(sim: &mut Sim) {
     let (mut kills, mut places, mut who) = (vec![], vec![], vec![]);
     for e in &sim.events {
         match e {
+            // The leg of a stand is nobody.
+            Event::Kill { enemy, .. } if sim.enemies.iter().any(|e| e.id == *enemy && data.enemies[&e.kind].thing()) => {}
             Event::Kill { crash, at, enemy, .. } => {
                 kills.push((*crash, sim.enemies.iter().any(|e| e.id == *enemy && e.second)));
                 places.push(*at);
@@ -712,7 +746,7 @@ pub fn step(sim: &mut Sim) {
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
-        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
+        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
         r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
         if r.curse != Some(Curse::DryMouth) {
             r.heal(d.body.kill);
@@ -731,9 +765,9 @@ pub fn step(sim: &mut Sim) {
     gifts::clocks(sim);
     gifts::teeth(sim, &places);
 
-    let act = sim.act().people;
+    let alive = sim.crowd();
+    let judged = boss::left(sim);
     let Some(r) = sim.run.as_mut().filter(|r| !r.practice) else { return };
-    let alive = sim.enemies.iter().filter(|e| e.alive()).count();
     let room = data.maps[&sim.map].room.as_ref();
     match r.phase {
         Phase::Arriving(t) if t > DT => r.phase = Phase::Arriving(t - DT),
@@ -743,7 +777,7 @@ pub fn step(sim: &mut Sim) {
             let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };
             let strings = if r.item("cut_strings") { crate::items::much(&data, "cut_strings", 0) } else { 1.0 };
             let wick = if r.item("second_wick") { crate::items::much(&data, "second_wick", 0) } else { 1.0 };
-            let faster = wick * strings * draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
+            let faster = wick * strings * draught * r.draught(&data) * (alive as f32 / d.candle.crowd).min(1.0);
             // While you burn it on purpose, or it is out, this doesn't count.
             if !sim.safe && !r.flame.burning && r.flame.out <= 0.0 {
                 r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
@@ -757,22 +791,24 @@ pub fn step(sim: &mut Sim) {
                 }
             }
             if let Some(room) = room {
-                let more = d.room.crowd(r.fights) * act * r.fuller;
+                let more = r.people(&data);
                 if r.queue.is_empty() && room.wave.get(r.wave).is_some_and(|w| alive <= (w.when as f32 * more) as usize) {
                     r.queue = room.wave[r.wave].who.iter().map(|(k, n)| (k.clone(), (*n as f32 * more).round() as u32)).collect();
                     r.wave += 1;
                     sim.events.push(Event::Wave);
-                } else if alive == 0 && r.queue.is_empty() && r.wave >= room.wave.len() {
+                } else if judged.is_some_and(|n| n > 0) {
+                    boss::others(r, room, alive);
+                } else if judged.is_some() || alive == 0 && r.queue.is_empty() && r.wave >= room.wave.len() {
                     r.phase = Phase::Clear;
                     r.neighbour = None;
+                    r.queue.clear();
                     sim.balls.clear();
-                    if r.room as usize + 1 >= r.plan.len() {
-                        r.phase = Phase::Over(End::Won);
-                        sim.events.push(Event::Over { end: End::Won });
-                    } else {
-                        sim.events.push(Event::Cleared);
-                        gifts::doors(sim);
-                    }
+                    let place = r.place();
+                    r.beat |= place.kind == Stop::Boss && place.act + 1 >= d.act.len() && !place.ash;
+                    sim.events.push(Event::Cleared);
+                    night::grow(sim);
+                    gifts::doors(sim);
+                    boss::over(sim);
                 }
             }
         }
@@ -796,6 +832,9 @@ pub fn step(sim: &mut Sim) {
         if let Some(i) = out {
             let door = sim.run.as_ref().and_then(|r| r.doors.get(i).copied()).unwrap_or(crate::data::DoorKind::Onward);
             gifts::through(sim, door);
+            if sim.run.as_ref().is_some_and(|r| matches!(r.phase, Phase::Over(_))) {
+                return;
+            }
             let (next, speed) = (sim.run.as_ref().map_or(0, |r| r.room + 1), sim.player.speed());
             enter(sim, next, speed);
             deal(sim);
@@ -807,7 +846,6 @@ pub fn step(sim: &mut Sim) {
 fn come_out(sim: &mut Sim) {
     let data = sim.data.clone();
     let Some(room) = data.maps[&sim.map].room.as_ref() else { return };
-    let tougher = sim.act().tougher;
     let Some(r) = &mut sim.run else { return };
     r.next_out -= DT;
     if r.queue.is_empty() || r.next_out > 0.0 || sim.enemies.len() > 90 {
@@ -820,9 +858,15 @@ fn come_out(sim: &mut Sim) {
     r.queue[i].1 -= n;
     r.queue.retain(|q| q.1 > 0);
     let kind = crate::items::instead(sim, kind);
+    let kind = crate::night::instead(sim, kind);
     let def = &data.enemies[&kind];
-    let Some(r) = &mut sim.run else { return };
-    let health = (1.0 + data.run.room.tougher * r.fights as f32) * tougher;
+    let Some(r) = &sim.run else { return };
+    let health = r.tough(&data);
+    // Not under water.
+    let floor = match r.boss.as_ref().map(|b| &b.kind) {
+        Some(crate::boss::Kind::Flood(f)) => f.height,
+        _ => f32::MIN,
+    };
     let me = sim.player.pos;
     let mut doors: Vec<Vec3> = room.door.iter().copied().filter(|d| d.distance(me) > 11.0).collect();
     if doors.is_empty() {
@@ -834,17 +878,22 @@ fn come_out(sim: &mut Sim) {
     let to = flat(me - door).normalize_or(Vec3::Z);
     let side = Vec3::new(to.z, 0.0, -to.x);
     let half = Vec3::new(def.width, def.height, def.width) * 0.5;
+    let porcelain = crate::night::wears(sim, "bride");
     for k in 0..n {
         let off = (k as f32 - (n - 1) as f32 * 0.5) * (def.width + 0.35);
         let mut at = door + side * off + Vec3::Y * 0.05;
         if sim.solid.inside(at + Vec3::Y * half.y, half).is_some() {
             at = door + Vec3::Y * 0.05;
         }
+        at.y = at.y.max(floor + 0.05);
+        let dress = crate::night::dress(sim, def);
         let id = sim.add_enemy(&kind, at, crate::angles_to(to).0);
         if let Some(e) = sim.enemy_mut(id) {
             e.health *= health;
             e.crowd = true;
             e.act = crate::enemy::Act::Rest(0.4);
+            e.dress = dress;
+            e.pot = porcelain || dress > 0 && def.dress[dress as usize - 1].pot;
         }
         sim.events.push(Event::Came { enemy: id, at });
     }
@@ -866,12 +915,18 @@ fn look_around(sim: &mut Sim) {
 
 /// The balls and the run, for the number that tells games apart.
 pub fn print(sim: &Sim, mut add: impl FnMut(Vec3)) {
+    for c in &sim.carts {
+        add(Vec3::new(c.at, c.speed, 0.0));
+    }
     let Some(r) = &sim.run else { return };
     add(Vec3::new(r.health, r.wax, r.got as f32));
     add(Vec3::new(r.time, r.room as f32, r.taken.len() as f32));
     add(Vec3::new(r.teeth as f32, r.parts.len() as f32, r.masks.iter().map(|m| m.got + m.level as f32 * 1000.0).sum()));
     for t in &sim.teeth {
         add(t.at);
+    }
+    if let Some(b) = &r.boss {
+        boss::print(b, &mut add);
     }
     add(r.neighbour.map_or(Vec3::ZERO, |n| n.at));
     for Ball { at, vel, .. } in &sim.balls {

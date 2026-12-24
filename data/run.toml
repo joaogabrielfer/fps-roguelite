@@ -7,6 +7,8 @@
 name = "Low Town"
 rooms = ["bandstand", "clothesline_yard", "fish_quay"]
 length = 4
+boss = "the_stand"
+after = "cane_field"
 [[act]]
 name = "The Slopes"
 rooms = ["long_stairs", "church_roof"]

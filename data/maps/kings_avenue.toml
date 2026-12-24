@@ -1,0 +1,554 @@
+# The end of the night. The King sits on his float and it never stops. Four carts with drums drive around it:
+# while one of them plays, nobody dies, the King included.
+
+name = "The King's Avenue"
+floor = -20.0
+
+[spawn]
+at = [0.0, 0.0, 33.0]
+yaw = 0.0
+
+[room]
+door = [[-19.5, 0.0, -10.0], [19.5, 0.0, -10.0], [-19.5, 0.0, 10.0], [19.5, 0.0, 10.0], [-19.5, 0.0, 30.0], [19.5, 0.0, 30.0], [-8.0, 0.0, -33.0], [8.0, 0.0, -33.0]]
+exit = [
+    { at = [-24.0, 0.0, -31.0], size = [4.0, 5.0, 4.8] },
+    { at = [0.0, 0.0, -39.0], size = [4.8, 5.0, 4.0] },
+]
+[[room.wave]]
+when = 0
+who = { reveller = 8 }
+
+[room.boss]
+name = "The King"
+wax = 2.6
+keep = 7
+every = 1.6
+who = { reveller = 2 }
+[room.boss.king]
+king = "king"
+cart = "drum_cart"
+carts = 4
+seat = [0.0, 4.2, -0.6]
+float = "float"
+way = [0.0, 0.0, 15.0]          # this far to both sides of the middle
+speed = 2.6
+ring = [9.2, 12.5]              # the way of the drums around him
+round = 26.0
+calm = 3.4                      # seconds between two things he does, while they play
+angry = 2.1                     # and once it's quiet
+quake = [1.0, 13.0, 15.0]       # the staff: warning, how wide, what it does
+fire = [0.95, 2.0, 15.0, 13.0, 2.4]     # warning, balls, how fast, what each does, how wide
+hand = [0.7, 4.6, 17.0]         # warning, how far, what it does
+
+# --- The avenue ---
+[[box]]
+at = [0.0, -2.0, 0.0]
+size = [66.0, 2.0, 92.0]
+look = "cobble"
+
+# --- The float: steps you can climb, and his chair ---
+[[box]]
+id = "float_1"
+at = [0.0, 0.0, 0.0]
+size = [8.0, 1.4, 14.0]
+look = "float"
+[[box]]
+id = "float_2"
+at = [0.0, 1.4, -0.4]
+size = [6.2, 1.4, 9.6]
+look = "float"
+[[box]]
+id = "float_3"
+at = [0.0, 2.8, -0.8]
+size = [4.6, 1.4, 5.4]
+look = "float"
+[[box]]
+id = "float_4"
+at = [0.0, 4.2, -2.9]
+size = [3.0, 2.6, 0.7]
+look = "float"
+
+# --- Steps for those who watch ---
+[[box]]
+at = [-16.4, 0.0, -21.0]
+size = [3.0, 1.4, 12.0]
+look = "planks"
+[[box]]
+at = [-19.9, 0.0, -21.0]
+size = [4.2, 2.8, 8.0]
+look = "planks"
+[[box]]
+at = [-16.4, 0.0, 0.0]
+size = [3.0, 1.4, 12.0]
+look = "planks"
+[[box]]
+at = [-19.9, 0.0, 0.0]
+size = [4.2, 2.8, 8.0]
+look = "planks"
+[[box]]
+at = [-16.4, 0.0, 21.0]
+size = [3.0, 1.4, 10.0]
+look = "planks"
+[[box]]
+at = [-19.9, 0.0, 21.0]
+size = [4.2, 2.8, 6.0]
+look = "planks"
+[[box]]
+at = [16.4, 0.0, -21.0]
+size = [3.0, 1.4, 12.0]
+look = "planks"
+[[box]]
+at = [19.9, 0.0, -21.0]
+size = [4.2, 2.8, 8.0]
+look = "planks"
+[[box]]
+at = [16.4, 0.0, 0.0]
+size = [3.0, 1.4, 12.0]
+look = "planks"
+[[box]]
+at = [19.9, 0.0, 0.0]
+size = [4.2, 2.8, 8.0]
+look = "planks"
+[[box]]
+at = [16.4, 0.0, 21.0]
+size = [3.0, 1.4, 10.0]
+look = "planks"
+[[box]]
+at = [19.9, 0.0, 21.0]
+size = [4.2, 2.8, 6.0]
+look = "planks"
+
+# --- Awnings that throw you over the drums ---
+[[box]]
+at = [-15.0, 0.0, -11.0]
+size = [3.0, 1.3, 2.0]
+look = "block"
+[[box]]
+at = [-15.0, 1.3, -11.0]
+size = [4.0, 0.3, 3.2]
+look = "awning"
+bounce = 6.4
+[[box]]
+at = [-15.0, 0.0, 11.0]
+size = [3.0, 1.3, 2.0]
+look = "block"
+[[box]]
+at = [-15.0, 1.3, 11.0]
+size = [4.0, 0.3, 3.2]
+look = "awning"
+bounce = 6.4
+[[box]]
+at = [15.0, 0.0, -11.0]
+size = [3.0, 1.3, 2.0]
+look = "block"
+[[box]]
+at = [15.0, 1.3, -11.0]
+size = [4.0, 0.3, 3.2]
+look = "awning"
+bounce = 6.4
+[[box]]
+at = [15.0, 0.0, 11.0]
+size = [3.0, 1.3, 2.0]
+look = "block"
+[[box]]
+at = [15.0, 1.3, 11.0]
+size = [4.0, 0.3, 3.2]
+look = "awning"
+bounce = 6.4
+
+# --- A street that ends ---
+[[box]]
+at = [-9.0, 0.0, 31.0]
+size = [5.0, 1.4, 3.0]
+look = "block"
+[[box]]
+at = [9.0, 0.0, 31.0]
+size = [5.0, 1.4, 3.0]
+look = "block"
+
+# --- Nobody gets out ---
+[[box]]
+at = [-27.5, 0.0, 0.0]
+size = [1.0, 40.0, 85.0]
+look = "invisible"
+[[box]]
+at = [27.5, 0.0, 0.0]
+size = [1.0, 40.0, 85.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, -42.5]
+size = [55.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 0.0, 42.5]
+size = [55.0, 40.0, 1.0]
+look = "invisible"
+[[box]]
+at = [0.0, 38.0, 0.0]
+size = [55.0, 1.0, 85.0]
+look = "invisible"
+
+# --- Houses. The gaps are the ways out ---
+[[prop]]
+model = "house"
+look = "teal"
+at = [-25.5, 0.0, -35.2]
+size = [7.0, 11.5, 3.6]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-25.5, 0.0, -24.96]
+size = [7.0, 13.0, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [-25.5, 0.0, -17.67]
+size = [7.0, 12.5, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [-25.5, 0.0, -10.38]
+size = [7.0, 11.5, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [-25.5, 0.0, -3.09]
+size = [7.0, 12.5, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [-25.5, 0.0, 4.2]
+size = [7.0, 12.5, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-25.5, 0.0, 11.49]
+size = [7.0, 13.0, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [-25.5, 0.0, 18.78]
+size = [7.0, 12.0, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [-25.5, 0.0, 26.07]
+size = [7.0, 11.0, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [-25.5, 0.0, 33.36]
+size = [7.0, 14.0, 7.29]
+yaw = 0.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [25.5, 0.0, -33.64]
+size = [7.0, 13.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [25.5, 0.0, -26.91]
+size = [7.0, 13.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [25.5, 0.0, -20.18]
+size = [7.0, 13.0, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [25.5, 0.0, -13.45]
+size = [7.0, 11.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [25.5, 0.0, -6.73]
+size = [7.0, 14.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [25.5, 0.0, 0.0]
+size = [7.0, 11.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [25.5, 0.0, 6.73]
+size = [7.0, 11.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [25.5, 0.0, 13.45]
+size = [7.0, 14.0, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [25.5, 0.0, 20.18]
+size = [7.0, 11.0, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [25.5, 0.0, 26.91]
+size = [7.0, 13.5, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [25.5, 0.0, 33.64]
+size = [7.0, 12.0, 6.73]
+yaw = 180.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [-18.73, 0.0, -40.5]
+size = [7.0, 12.5, 6.53]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [-12.2, 0.0, -40.5]
+size = [7.0, 12.0, 6.53]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "teal"
+at = [-5.67, 0.0, -40.5]
+size = [7.0, 11.5, 6.53]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [5.67, 0.0, -40.5]
+size = [7.0, 13.5, 6.53]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [12.2, 0.0, -40.5]
+size = [7.0, 11.0, 6.53]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [18.73, 0.0, -40.5]
+size = [7.0, 12.0, 6.53]
+yaw = 270.0
+solid = true
+[[prop]]
+model = "house"
+look = "lime"
+at = [-18.33, 0.0, 40.5]
+size = [7.0, 14.0, 7.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "rose"
+at = [-11.0, 0.0, 40.5]
+size = [7.0, 14.5, 7.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "white"
+at = [-3.67, 0.0, 40.5]
+size = [7.0, 11.0, 7.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "ochre"
+at = [3.67, 0.0, 40.5]
+size = [7.0, 12.0, 7.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "blue"
+at = [11.0, 0.0, 40.5]
+size = [7.0, 14.0, 7.33]
+yaw = 90.0
+solid = true
+[[prop]]
+model = "house"
+look = "red"
+at = [18.33, 0.0, 40.5]
+size = [7.0, 11.0, 7.33]
+yaw = 90.0
+solid = true
+
+# --- Light ---
+[[prop]]
+model = "lamp"
+at = [-13.6, 0.0, -28.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-13.6, 0.0, -14.6]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-13.6, 0.0, 0.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-13.6, 0.0, 14.6]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [-13.6, 0.0, 28.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [13.6, 0.0, -28.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [13.6, 0.0, -14.6]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [13.6, 0.0, 0.0]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [13.6, 0.0, 14.6]
+yaw = 180.0
+[[prop]]
+model = "lamp"
+at = [13.6, 0.0, 28.0]
+yaw = 180.0
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, -32.0]
+to = [0.0, 11.3, -31.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, -31.0]
+to = [22.0, 10.5, -32.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, -24.0]
+to = [0.0, 11.3, -23.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, -23.0]
+to = [22.0, 10.5, -24.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, -16.0]
+to = [0.0, 11.3, -15.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, -15.0]
+to = [22.0, 10.5, -16.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, -8.0]
+to = [0.0, 11.3, -7.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, -7.0]
+to = [22.0, 10.5, -8.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, 0.0]
+to = [0.0, 11.3, 1.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, 1.0]
+to = [22.0, 10.5, 0.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, 8.0]
+to = [0.0, 11.3, 9.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, 9.0]
+to = [22.0, 10.5, 8.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, 16.0]
+to = [0.0, 11.3, 17.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, 17.0]
+to = [22.0, 10.5, 16.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, 24.0]
+to = [0.0, 11.3, 25.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, 25.0]
+to = [22.0, 10.5, 24.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-22.0, 10.5, 32.0]
+to = [0.0, 11.3, 33.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [0.0, 11.3, 33.0]
+to = [22.0, 10.5, 32.0]

@@ -66,10 +66,11 @@ impl Run {
     /// How full the candle has to be until the Neighbour goes. None if only a door helps now.
     pub fn goes_at(&self, data: &Data) -> Option<f32> {
         let d = &data.run.neighbour;
-        let at = d.leave + d.leave_more * self.flame.visits.saturating_sub(1) as f32;
+        let more = self.night.much(data, "stays").unwrap_or(0.0);
+        let at = d.leave + more + d.leave_more * self.flame.visits.saturating_sub(1) as f32;
         // The last time it's the most, and after that they stay.
         let times = ((d.leave_most - d.leave) / d.leave_more.max(0.001)).ceil() as u32 + 1;
-        (self.flame.visits <= times).then_some(at.min(d.leave_most))
+        (self.flame.visits <= times).then_some(at.min(d.leave_most + more))
     }
     /// Whether the button would do anything now.
     pub fn can_burn(&self, data: &Data) -> bool {
