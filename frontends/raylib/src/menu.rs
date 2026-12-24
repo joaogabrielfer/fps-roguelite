@@ -109,11 +109,13 @@ const SETTINGS: usize = 12;
 /// The last of them starts something.
 const BENCH: usize = SETTINGS - 1;
 
-const KEYS: [(&str, &str); 15] = [
+const KEYS: [(&str, &str); 17] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
     ("slide", "Slide. In the air: slam"),
     ("attack", "Attack"),
     ("second", "Second attack"),
+    ("burn", "Burn your candle, and run faster"),
+    ("gear", "Your gear"),
     ("reload", "Reload"),
     ("bag", "What you carry, in a run"),
     ("try", "Next version of the second attack"),
@@ -332,14 +334,14 @@ impl Menu {
         let line = q(41.0);
         if self.page == Page::Controls {
             for (i, (a, t)) in KEYS.iter().enumerate() {
-                let y = top + i as f32 * q(46.0);
-                let name = c.name(a);
+                let y = top + i as f32 * q(41.5);
+                let name = c.names(a);
                 let w = hud.width(&name, 1) + q(26.0);
                 hud.block(left, y, w, q(38.0), INK, 1.0);
                 hud.write(&name, left + q(13.0), y + q(5.0), 1, paper);
                 hud.write(t, left + q(200.0), y + q(5.0), 1, INK);
             }
-            hud.lines("Movement is in data/movement.toml. Save it while the game runs and it changes at once.", left, top + KEYS.len() as f32 * q(46.0) + q(26.0), right - left, INK);
+            hud.lines("Movement is in data/movement.toml. Save it while the game runs and it changes at once.", left, top + KEYS.len() as f32 * q(41.5) + q(22.0), right - left, INK);
             return ask;
         }
 

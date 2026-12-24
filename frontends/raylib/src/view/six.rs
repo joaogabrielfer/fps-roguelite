@@ -34,6 +34,8 @@ pub(super) struct Six {
     cocked: bool,
     /// How far it's open.
     pub open: f32,
+    /// How much it is held for emptying it at once.
+    pub fans: f32,
     /// Twirling on your finger, in turns.
     pub spin: f32,
     turns: f32,
@@ -47,6 +49,8 @@ pub(super) struct Six {
     pub empties: u32,
     /// Seconds since the last kill of Dead Man's Hand counted.
     pub dealt: f32,
+    /// Where the end of the barrel is for the world: to the right and up, 0.9 m ahead.
+    pub tip: std::cell::Cell<(f32, f32)>,
     /// These are heard with the next step of the rules.
     click: bool,
     whirl: bool,
@@ -80,7 +84,7 @@ impl View {
         let to = match (a.six.pick, a.six.thumb) {
             // Slowly, with the cylinder: that is the whole feeling of it.
             (Some(t), _) => {
-                let long = w.second.as_ref().map_or(0.5, |d| d.windup).max(0.05);
+                let long = a.six.pull.max(0.05);
                 let k = (t / long).min(1.0);
                 k * k * (3.0 - 2.0 * k) * 1.15
             }
@@ -108,6 +112,7 @@ impl View {
         };
         s.whirl |= round > 0.0 && (s.spin == 0.0 || round.floor() > s.spin.floor());
         s.spin = round;
+        s.fans = ease(s.fans, fanning as u8 as f32, if fanning { 26.0 } else { 9.0 }, dt);
         s.closer = ease(s.closer, a.six.aiming as u8 as f32, if a.six.aiming { 13.0 } else { 17.0 }, dt);
         s.slow = ease(s.slow, 1.0 - sim::revolver::pace(sim), 12.0, dt);
     }
@@ -147,7 +152,8 @@ impl View {
                     None => {
                         let p = &sim.player;
                         let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
-                        let hand = *from + p.look() * 0.9 + right * 0.26 - Vec3::Y * 0.20;
+                        let (x, y) = self.six.tip.get();
+                        let hand = *from + p.look() * 0.9 + right * x + right.cross(p.look()) * y;
                         self.six.streaks.push(Streak { from: hand, to: *to, age: 0.0, kind: Kind::Yours });
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: false, side: 0.0 });
                         let fan = sim.arms.six.fan.is_some();
@@ -237,6 +243,11 @@ impl View {
         let fed = (-s.fed * 16.0).exp() * o;
         at.y -= 0.013 * fed;
         turn.x -= 0.05 * fed;
+        // The whole cylinder at once: low at your hip and leaning over, and every shot throws the barrel up.
+        let f = s.fans;
+        *at += Vec3::new(-0.050, -0.012, 0.055) * f;
+        turn.z += 0.38 * f;
+        turn.y += 0.07 * f;
         // Before a shot that finds somebody it comes up and is held tighter and tighter.
         if a.six.pick.is_some() {
             let k = s.cock.min(1.0);
@@ -250,7 +261,7 @@ impl View {
         }
         // Along the barrel.
         let c = s.closer;
-        *at = at.lerp(Vec3::new(0.0, -0.150 + 0.4 * self.weapon_kick * 0.1, -0.56), c);
+        *at = at.lerp(Vec3::new(0.0, -0.138 + 0.4 * self.weapon_kick * 0.1, -0.56), c);
         *turn *= 1.0 - 0.75 * c;
     }
 

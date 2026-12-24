@@ -19,6 +19,8 @@ const THUMB: f32 = 0.9;
 const LOADED_UP: f32 = 2.0;
 /// Kills without a miss for Dead Man's Hand.
 pub const HAND: u32 = 5;
+/// How early you can press for a shot that finds somebody.
+const EARLY: f32 = 0.4;
 /// From this part of the height on it's the head. They wear big ones.
 const HEAD: f32 = 0.70;
 
@@ -35,6 +37,8 @@ pub struct Six {
     pub rest: f32,
     /// Holding for a shot that finds somebody: how long already, whom it has, and whom it would take now.
     pub pick: Option<f32>,
+    /// How long it takes to find the first one, this time.
+    pub pull: f32,
     pub marks: Vec<u32>,
     pub next: Option<u32>,
     /// How far a shot is loaded up, 0 to 1.
@@ -82,7 +86,7 @@ pub(crate) fn step(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, presse
     echoes(sim, data);
     shells(sim, w, input);
     look_closer(sim, w, input, pressed);
-    if fan(sim, data, w) || find(sim, data, w, input, pressed) {
+    if fan(sim, data, w, input) || find(sim, data, w, input, pressed) {
         return true;
     }
     thumb(sim, w, input);
@@ -206,10 +210,10 @@ fn look_closer(sim: &mut Sim, w: &Weapon, input: &Input, pressed: u8) {
     }
 }
 
-/// The rest of the cylinder, one after the other.
-fn fan(sim: &mut Sim, data: &Data, w: &Weapon) -> bool {
+/// The rest of the cylinder, one after the other, for as long as you hold the button.
+fn fan(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input) -> bool {
     let Some(left) = sim.arms.six.fan else { return false };
-    let Some(def) = w.second.as_ref().filter(|a| a.every > 0.0 && sim.arms.loaded >= a.cost.max(1) && sim.arms.reloading <= 0.0) else {
+    let Some(def) = w.second.as_ref().filter(|a| input.has(Input::SECOND) && a.every > 0.0 && sim.arms.loaded >= a.cost.max(1) && sim.arms.reloading <= 0.0) else {
         sim.arms.six.fan = None;
         sim.arms.cooldown = sim.arms.cooldown.max(w.second.as_ref().map_or(0.0, |a| a.cooldown));
         return false;
@@ -249,13 +253,19 @@ fn find(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, pressed: u8) -> b
         sim.arms.six.pick = None;
         return false;
     };
-    let a = &mut sim.arms;
-    let Some(held) = a.six.pick else {
-        if pressed & Input::SECOND == 0 || a.cooldown > 0.0 || a.loaded < 1 || a.windup.is_some() {
+    let Some(held) = sim.arms.six.pick else {
+        // A press that came a moment too early still counts, if you kept holding.
+        let a = &sim.arms;
+        let asked = pressed & Input::SECOND != 0 || input.has(Input::SECOND) && a.want[1] < EARLY;
+        if !asked || a.cooldown > 0.0 || a.loaded < 1 || a.windup.is_some() {
             return false;
         }
+        // It has no wait afterwards. Whatever makes that shorter makes finding somebody shorter.
+        let pull = crate::items::wait(sim, def.windup);
+        let a = &mut sim.arms;
+        a.want[1] = 9.0;
         a.reloading = 0.0;
-        a.six.pick = Some(0.0);
+        (a.six.pick, a.six.pull) = (Some(0.0), pull);
         a.six.marks.clear();
         a.since_second = 0.0;
         sim.events.push(Event::Cocking);
@@ -263,6 +273,7 @@ fn find(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, pressed: u8) -> b
         return true;
     };
     let held = held + DT;
+    let a = &mut sim.arms;
     a.six.pick = Some(held);
     let on = input.has(Input::SECOND);
     let many = def.marks > 1 && !sim.player.on_ground;
@@ -272,7 +283,7 @@ fn find(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, pressed: u8) -> b
     let next = closest(sim, data, def);
     sim.arms.six.next = next.filter(|_| sim.arms.six.marks.len() < most);
     // The first one takes as long as always, and every one after that a little less.
-    let due = def.windup + def.every * sim.arms.six.marks.len() as f32;
+    let due = sim.arms.six.pull + def.every * sim.arms.six.marks.len() as f32;
     if on && held >= due {
         if let Some(id) = sim.arms.six.next.take() {
             sim.arms.six.marks.push(id);
@@ -290,11 +301,9 @@ fn find(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, pressed: u8) -> b
     }
     let marks = std::mem::take(&mut sim.arms.six.marks);
     (sim.arms.six.pick, sim.arms.six.next) = (None, None);
-    if marks.is_empty() {
-        sim.arms.cooldown = 0.12;
-        return true;
+    if !marks.is_empty() {
+        sim.arms.cooldown = def.cooldown;
     }
-    sim.arms.cooldown = crate::items::wait(sim, def.cooldown);
     for id in marks {
         sim.arms.loaded = sim.arms.loaded.saturating_sub(1);
         sim.events.push(Event::Attack { second: true });

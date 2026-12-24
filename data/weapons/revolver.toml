@@ -25,9 +25,9 @@ push = 7.0
 lift = 1.5
 recoil = 0.0
 
-# The rest of the cylinder in under a second.
+# The rest of the cylinder in under a second, for as long as you hold the button.
 [second]
-text = "The rest of the cylinder in under a second. It isn't very exact"
+text = "Hold it, and the rest of the cylinder goes in under a second. It isn't very exact"
 shape = "line"
 pellets = 1
 damage = 28.0
@@ -45,23 +45,23 @@ lift = 1.5
 [others.held_breath]
 text = "Hold to look closer. Time runs a third slower for a second and a half"
 aims = 1.5              # seconds you can do it, in your own time
-rest = 5.0              # and until you can again
+rest = 2.0              # and until you can again. Less if you only looked for a moment
 slows = 0.667           # how fast time runs
 [others.dead_eye]
 text = "Hold to look closer. While you slide time runs at half speed, for two seconds. Kills give some back"
 aims = 2.0
-rest = 5.0
+rest = 2.0
 slows = 0.5
 sliding = true          # only then
 gives = 0.5             # seconds for every kill
 [others.sure_shot]
-text = "Hold for half a second. The shot finds whoever is closest to where you look"
+text = "Hold for a quarter of a second. The shot finds whoever is closest to where you look"
 damage = 55.0
 range = 60.0
 cost = 1
 finds = 50.0            # it looks for somebody this many degrees around where you aim
-windup = 0.5
-cooldown = 0.7
+windup = 0.25           # what makes other second attacks ready sooner makes this shorter
+cooldown = 0.0
 push = 13.0
 lift = 3.0
 [others.high_noon]
@@ -70,9 +70,9 @@ damage = 60.0
 range = 60.0
 cost = 1
 finds = 70.0
-windup = 0.5
+windup = 0.25
 every = 0.333
 marks = 6
-cooldown = 0.6
+cooldown = 0.0
 push = 13.0
 lift = 4.0

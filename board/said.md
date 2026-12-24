@@ -1500,3 +1500,15 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > lets have blaze on shift and gear on q/f
 > make the blaze effect visually more strong, the flames brigher (not it looks like string). the flame of the candle should extend, get warmer colors and wrap my arms and hands
 > the sliding gear is too easy to stop
+
+### 111. 2026-12-24, while the full nights are being built
+
+> few ajustments:
+>
+> i cant use the blaze on the grey room
+> animation is weird on revolver default snd attack and the aiming one a bit also
+> reduce cooldown on the aim one
+> make it be 0.25s for the auto-aim one and have no cooldown after that. things that would affect the cooldown of the secondary attack, here it would affect the 0.25 time
+> make so fan the hammer only shoots it all while you hold the button
+> i still can controll pretty easily the sliding boots while on ground (like moving with the mouse, but still pressing W). dont need to be as difficult as it is to stop, but make it harder, like the main way of moving with this gear is by moving while in the air
+> lets also have C as another bind to slide.

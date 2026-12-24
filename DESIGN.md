@@ -137,7 +137,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 
 ### Movement gear
 
-- **The 10 launch pieces:** Meat Hook (Hook), False Step (Dash), Dead Man's Leap (Double jump), Greased Soles (Skates), Cat Nails (Wall claws), Thin Blood (Ghost step), Coffin Springs (Pogo), Flayed Kite (Kite), Bone Stilts (tall, can't slide, slams twice as hard) and Pallbearers (Crowd surf, enemies carry you).
+- **The 10 launch pieces:** Meat Hook (Hook), False Step (Dash), Dead Man's Leap (Double jump), Greased Soles (Skates. Hard to stop, and hard to steer on the ground. You mostly move with them in the air), Cat Nails (Wall claws), Thin Blood (Ghost step), Coffin Springs (Pogo), Flayed Kite (Kite), Bone Stilts (tall, can't slide, slams twice as hard) and Pallbearers (Crowd surf, enemies carry you).
 - **Ballast is in:** you're heavy. Nothing pushes you, slams break weak floors, 20% more health and a bit slower.
 - **Three pieces get better while the candle burns:** Greased Soles leave a trail of fire. False Step leaves a burning copy of you behind, and everyone runs at that one for two seconds. Coffin Springs bounce twice as high, and each landing throws a ring of fire.
 - **Comet Tail, the eleventh piece,** is made for burning: the longer you've been burning, the further it throws you when you let go.
@@ -152,7 +152,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 | Move, look | WASD, mouse | Sticks |
 | Attack, second attack | Left click, right click | RT, LT |
 | Jump | Space | RB, and A |
-| Slide, slam | Left Ctrl | LB |
+| Slide, slam | Left Ctrl or C | LB |
 | Gear | Q | L3, and B |
 | Second gear | F | B |
 | Reload | R | X |
@@ -198,7 +198,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
 - **The candle is speed.** The more of it you have, the higher your top speed. 36 with a full candle to start with, because 41 is faster than any street was built for, and running speed with an empty one.
-- **Burning it on purpose.** Everyone has a button for it. While you hold it the candle burns much faster, and you run and speed up faster. It doesn't make you hit faster. The button is Left Shift, or Y on a controller.
+- **Burning it on purpose.** Everyone has a button for it. While you hold it the candle burns much faster, and you run and speed up faster. It doesn't make you hit faster. The button is Left Shift, or Y on a controller. It works in the grey room too.
   - To be tried like this: you run half again as fast, pick up speed at once, and your top speed is the one of a full candle. It burns four times as fast. It stops by itself at the red quarter.
   - **How it looks:** the flame of the candle reaches out, gets warmer colours and wraps your arms and hands. Strong and bright, real flames and not strings. It leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
   - The view gets wider while you burn, never narrower. Wax drops stay on the ground as small flames, and the band plays faster.
@@ -314,10 +314,10 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - **Shotgun in:** Kickback, Reverse Choke, Long Tom, Both Barrels, Loose Screw, Widow Maker, Spur, Meat Grinder, Hair Trigger, Brass Horn, Nail Bag, Ejector Seat, Skid Plate. Maybe: Rubber Shot, Bruiser.
   - **For slow builds:** Ball and Chain (whip, handle, Royal: a third slower, and the whip drags an iron ball that sweeps wide and stops for nobody).
   - **Whip in** (handle 5, cord 6, tip 4; movement parts in handle and cord work together): Riding Crop, Spinning Top, Lamp Post, Drover's Cord, Three Tails, Skipping Rope, Tailwhip, Bell Cord, Wet Leather, Fish Hooks, Needle, Lasso, Faster Than Sound. Secret: The Endless Cord, Old Grudge. Maybe: Horse Breaker.
-  - **Revolver, to be tried:** six heavy exact shots, twice the damage to the head. While you slide there's no spread and no kick. Reloading takes a while, but shells you didn't fire stay in. Its first second attack is Fan the Hammer: the rest of the cylinder in under a second.
-    - Held Breath (item): hold to look closer, the mouse gets slower and time a third slower, for a second and a half, then it needs five. Dead Eye is the better version
+  - **Revolver, to be tried:** six heavy exact shots, twice the damage to the head. While you slide there's no spread and no kick. Reloading takes a while, but shells you didn't fire stay in. Its first second attack is Fan the Hammer: the rest of the cylinder in under a second, for as long as you hold the button. Let go and it stops.
+    - Held Breath (item): hold to look closer, the mouse gets slower and time a third slower, for a second and a half, then it needs a while (it was five seconds, João wants less). Dead Eye is the better version
     - Glass Eye (grip, Fine): every shot you aim while in the air is critical
-    - Sure Shot (item): hold for half a second, and the shot finds whoever is closest to where you look. It should feel like the second shot of the old revolver in CS:GO
+    - Sure Shot (item): hold for a quarter of a second, and the shot finds whoever is closest to where you look. No wait after it. Whatever would make a second attack ready sooner makes the quarter of a second shorter. It should feel like the second shot of the old revolver in CS:GO
     - High Noon (hammer, Royal), the better Sure Shot: in the air it picks one more person every third of a second, up to six. Land or let go, and all are hit at once
   - **Revolver in:**
     - Cylinder: Seventh Chamber (one more shot, always critical), Lazy Susan (in the air a shell comes back every half second), Merry-Go-Round (holds twelve, can't be reloaded, kills put shells back)
@@ -605,3 +605,4 @@ Two on the way, then the King.
 | 2026-12-23 | Fitting report: pins, perks and costumes are right as written. Relic is the name again, trunks are set aside, gear costs 1 to 3, Needle and Thread is the ninth perk. The revolver has twelve parts, and four things for slow builds are in. Candle from 41 to 8, burned with F or Y, and the Neighbour goes at about 10%. The endless part belongs to every run, nights of 20, 25 and 30 minutes, daily challenges. The smith does everything, in different tents. Masks grow to 10. The best items need another look than paper cards, and models that don't look generated |
 | 2026-12-23 | Relics report: **start building.** Items cut in flat planes and painted, relics on metal cards, one-of-a-kind items only a name on metal, stronger and once in 15 to 20 runs. Six more relics. Second attacks for all six weapons, items for any of them. The Neighbour leaves at 15%, more each time, up to 45%. 36 as top speed. Comet Tail. Harder nights pay in looks and teeth, never pins. Four tents |
 | 2026-12-23 | João tried burning and the gear: burning is on Left Shift, gear on Q and F. The flames were like string, now they are strong, warm and wrap arms and hands. Greased Soles were too easy to stop |
+| 2026-12-24 | João tried the revolver and the soles: Fan the Hammer only goes on while you hold it. Looking closer waits less. Sure Shot takes a quarter of a second and has no wait afterwards, and what makes second attacks ready sooner makes that quarter shorter. Greased Soles hardly steer on the ground, the air is where you move with them. Burning works in the grey room. C slides too |

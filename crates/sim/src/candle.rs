@@ -92,6 +92,10 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
     let data = sim.data.clone();
     let d = &data.run.burn;
     let safe = sim.safe;
+    // The grey room has a candle too, as soon as you want to burn it.
+    if pressed & Input::BURN != 0 {
+        crate::run::practice(sim);
+    }
     let Some(r) = &mut sim.run else { return };
     let can = r.can_burn(&data);
     let snuffer = r.item("snuffer");
@@ -150,8 +154,12 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
         // Letting go of everything doesn't stop you either, and turning around takes a while.
         let holds = much(&data, "greased_soles", 3);
         m.run.brake *= holds;
+        // Nor does looking somewhere else turn you. In the air you steer as always.
+        let steers = much(&data, "greased_soles", 4);
+        m.run.turn *= steers;
+        m.slide.turn *= steers;
         if sim.player.speed() > m.run.speed * 0.6 {
-            m.run.accel *= holds.max(0.2);
+            m.run.accel *= holds.max(0.1);
         }
     }
     if r.item("false_step") {

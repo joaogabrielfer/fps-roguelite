@@ -1210,12 +1210,7 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
     if !there {
         return;
     }
-    if sim.run.is_none() {
-        sim.run = crate::run::blank(sim, &sim.arms.weapon, &sim.seconds).map(|mut r| {
-            (r.practice, r.phase) = (true, Phase::Practice);
-            r
-        });
-    }
+    crate::run::practice(sim);
     let Some(r) = &mut sim.run else { return };
     let card = Card { what: what.clone(), rank: rank.min(2), price: 0 };
     let wear = |r: &mut Run, id: &String| {

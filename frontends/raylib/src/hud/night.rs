@@ -23,7 +23,7 @@ const OWN: [&str; 4] = ["#3f9f94", "#d99a3a", "#c0708c", "#6487c8"];
 impl Hud<'_> {
     /// The way to the King as a line, with everybody who waits on it. Gives how much room it took.
     pub(super) fn night(&self, sim: &Sim, view: &View, left: usize) -> f32 {
-        let Some(r) = &sim.run else { return 0.0 };
+        let Some(r) = sim.run.as_ref().filter(|r| !r.practice) else { return 0.0 };
         let place = r.place();
         let mid = self.w * 0.5;
         if sim::boss::quiet(sim) {

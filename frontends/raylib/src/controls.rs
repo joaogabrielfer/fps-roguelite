@@ -229,6 +229,14 @@ impl Controls {
         let pick = list.and_then(|l| {
             l.iter().find(|b| matches!(b, Button::Pad(_) | Button::Trigger(_)) == self.on_pad).or(l.first())
         });
+        self.called(pick)
+    }
+    /// All of them, if there is more than one.
+    pub fn names(&self, a: &str) -> String {
+        let all: Vec<String> = self.keys.get(a).into_iter().flatten().filter(|b| matches!(b, Button::Pad(_) | Button::Trigger(_)) == self.on_pad).map(|b| self.called(Some(b))).collect();
+        if all.is_empty() { self.name(a) } else { all.join(" or ") }
+    }
+    fn called(&self, pick: Option<&Button>) -> String {
         match pick {
             Some(Button::Key(k @ 48..=90)) => ((*k as u8) as char).to_string(),
             Some(Button::Key(k @ 290..=301)) => format!("F{}", k - 289),

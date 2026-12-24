@@ -110,7 +110,7 @@ Proposals by Claude in here, for João to say yes or no to:
 - Comet Tail also lets you steer 10% better in the air
 - On a controller Y burns now, so changing weapons in the grey room moved to pressing the right stick
 
-Not checked yet: how it all sounds (nobody listened), the band getting faster, the wider view in motion, the controller, and burning in the grey room.
+Not checked yet: how it all sounds (nobody listened), the band getting faster, the wider view in motion, and the controller.
 
 From trying it (message 110), built, waiting to be played:
 
@@ -118,12 +118,24 @@ From trying it (message 110), built, waiting to be played:
 - [x] **Stronger flames when you burn.** Real fire instead of strings: the candle's flame reaches out, gets orange and red, and wraps both arms and hands. The trail behind you is a wall of fire too
 - [x] **Greased Soles are harder to stop.** A third of the friction they had, and letting go or pulling back hardly slows you
 
+From trying the revolver and the soles (message 111), built, waiting to be played:
+
+- [x] **Burning works in the grey room.** It only did after you had taken something from the table. The candle there fills up again by itself
+- [x] **The movement of Fan the Hammer and of looking closer.** Both had a push forwards in them that belongs to the shotgun. Fan the Hammer is held low and leaning over now, with fire at the barrel for every shot
+- [x] **Looking closer waits less**: 2 seconds instead of 5, also for Dead Eye. Less if you only looked for a moment
+- [x] **Sure Shot**: 0.25 seconds, nothing to wait for afterwards. Spare Spring makes it 0.1. High Noon starts with 0.25 too
+- [x] **Fan the Hammer** only goes on while you hold the button
+- [x] **Greased Soles** steer much less on the ground: about a sixth of what they did. In the air nothing changed
+- [x] **C slides too.** The 20 runners of the grey room are on B now
+
+Open: High Noon still takes a third of a second for each more person, as agreed. That is slower now than single Sure Shots. Make it 0.2? `[q-noon]`
+
 **4. The revolver.** Built, waiting to be played
 
 - [x] **The weapon**: six exact shots, twice the damage to the head, no spread and no kick while you slide, shells one by one. Fan the Hammer is the first second attack
 - [x] **Its twelve parts**, all yes, plus Glass Eye and High Noon. All of them can be seen on the weapon
 - [x] **Held Breath and Sure Shot** as items
-- [~] **"The feel of the secondary shot of the old revolver in csgo"**: the hammer goes back slowly for half a second, the cylinder turns with it, it clicks, and then it shoots by itself. Is that what João means?
+- [~] **"The feel of the secondary shot of the old revolver in csgo"**: the hammer goes back slowly, for a quarter of a second now, the cylinder turns with it, it clicks, and then it shoots by itself. Is that what João means?
 
 Proposals by Claude in here, for João to say yes or no to:
 

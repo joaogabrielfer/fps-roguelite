@@ -266,6 +266,16 @@ pub(crate) fn visit(sim: &mut Sim, map: &str) {
     enter(sim, next, 0.0);
 }
 
+/// Outside of a run: something to try things out with, if there is nothing yet.
+pub(crate) fn practice(sim: &mut Sim) {
+    if sim.run.is_none() {
+        sim.run = blank(sim, &sim.arms.weapon, &sim.seconds).map(|mut r| {
+            (r.practice, r.phase) = (true, Phase::Practice);
+            r
+        });
+    }
+}
+
 /// You at the start of a run, with nothing yet.
 pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>) -> Option<Run> {
     let data = &sim.data;

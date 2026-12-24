@@ -129,6 +129,12 @@ fn fan_the_hammer_empties_it_in_under_a_second() {
     let e = go(&mut s, 0.95, Input::SECOND);
     assert_eq!(count(&e, |e| matches!(e, Event::Line { .. })), 6);
     assert_eq!(count(&e, |e| matches!(e, Event::Attack { second: true })), 6);
+    // Only while you hold it.
+    let mut s = with(&[]);
+    let e = [go(&mut s, 0.2, Input::SECOND), go(&mut s, 0.6, 0)].concat();
+    let shots = count(&e, |e| matches!(e, Event::Line { .. }));
+    assert!((1..=3).contains(&shots) && s.arms.loaded == 6 - shots as u32, "{shots} shots");
+    assert!(s.arms.six.fan.is_none());
 }
 
 #[test]
@@ -143,7 +149,7 @@ fn held_breath_slows_time_for_your_own_second_and_a_half() {
     go(&mut s, 0.4, Input::SECOND);
     assert!(s.arms.six.aiming);
     go(&mut s, 0.3, Input::SECOND);
-    assert!(!s.arms.six.aiming && s.arms.six.rest > 4.0 && revolver::pace(&s) == 1.0);
+    assert!(!s.arms.six.aiming && s.arms.six.rest > 1.5 && revolver::pace(&s) == 1.0);
     go(&mut s, 0.1, 0);
     go(&mut s, 0.1, Input::SECOND);
     assert!(!s.arms.six.aiming, "it needs a while");
@@ -163,15 +169,25 @@ fn dead_eye_only_slows_time_in_a_slide() {
 fn a_sure_shot_finds_whoever_is_closest_to_where_you_look() {
     let mut s = with(&[item("sure_shot")]);
     let (far, near) = (put(&mut s, 12.0, 4.0), put(&mut s, 12.0, -1.5));
-    let e = go(&mut s, 0.45, Input::SECOND);
+    let e = go(&mut s, 0.22, Input::SECOND);
     assert!(hits(&e).is_empty() && s.arms.six.next == Some(near));
     let e = go(&mut s, 0.1, Input::SECOND);
     assert_eq!(hits(&e).iter().map(|h| h.0).collect::<Vec<_>>(), [near]);
     assert!(far != near && s.arms.loaded == 5);
+    // No wait afterwards: the next one takes as long as the first.
+    go(&mut s, 0.02, 0);
+    let e = go(&mut s, 0.28, Input::SECOND);
+    assert!(hits(&e).len() == 1 && s.arms.loaded == 4);
     // Letting go early costs nothing.
     go(&mut s, 1.0, 0);
-    let e = [go(&mut s, 0.3, Input::SECOND), go(&mut s, 0.3, 0)].concat();
-    assert!(hits(&e).is_empty() && s.arms.loaded == 5);
+    let e = [go(&mut s, 0.15, Input::SECOND), go(&mut s, 0.3, 0)].concat();
+    assert!(hits(&e).is_empty() && s.arms.loaded == 4);
+    // What makes the wait shorter makes finding somebody shorter.
+    let mut s = with(&[item("sure_shot"), item("spare_spring")]);
+    put(&mut s, 12.0, 0.0);
+    go(&mut s, 1.5, 0);
+    let e = go(&mut s, 0.13, Input::SECOND);
+    assert_eq!(hits(&e).len(), 1);
 }
 
 #[test]
@@ -180,7 +196,7 @@ fn high_noon_picks_more_in_the_air_and_hits_them_all_at_once() {
     let all: Vec<u32> = (0..4).map(|i| put(&mut s, 14.0, i as f32 * 2.0 - 3.0)).collect();
     up(&mut s, 1.0);
     s.player.vel.y = 16.0;
-    let e = go(&mut s, 0.5 + 0.333 * 2.0 + 0.1, Input::SECOND);
+    let e = go(&mut s, 0.25 + 0.333 * 2.0 + 0.1, Input::SECOND);
     assert_eq!((count(&e, |e| matches!(e, Event::Marked { .. })), hits(&e).len()), (3, 0));
     let e = go(&mut s, 0.02, 0);
     let mut who: Vec<u32> = hits(&e).iter().map(|h| h.0).collect();

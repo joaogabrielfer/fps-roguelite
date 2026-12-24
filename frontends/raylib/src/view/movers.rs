@@ -208,7 +208,7 @@ impl View {
     /// The King, over the roofs from the first minute, on his way here. Until it's his turn.
     pub(super) fn horizon(&self, g: &Gfx, sim: &Sim, eye: Vec3, fog: f32) {
         let crowd = &mut Crowd::default();
-        let Some(r) = &sim.run else { return };
+        let Some(r) = sim.run.as_ref().filter(|r| !r.practice) else { return };
         let acts = &sim.data.run.act;
         if r.beat || r.ash > 0 || sim.map_def().room.as_ref().is_some_and(|r| r.boss.as_ref().is_some_and(|b| b.king.is_some())) {
             return;

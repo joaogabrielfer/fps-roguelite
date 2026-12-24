@@ -416,7 +416,7 @@ impl View {
                 let q = (a.since_second / 0.34 * PI).sin();
                 at += Vec3::new(0.09, 0.02, 0.05) * q;
                 turn.z -= q * 0.35;
-            } else if a.since_second < 0.3 && def.second.as_ref().is_some_and(|s| s.fuse <= 0.0) {
+            } else if !six && a.since_second < 0.3 && def.second.as_ref().is_some_and(|s| s.fuse <= 0.0) {
                 // The shove.
                 let q = (a.since_second / 0.3 * PI).sin();
                 at += Vec3::new(-0.12, 0.05, -0.3) * q;
@@ -507,6 +507,12 @@ impl View {
 
         let hold = a.holding.and_then(|id| sim.enemy(id));
         let muzzle = to_world.transform_point3(wear.place(parts, if whip { "Cord" } else { "Muzzle" }, false).0);
+        if six {
+            // Where the world sees the end of the barrel, 0.9 m ahead. The next shot leaves from there.
+            let d = muzzle - eye;
+            let k = 0.9 / d.dot(fwd).max(0.001) / self.lens.max(0.01);
+            self.six.tip.set((d.dot(right) * k, d.dot(up) * k));
+        }
         if whip {
             let thick = feel.get("whip_trail", "thick").max(0.2);
             let curl = feel.get("whip_trail", "curl");
@@ -547,7 +553,7 @@ impl View {
                 let (a, b) = (muzzle.lerp(to, 0.15 + c.age * 8.0), muzzle.lerp(to, 0.45 + c.age * 9.0));
                 loose.stick(a, b, 0.0006, 0.0002, hex("#ffe0a0"), Paint::Glow);
             }
-            if a.since_attack < 0.05 && self.cracks.iter().any(|c| !c.whip && c.age < 0.06) {
+            if a.since_attack.min(if six { a.since_second } else { 9.0 }) < 0.05 && self.cracks.iter().any(|c| !c.whip && c.age < 0.06) {
                 for i in 0..7 {
                     let ang = i as f32 / 7.0 * PI * 2.0 + self.time * 50.0;
                     let r = 0.13 * TINY * if i % 2 == 0 { 1.4 } else { 0.8 };

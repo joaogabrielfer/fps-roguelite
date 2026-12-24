@@ -31,7 +31,7 @@ pub struct Arms {
     /// How many the one circling you has hit, and where on the circle they are.
     pub turns: u32,
     pub around: f32,
-    want: [f32; 2],
+    pub(crate) want: [f32; 2],
     /// Only for a gun with a cylinder.
     pub six: crate::revolver::Six,
 }

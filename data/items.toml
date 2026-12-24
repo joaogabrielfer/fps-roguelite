@@ -199,8 +199,8 @@ boss = true
 [greased_soles]
 kind = "gear"
 name = "Greased Soles"
-text = "Hardly any friction: you slide on and on, and letting go doesn't stop you. While you burn your candle you leave a trail of fire"
-much = [0.12, 2.6, 0.9, 0.07]   # part of the friction, seconds the fire stays, time for a reload while sliding, and how much your feet hold when you brake
+text = "Hardly any friction: you slide on and on, and the ground hardly lets you turn. Steer in the air. While you burn your candle you leave a trail of fire"
+much = [0.12, 2.6, 0.9, 0.07, 0.16]   # part of the friction, seconds the fire stays, time for a reload while sliding, how much your feet hold when you brake, and when you steer
 [false_step]
 kind = "gear"
 name = "False Step"
@@ -228,6 +228,6 @@ second = "held_breath"
 [sure_shot]
 kind = "item"
 name = "Sure Shot"
-text = "Second attack: hold for half a second, and the shot finds whoever is closest to where you look"
+text = "Second attack: hold for a quarter of a second, and the shot finds whoever is closest to where you look"
 weapon = "revolver"
 second = "sure_shot"

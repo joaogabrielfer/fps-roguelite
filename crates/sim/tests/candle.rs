@@ -212,6 +212,19 @@ fn greased_soles_keep_your_speed_and_leave_fire() {
         }
         assert!(s.player.speed() > least, "with {z}: only {} m/s left", s.player.speed());
     }
+    // On the ground you hardly turn. In the air you do.
+    let turned = |up: f32| {
+        let mut s = quiet(&["greased_soles"]);
+        s.player.pos.y += up;
+        s.player.vel = s.player.look() * 16.0;
+        let was = s.player.yaw;
+        for _ in 0..HZ / 4 {
+            s.step(&Input { z: 1.0, yaw: was + 1.2, ..Default::default() }, &[]);
+        }
+        let v = s.player.vel;
+        (-v.x).atan2(-v.z).sin().atan2((-v.x).atan2(-v.z).cos()) - was
+    };
+    assert!(turned(0.0).abs() < 0.4 && turned(3.0).abs() > 0.8, "{} on the ground, {} in the air", turned(0.0), turned(3.0));
     let mut s = quiet(&["greased_soles"]);
     let me = s.player.pos;
     let id = put(&mut s, "dummy", me + Vec3::new(0.7, 0.0, -2.0));
@@ -293,4 +306,12 @@ fn some_things_only_show_in_good_light() {
     run(&mut s).wax = 0.95;
     let e = go(&mut s, 0.1, 0, 0.0);
     assert!(has(&e, |e| matches!(e, Event::Offering { .. })) && the(&s).teeth > 0 && the(&s).flame.offers.is_empty());
+}
+
+#[test]
+fn the_grey_room_has_a_candle_to_burn() {
+    let mut s = Sim::new(data(), "grey_room", 1).unwrap();
+    assert!(s.run.is_none());
+    let e = go(&mut s, 0.5, Input::BURN, 1.0);
+    assert!(has(&e, |e| matches!(e, Event::Burn { on: true, .. })) && !s.in_run());
 }
