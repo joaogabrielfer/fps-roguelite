@@ -426,6 +426,7 @@ pub fn doors(sim: &mut Sim) {
         (DoorKind::Part, if part_ids(&data, r).is_empty() { 0.0 } else { d.part }),
         (DoorKind::Mask, if masks { d.mask } else { 0.0 }),
         (DoorKind::Vault, d.vault),
+        (DoorKind::Wax, if r.flame.taller + 0.01 < d.wax_most { d.wax } else { 0.0 }),
         (DoorKind::Double, if masks && !plain { d.double } else { 0.0 }),
         (DoorKind::Cursed, if r.curse.is_none() && !plain { d.cursed } else { 0.0 }),
     ];
@@ -469,6 +470,7 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         DoorKind::Part => r.gifts.push_back(Gift::Part),
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
         DoorKind::Vault => paid += data.run.teeth.vault,
+        DoorKind::Wax => taller(r, &data),
         DoorKind::Double => {
             r.gifts.extend([Gift::Part, Gift::Mask]);
             r.fuller = data.run.doors.double_more;
@@ -489,6 +491,15 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
     if paid > 0 {
         take_teeth(sim, paid);
     }
+}
+
+/// The candle grows for the rest of the run, and is full.
+pub(crate) fn taller(r: &mut Run, data: &Data) {
+    let d = &data.run.doors;
+    let more = d.wax_more.min((d.wax_most - r.flame.taller).max(0.0));
+    r.flame.taller += more;
+    r.most_wax += more;
+    r.wax = r.most_wax;
 }
 
 /// Parts of this weapon you don't have yet.
@@ -1114,7 +1125,7 @@ pub fn everything(sim: &Sim) -> Vec<Entry> {
             add(Thing::Part(id.clone()), p.rank);
         }
     }
-    for kind in [ItemKind::Item, ItemKind::Relic, ItemKind::Single] {
+    for kind in [ItemKind::Item, ItemKind::Relic, ItemKind::Single, ItemKind::Gear] {
         let fits = |d: &ItemDef| d.kind == kind && (d.weapon.is_empty() || d.weapon == r.weapon) && (loads || !d.loads) && (with_second || !d.fighting);
         for id in data.items.iter().filter(|(_, d)| fits(d)).map(|i| i.0) {
             add(Thing::Item(id.clone()), kind as usize);
@@ -1420,6 +1431,7 @@ pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
                 ItemKind::Item => "Item",
                 ItemKind::Relic => "Relic",
                 ItemKind::Single => "One of a kind",
+                ItemKind::Gear => "Gear",
             },
         }),
         Thing::Hook => Words { art: "hook".into(), name: "Another Hook".into(), much: String::new(), text: "Room for one more mask on your belt".into(), more: "For your belt".into(), rank: "Item" },

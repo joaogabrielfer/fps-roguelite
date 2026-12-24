@@ -3,6 +3,7 @@
 //! Everything advances in fixed steps (see [`HZ`]), and the same inputs always
 //! give the same result, so a list of inputs is a replay, a bug report and a test.
 
+pub mod candle;
 pub mod collide;
 pub mod data;
 pub mod enemy;

@@ -397,8 +397,11 @@ fn lob(from: Vec3, to: Vec3, speed: f32) -> Vec3 {
 pub fn fight(sim: &mut Sim) {
     let data = sim.data.clone();
     let limit = sim.attackers();
-    let feet = sim.player.pos;
-    let middle = sim.player.middle(&data.movement);
+    // Where they think you are. Only the real you can be hurt.
+    let you = crate::candle::seen(sim).unwrap_or_else(|| sim.player.clone());
+    let real = you.pos.distance(sim.player.pos) < 1.5;
+    let feet = you.pos;
+    let middle = you.middle(&data.movement);
     let mut busy = sim.enemies.iter().filter(|e| matches!(e.act, Act::Wind(_) | Act::Rush { .. })).count();
     let mut order: Vec<usize> = (0..sim.enemies.len()).collect();
     order.sort_by(|a, b| {
@@ -440,7 +443,7 @@ pub fn fight(sim: &mut Sim) {
                     (match a.kind {
                         // Right here, or running past in a moment.
                         BlowKind::Claw => near(a.range) || {
-                            let soon = flat(feet + sim.player.ahead(a.windup) * a.lead - e.pos);
+                            let soon = flat(feet + you.ahead(a.windup) * a.lead - e.pos);
                             near(a.range + 5.0) && soon.length() < a.range
                         },
                         BlowKind::Rush => rise.abs() < 1.2,
@@ -459,7 +462,7 @@ pub fn fight(sim: &mut Sim) {
             Act::Wind(_) => match a.kind {
                 BlowKind::Claw => {
                     busy -= 1;
-                    let hit = near(a.reach);
+                    let hit = near(a.reach) && real;
                     sim.events.push(Event::Swing { enemy: e.id, hit });
                     if hit {
                         harm.push((a.damage, e.pos));
@@ -467,14 +470,14 @@ pub fn fight(sim: &mut Sim) {
                     Act::Rest(a.rest)
                 }
                 BlowKind::Rush => {
-                    let goal = meet(e.pos, &sim.player, a.lead, a.speed, 0.0, a.time);
+                    let goal = meet(e.pos, &you, a.lead, a.speed, 0.0, a.time);
                     Act::Rush { dir: flat(goal - e.pos).normalize_or(crate::look_dir(e.yaw, 0.0)), left: a.time }
                 }
                 BlowKind::Spit => {
                     busy -= 1;
                     let from = e.pos + Vec3::Y * def.height * 0.85 + to.normalize_or_zero() * 0.5;
                     // At where you'll be, if you keep going.
-                    let goal = meet(e.pos, &sim.player, a.lead, a.speed, LOB, 3.0);
+                    let goal = meet(e.pos, &you, a.lead, a.speed, LOB, 3.0);
                     let goal = goal.with_y(goal.y.min(e.pos.y.max(goal.y - 2.0)));
                     let vel = lob(from, goal, a.speed);
                     sim.balls.push(Ball { at: from, vel, damage: a.damage, burst: a.burst, age: 0.0, yours: false });
@@ -483,7 +486,7 @@ pub fn fight(sim: &mut Sim) {
                 }
             },
             Act::Rush { dir, left } => {
-                let hit = near(def.width * 0.5 + data.movement.body.width * 0.5 + a.reach) && to.dot(dir) > -0.3;
+                let hit = near(def.width * 0.5 + data.movement.body.width * 0.5 + a.reach) && to.dot(dir) > -0.3 && real;
                 if hit {
                     harm.push((a.damage, e.pos));
                 }

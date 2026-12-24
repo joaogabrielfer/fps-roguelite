@@ -78,6 +78,7 @@ pub struct Run {
     pub wax: f32,
     pub most_wax: f32,
     pub neighbour: Option<Neighbour>,
+    pub flame: crate::candle::Flame,
     pub kills: u32,
     pub level: u32,
     /// Kills towards the next level, and how many it takes.
@@ -235,6 +236,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         wax: 1.0,
         most_wax: 1.0,
         neighbour: None,
+        flame: Default::default(),
         kills: 0,
         level: 0,
         got: 0,
@@ -296,7 +298,7 @@ pub(crate) fn raise(r: &mut Run, data: &crate::Data, stat: Stat, rank: usize) {
     if rank == 2 && !r.has(stat) {
         r.royal.push(stat);
         if stat == Stat::Wax {
-            r.most_wax = 1.25;
+            r.most_wax = 1.25 + r.flame.taller;
         }
     }
     r.five |= rank == 2 && stat == Stat::Luck;
@@ -310,8 +312,8 @@ pub(crate) fn lower(r: &mut Run, stat: Stat) {
     r.raised.remove(&stat);
     r.royal.retain(|s| *s != stat);
     if stat == Stat::Wax {
-        r.most_wax = 1.0;
-        r.wax = r.wax.min(1.0);
+        r.most_wax = 1.0 + r.flame.taller;
+        r.wax = r.wax.min(r.most_wax);
     }
     if !r.has(Stat::Health) {
         r.shield = 0.0;
@@ -381,6 +383,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.field = Arc::default();
     sim.events.push(Event::Room { number });
     crate::items::enter(sim);
+    crate::candle::enter(sim);
     if calm {
         gifts::doors(sim);
     }
@@ -736,8 +739,10 @@ pub fn step(sim: &mut Sim) {
             // Nobody around, nothing burns. So looking for the last ones costs nearly nothing.
             let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };
             let strings = if r.item("cut_strings") { crate::items::much(&data, "cut_strings", 0) } else { 1.0 };
-            let faster = strings * draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
-            if !sim.safe {
+            let wick = if r.item("second_wick") { crate::items::much(&data, "second_wick", 0) } else { 1.0 };
+            let faster = wick * strings * draught * (1.0 + d.candle.faster * r.fights as f32) * (alive as f32 / d.candle.crowd).min(1.0);
+            // While you burn it on purpose, or it is out, this doesn't count.
+            if !sim.safe && !r.flame.burning && r.flame.out <= 0.0 {
                 r.wax = (r.wax - DT / d.candle.seconds * faster).max(0.0);
                 if r.wax <= 0.0 && r.item("candle_stub") && !r.quirks.stubbed {
                     (r.quirks.stub, r.quirks.stubbed) = (crate::items::much(&data, "candle_stub", 0), true);
@@ -771,7 +776,8 @@ pub fn step(sim: &mut Sim) {
         _ => {}
     }
     come_out(sim);
-    neighbour(sim);
+    crate::candle::step(sim);
+    crate::candle::neighbour(sim);
     look_around(sim);
     deal(sim);
 
@@ -841,52 +847,12 @@ fn come_out(sim: &mut Sim) {
     }
 }
 
-fn neighbour(sim: &mut Sim) {
-    let data = sim.data.clone();
-    let d = &data.run.neighbour;
-    let feet = sim.player.pos;
-    let Some(r) = &mut sim.run else { return };
-    let Some(n) = &mut r.neighbour else {
-        if r.phase == Phase::Fight && r.wax <= 0.0 {
-            // In front of you, far away, so you see them come.
-            let look = crate::look_dir(sim.player.yaw + sim.rng.range(-0.5, 0.5), 0.0);
-            r.neighbour = Some(Neighbour { at: feet + look * d.far, age: 0.0 });
-            sim.events.push(Event::Neighbour { here: true });
-        }
-        return;
-    };
-    if r.wax >= d.leave {
-        r.neighbour = None;
-        sim.events.push(Event::Neighbour { here: false });
-        return;
-    }
-    n.age += DT;
-    let to = feet - n.at;
-    let speed = d.speed + d.faster * n.age;
-    n.at += to.normalize_or_zero() * speed * DT;
-    if flat(to).length() < d.reach && to.y.abs() < 1.8 && !sim.safe {
-        let from = n.at;
-        r.health = (r.health - d.damage).max(0.0);
-        r.since_hurt = 0.0;
-        sim.events.push(Event::Harmed { damage: d.damage, from });
-        sim.events.push(Event::Pulled);
-        if r.health <= 0.0 {
-            r.phase = Phase::Over(End::Unmasked);
-            sim.events.push(Event::Over { end: End::Unmasked });
-        } else {
-            // Comes again from far away, so there's time to do something about it.
-            let back = -flat(to).normalize_or(crate::look_dir(sim.player.yaw, 0.0));
-            r.neighbour = Some(Neighbour { at: feet + back * d.far, age: 0.0 });
-        }
-    }
-}
-
 /// Finds out again how to get to you, now and then.
 fn look_around(sim: &mut Sim) {
     if sim.tick % 24 != 0 {
         return;
     }
-    let feet = sim.player.pos;
+    let feet = crate::candle::seen(sim).map_or(sim.player.pos, |p| p.pos);
     let Some(r) = &mut sim.run else { return };
     let goal = r.nav.under(feet).or(r.field.goal);
     if goal != r.field.goal || r.field.goal.is_none() {

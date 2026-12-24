@@ -1242,6 +1242,7 @@ fn sort(k: sim::data::ItemKind) -> (&'static str, Rgb) {
         sim::data::ItemKind::Item => ("An item", TONES[1]),
         sim::data::ItemKind::Relic => ("A relic", [86, 74, 82]),
         sim::data::ItemKind::Single => ("One of a kind", BLOOD),
+        sim::data::ItemKind::Gear => ("Gear", [92, 70, 50]),
     }
 }
 /// An item from its hook down, as large as fits.

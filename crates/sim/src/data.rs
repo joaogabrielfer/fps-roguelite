@@ -405,6 +405,7 @@ pub struct RunDef {
     pub parts: PartsDef,
     pub items: ItemsDef,
     pub candle: CandleDef,
+    pub burn: BurnDef,
     pub body: RunBody,
     pub neighbour: NeighbourDef,
     pub room: RoomRules,
@@ -444,6 +445,8 @@ pub enum DoorKind {
     Cursed,
     /// The quiet room with the stall and the smith, instead of a reward.
     Shop,
+    /// A taller candle for the rest of the run.
+    Wax,
     /// Nothing, only the way on.
     Onward,
 }
@@ -453,6 +456,10 @@ pub struct DoorsDef {
     pub part: f32,
     pub mask: f32,
     pub vault: f32,
+    /// A taller candle: how often, how much, and how much of it in one run.
+    pub wax: f32,
+    pub wax_more: f32,
+    pub wax_most: f32,
     pub double: f32,
     pub double_more: f32,
     pub cursed: f32,
@@ -573,6 +580,8 @@ pub enum ItemKind {
     Relic,
     /// At most one in a run.
     Single,
+    /// How you move. Pinned before a run, never found in one.
+    Gear,
 }
 /// Something you carry for the whole run.
 #[derive(Clone, Debug, Deserialize)]
@@ -619,6 +628,23 @@ impl RunDef {
     }
 }
 
+/// Burning the candle on purpose, fires on the ground, and what only shows in good light.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BurnDef {
+    pub run: f32,
+    pub accel: f32,
+    pub gains: f32,
+    pub times: f32,
+    pub over: f32,
+    pub tap: f32,
+    pub fire: f32,
+    pub fire_every: f32,
+    pub offers: u32,
+    pub offer_chance: f32,
+    pub offer_light: f32,
+    pub offer_teeth: u32,
+}
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CandleDef {
@@ -645,6 +671,10 @@ pub struct RunBody {
 #[serde(deny_unknown_fields)]
 pub struct NeighbourDef {
     pub far: f32,
+    pub near: f32,
+    pub faster_again: f32,
+    pub leave_more: f32,
+    pub leave_most: f32,
     pub speed: f32,
     pub faster: f32,
     pub reach: f32,

@@ -198,6 +198,7 @@ fn rank(kind: ItemKind) -> usize {
         ItemKind::Item => 0,
         ItemKind::Relic => 1,
         ItemKind::Single => 2,
+        ItemKind::Gear => 1,
     }
 }
 fn any(sim: &mut Sim, mut all: Vec<Card>) -> Option<Card> {
@@ -245,13 +246,15 @@ pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
 }
 
 /// What a door you took once gives you when it opens again.
-fn again(r: &mut Run, door: DoorKind, vault: u32) -> u32 {
+fn again(r: &mut Run, data: &Data, door: DoorKind) -> u32 {
+    let vault = data.run.teeth.vault;
     match door {
         DoorKind::Part => r.gifts.push_back(Gift::Part),
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
         DoorKind::Double => r.gifts.extend([Gift::Part, Gift::Mask]),
         DoorKind::Cursed => r.gifts.push_back(Gift::Royal),
         DoorKind::Vault => return vault,
+        DoorKind::Wax => gifts::taller(r, data),
         DoorKind::Onward | DoorKind::Shop => {}
     }
     0
@@ -265,7 +268,7 @@ pub(crate) fn take(sim: &mut Sim, id: &str) {
     match id {
         "rewound" => {
             let n = r.quirks.past.len().saturating_sub(much(&data, id, 0) as usize);
-            let teeth: u32 = r.quirks.past.clone()[n..].iter().map(|d| again(r, *d, data.run.teeth.vault)).sum();
+            let teeth: u32 = r.quirks.past.clone()[n..].iter().map(|d| again(r, &data, *d)).sum();
             if teeth > 0 {
                 gifts::take_teeth(sim, teeth);
             }
@@ -393,6 +396,7 @@ pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
             k *= much(data, "church_key", 0);
         }
     }
+    k *= crate::candle::strong(data, Some(r));
     if r.item("lead_sash") {
         k *= 1.0 + much(data, "lead_sash", 0) * r.quirks.sash;
     }

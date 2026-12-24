@@ -215,6 +215,12 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             _ => false,
         });
     g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { Input::ATTACK } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck { Input::JUMP } else { 0 };
+    // Burns some candle when the next ones are far away and there's plenty of it.
+    let far = g.sim.enemies.iter().filter(|e| e.alive()).all(|e| e.pos.distance(me) > 12.0);
+    let run = g.sim.run.as_ref();
+    if run.is_some_and(|r| r.phase == Phase::Fight && r.can_burn(&g.sim.data) && r.wax > if r.flame.burning { 0.5 } else { 0.65 }) && far {
+        g.hands.buttons |= Input::BURN;
+    }
     if b.slams && g.sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) {
         let p = &g.sim.player;
         let close = |far: f32| g.sim.enemies.iter().any(|e| e.alive() && flat(e.pos - me).length() < far && (e.pos.y - me.y).abs() < 8.0);

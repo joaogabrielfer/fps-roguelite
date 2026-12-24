@@ -16,7 +16,7 @@ accel = 95.0            # how fast you reach running speed
 brake = 60.0            # how fast you stop
 over_speed_drag = 6.0   # speed lost per second while running faster than `speed`
 turn = 7.0              # radians per second you can turn while running fast
-soft_cap = 32.0         # every gain shrinks towards this speed
+soft_cap = 36.0         # every gain shrinks towards this speed. In a run it goes down with your candle
 
 [air]
 gravity = 26.0

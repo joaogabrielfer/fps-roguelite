@@ -9,7 +9,7 @@ use crate::gifts::{self, Tooth};
 use crate::items::{self, Grave};
 use crate::run::{self, Card, End, Phase, Run};
 use crate::weapon::{self, Arms};
-use crate::{DT, HZ, Rng, map};
+use crate::{DT, HZ, Rng, candle, map};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -210,6 +210,20 @@ pub enum Event {
     Stub,
     /// You found what you wrote to yourself.
     Letter { card: Card },
+    /// You burn the candle on purpose, or stopped after so many seconds.
+    Burn { on: bool, long: f32 },
+    /// You wanted to, but there isn't enough of it.
+    Fizzle,
+    /// Fire around you.
+    Flare { at: Vec3, wide: f32, what: candle::Flare },
+    /// You put it out. Nobody sees you.
+    Snuffed,
+    /// Letting go threw you this hard.
+    Comet { hard: f32 },
+    Dash { from: Vec3, dir: Vec3, copy: bool },
+    Boing { at: Vec3 },
+    /// You found something that only shows in good light.
+    Offering { at: Vec3, teeth: u32 },
 }
 
 #[derive(Default)]
@@ -248,6 +262,8 @@ pub struct Sim {
     pub enemies: Vec<Enemy>,
     pub balls: Vec<Ball>,
     pub teeth: Vec<Tooth>,
+    /// Ground that burns.
+    pub fires: Vec<crate::candle::Fire>,
     pub run: Option<Run>,
     pub lap: Lap,
     /// The second attacks you chose, by weapon.
@@ -284,6 +300,7 @@ impl Sim {
             enemies: vec![],
             balls: vec![],
             teeth: vec![],
+            fires: vec![],
             run: None,
             lap: Lap::default(),
             seconds: Default::default(),
@@ -313,6 +330,10 @@ impl Sim {
     }
     /// How many may attack at the same time here.
     pub fn attackers(&self) -> usize {
+        // Without a light nobody sees you.
+        if self.run.as_ref().is_some_and(|r| r.flame.out > 0.0) {
+            return 0;
+        }
         self.data.run.room.at_once(self.run.as_ref().map_or(0, |r| r.fights))
     }
 
@@ -396,8 +417,11 @@ impl Sim {
             self.player.blur = r.stitched("blur") && self.player.speed() > 15.0;
         }
         let pressed = input.buttons & !self.player.held;
+        let released = self.player.held & !input.buttons;
         let along = items::before(self, &input, pressed, &mut m);
+        candle::before(self, &input, pressed, released, &mut m);
         self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
+        candle::moved(self, &input);
         if along {
             items::fly_along(self);
         }
@@ -410,13 +434,15 @@ impl Sim {
             enemy::fight(self);
         }
         let most = self.attackers();
+        let ghost = candle::seen(self);
+        let you = ghost.as_ref().unwrap_or(&self.player);
         let hunt = self.run.as_ref().filter(|r| !r.practice).map(|r| {
             let (nav, field) = r.nav();
             let busy = self.enemies.iter().filter(|e| matches!(e.act, enemy::Act::Wind(_) | enemy::Act::Rush { .. })).count();
             let alive = self.enemies.iter().filter(|e| e.alive()).count();
-            Hunt { nav, field, full: busy >= most, last: alive <= data.run.room.last && r.coming() == 0, you: &self.player }
+            Hunt { nav, field, full: busy >= most, last: alive <= data.run.room.last && r.coming() == 0 && ghost.is_none(), you }
         });
-        enemy::step_all(&mut self.enemies, &data, &self.solid, self.player.pos, &mut self.rng, floor, hunt);
+        enemy::step_all(&mut self.enemies, &data, &self.solid, you.pos, &mut self.rng, floor, hunt);
         self.thrown();
         self.fuses();
         self.make_room();
@@ -807,6 +833,9 @@ impl Sim {
             }
             let damage = d.least + (hard - d.from).max(0.0) * d.damage;
             self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true });
+        }
+        if !all.is_empty() {
+            candle::rammed(self);
         }
         if !all.is_empty() && self.player.on_ground {
             let now = self.player.speed();

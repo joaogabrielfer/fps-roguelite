@@ -144,3 +144,49 @@ kind = "single"
 name = "Rewound"
 text = "What was behind your last three doors is yours once more, all at once"
 much = [3]
+
+# --- For the candle -----------------------------------------------------------------
+
+[bellows]
+kind = "item"
+name = "Bellows"
+text = "Run somebody over and your candle flares up and burns everyone close"
+much = [3.4, 22, 0.35]          # how wide, how hard, and seconds between two
+[second_wick]
+kind = "item"
+name = "Second Wick"
+text = "Your candle burns twice as fast, and everything you do is a third stronger. You can't burn it on purpose"
+much = [2.0, 1.33]
+[snuffer]
+kind = "item"
+name = "Snuffer"
+text = "Tap the button for burning: your candle is out for 3 seconds and nobody sees you. Lighting it again hits everyone close"
+much = [3.0, 9.0, 5.0, 45]      # seconds out, seconds until you can do it again, how wide, how hard
+[black_wick]
+kind = "relic"
+name = "Black Wick"
+text = "In the red part of your candle you are as fast as with a full one"
+
+# --- Gear ---------------------------------------------------------------------------
+# How you move. You pin it before a run, so for now it's only on the table in the grey room.
+
+[greased_soles]
+kind = "gear"
+name = "Greased Soles"
+text = "Hardly any friction on the ground. While you burn your candle you leave a trail of fire"
+much = [0.35, 2.6, 0.9]         # part of the friction, seconds the fire stays, and time for a reload while sliding
+[false_step]
+kind = "gear"
+name = "False Step"
+text = "A quick dash. While you burn your candle a burning copy of you stays behind, and everyone runs at that"
+much = [27, 0.16, 0.9, 1.05, 2.0] # speed, seconds, seconds between two, running speed, and seconds the copy stays
+[coffin_springs]
+kind = "gear"
+name = "Coffin Springs"
+text = "Hold jump as you land and you bounce. While you burn your candle twice as high, with a ring of fire"
+much = [0.78, 21, 1.07, 4.2, 34] # part of the fall, the most, jumping, how wide the ring is, how hard
+[comet_tail]
+kind = "gear"
+name = "Comet Tail"
+text = "The longer you burned your candle, the further letting go throws you"
+much = [6.5, 26, 1.1]           # for every second, the most, and steering in the air

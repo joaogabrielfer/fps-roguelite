@@ -110,7 +110,8 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         if hang && !landed && !sim.player.slamming {
             sim.player.vel.y = sim.player.vel.y.max(-1.2);
         }
-        a.reloading -= if quick { 9.0 } else { DT };
+        let soles = sim.player.sliding && sim.run.as_ref().is_some_and(|r| r.item("greased_soles"));
+        a.reloading -= if quick { 9.0 } else if soles { DT / crate::items::much(&data, "greased_soles", 2).max(0.1) } else { DT };
         if a.reloading <= 0.0 {
             a.reloading = 0.0;
             a.loaded = w.magazine;

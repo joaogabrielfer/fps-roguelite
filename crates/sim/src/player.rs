@@ -29,6 +29,7 @@ impl Input {
     pub const RELOAD: u8 = 16;
     pub const GEAR: u8 = 32;
     pub const GEAR2: u8 = 64;
+    pub const BURN: u8 = 128;
 
     pub fn has(&self, b: u8) -> bool {
         self.buttons & b != 0

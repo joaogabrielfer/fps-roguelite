@@ -379,6 +379,7 @@ fn rare_things_are_as_rare_as_they_should_be() {
                 match s.data.items[id].kind {
                     ItemKind::Relic => relics += 1,
                     ItemKind::Single => singles += 1,
+                    ItemKind::Gear => panic!("gear is never found in a run"),
                     ItemKind::Item => panic!("{id} behind a door"),
                 }
             }

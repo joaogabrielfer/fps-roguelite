@@ -1,0 +1,421 @@
+//! The candle is speed: the more of it you have, the faster you can get, and you can burn it on purpose.
+//! Everything that belongs to it is here: the button, the gear and items for it, small fires, the Neighbour, and what
+//! can only be seen with enough light. The numbers stand in `data/run.toml`.
+
+use crate::data::{Data, Movement};
+use crate::items::much;
+use crate::player::{Input, Player, flat};
+use crate::run::{End, Neighbour, Phase, Run, Stop};
+use crate::world::{Event, Hurt, Sim};
+use crate::{DT, gifts, look_dir};
+use glam::Vec3;
+use serde::Serialize;
+
+/// What the candle remembers.
+#[derive(Clone, Debug, Default)]
+pub struct Flame {
+    pub burning: bool,
+    /// Seconds of this burn.
+    pub long: f32,
+    /// Seconds the Snuffer still keeps it out.
+    pub out: f32,
+    /// And until it can be put out again.
+    pub rest: f32,
+    /// Seconds the button is down, if it was pressed at the right time.
+    pressed: Option<f32>,
+    /// How often the Neighbour came in this run.
+    pub visits: u32,
+    /// Everyone goes for this place instead of you, for so many seconds.
+    pub lure: Option<(Vec3, f32)>,
+    last_fire: Vec3,
+    flared: f32,
+    /// How much a door made the candle taller.
+    pub taller: f32,
+    /// False Step: which way, seconds left, and how fast you were.
+    dash: Option<(Vec3, f32, f32)>,
+    pub dash_rest: f32,
+    /// What lies in this room and only shows in good light.
+    pub offers: Vec<Vec3>,
+}
+
+/// A bit of ground that burns. It never hurts you.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Fire {
+    pub at: Vec3,
+    pub wide: f32,
+    pub left: f32,
+    /// Hurts this much, a few times a second.
+    pub damage: f32,
+    next: f32,
+}
+
+/// What a ring of fire around you comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Flare {
+    Bellows,
+    Springs,
+    Relit,
+}
+
+impl Run {
+    /// How full it is for everything that asks for light, from 0 to 1. A taller candle only lasts longer.
+    pub fn light(&self) -> f32 {
+        if self.flame.out > 0.0 { 0.0 } else { self.wax.min(1.0) }
+    }
+    /// How full the candle has to be until the Neighbour goes. None if only a door helps now.
+    pub fn goes_at(&self, data: &Data) -> Option<f32> {
+        let d = &data.run.neighbour;
+        let at = d.leave + d.leave_more * self.flame.visits.saturating_sub(1) as f32;
+        // The last time it's the most, and after that they stay.
+        let times = ((d.leave_most - d.leave) / d.leave_more.max(0.001)).ceil() as u32 + 1;
+        (self.flame.visits <= times).then_some(at.min(d.leave_most))
+    }
+    /// Whether the button would do anything now.
+    pub fn can_burn(&self, data: &Data) -> bool {
+        !self.item("second_wick") && self.wax > data.run.candle.low && self.neighbour.is_none() && self.flame.out <= 0.0 && !matches!(self.phase, Phase::Over(_)) && (self.practice || self.place().kind != Stop::Calm)
+    }
+}
+
+/// The fastest you can get with this much candle.
+pub fn top(data: &Data, r: &Run, full: f32, running: f32) -> f32 {
+    let red = r.wax < data.run.candle.low;
+    if r.flame.burning || red && r.item("black_wick") {
+        return full;
+    }
+    running + (full - running).max(0.0) * r.wax.clamp(0.0, 1.0)
+}
+
+/// Before you move: how fast you can be, and what the button does. `released` has the buttons that just went up.
+pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m: &mut Movement) {
+    let data = sim.data.clone();
+    let d = &data.run.burn;
+    let safe = sim.safe;
+    let Some(r) = &mut sim.run else { return };
+    let can = r.can_burn(&data);
+    let snuffer = r.item("snuffer");
+    let f = &mut r.flame;
+    for t in [&mut f.rest, &mut f.dash_rest, &mut f.flared] {
+        *t = (*t - DT).max(0.0);
+    }
+    if let Some((_, left)) = &mut f.lure {
+        *left -= DT;
+        if *left <= 0.0 {
+            f.lure = None;
+        }
+    }
+
+    if pressed & Input::BURN != 0 {
+        if can || snuffer && f.rest <= 0.0 {
+            f.pressed = Some(0.0);
+        } else {
+            sim.events.push(Event::Fizzle);
+        }
+    }
+    // A short press puts it out, if you have something for that. So a long one takes a moment to begin.
+    let tap = if snuffer { d.tap } else { 0.0 };
+    let mut out = false;
+    if let Some(t) = &mut f.pressed {
+        if !input.has(Input::BURN) || released & Input::BURN != 0 {
+            out = snuffer && *t < d.tap && f.rest <= 0.0 && f.out <= 0.0;
+            f.pressed = None;
+        } else {
+            *t += DT;
+            if *t > tap && can && !f.burning {
+                (f.burning, f.long) = (true, 0.0);
+                sim.events.push(Event::Burn { on: true, long: 0.0 });
+            }
+        }
+    }
+    if out {
+        let me = sim.player.pos;
+        f.out = much(&data, "snuffer", 0);
+        f.rest = f.out + much(&data, "snuffer", 1);
+        f.lure = Some((me, f.out));
+        sim.events.push(Event::Snuffed);
+    }
+    if f.burning && (f.pressed.is_none() || !can) {
+        stop(sim, input);
+    }
+    let Some(r) = &mut sim.run else { return };
+
+    // Gear changes how you move.
+    let burning = r.flame.burning;
+    if r.item("greased_soles") {
+        let k = much(&data, "greased_soles", 0);
+        m.slide.drag *= k;
+        m.slide.drag_min *= k;
+        m.run.over_speed_drag *= k;
+    }
+    if r.item("false_step") {
+        m.run.speed *= much(&data, "false_step", 3);
+    }
+    if r.item("coffin_springs") {
+        m.jump.speed *= much(&data, "coffin_springs", 2);
+        m.jump.from_slide *= much(&data, "coffin_springs", 2);
+    }
+    if r.item("comet_tail") {
+        m.air.turn *= much(&data, "comet_tail", 2);
+    }
+    m.run.soft_cap = top(&data, r, m.run.soft_cap, m.run.speed).max(1.0);
+    if burning {
+        m.run.speed *= d.run;
+        for a in [&mut m.run.accel, &mut m.air.accel] {
+            *a *= d.accel;
+        }
+        for g in [&mut m.slide.boost, &mut m.jump.slide_gain, &mut m.landing.perfect_speed, &mut m.landing.held_speed, &mut m.wall.gain] {
+            *g *= d.gains;
+        }
+        if !safe || r.practice {
+            r.wax = (r.wax - DT / data.run.candle.seconds * d.times).max(0.0);
+        }
+        r.flame.long += DT;
+    } else if r.practice {
+        r.wax = (r.wax + DT * 0.2).min(1.0);
+    }
+    if m.run.speed > m.run.soft_cap {
+        m.run.soft_cap = m.run.speed;
+    }
+
+    // Faster than your candle allows: it wears off, it doesn't stop you.
+    let p = &mut sim.player;
+    let v = p.speed();
+    if v > m.run.soft_cap {
+        let k = 1.0 - (v - m.run.soft_cap) * d.over * DT / v;
+        p.vel.x *= k;
+        p.vel.z *= k;
+    }
+    dash(sim, input, pressed, &data);
+}
+
+/// You let go, or it was enough.
+fn stop(sim: &mut Sim, input: &Input) {
+    let data = sim.data.clone();
+    let Some(r) = &mut sim.run else { return };
+    let long = r.flame.long;
+    (r.flame.burning, r.flame.pressed) = (false, None);
+    sim.events.push(Event::Burn { on: false, long });
+    if r.item("comet_tail") && !matches!(r.phase, Phase::Over(_)) {
+        let hard = (long * much(&data, "comet_tail", 0)).min(much(&data, "comet_tail", 1));
+        if hard > 4.0 {
+            let p = &mut sim.player;
+            p.vel += look_dir(input.yaw, input.pitch.clamp(0.25, 1.1)) * hard;
+            p.vel.y = p.vel.y.max(hard * 0.25);
+            (p.on_ground, p.sliding, p.slamming) = (false, false, false);
+            sim.events.push(Event::Comet { hard });
+        }
+    }
+}
+
+/// False Step: a short burst that way. While you burn, a copy of you stays behind.
+fn dash(sim: &mut Sim, input: &Input, pressed: u8, data: &Data) {
+    let p = &mut sim.player;
+    let Some(r) = sim.run.as_mut().filter(|r| r.item("false_step")) else { return };
+    let fast = much(data, "false_step", 0);
+    if pressed & Input::GEAR != 0 && r.flame.dash_rest <= 0.0 && r.flame.dash.is_none() {
+        let (s, c) = libm::sincosf(p.yaw);
+        let wish = Vec3::new(c, 0.0, -s) * input.x + Vec3::new(-s, 0.0, -c) * input.z;
+        let dir = wish.normalize_or(look_dir(p.yaw, 0.0));
+        r.flame.dash = Some((dir, much(data, "false_step", 1), p.speed()));
+        r.flame.dash_rest = much(data, "false_step", 2);
+        let copy = r.flame.burning;
+        if copy {
+            let long = much(data, "false_step", 4);
+            r.flame.lure = Some((p.pos, long));
+            sim.fires.push(Fire { at: p.pos, wide: 1.7, left: long, damage: data.run.burn.fire, next: 0.0 });
+        }
+        sim.events.push(Event::Dash { from: p.pos, dir, copy });
+    }
+    if let Some((dir, left, was)) = &mut r.flame.dash {
+        *left -= DT;
+        let ends = *left <= 0.0;
+        let speed = if ends { was.max(data.movement.run.speed * 1.3) } else { was.max(fast) };
+        p.vel = Vec3::new(dir.x * speed, p.vel.y.clamp(-1.0, 1.0), dir.z * speed);
+        p.slamming = false;
+        if ends {
+            r.flame.dash = None;
+        }
+    }
+}
+
+/// Right after you moved, while the landing of this step can still be seen.
+pub(crate) fn moved(sim: &mut Sim, input: &Input) {
+    let data = sim.data.clone();
+    let landed = sim.events.iter().find_map(|e| match e {
+        Event::Land { fall, .. } => Some(*fall),
+        _ => None,
+    });
+    let p = &mut sim.player;
+    let Some(r) = &mut sim.run else { return };
+    let burning = r.flame.burning;
+
+    // Greased Soles leave fire on the ground.
+    if burning && r.item("greased_soles") && p.on_ground && p.speed() > 5.0 && p.pos.distance(r.flame.last_fire) > 1.3 {
+        r.flame.last_fire = p.pos;
+        sim.fires.push(Fire { at: p.pos, wide: 1.2, left: much(&data, "greased_soles", 1), damage: data.run.burn.fire, next: 0.0 });
+    }
+    // Coffin Springs send you up again.
+    if let Some(fall) = landed.filter(|_| p.on_ground && input.has(Input::JUMP) && r.item("coffin_springs")) {
+        let up = (fall * much(&data, "coffin_springs", 0)).clamp(data.movement.jump.speed, much(&data, "coffin_springs", 1));
+        // Twice as high takes this much more speed.
+        p.vel.y = up * if burning { std::f32::consts::SQRT_2 } else { 1.0 };
+        (p.on_ground, p.sliding, p.slamming) = (false, false, false);
+        let at = p.pos;
+        sim.events.push(Event::Boing { at });
+        if burning {
+            ring(sim, at, much(&data, "coffin_springs", 3), much(&data, "coffin_springs", 4), 7.0, Flare::Springs);
+        }
+    }
+}
+
+/// Fire that jumps out in all directions.
+fn ring(sim: &mut Sim, at: Vec3, wide: f32, damage: f32, push: f32, what: Flare) {
+    let data = sim.data.clone();
+    sim.events.push(Event::Flare { at, wide, what });
+    let near: Vec<(u32, Vec3)> =
+        sim.enemies.iter().filter(|e| e.alive() && !e.grabbed).map(|e| (e.id, e.pos - at)).filter(|(_, d)| flat(*d).length() < wide && d.y.abs() < 2.4).collect();
+    for (id, d) in near {
+        let push = flat(d).normalize_or(Vec3::X) * push + Vec3::Y * push * 0.4;
+        let damage = damage * strong(&data, sim.run.as_ref());
+        sim.hurt(id, Hurt { damage, push, knock: true, ..Default::default() });
+    }
+}
+
+/// How much stronger everything you do is, with the Second Wick.
+pub(crate) fn strong(data: &Data, r: Option<&Run>) -> f32 {
+    if r.is_some_and(|r| r.item("second_wick")) { much(data, "second_wick", 1) } else { 1.0 }
+}
+
+/// You ran into somebody at speed.
+pub(crate) fn rammed(sim: &mut Sim) {
+    let data = sim.data.clone();
+    let at = sim.player.pos;
+    let Some(r) = sim.run.as_mut().filter(|r| r.item("bellows") && r.flame.flared <= 0.0 && r.flame.out <= 0.0 && r.wax > 0.0) else { return };
+    r.flame.flared = much(&data, "bellows", 2);
+    ring(sim, at, much(&data, "bellows", 0), much(&data, "bellows", 1), 0.0, Flare::Bellows);
+}
+
+/// Where everyone thinks you are, if that's somewhere else.
+pub(crate) fn seen(sim: &Sim) -> Option<Player> {
+    let (at, _) = sim.run.as_ref()?.flame.lure?;
+    let mut p = sim.player.clone();
+    (p.pos, p.vel, p.on_ground, p.sliding, p.low) = (at, Vec3::ZERO, true, false, false);
+    Some(p)
+}
+
+/// Fires, the Snuffer and what lies around. `burns` is false between fights.
+pub(crate) fn step(sim: &mut Sim) {
+    let data = sim.data.clone();
+    let mut hits = vec![];
+    for f in &mut sim.fires {
+        f.left -= DT;
+        f.next -= DT;
+        if f.next <= 0.0 && f.left > 0.0 {
+            f.next = data.run.burn.fire_every;
+            for e in sim.enemies.iter().filter(|e| e.alive() && !e.grabbed && flat(e.pos - f.at).length() < f.wide && (e.pos.y - f.at.y).abs() < 1.5) {
+                if !hits.iter().any(|(id, _)| *id == e.id) {
+                    hits.push((e.id, f.damage));
+                }
+            }
+        }
+    }
+    sim.fires.retain(|f| f.left > 0.0);
+    let k = strong(&data, sim.run.as_ref());
+    for (id, damage) in hits {
+        sim.hurt(id, Hurt { damage: damage * k, ..Default::default() });
+    }
+
+    let me = sim.player.pos;
+    let Some(r) = &mut sim.run else { return };
+    if r.flame.out > 0.0 {
+        r.flame.out -= DT;
+        if r.flame.out <= 0.0 {
+            r.flame.out = 0.0;
+            ring(sim, me, much(&data, "snuffer", 2), much(&data, "snuffer", 3), 13.0, Flare::Relit);
+        }
+    }
+    let Some(r) = &mut sim.run else { return };
+    if r.light() >= data.run.burn.offer_light
+        && let Some(i) = r.flame.offers.iter().position(|o| flat(*o - me).length() < 1.5 && (o.y - me.y).abs() < 2.0)
+    {
+        let at = r.flame.offers.swap_remove(i);
+        let teeth = data.run.burn.offer_teeth;
+        sim.events.push(Event::Offering { at, teeth });
+        gifts::take_teeth(sim, teeth);
+    }
+}
+
+/// A new room: nothing burns yet, and somewhere lies something for those with a good candle.
+pub(crate) fn enter(sim: &mut Sim) {
+    let data = sim.data.clone();
+    let d = &data.run.burn;
+    sim.fires.clear();
+    let spawn = sim.map_def().spawn.at;
+    let exits: Vec<Vec3> = sim.map_def().room.iter().flat_map(|r| r.exit.iter().map(|x| x.at)).collect();
+    let Some(r) = &mut sim.run else { return };
+    let f = &mut r.flame;
+    (f.burning, f.pressed, f.out, f.lure, f.dash) = (false, None, 0.0, None, None);
+    f.offers.clear();
+    if r.practice || r.place().kind != Stop::Room {
+        return;
+    }
+    // Away from where everybody walks anyway.
+    let all: Vec<Vec3> = r.nav().0.everywhere().filter(|p| p.distance(spawn) > 12.0 && exits.iter().all(|e| e.distance(*p) > 6.0)).collect();
+    for _ in 0..d.offers {
+        if sim.rng.unit() < d.offer_chance && !all.is_empty() {
+            let at = all[sim.rng.next_u32() as usize % all.len()];
+            r.flame.offers.push(at);
+        }
+    }
+}
+
+/// The only one who can't be killed. Comes when the candle is out, and goes when there's enough of it again.
+pub(crate) fn neighbour(sim: &mut Sim) {
+    let data = sim.data.clone();
+    let d = &data.run.neighbour;
+    let feet = sim.player.pos;
+    let doors = sim.map_def().room.as_ref().map(|r| r.door.clone()).unwrap_or_default();
+    // Out of the closest door, but never right on top of you.
+    let door = doors.into_iter().filter(|p| p.distance(feet) > d.near).min_by(|a, b| a.distance(feet).total_cmp(&b.distance(feet)));
+    let Some(r) = &mut sim.run else { return };
+    // Nobody sees you without a light, not even they.
+    let hidden = r.flame.out > 0.0;
+    let goes = r.goes_at(&data);
+    let Some(n) = &mut r.neighbour else {
+        if r.phase == Phase::Fight && r.wax <= 0.0 && !hidden {
+            // Without a door: in front of you, far away, so you see them come.
+            let look = look_dir(sim.player.yaw + sim.rng.range(-0.5, 0.5), 0.0);
+            r.flame.visits += 1;
+            r.neighbour = Some(Neighbour { at: door.unwrap_or(feet + look * d.far), age: 0.0 });
+            sim.events.push(Event::Neighbour { here: true });
+        }
+        return;
+    };
+    if goes.is_some_and(|g| r.wax >= g) {
+        r.neighbour = None;
+        sim.events.push(Event::Neighbour { here: false });
+        return;
+    }
+    if hidden {
+        return;
+    }
+    n.age += DT;
+    let to = feet - n.at;
+    let speed = d.speed + d.faster * n.age + d.faster_again * r.flame.visits.saturating_sub(1) as f32;
+    n.at += to.normalize_or_zero() * speed * DT;
+    if flat(to).length() < d.reach && to.y.abs() < 1.8 && !sim.safe {
+        let from = n.at;
+        r.health = (r.health - d.damage).max(0.0);
+        r.since_hurt = 0.0;
+        sim.events.push(Event::Harmed { damage: d.damage, from });
+        sim.events.push(Event::Pulled);
+        if r.health <= 0.0 {
+            r.phase = Phase::Over(End::Unmasked);
+            sim.events.push(Event::Over { end: End::Unmasked });
+        } else {
+            // Comes again from further away, so there's time to do something about it.
+            let back = -flat(to).normalize_or(look_dir(sim.player.yaw, 0.0));
+            r.neighbour = Some(Neighbour { at: feet + back * d.far, age: 0.0 });
+        }
+    }
+}

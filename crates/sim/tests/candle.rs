@@ -1,0 +1,288 @@
+//! The candle is speed, burning it on purpose, its items and gear, and the Neighbour.
+
+use sim::candle::{Flare, top};
+use sim::data::DoorKind;
+use sim::enemy::Enemy;
+use sim::gifts::Thing;
+use sim::run::{Phase, Run};
+use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
+use std::path::Path;
+use std::sync::Arc;
+
+fn data() -> Arc<Data> {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    Arc::new(Data::from_table(Data::load(root).unwrap().raw, vec![]).unwrap())
+}
+fn the(s: &Sim) -> &Run {
+    s.run.as_ref().unwrap()
+}
+fn run(s: &mut Sim) -> &mut Run {
+    s.run.as_mut().unwrap()
+}
+/// A run in its first room, already fighting, with nobody coming and these on you.
+fn quiet(all: &[&str]) -> Sim {
+    let mut raw = data().raw.clone();
+    let room = raw["maps"]["bandstand"]["room"].as_table_mut().unwrap();
+    room.insert("wave".into(), "wave = [{ when = 0, who = { hanging = 1 } }]".parse::<toml::Table>().unwrap()["wave"].clone());
+    let mut s = Sim::new(Arc::new(Data::from_table(raw, vec![]).unwrap()), "grey_room", 1).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into())]);
+    s.player.pos = Vec3::new(0.0, 0.0, 14.0);
+    go(&mut s, 1.5, 0, 0.0);
+    assert_eq!(the(&s).phase, Phase::Fight);
+    run(&mut s).items = all.iter().map(|i| i.to_string()).collect();
+    run(&mut s).flame.offers.clear();
+    s
+}
+fn go(s: &mut Sim, seconds: f32, buttons: u8, ahead: f32) -> Vec<Event> {
+    let mut all = vec![];
+    for _ in 0..(seconds * HZ as f32).round() as u32 {
+        let i = Input { yaw: s.player.yaw, z: ahead, buttons, ..Default::default() };
+        s.step(&i, &[]);
+        s.check().unwrap();
+        all.extend(s.events.clone());
+    }
+    all
+}
+fn put(s: &mut Sim, kind: &str, at: Vec3) -> u32 {
+    let id = 1000 + s.enemies.len() as u32;
+    s.enemies.push(Enemy::new(id, kind, &s.data.enemies[kind], at, 0.0));
+    s.enemies.last_mut().unwrap().crowd = true;
+    id
+}
+fn has(e: &[Event], f: impl Fn(&Event) -> bool) -> bool {
+    e.iter().any(f)
+}
+
+#[test]
+fn the_fuller_the_candle_the_faster_you_can_get() {
+    let mut s = quiet(&[]);
+    let (full, running) = (s.data.movement.run.soft_cap, s.data.movement.run.speed);
+    assert_eq!(full, 36.0);
+    let mut last = f32::MAX;
+    for wax in [1.0, 0.7, 0.4, 0.1] {
+        run(&mut s).wax = wax;
+        let t = top(&s.data, the(&s), full, running);
+        assert!(t < last && t > running);
+        last = t;
+    }
+    run(&mut s).wax = 0.0;
+    assert_eq!(top(&s.data, the(&s), full, running), running);
+    // Much too fast for so little of it: it wears off, but doesn't stop you.
+    run(&mut s).wax = 0.1;
+    s.player.pos = Vec3::new(-12.0, 0.0, 14.0);
+    s.player.vel = Vec3::new(30.0, 3.0, 0.0);
+    s.player.on_ground = false;
+    go(&mut s, 0.3, 0, 0.0);
+    assert!((20.0..29.0).contains(&s.player.speed()), "{}", s.player.speed());
+    // With the Black Wick the red part is as good as a full one.
+    run(&mut s).items.push("black_wick".into());
+    assert_eq!(top(&s.data, the(&s), full, running), full);
+}
+
+#[test]
+fn burning_it_makes_you_run_faster_and_stops_at_the_red_part() {
+    let mut s = quiet(&[]);
+    s.player.pos = Vec3::new(0.0, 0.0, 16.0);
+    run(&mut s).wax = 0.6;
+    go(&mut s, 0.3, 0, 1.0);
+    let normal = s.player.speed();
+    let e = go(&mut s, 0.4, Input::BURN, 1.0);
+    assert!(has(&e, |e| matches!(e, Event::Burn { on: true, .. })) && the(&s).flame.burning);
+    assert!(s.player.speed() > normal * 1.4, "{} {normal}", s.player.speed());
+    let used = 0.6 - the(&s).wax;
+    let slow = 0.4 / s.data.run.candle.seconds;
+    assert!((used / slow - s.data.run.burn.times).abs() < 0.4, "{}", used / slow);
+    // It can't put your candle out, and holding on doesn't start it again.
+    let e = go(&mut s, 5.0, Input::BURN, 0.0);
+    assert!(e.iter().filter(|e| matches!(e, Event::Burn { on: false, .. })).count() == 1 && !the(&s).flame.burning);
+    assert!(the(&s).wax > s.data.run.candle.low - 0.05);
+    go(&mut s, 0.1, 0, 0.0);
+    run(&mut s).wax = 0.2;
+    let e = go(&mut s, 0.1, Input::BURN, 0.0);
+    assert!(e.contains(&Event::Fizzle));
+}
+
+#[test]
+fn the_neighbour_asks_for_more_each_time_and_then_stays() {
+    let mut s = quiet(&[]);
+    s.safe = true;
+    for need in [0.15, 0.25, 0.35, 0.45] {
+        run(&mut s).wax = 0.0;
+        let e = go(&mut s, 0.05, 0, 0.0);
+        assert!(has(&e, |e| matches!(e, Event::Neighbour { here: true })), "{need}");
+        // Out of a door, not out of thin air.
+        let at = the(&s).neighbour.unwrap().at;
+        let door = s.map_def().room.as_ref().unwrap().door.iter().map(|d| d.distance(at)).fold(f32::MAX, f32::min);
+        assert!(door < 1.0, "{door}");
+        assert!(!the(&s).can_burn(&s.data));
+        run(&mut s).wax = need - 0.02;
+        go(&mut s, 0.05, 0, 0.0);
+        assert!(the(&s).neighbour.is_some(), "{need}");
+        run(&mut s).wax = need + 0.02;
+        go(&mut s, 0.05, 0, 0.0);
+        assert!(the(&s).neighbour.is_none(), "{need}");
+    }
+    run(&mut s).wax = 0.0;
+    go(&mut s, 0.05, 0, 0.0);
+    run(&mut s).wax = 1.0;
+    go(&mut s, 0.05, 0, 0.0);
+    assert!(the(&s).neighbour.is_some() && the(&s).goes_at(&s.data).is_none());
+}
+
+#[test]
+fn a_door_with_wax_makes_the_candle_taller() {
+    let mut s = quiet(&[]);
+    for tall in [1.25, 1.5, 1.75, 1.75] {
+        sim::gifts::through(&mut s, DoorKind::Wax);
+        assert!((the(&s).most_wax - tall).abs() < 0.001 && the(&s).wax == the(&s).most_wax);
+    }
+    // It lasts longer, but isn't faster.
+    let m = &s.data.movement.run;
+    assert_eq!(top(&s.data, the(&s), m.soft_cap, m.speed), m.soft_cap);
+}
+
+#[test]
+fn a_tap_with_the_snuffer_hides_you_and_lighting_it_again_hurts() {
+    let mut s = quiet(&["snuffer"]);
+    let me = s.player.pos;
+    let id = put(&mut s, "reveller", me + Vec3::new(0.0, 0.0, -3.0));
+    let before = s.enemy(id).unwrap().health;
+    let mut e = go(&mut s, 0.05, Input::BURN, 0.0);
+    e.extend(go(&mut s, 0.05, 0, 0.0));
+    assert!(e.contains(&Event::Snuffed) && !has(&e, |e| matches!(e, Event::Burn { .. })));
+    // They stay where they are, and the Neighbour doesn't come either.
+    run(&mut s).wax = 0.0;
+    let e = go(&mut s, 2.5, 0, 0.0);
+    assert!(!has(&e, |e| matches!(e, Event::Harmed { .. } | Event::Neighbour { here: true } | Event::Warn { .. })));
+    run(&mut s).wax = 0.5;
+    let e = go(&mut s, 0.8, 0, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Flare { what: Flare::Relit, .. })));
+    assert!(s.enemy(id).is_none_or(|e| e.health < before));
+    // Holding it still burns.
+    let e = go(&mut s, 0.4, Input::BURN, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Burn { on: true, .. })));
+}
+
+#[test]
+fn the_second_wick_is_stronger_but_blocks_the_button() {
+    let mut s = quiet(&["second_wick"]);
+    let e = go(&mut s, 0.3, Input::BURN, 0.0);
+    assert!(e.contains(&Event::Fizzle) && !the(&s).flame.burning);
+    let hurt = |items: &[&str]| {
+        let mut s = quiet(items);
+        run(&mut s).items.retain(|i| i != "church_key");
+        let me = s.player.pos;
+        let id = put(&mut s, "dummy", me);
+        sim::run::worth(&mut s, id, 10.0).0
+    };
+    assert!((hurt(&["second_wick"]) / hurt(&[]) - 1.33).abs() < 0.01);
+}
+
+#[test]
+fn bellows_burn_everyone_close_when_you_run_somebody_over() {
+    let mut s = quiet(&["bellows"]);
+    let me = s.player.pos;
+    let hit = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -1.6));
+    let near = put(&mut s, "dummy", me + Vec3::new(1.9, 0.0, -1.0));
+    let before = s.enemy(near).unwrap().health;
+    s.player.yaw = 0.0;
+    s.player.vel = Vec3::new(0.0, 0.0, -16.0);
+    let e = go(&mut s, 0.1, Input::SLIDE, 1.0);
+    assert!(has(&e, |e| matches!(e, Event::Ram { enemy, .. } if *enemy == hit)));
+    assert!(has(&e, |e| matches!(e, Event::Flare { what: Flare::Bellows, .. })));
+    assert!(s.enemy(near).unwrap().health < before);
+}
+
+#[test]
+fn greased_soles_keep_your_speed_and_leave_fire() {
+    let slid = |items: &[&str]| {
+        let mut s = quiet(items);
+        s.player.pos = Vec3::new(-12.0, 0.0, 14.0);
+        s.player.yaw = -std::f32::consts::FRAC_PI_2;
+        s.player.vel = Vec3::new(20.0, 0.0, 0.0);
+        go(&mut s, 0.4, Input::SLIDE, 0.0);
+        s.player.speed()
+    };
+    assert!(slid(&["greased_soles"]) > slid(&[]) + 1.0);
+    let mut s = quiet(&["greased_soles"]);
+    let me = s.player.pos;
+    let id = put(&mut s, "dummy", me + Vec3::new(0.7, 0.0, -2.0));
+    let before = s.enemy(id).unwrap().health;
+    go(&mut s, 0.7, Input::BURN, 1.0);
+    assert!(s.fires.len() > 2);
+    go(&mut s, 0.5, 0, 0.0);
+    assert!(s.enemy(id).unwrap().health < before);
+    go(&mut s, 3.0, 0, 0.0);
+    assert!(s.fires.is_empty());
+}
+
+#[test]
+fn everyone_runs_at_the_copy_you_leave_behind() {
+    let mut s = quiet(&["false_step"]);
+    let from = s.player.pos;
+    let id = put(&mut s, "reveller", from + Vec3::new(-6.0, 0.0, 0.0));
+    let e = go(&mut s, 0.1, Input::GEAR, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Dash { copy: false, .. })) && s.player.speed() > 20.0);
+    go(&mut s, 1.2, 0, 0.0);
+    // Now while it burns.
+    s.player.pos = from;
+    s.player.vel = Vec3::ZERO;
+    s.enemy_mut(id).unwrap().act = sim::enemy::Act::None;
+    s.enemy_mut(id).unwrap().pos = from + Vec3::new(-6.0, 0.0, 0.0);
+    go(&mut s, 0.05, Input::BURN, 0.0);
+    let e = go(&mut s, 0.1, Input::BURN | Input::GEAR, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Dash { copy: true, .. })));
+    // You're far to one side, and they still go for the copy, which burns them.
+    s.player.pos = from + Vec3::new(14.0, 0.0, 0.0);
+    s.player.vel = Vec3::ZERO;
+    let e = go(&mut s, 1.4, 0, 0.0);
+    assert!(!has(&e, |e| matches!(e, Event::Harmed { .. })));
+    let e = s.enemy(id);
+    assert!(e.is_none_or(|e| e.pos.distance(from) < 3.0), "{:?} {from:?}", e);
+}
+
+#[test]
+fn coffin_springs_bounce_twice_as_high_while_you_burn() {
+    let high = |buttons: u8| {
+        let mut s = quiet(&["coffin_springs"]);
+        go(&mut s, 0.1, buttons & !Input::JUMP, 0.0);
+        s.player.pos.y = 4.0;
+        s.player.on_ground = false;
+        go(&mut s, 0.2, buttons & !Input::JUMP, 0.0);
+        let e = go(&mut s, 0.5, buttons, 0.0);
+        let mut top = 0.0f32;
+        assert!(has(&e, |e| matches!(e, Event::Boing { .. })), "{e:?} {:?}", s.player.pos);
+        for _ in 0..HZ {
+            go(&mut s, 1.0 / HZ as f32, buttons & !Input::JUMP, 0.0);
+            top = top.max(s.player.pos.y);
+        }
+        (top, has(&e, |e| matches!(e, Event::Flare { what: Flare::Springs, .. })))
+    };
+    let (a, b) = (high(Input::JUMP), high(Input::JUMP | Input::BURN));
+    assert!(!a.1 && b.1 && (1.7..2.3).contains(&(b.0 / a.0)), "{a:?} {b:?}");
+}
+
+#[test]
+fn comet_tail_throws_you_further_the_longer_you_burned() {
+    let thrown = |seconds: f32| {
+        let mut s = quiet(&["comet_tail"]);
+        run(&mut s).wax = 1.0;
+        go(&mut s, seconds, Input::BURN, 0.0);
+        let e = go(&mut s, 0.02, 0, 0.0);
+        e.iter().find_map(|e| if let Event::Comet { hard } = e { Some(*hard) } else { None }).unwrap_or(0.0)
+    };
+    assert!(thrown(3.0) > thrown(1.0) + 5.0 && thrown(0.1) == 0.0);
+}
+
+#[test]
+fn some_things_only_show_in_good_light() {
+    let mut s = quiet(&[]);
+    let me = s.player.pos;
+    run(&mut s).flame.offers = vec![me];
+    run(&mut s).wax = 0.5;
+    go(&mut s, 0.1, 0, 0.0);
+    assert!(the(&s).teeth == 0 && the(&s).flame.offers.len() == 1);
+    run(&mut s).wax = 0.95;
+    let e = go(&mut s, 0.1, 0, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Offering { .. })) && the(&s).teeth > 0 && the(&s).flame.offers.is_empty());
+}

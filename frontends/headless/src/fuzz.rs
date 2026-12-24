@@ -149,7 +149,7 @@ fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
     match way {
         "masher" => {
             for _ in 0..12 {
-                g.hands.buttons = r.next_u32() as u8 & 0x7f;
+                g.hands.buttons = r.next_u32() as u8;
                 g.hands.x = r.range(-1.0, 1.0);
                 g.hands.z = r.range(-1.0, 1.0);
                 g.hands.yaw += r.range(-2.0, 2.0);

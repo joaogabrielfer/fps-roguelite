@@ -102,6 +102,7 @@ fn buttons(names: &[String]) -> Result<u8, String> {
             "reload" => Input::RELOAD,
             "gear" => Input::GEAR,
             "gear2" => Input::GEAR2,
+            "burn" => Input::BURN,
             _ => return Err(format!("no button \"{n}\"")),
         })
     })

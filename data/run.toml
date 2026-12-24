@@ -20,6 +20,9 @@ harder = 1.2
 part = 1.0
 mask = 1.0
 vault = 0.6             # teeth
+wax = 0.45              # a taller candle for the rest of the run:
+wax_more = 0.25         # this much of a normal one more,
+wax_most = 0.75         # up to this much in one run
 double = 0.35           # two rewards, but the next room is
 double_more = 1.5       # this many times fuller
 cursed = 0.35           # three Royal cards, and something bad until the act is over
@@ -82,18 +85,38 @@ low_refill = 2.0        # kills give this many times more, the fog closes in and
 crash = 1.5             # and those by ramming, throwing or slamming this many times more
 start = 0.7             # every room starts with at least this much
 
+# The candle is speed: full, you get up to `soft_cap` in movement.toml. Empty, only to running speed.
+# While you hold the button for it, you burn it on purpose:
+[burn]
+run = 1.5               # you run this many times as fast
+accel = 3.0             # and get there this many times as quickly
+gains = 1.35            # slides, landings and wall kicks give this many times more
+times = 4.0             # it burns this many times as fast as in a full street
+over = 0.5              # faster than your candle allows: this part of what's too much wears off every second
+tap = 0.16              # with the Snuffer: shorter presses than this put it out
+fire = 13.0             # what burning ground does,
+fire_every = 0.4        # every so many seconds
+offers = 2              # up to this many things in a room that only show in good light,
+offer_chance = 0.4      # each this likely
+offer_light = 0.75      # with the candle at least this full you can see and take them
+offer_teeth = 9
+
 [body]
 health = 100.0
 kill = 1.4              # health back for every kill
 mercy = 0.35            # seconds nothing can hurt you after a hit
 
 [neighbour]
-far = 26.0              # how far away they appear
+far = 26.0              # how far away they appear without a door, and after they had you
+near = 7.0              # they come out of the closest door that is at least this far away
 speed = 3.4             # a walk
 faster = 0.16           # and this much faster every second
 reach = 1.1             # this close and they pull at the mask:
 damage = 35.0           # it costs this much health, and with none left the mask comes off
-leave = 0.25            # they go when the candle is this full, or the room is over
+faster_again = 0.9      # faster every time they come back in a run
+leave = 0.15            # they go when the candle is this full, or the room is over
+leave_more = 0.10       # and this much fuller each time they come back,
+leave_most = 0.45       # up to this. After that only leaving the room helps
 
 [room]
 more = 0.36             # this many more enemies every room, and as many more at once,
