@@ -58,7 +58,7 @@ impl Nav {
             tops.sort_by(f32::total_cmp);
             tops.dedup_by(|a, b| (*a - *b).abs() < 0.1);
             // Room for a person.
-            let half = Vec3::new(0.35, 0.8, 0.35);
+            let half = Vec3::new(0.4, 0.8, 0.4);
             for y in tops {
                 let at = Vec3::new(x, y + 0.45 + half.y, z);
                 // Doors count as open: then the ways out are always known.
@@ -189,6 +189,15 @@ impl Nav {
             }
         }
         best.1
+    }
+
+    /// There is ground all along the straight way from one to the other, without a hole or an edge.
+    pub fn floor(&self, from: Vec3, to: Vec3) -> bool {
+        let n = (from.distance(to) / (CELL * 0.5)).ceil().max(1.0);
+        (1..n as usize).all(|i| {
+            let at = from.lerp(to, i as f32 / n);
+            self.cell(at).is_some_and(|c| self.places(c).any(|p| (self.y[p] - at.y).abs() < 0.9))
+        })
     }
 
     /// Both cells next to a diagonal step are as flat as the way itself.

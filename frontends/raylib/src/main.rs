@@ -429,7 +429,7 @@ fn play() -> Result<(), String> {
     let mut set = Settings::load(&root);
     if test {
         // Pictures must not depend on somebody's settings.
-        set = Settings { sensitivity: 1.0, stick: 1.0, overlay: true, ghost: true, ..Default::default() };
+        set = Settings { volume: 0.0, ..Default::default() };
     }
 
     let watch: Option<Replay> = match &args.replay {
@@ -600,6 +600,7 @@ fn play() -> Result<(), String> {
         unsafe { ffi::DisableCursor() };
     }
 
+    let mut calm_rate = 0;
     loop {
         if unsafe { ffi::WindowShouldClose() } {
             break;
@@ -624,6 +625,12 @@ fn play() -> Result<(), String> {
                 keys.forget();
             }
             continue;
+        }
+        // A menu that draws as fast as it can takes the graphics card away from everything else, the mouse pointer too.
+        let most = if menu.open || bag.open || table.open || console.open { unsafe { ffi::GetMonitorRefreshRate(ffi::GetCurrentMonitor()).max(60) } } else { 0 };
+        if most != calm_rate {
+            calm_rate = most;
+            unsafe { ffi::SetTargetFPS(most) };
         }
         (snd.volume, snd.music, snd.effects, snd.ideas) = (set.volume, set.music, set.effects, sound::Ideas::of(&feel));
         if !menu.open || menu.page != Page::Sound {
@@ -1152,8 +1159,7 @@ fn play() -> Result<(), String> {
                     fresh = nights.over(&sim.data, r, *end, kept, day);
                     nights.save(&root);
                     runs.push(Gone { teeth: kept, weapon: r.weapon.clone(), room: r.fights + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
-                    let _ = std::fs::create_dir_all(root.join("save"));
-                    let _ = std::fs::write(&runs_file, serde_json::to_string(&runs).unwrap_or_default());
+                    feel::keep(&runs_file, &serde_json::to_string(&runs).unwrap_or_default());
                 }
                 if watching.is_none() && !helped {
                     if sim.events.iter().any(|e| matches!(e, Event::Letter { .. })) {
@@ -1161,13 +1167,12 @@ fn play() -> Result<(), String> {
                     }
                     let died = sim.events.iter().any(|e| matches!(e, Event::Over { end } if !end.home()));
                     if let Some(g) = sim::items::grave(&sim).filter(|_| died) {
-                        let _ = std::fs::write(&grave_file, serde_json::to_string(&g).unwrap_or_default());
+                        feel::keep(&grave_file, &serde_json::to_string(&g).unwrap_or_default());
                     }
                 }
                 // Somebody else's recording never becomes your best lap on disk.
                 if laps.after_tick(&sim) && watching.is_none() {
-                    let _ = std::fs::create_dir_all(root.join("save"));
-                    let _ = std::fs::write(&ghost_file, serde_json::to_string(&laps.best).unwrap_or_default());
+                    feel::keep(&ghost_file, &serde_json::to_string(&laps.best).unwrap_or_default());
                     toast = ("New best lap".into(), false, -1.0);
                 }
                 if let Err(e) = sim.check() {

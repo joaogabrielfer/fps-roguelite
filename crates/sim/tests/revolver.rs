@@ -96,8 +96,9 @@ fn shells_go_in_one_by_one_and_a_shot_stops_it() {
         shoot(&mut s);
     }
     assert_eq!(s.arms.loaded, 2);
+    let (open, each) = s.weapon().map(|w| (w.reload, w.by_one)).unwrap();
     go(&mut s, 0.02, Input::RELOAD);
-    let e = go(&mut s, 0.4 + 0.3, 0);
+    let e = go(&mut s, open + each * 1.4, 0);
     assert_eq!((s.arms.loaded, count(&e, |e| *e == Event::Loaded)), (3, 1));
     let e = go(&mut s, 0.02, Input::ATTACK);
     assert!(e.contains(&Event::Closed) && s.arms.loaded == 2, "{}", s.arms.loaded);
@@ -111,7 +112,9 @@ fn shells_go_in_one_by_one_and_a_shot_stops_it() {
 #[test]
 fn quick_shots_get_wilder_but_not_in_a_slide() {
     let mut s = with(&[]);
-    go(&mut s, 0.8, Input::ATTACK);
+    // Three shots.
+    let between = s.weapon().unwrap().attack.cooldown;
+    go(&mut s, between * 2.0 + 0.05, Input::ATTACK);
     assert!(s.arms.six.bloom > 2.0);
     go(&mut s, 1.5, 0);
     assert_eq!(s.arms.six.bloom, 0.0);

@@ -162,3 +162,62 @@ fn everybody_gets_to_you_from_every_door() {
     }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
+
+/// You stand still, also right behind a post or in a corner. Whoever wants to claw you gets to where they can, and
+/// nobody stops on the way.
+#[test]
+fn nobody_stops_at_a_post() {
+    let d = data();
+    let mut bad = vec![];
+    for map in d.run.maps() {
+        let def = &d.maps[map];
+        let r = def.room.as_ref().unwrap();
+        if r.wave.is_empty() {
+            continue;
+        }
+        let nav = known(&d, map);
+        let solid = sim::map::build(def).unwrap();
+        // Close to something that stands on the ground, but not in it.
+        let half = Vec3::new(0.4, 0.85, 0.4);
+        let free = |p: Vec3| solid.inside(p + Vec3::Y * 0.95, half).is_none();
+        let ways = [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z];
+        let by = |p: Vec3| ways.iter().any(|w| solid.trace(p + Vec3::Y * 0.95, *w * 1.2, half).t < 1.0);
+        let all: Vec<Vec3> = nav.everywhere().filter(|p| nav.easy(*p) && r.exit.iter().all(|x| x.at.distance(*p) > 5.5) && free(*p) && by(*p)).collect();
+        let mut stands: Vec<Vec3> = all.iter().step_by((all.len() / 30).max(1)).copied().collect();
+        if map == "the_club" {
+            stands.extend([Vec3::new(-13.5, 0.0, 4.24), Vec3::new(-13.12, 0.0, 3.37), Vec3::new(13.5, 0.0, 4.24)]);
+        }
+        for kind in ["reveller", "big_head"] {
+            for you in &stands {
+                let mut s = Sim::new(d.clone(), "grey_room", 5).unwrap();
+                s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit(map.into())]);
+                sim::run::empty(&mut s);
+                let run = s.run.as_mut().unwrap();
+                run.phase = Phase::Fight;
+                run.boss = None;
+                let from: Vec<Vec3> = r.door.iter().copied().step_by(3).collect();
+                // One at a time, or they stand in each other's way.
+                for from in from {
+                    s.enemies.clear();
+                    s.enemies.push(Enemy::new(1000, kind, &d.enemies[kind], from + Vec3::Y * 0.05, 0.0));
+                    let mut hit = false;
+                    for _ in 0..45 * HZ {
+                        s.player.pos = *you + Vec3::Y * 0.02;
+                        s.player.vel = Vec3::ZERO;
+                        let run = s.run.as_mut().unwrap();
+                        (run.health, run.wax) = (100.0, 1.0);
+                        s.step(&Input::default(), &[Command::Pick(0)]);
+                        hit |= s.enemies.iter().all(|e| e.id != 1000 || !e.alive() || matches!(e.act, sim::enemy::Act::Wind(_) | sim::enemy::Act::Rush { .. }));
+                        if hit {
+                            break;
+                        }
+                    }
+                    if !hit && let Some(e) = s.enemies.iter().find(|e| e.id == 1000) {
+                        bad.push(format!("{map}: a {kind} from {from} is at {:.2}, with you at {you:.2}", e.pos));
+                    }
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} of them\n{}", bad.len(), bad.join("\n"));
+}

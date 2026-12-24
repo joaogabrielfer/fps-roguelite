@@ -65,9 +65,8 @@ impl Nights {
         })
     }
     pub fn save(&self, root: &Path) {
-        let _ = std::fs::create_dir_all(root.join("save"));
         if let Ok(t) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(root.join("save/nights.json"), t);
+            crate::feel::keep(&root.join("save/nights.json"), &t);
         }
     }
 

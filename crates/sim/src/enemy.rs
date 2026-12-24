@@ -273,7 +273,8 @@ pub fn step_all(
                     let look = player + Vec3::Y - eye;
                     let sees = solid.ray(eye, look.normalize_or_zero(), look.length()).1.is_none();
                     // Seeing you past a post isn't the same as getting past it.
-                    let straight = || fits(solid, e.pos, player, def.width);
+                    // And neither is walking off an edge on the way.
+                    let straight = || fits(solid, e.pos, player, def.width) && h.nav.floor(e.pos, player);
                     if sees && level && far < 14.0 && (far < 3.0 || straight()) {
                         // Cuts you off instead of running after you.
                         if far > 2.5 {
@@ -332,7 +333,9 @@ pub fn step_all(
                 };
                 if let Some(h) = e.hop {
                     let d = flat(h - e.pos);
-                    let v = d.normalize_or_zero() * (d.length() * 8.0).min(4.5);
+                    // Straight up first, or the head hits what they want to stand on.
+                    let up = h.y - e.pos.y > 0.3 && e.vel.y > 0.0;
+                    let v = if up { Vec3::ZERO } else { d.normalize_or_zero() * (d.length() * 8.0).min(4.5) };
                     e.vel = Vec3::new(v.x, e.vel.y, v.z);
                 } else if e.on_ground {
                     let d = want - flat(e.vel);

@@ -1576,3 +1576,11 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 127. Go on, and then agents that play the game, 2026-12-24
 
 > continue what you were doing. when you finish this task, spawn some sonnet agents to play test the game and later summerize their feedback here
+
+### 128. The game is broken, Big Head, the revolver, and which weapon parts really change it, 2026-12-24
+
+> i dont know what is going on, but the menu is super laggy, the mouse isnt turning the camera and there is no sound coming off (besides some debug info not appearing on the grey room). fix this. fix the big head and you can buff the revolver a bit. attack speed and reload speed. about the widow maker, it also dont make much sense because you almost one shot kill everyone there anyway. come up with new ideas. and on this note, be VERY CAUTIOUS about this: there are some parts of the weapon that look like they are just pins strapped to the gun, or a slightly different stock, in short things that dont alter too much. i want it to feel different and look different also. come back to me now with a report of which ones you think fit this line i said and which ones do not, and i will analyse and may send them back to re-do
+
+### 129. Better ways to test the game, 2026-12-24
+
+> also, lets see how can we improve our testing frameworks. maybe using some smaller model that responds to the game real time? see how primegen did it on his and lets try to improve our method here. you can also see where we can improve on the headless game itself. i already have some ML projects that involve some training things, could it be worth it here?

@@ -28,17 +28,15 @@ pub enum Verdict {
     No,
 }
 
-/// What is remembered between sessions, in save/settings.toml.
-#[derive(Default, Serialize, Deserialize)]
+/// What is remembered between sessions, in save/settings.toml. What a file doesn't say is as in `default`.
+#[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub sensitivity: f32,
     pub stick: f32,
     pub fov: f32,
     pub volume: f32,
-    #[serde(default = "full")]
     pub music: f32,
-    #[serde(default = "full")]
     pub effects: f32,
     pub overlay: bool,
     pub ghost: bool,
@@ -57,34 +55,65 @@ pub struct Settings {
     pub feel: BTreeMap<String, (String, Verdict)>,
 }
 
-fn full() -> f32 {
-    1.0
-}
-
-impl Settings {
-    pub fn load(root: &Path) -> Settings {
-        let fresh = Settings {
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings {
             sensitivity: 1.0,
             stick: 1.0,
+            fov: 0.0,
             volume: 0.6,
             music: 1.0,
             effects: 1.0,
             overlay: true,
             ghost: true,
-            ..Default::default()
+            vsync: false,
+            invert: false,
+            no_tips: false,
+            seen: vec![],
+            all_open: false,
+            seconds: BTreeMap::new(),
+            choices: vec![],
+            feel: BTreeMap::new(),
+        }
+    }
+}
+
+/// Writes something that has to survive: beside the old file first, and then in its place. If the computer goes off in
+/// the middle, one of the two is whole.
+pub fn keep(file: &Path, text: &str) {
+    let _ = std::fs::create_dir_all(file.parent().unwrap_or(file));
+    let new = file.with_extension("new");
+    if std::fs::write(&new, text).is_ok() {
+        let _ = std::fs::rename(&new, file);
+    }
+}
+
+impl Settings {
+    pub fn load(root: &Path) -> Settings {
+        let (file, good) = (root.join("save/settings.toml"), root.join("save/settings.good.toml"));
+        // An empty one was lost while it was written. No mouse speed at all can't be chosen, so that one was lost too.
+        let read = |f: &Path| {
+            let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+            let set: Settings = toml::from_str(&text).map_err(|e| e.to_string())?;
+            if text.trim().is_empty() || set.sensitivity <= 0.0 || set.stick <= 0.0 { Err("it's empty".to_string()) } else { Ok((set, text)) }
         };
-        let Ok(text) = std::fs::read_to_string(root.join("save/settings.toml")) else { return fresh };
-        // A settings file that can't be read is kept aside instead of being overwritten.
-        toml::from_str(&text).unwrap_or_else(|e| {
-            eprintln!("save/settings.toml: {e}. Starting with fresh settings");
-            let _ = std::fs::rename(root.join("save/settings.toml"), root.join("save/settings.broken.toml"));
-            fresh
-        })
+        match read(&file) {
+            Ok((set, text)) => {
+                keep(&good, &text);
+                set
+            }
+            Err(_) if !file.exists() => Settings::default(),
+            Err(e) => {
+                // It's kept aside instead of being overwritten.
+                eprintln!("save/settings.toml: {e}. Going back to the last good settings");
+                let _ = std::fs::rename(&file, root.join("save/settings.broken.toml"));
+                read(&good).map_or_else(|_| Settings::default(), |s| s.0)
+            }
+        }
     }
     pub fn save(&self, root: &Path) {
-        let _ = std::fs::create_dir_all(root.join("save"));
         if let Ok(t) = toml::to_string(self) {
-            let _ = std::fs::write(root.join("save/settings.toml"), t);
+            keep(&root.join("save/settings.toml"), &t);
         }
     }
 }
@@ -257,5 +286,33 @@ pub fn differences(old: &Table, new: &Table, path: &str, out: &mut Vec<String>) 
             (Some(a), b) => out.push(format!("{p}: {a} -> {b}")),
             (None, b) => out.push(format!("{p}: new, {b}")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lost_file_never_turns_everything_off() {
+        let root = std::env::temp_dir().join(format!("fps-settings-{}", std::process::id()));
+        let file = root.join("save/settings.toml");
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(Settings::load(&root).volume > 0.0, "nothing there yet");
+        let mine = Settings { sensitivity: 1.7, volume: 0.3, ..Default::default() };
+        mine.save(&root);
+        assert_eq!(Settings::load(&root).sensitivity, 1.7);
+        // The computer went off, or an older game wrote zeros over it.
+        for bad in ["", "sensitivity = 0.0\nvolume = 0.0\n", "sensitivity = "] {
+            std::fs::write(&file, bad).unwrap();
+            let s = Settings::load(&root);
+            assert_eq!((s.sensitivity, s.volume), (1.7, 0.3), "{bad:?}");
+            s.save(&root);
+        }
+        // Something it doesn't say is as in a new game.
+        std::fs::write(&file, "sensitivity = 2.0\n").unwrap();
+        let s = Settings::load(&root);
+        assert!(s.sensitivity == 2.0 && s.volume > 0.0 && s.overlay && s.stick == 1.0);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
