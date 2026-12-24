@@ -5,6 +5,7 @@ shell = "bullet"        # the word for it in every text that says shell
 reload = 0.32           # to open it. Then every missing shell takes `by_one`, and the ones you didn't fire stay in
 by_one = 0.16           # shooting stops it, with whatever is in there by then
 draw = 0.25
+never = ["capacity"]    # eight is eight. Only a part changes that
 second_name = "fan_the_hammer"
 places = ["Cylinder", "Barrel", "Hammer", "Grip"]
 

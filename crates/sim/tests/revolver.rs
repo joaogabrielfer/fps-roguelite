@@ -180,7 +180,37 @@ fn with_the_merry_go_round_you_just_keep_holding() {
     // Two at once, and then one every time it gets one by itself.
     let e = go(&mut s, 4.2, Input::SECOND);
     let shots = count(&e, |e| matches!(e, Event::Line { .. }));
-    assert!((4..=6).contains(&shots), "{shots}");
+    assert!((6..=9).contains(&shots), "{shots}");
+}
+
+#[test]
+fn a_head_pays_for_its_shot_with_the_merry_go_round() {
+    let shot = |high: f32| {
+        let mut s = with(&[part("merry_go_round")]);
+        let id = put(&mut s, 8.0, 0.0);
+        s.enemy_mut(id).unwrap().health = 900.0;
+        s.arms.loaded = 6;
+        let there = at(&s, id, high);
+        face(&mut s, there);
+        shoot(&mut s);
+        s.arms.loaded
+    };
+    assert_eq!((shot(1.55), shot(0.9)), (6, 5));
+}
+
+#[test]
+fn no_card_ever_gives_it_more_bullets() {
+    use sim::data::Stat;
+    let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("revolver".into())]);
+    assert!(sim::gifts::everything(&s).iter().all(|e| e.card.what != Thing::Stat(Stat::Capacity)));
+    for i in 0..150 {
+        let by = if i % 2 == 0 { Command::LevelUp } else { Command::Offer(sim::data::DoorKind::Cursed) };
+        s.step(&Input::default(), &[by]);
+        let r = s.run.as_ref().unwrap();
+        assert!(r.cards.iter().all(|c| c.what != Thing::Stat(Stat::Capacity)), "{:?}", r.cards);
+        s.step(&Input::default(), &[if r.cards.is_empty() { Command::Leave } else { Command::Pick(0) }]);
+    }
 }
 
 #[test]

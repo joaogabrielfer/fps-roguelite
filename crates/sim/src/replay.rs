@@ -87,6 +87,8 @@ pub fn numbers(data: &Data) -> String {
     for k in ["look", "picture", "feel", "sound", "controls", "mounts", "hands", "weather"] {
         raw.remove(k);
     }
+    // Folders with only pictures or sounds in them.
+    raw.retain(|_, v| v.as_table().is_none_or(|t| !t.is_empty()));
     let text = toml::to_string(&raw).unwrap_or_default();
     format!("{:016x}", text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3)))
 }

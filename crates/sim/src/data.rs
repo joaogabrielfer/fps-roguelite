@@ -209,6 +209,9 @@ pub struct Weapon {
     /// What goes into it, for texts that talk about shells. Nothing means shells.
     #[serde(default)]
     pub shell: String,
+    /// Cards that never come for it, by their names in `run.toml`.
+    #[serde(default)]
+    pub never: Vec<Stat>,
     /// Seconds before it can be used after taking it out.
     #[serde(default)]
     pub draw: f32,
@@ -226,6 +229,10 @@ pub struct Weapon {
 }
 
 impl Weapon {
+    /// Whether a card does something for it, and may come.
+    pub fn takes(&self, stat: Stat, card: &CardDef) -> bool {
+        (self.magazine > 0 || !card.magazine) && !self.never.contains(&stat)
+    }
     /// Seconds from empty to full.
     pub fn whole_reload(&self) -> f32 {
         self.reload + self.by_one * self.magazine as f32

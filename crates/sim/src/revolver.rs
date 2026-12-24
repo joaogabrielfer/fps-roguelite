@@ -11,9 +11,15 @@ use serde::Serialize;
 /// Seconds until an Echo comes, and between two shells with Lazy Susan. An empty Merry-Go-Round gets one this often.
 const ECHO: f32 = 0.5;
 const SUSAN: f32 = 0.5;
-const EMPTY: f32 = 1.2;
+const EMPTY: f32 = 0.6;
 /// Shells for every kill with the Merry-Go-Round.
 const MERRY: u32 = 2;
+/// How much harder the last one hits with the Ninth Chamber, and a shot that bounced with Trick Shot.
+const LAST: f32 = 1.5;
+const BOUNCED: f32 = 1.5;
+/// Needle's Eye: this much more for everyone it went through already. Long Nose: from here on, this much more a metre, and at most.
+const LINE: f32 = 0.5;
+const NOSE: (f32, f32, f32) = (4.0, 0.07, 1.8);
 /// Seconds to load up a shot with Cold Thumb, and how much harder it gets.
 const THUMB: f32 = 0.9;
 const LOADED_UP: f32 = 2.0;
@@ -367,9 +373,12 @@ pub(crate) fn ready(sim: &mut Sim, def: &Attack, second: bool) -> Attack {
         return d;
     }
     let steady = def.steady && sim.player.sliding;
-    let merry = part(sim, "merry_go_round");
+    let (merry, ninth) = (part(sim, "merry_go_round"), part(sim, "seventh_chamber"));
     let a = &mut sim.arms;
     a.six.last = a.loaded == 0;
+    if ninth && a.six.last {
+        d.damage *= LAST;
+    }
     if !second {
         d.damage *= 1.0 + LOADED_UP * std::mem::take(&mut a.six.load);
         d.spread = if steady || a.six.aiming { 0.0 } else { d.spread + a.six.bloom };
@@ -385,7 +394,7 @@ pub(crate) fn ready(sim: &mut Sim, def: &Attack, second: bool) -> Attack {
 
 /// Long Nose: how much harder it hits from this far away.
 fn further(sim: &Sim, dist: f32) -> f32 {
-    if part(sim, "long_nose") { 1.0 + ((dist - 6.0) * 0.05).clamp(0.0, 1.4) } else { 1.0 }
+    if part(sim, "long_nose") { 1.0 + ((dist - NOSE.0) * NOSE.1).clamp(0.0, NOSE.2) } else { 1.0 }
 }
 
 /// How much more a shot is worth for the one who is number `n` on its way, and whether it hit the head.
@@ -396,7 +405,7 @@ pub fn along(sim: &Sim, data: &Data, def: &Attack, id: u32, from: Vec3, dir: Vec
     // Where the shot passes the middle of them, not where it comes in.
     let at = from + dir * (dist + kind.width * 0.4);
     let head = !lying && at.y > e.pos.y + kind.height * HEAD;
-    let line = if part(sim, "needles_eye") { 1.0 + 0.35 * n as f32 } else { 1.0 };
+    let line = if part(sim, "needles_eye") { 1.0 + LINE * n as f32 } else { 1.0 };
     (if head { def.head } else { 1.0 } * further(sim, dist) * line, head)
 }
 
@@ -427,6 +436,14 @@ pub(crate) fn after(sim: &mut Sim, data: &Data, def: &Attack, second: bool, from
         return;
     }
     let mut hit = sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. }));
+    // A head pays for its own shot. Whoever aims well never has to stop.
+    if part(sim, "merry_go_round") && sim.events[before..].iter().any(|e| matches!(e, Event::Hit { sweet: true, .. })) {
+        let most = sim.weapon().map_or(0, |w| w.magazine);
+        if sim.arms.loaded < most {
+            sim.arms.loaded += def.cost.max(1).min(most - sim.arms.loaded);
+            sim.events.push(Event::Loaded);
+        }
+    }
     let wall = sim.events[before..].iter().find_map(|e| match e {
         Event::Line { to, wall: Some(n), .. } => Some((*to, *n)),
         _ => None,
@@ -455,7 +472,7 @@ pub(crate) fn after(sim: &mut Sim, data: &Data, def: &Attack, second: bool, from
         if let Some(m) = next {
             sim.arms.six.loose = true;
             sim.events.push(Event::Ricochet { at });
-            crate::weapon::line(sim, data, &Attack { spread: 0.0, ..def.clone() }, second, at, (m - at).normalize_or(Vec3::Y));
+            crate::weapon::line(sim, data, &Attack { spread: 0.0, damage: def.damage * BOUNCED, ..def.clone() }, second, at, (m - at).normalize_or(Vec3::Y));
             sim.arms.six.loose = false;
             hit = true;
         }

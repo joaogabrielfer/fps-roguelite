@@ -620,8 +620,7 @@ fn deal(sim: &mut Sim) {
     }
     r.owed -= 1;
     r.ask = Ask::LevelUp;
-    let loads = r.gear.magazine > 0;
-    let mut left: Vec<Stat> = data.run.cards.iter().filter(|(_, c)| loads || !c.magazine).map(|(s, _)| *s).collect();
+    let mut left: Vec<Stat> = data.run.cards.iter().filter(|(s, c)| r.gear.takes(**s, c)).map(|(s, _)| *s).collect();
     let n = if std::mem::take(&mut r.five) { 5 } else { 3 + r.stitched("marked_cards") as usize };
     let luck = r.get(Stat::Luck) / l.luck.max(0.1);
     let royal = l.royal * (1.0 + luck);

@@ -329,7 +329,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
     - Sure Shot (item): hold for a quarter of a second, and the shot finds whoever is closest to where you look. No wait after it. Whatever would make a second attack ready sooner makes the quarter of a second shorter. It should feel like the second shot of the old revolver in CS:GO
     - High Noon (hammer, Royal), the better Sure Shot: in the air it picks one more person every third of a second, up to six. Land or let go, and all are hit at once
   - **Revolver in:**
-    - Cylinder: Ninth Chamber (one more shot, always critical. It was called Seventh Chamber when there were six shots), Lazy Susan (in the air a shell comes back every half second), Merry-Go-Round (holds twelve, can't be reloaded, kills put bullets back, and Fan the Hammer stays exact with it)
+    - Cylinder: Ninth Chamber (one more shot, always critical and half again as hard. It was called Seventh Chamber when there were six shots), Lazy Susan (in the air a shell comes back every half second), Merry-Go-Round (holds twelve, can't be reloaded, kills put two bullets back, a hit on the head one, and Fan the Hammer stays exact with it for as long as you hold it)
     - Barrel: Long Nose (harder the further away they are), Trick Shot (a miss bounces off the wall to somebody), Needle's Eye (goes through everyone in a line, stronger with each)
     - Hammer: Cold Thumb (hold to load up a shot, up to three times the damage), Dead Eye (half speed while you slide and aim, two seconds at most), Echo (every shot again half a second later, from where you were)
     - Grip: Twirl (hold reload in the air: you fall slower and it's loaded when you land), Hot Foot (shoot the ground and you go up), Dead Man's Hand (five kills without a miss, and the next shot kills anyone who isn't a boss)
@@ -347,7 +347,8 @@ Longer and harder nights are for people who have already won, like heat in Hades
 - Every upgrade changes the physical model.
 - **A weapon part has to feel different and look different.** Not a pin strapped to the gun, not a slightly different stock, nothing that doesn't alter much. João is very strict about this. Which of the 42 parts pass is being judged on `board/parts.html`.
 - **Widow Maker makes no sense as it is:** almost everyone dies from one good shot of the shotgun anyway. It gets a new idea, still open.
-- **The revolver is weaker than the others at first, on purpose, and has a higher ceiling.** With skill and good loot it is better than the shotgun and the whip. João's example: Merry-Go-Round with Fan the Hammer, and Needle's Eye if you like, makes it almost an automatic gun.
+- **The revolver is weaker than the others at first, on purpose, and has a higher ceiling.** With skill and good loot it is better than the shotgun and the whip. João's example: Merry-Go-Round with Fan the Hammer, and Needle's Eye if you like, makes it almost an automatic gun. Its good parts may be better than the whip.
+- **No card ever gives the revolver more bullets.** It has eight, and only a part changes that.
 - **Mutations** are late-game and must feel very strong, because they cost 3 pins and only come near the end: find the recipe page, bring ash to the run, collect the parts, and have the smith do it. The smith has different tents for the different jobs, see [The tents](#the-tents). One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
   - In: Event Horizon and Brood Mother (shotgun), Constellation and Tax Collector (facão), Right of Way and Carousel (whip), Puppeteer and Applause (gauntlets), Cathedral and Sinkhole (hammer), all at the full strength described in round 4. Also Power Grid, Everywhere. Maybe: Helicopter, Full House.
 
@@ -472,7 +473,7 @@ Playing makes something available, then money buys it. Gear: reach the first bos
 
 ## Enemies and bosses
 
-- **Most enemies are normal.** Each room has one or two special types at most.
+- **Most enemies are normal.** Each room has three special types at most.
 - **Fewer people in a room, and a few with much more health** (200 to 300), from the first rooms on. Then critical hits are worth something, and so is a weapon that is good against one person.
 - Each special type tests something about your movement and can be used to your advantage.
 
@@ -632,3 +633,4 @@ Two on the way, then the King.
 | 2026-12-24 | Turning a sound on in the menu plays it there |
 | 2026-12-24 | Every weapon part has to feel different and look different, a thing strapped on isn't enough. João judges all 42 and may send some back. Widow Maker needs a new idea. The revolver shoots and reloads a bit faster |
 | 2026-12-24 | The revolver holds eight, is weaker at first and has a higher ceiling. Fan the Hammer gets wilder with every shot, unless you have the Merry-Go-Round. Fewer enemies, a few with 200 to 300 health from the first rooms on. The game opens in full screen. Recordings of the bots and of João's own runs are collected, for a small player that learns from them later |
+| 2026-12-24 | More bullets never come up for the revolver. Three special types in a room are fine. The revolver's parts get a bit stronger, so with them it may beat the whip, which João doesn't find particularly strong |

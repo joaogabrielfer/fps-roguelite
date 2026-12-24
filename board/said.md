@@ -1609,3 +1609,12 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > one example for this "not good now, but big potential" for the revolver is having merry-go-round + using fan the hammer (and optionally that one that lets you pierce), making you revolver into essencially an auto gun
 >
 > also make the game open in full screen
+
+### 132. No more bullets for the revolver, three special types, stronger parts, and JEPA, 2026-12-24
+
+> 1. that should never come up. dont make much sense incresing the revolver ammo like htis
+> 2. you can leave 3
+> 3. i think yes, make the parts a bit stronger (you can try other combinations), though i dont find the whip particularly strong. 
+>
+>
+> on aonther note, could a model using the JEPA architecure be good here? specially adding more multimodal data for the headless game and train on it. maybe some hybrid approach?

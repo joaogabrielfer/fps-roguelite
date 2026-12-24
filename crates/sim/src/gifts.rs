@@ -665,8 +665,7 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
         Gift::Mask => (Ask::Door(DoorKind::Mask), some_masks(sim)),
         Gift::Royal => {
             let r = sim.run.as_ref()?;
-            let loads = r.gear.magazine > 0;
-            let mut left: Vec<Stat> = data.run.cards.iter().filter(|(_, c)| loads || !c.magazine).map(|(s, _)| *s).collect();
+            let mut left: Vec<Stat> = data.run.cards.iter().filter(|(s, c)| r.gear.takes(**s, c)).map(|(s, _)| *s).collect();
             let mut out = vec![];
             while out.len() < 3 && !left.is_empty() {
                 let stat = left.swap_remove(sim.rng.next_u32() as usize % left.len());
@@ -676,9 +675,8 @@ pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
         }
         Gift::Best => {
             let r = sim.run.as_ref()?;
-            let loads = r.gear.magazine > 0;
             let mut parts: Vec<Card> = part_ids(&data, r).into_iter().filter(|p| p.1.rank == 2).map(|(id, _)| Card { what: Thing::Part(id.clone()), rank: 2, price: 0 }).collect();
-            let mut stats: Vec<Card> = data.run.cards.iter().filter(|(_, c)| loads || !c.magazine).map(|(s, _)| Card { what: Thing::Stat(*s), rank: 2, price: 0 }).collect();
+            let mut stats: Vec<Card> = data.run.cards.iter().filter(|(s, c)| r.gear.takes(**s, c)).map(|(s, _)| Card { what: Thing::Stat(*s), rank: 2, price: 0 }).collect();
             let mut out = vec![];
             while out.len() < 3 && !(parts.is_empty() && stats.is_empty()) {
                 let from = if (out.len() < 2 || stats.is_empty()) && !parts.is_empty() { &mut parts } else { &mut stats };
@@ -1223,7 +1221,7 @@ pub fn everything(sim: &Sim) -> Vec<Entry> {
     let loads = data.weapons.get(&r.weapon).is_some_and(|w| w.magazine > 0);
     let mut all = vec![];
     let mut add = |what: Thing, rank: usize| all.push(Card { what, rank, price: 0 });
-    for (stat, _) in data.run.cards.iter().filter(|(_, c)| loads || !c.magazine) {
+    for (stat, _) in data.run.cards.iter().filter(|(s, c)| r.gear.takes(**s, c)) {
         (0..3).for_each(|rank| add(Thing::Stat(*stat), rank));
     }
     for (id, m) in data.masks.iter().filter(|(_, m)| loads || !m.magazine) {

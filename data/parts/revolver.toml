@@ -5,7 +5,7 @@
 name = "Ninth Chamber"
 place = "Cylinder"
 rank = 0
-text = "One more shot. The last one in there is always critical"
+text = "One more shot. The last one is always critical and hits half again as hard"
 weapon = { magazine = 9 }
 [lazy_susan]
 name = "Lazy Susan"
@@ -16,7 +16,7 @@ text = "In the air a shell comes back every half second"
 name = "Merry-Go-Round"
 place = "Cylinder"
 rank = 2
-text = "Holds twelve and can't be reloaded. Every kill puts two back. Fan the Hammer is exact"
+text = "Holds twelve and can't be reloaded. Every kill puts two back, a hit on the head one. Fan the Hammer is exact"
 weapon = { magazine = 12 }
 [long_nose]
 name = "Long Nose"
@@ -28,7 +28,7 @@ times = { range = 1.4 }
 name = "Trick Shot"
 place = "Barrel"
 rank = 1
-text = "A shot that hits nobody bounces off the wall to somebody"
+text = "A shot that hits nobody bounces off the wall to somebody, and hits harder"
 [needles_eye]
 name = "Needle's Eye"
 place = "Barrel"
