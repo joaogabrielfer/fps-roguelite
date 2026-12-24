@@ -85,6 +85,7 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
   - **Intensity like in Hades:** in a fight the drums come in, after it they stop and a part of the band goes on, each time another one. **Songs get bigger towards the boss,** and the boss gets all of it.
   - **Both songs are full ones** of more than two minutes, as a showcase. The game uses parts of them. The fast one is good as it is.
   - **The heavy one has more saxophones and several solos of them, and may be weirder,** like the music of Hades 2. Its first half gets something different, because masking it didn't help. Synths are fine if they stay subtle, and some parts get dirtier with heavier drums.
+  - **The sounds of a fight play along with the song.** Kills in a row play its tune, the last kill of a room ends the phrase, and the bell of a kill follows the chord: all three on, and a little subtle. Four more can be turned on: shots push only the guitars aside, the brass every fifth kill, more takes of the same sound, a warning instrument for each kind of enemy. All of them are switches in the menu.
   - The music is made the way a musician would: with research and interesting ideas.
 - Maybe: frevo umbrella as the Kite, careta Latecomers, frevo that follows your speed.
 
@@ -623,3 +624,4 @@ Two on the way, then the King.
 | 2026-12-24 | The fast song is good now. The rest of the heavy one is liked very much, but its first half gets something different instead of a mask: weirder is fine, synths too if they stay subtle. Some parts of it dirtier, with heavier drums |
 | 2026-12-24 | The street drums in the middle of the heavy song sound a bit weird. They get more synths, almost in disguise in the dirt |
 | 2026-12-24 | The synths of the heavy song may be heard a bit more, and all parts of it have to be equally loud. Next are the sound effects, and João wants them to work together with the music even more |
+| 2026-12-24 | The clip of kills that play the song is liked, a bit more subtle. All seven ideas for the sounds come into the game as switches in the menu, with three on: the tune, the end of the phrase, the bell in the chord |

@@ -18,6 +18,7 @@ pub enum Page {
     Tonight,
     Feel,
     Picture,
+    Sound,
     Settings,
     Controls,
 }
@@ -29,6 +30,7 @@ impl Page {
             "tonight" => Page::Tonight,
             "feel" => Page::Feel,
             "picture" => Page::Picture,
+            "sound" => Page::Sound,
             "settings" => Page::Settings,
             "controls" => Page::Controls,
             _ => return None,
@@ -38,6 +40,7 @@ impl Page {
         match self {
             Page::Feel => Some("feel"),
             Page::Picture => Some("picture"),
+            Page::Sound => Some("sound"),
             _ => None,
         }
     }
@@ -105,10 +108,11 @@ const PLAY: [Booklet; 7] = [
     Booklet("Which night", "tonight", ORANGE, "How long it is, what makes it harder, and the night of the day.", Goes::To(Page::Tonight)),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
 ];
-const REST: [Booklet; 7] = [
+const REST: [Booklet; 8] = [
     Booklet("Feel", "feel", BLUE, "How the camera, the weapon and the hits feel. Try the versions and mark the ones you like.", Goes::To(Page::Feel)),
     Booklet("Picture", "picture", ORANGE, "How everything looks: dirt, dots, colours, old screens and letters.", Goes::To(Page::Picture)),
-    Booklet("Settings", "settings", CREAM, "Mouse, stick, sound and the window.", Goes::To(Page::Settings)),
+    Booklet("Sound", "brass_horn", TEAL, "What the fight and the song do together, and how loud your steps and the wind are.", Goes::To(Page::Sound)),
+    Booklet("Settings", "settings", CREAM, "Mouse, stick, volume and the window.", Goes::To(Page::Settings)),
     Booklet("Controls", "controls", YELLOW, "What every button does.", Goes::To(Page::Controls)),
     Booklet("Photo mode", "photo", PINK, "Go back through the last minute and film it: free camera, slow motion, a path to follow.", Goes::Asks(Ask::Photo)),
     Booklet("Copy report", "report", TEAL, "Copies what you marked and how your runs went, ready to paste.", Goes::Asks(Ask::Copy)),
@@ -151,9 +155,9 @@ pub struct Menu {
     /// The booklet picked: which string, and which one on it.
     at: (usize, usize),
     /// Angle and speed of every booklet.
-    swing: [[(f32, f32); 7]; 2],
+    swing: [[(f32, f32); 8]; 2],
     /// How much each is lifted, 0 to 1.
-    lift: [[f32; 7]; 2],
+    lift: [[f32; 8]; 2],
     time: f32,
     /// What is picked on the page of the nights.
     night: tonight::Spot,
@@ -163,7 +167,7 @@ pub struct Menu {
 
 impl Menu {
     pub fn new() -> Menu {
-        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 7]; 2], lift: [[0.0; 7]; 2], time: 0.0, night: tonight::Spot::Long(0), age: 0.0 }
+        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 8]; 2], lift: [[0.0; 8]; 2], time: 0.0, night: tonight::Spot::Long(0), age: 0.0 }
     }
     pub fn go(&mut self, p: Page) {
         (self.page, self.row, self.scroll, self.age) = (p, 0, 0, 0.0);
@@ -233,9 +237,9 @@ impl Menu {
         }
 
         rect(0.0, 0.0, hud.w, hud.h, INK, 0.52);
-        let fit = (hud.w / ((rows[0].len() as f32 * 394.0 + 20.0) * k)).min(hud.w / (1690.0 * k)).min(1.0);
+        let fit = (hud.w / ((rows[0].len() as f32 * 394.0 + 20.0) * k)).min(hud.w / (1850.0 * k)).min(1.0);
         // Height of the string at its ends, how far it hangs through, and the booklets on it.
-        let strings = [(44.0 * k, 46.0 * k, 330.0 * k * fit, 440.0 * k * fit, 64.0 * k * fit), (606.0 * k, 34.0 * k, 204.0 * k * fit, 272.0 * k * fit, 34.0 * k * fit)];
+        let strings = [(44.0 * k, 46.0 * k, 330.0 * k * fit, 440.0 * k * fit, 64.0 * k * fit), (606.0 * k, 34.0 * k, 204.0 * k * fit, 272.0 * k * fit, 26.0 * k * fit)];
         let mut hit = None;
         for (s, &(top, deep, wide, high, gap)) in strings.iter().enumerate() {
             let n = rows[s].len();
@@ -348,6 +352,7 @@ impl Menu {
         }
         let about = match self.page {
             Page::Feel => "You can also change them with the arrow keys while you play.",
+            Page::Sound => "They change at once, also in a fight.",
             Page::Picture => "The versions hang on the right. Click the one you like.",
             Page::Settings => "They are kept for next time.",
             _ => "Change them in data/controls.toml.",

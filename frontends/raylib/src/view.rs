@@ -862,8 +862,10 @@ impl View {
                     let bright = *crash || feel.get("kill_sound", "bright") > 0.0;
                     snd.kill(feel.get("kill_sound", "volume") * (0.75 + 0.25 * loud), bright, side * 0.4);
                     // This one climbs while you go on, and every fifth in a row gets an extra.
-                    snd.play_from("pop", 0.75 + 0.25 * loud, 1.0, side * 0.4);
-                    if snd.row("pop") >= 5 && snd.row("pop") % 5 == 0 {
+                    if !snd.sing(0.75 + 0.25 * loud, side * 0.4) {
+                        snd.play_from("pop", 0.75 + 0.25 * loud, 1.0, side * 0.4);
+                    }
+                    if snd.row("pop") >= 5 && snd.row("pop") % 5 == 0 && !snd.shout() {
                         snd.play("streak", 1.0, 1.0);
                     }
                     // Many in a row, or at once, and the drums say so.
@@ -897,7 +899,7 @@ impl View {
                         self.puff(*at + Vec3::Y * 0.4, 2.2);
                     }
                 }
-                Event::Warn { what, at, .. } => {
+                Event::Warn { what, at, enemy } => {
                     let (loud, side) = heard(*at);
                     let name = match what {
                         BlowKind::Claw => "claw",
@@ -905,6 +907,9 @@ impl View {
                         BlowKind::Spit => "breath",
                     };
                     snd.play_from(name, 0.35 + loud * 0.6, 1.0, side);
+                    if let Some(e) = sim.enemy(*enemy) {
+                        snd.call(&e.kind, 0.35 + loud * 0.6, side);
+                    }
                 }
                 Event::Swing { .. } => snd.play("swing", 0.8, 1.2),
                 Event::Spat { at, .. } => {
@@ -1255,7 +1260,10 @@ impl View {
                 }
                 Event::Cleared => {
                     self.opened = 0.0;
-                    snd.play("cleared", 1.0, 1.0);
+                    // A boss has an end of its own in the song.
+                    if sim.run.as_ref().is_some_and(|r| r.boss.is_some()) || !snd.ending() {
+                        snd.play("cleared", 1.0, 1.0);
+                    }
                 }
                 Event::Over { end } => {
                     snd.play(if end.home() { "won" } else { "lost" }, 1.0, 1.0);

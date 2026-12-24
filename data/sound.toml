@@ -11,6 +11,7 @@
 # forget   seconds without one before it starts from the lowest note again
 # tuned    1 if it's in tune with the band. Then it gets lower and slower with the band when your candle goes
 # dip      how far the band steps back for it, 0 to 1
+# room     how far only the guitars and the brass step back for it instead, if that is on in the menu under Sound
 #
 # The band plays some of them itself, so that they are always in time:
 # grid     it starts on the next sixteenth (1), eighth (2), beat (4) or bar (16). 0 is at once
@@ -33,8 +34,10 @@ rest = 0.035
 [shot]
 vary = 0.03
 dip = 0.15
+room = 0.55
 [whip]
 vary = 0.05
+room = 0.35
 [snap]
 [caught]
 [throw]
@@ -45,9 +48,11 @@ vary = 0.0
 [fuse]
 [rocket]
 dip = 0.15
+room = 0.55
 [heavy]            # the revolver
 vary = 0.025
 dip = 0.2
+room = 0.65
 heat = 0.01
 [cock]             # the hammer goes back after a shot
 vary = 0.05
@@ -353,6 +358,26 @@ dip = 0.5
 knock = 0.9
 flow = -1.0
 vary = 0.0
+# How each kind of enemy warns you, if that is on in the menu. On top of [claw] and [breath], which make the room for it.
+[call_reveller]
+loud = 0.9
+rest = 0.12
+[call_latecomer]
+rest = 0.12
+[call_fire_eater]
+loud = 1.2
+[call_barrel]
+[call_huddle]
+rest = 0.12
+[call_triplets]
+rest = 0.12
+[call_big_head]
+[call_big_mouth]
+[call_gentleman]
+[call_godmother]
+[call_judge]
+[call_king]
+
 [wave]             # more of them come
 loud = 0.8
 grid = 4
@@ -458,6 +483,34 @@ loud = 0.7
 [rain]              # very faint. More rain is louder
 loud = 0.55
 
+# ---------- What the fight plays of the song ----------
+# Instruments, NAME_1.ogg and so on: a note every `apart` keys, the first one `low` keys above D. tools/sounds/keys.py
+# makes them. Which of these ideas are on is chosen in the menu, under Sound.
+[keys.lead_stomp]        # kills play the tune with it: saxophone
+low = -7
+apart = 3
+loud = 1.4
+[keys.lead_chase]        # trumpet
+low = -7
+apart = 3
+loud = 1.3
+[keys.held_stomp]        # the last note of a fight
+low = 6
+apart = 3
+loud = 0.8
+[keys.held_chase]
+low = 6
+apart = 3
+loud = 0.72
+[keys.brass]             # every fifth kill, five of them at once
+low = -12
+apart = 3
+loud = 0.45
+[keys.chord]             # and six of these under the last note
+low = -12
+apart = 3
+loud = 0.42
+
 # ---------- The band ----------
 # One piece of music in layers, the files band_pulse.ogg, band_drums.ogg and so on. They always run together, and each
 # [band.…] below says how loud every layer is then. One that isn't named is silent. A layer can also follow something:
@@ -510,6 +563,20 @@ Em = [0, 2, 5, 7, 9]
 Bm = [0, 2, 4, 7, 9]
 B = [1, 4, 7, 9, 11]
 A7 = [-1, 2, 5, 7, 9]
+[band.triads]            # and the three that make the chord itself, for the brass
+Dm = [0, 3, 7]
+F = [3, 7, 10]
+Bb = [0, 3, 8]
+Gm = [0, 5, 8]
+C = [2, 5, 10]
+Eb = [1, 5, 8]
+A = [2, 7, 11]
+A7 = [2, 7, 11]
+D = [0, 4, 7]
+G = [0, 5, 9]
+Em = [2, 5, 9]
+Bm = [0, 4, 9]
+B = [1, 4, 9]
 
 # How far a song goes. The first number is the bar it starts from, the second the first one it doesn't play any more. It
 # goes round in there, and at the end only once. small, middle and big are a third of an act each.
@@ -519,6 +586,10 @@ middle = [8, 24]         # the machine and its tune
 big = [8, 40]            # and the wide part
 boss = [24, 80]          # wide part, solo in seven, street drums, tune, two saxophones, and the wide part at its biggest
 end = [80, 83]
+# What kills in a row play, in piano keys above D, and the run into the last note of a fight. If a note doesn't go with the
+# chord of the bar, the closest one that does is played.
+tune = [7, 10, 12, 15, 14, 12, 10, 7, 8, 12, 15, 17, 15, 12, 19, 24]
+run = [19, 17, 15, 14, 11, 14, 17]
 plan = """
 D D Bb Bb C C D D
 Dm Dm Dm Eb Dm Dm Bb A7 Dm Dm Bb Bb Gm Gm Eb D
@@ -535,6 +606,8 @@ middle = [8, 24]         # the riff and the tune
 big = [8, 40]            # and the chorus
 boss = [16, 76]          # tune, chorus, street drums, solo, the climb and the chorus twice
 end = [78, 81]
+tune = [12, 15, 19, 12, 15, 20, 12, 15, 19, 22, 20, 19, 17, 15, 12, 24]
+run = [12, 15, 17, 19, 20, 19, 22]
 plan = """
 Dm Dm Dm Dm Dm Dm Eb A
 Dm Dm Dm Dm F F Gm A Dm Dm Dm Dm Bb Gm Eb A

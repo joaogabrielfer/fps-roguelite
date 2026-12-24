@@ -7,7 +7,7 @@ use toml::{Table, Value};
 
 pub struct Effect {
     pub id: String,
-    /// The file it comes from: "feel" or "picture".
+    /// The page of the menu it's on: "feel", "picture" or "sound". The last one is a group in data/feel.toml.
     pub lab: &'static str,
     pub name: String,
     pub about: String,
@@ -133,7 +133,7 @@ impl Feel {
                 .map_or((default, Verdict::None), |(n, v)| (find(n).unwrap_or(default), *v));
             list.push(Effect {
                 id: id.clone(),
-                lab,
+                lab: if word("group") == "Sound" { "sound" } else { lab },
                 name: word("name"),
                 about: word("about"),
                 order: v.get("order").and_then(Value::as_integer).unwrap_or(999),

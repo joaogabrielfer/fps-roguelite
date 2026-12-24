@@ -107,7 +107,7 @@ For tests, without showing a window:
   --console 'give eel;ma' the console, after these lines and while writing the last one
   --crowd 80              with this many people running after you
   --end won               with the run over: killed, unmasked or won
-  --menu PAGE             home, tonight, feel, picture, settings or controls
+  --menu PAGE             home, tonight, feel, picture, sound, settings or controls
   --row N                 and this row of that page, from 0
   --speed-test N          draw N runners as fast as possible and print the frame rate
   --benchmark             all of the benchmark, like in the menu under Settings, and print the results
@@ -224,7 +224,7 @@ fn args() -> Result<Args, String> {
                 let s = v()?;
                 a.feel.extend(s.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())));
             }
-            "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, tonight, feel, picture, settings or controls")?),
+            "--menu" => a.menu = Some(Page::named(&v()?).ok_or("--menu wants home, tonight, feel, picture, sound, settings or controls")?),
             "--row" => a.row = v()?.parse().ok(),
             "--wax" => a.wax = v()?.parse().ok(),
             "--over" => a.over = true,
@@ -625,7 +625,7 @@ fn play() -> Result<(), String> {
             }
             continue;
         }
-        (snd.volume, snd.music, snd.effects) = (set.volume, set.music, set.effects);
+        (snd.volume, snd.music, snd.effects, snd.ideas) = (set.volume, set.music, set.effects, sound::Ideas::of(&feel));
         toast.2 += dt;
         effect_age += dt;
 

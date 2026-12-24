@@ -24,6 +24,10 @@ const ONCE: [&str; 130] = [
     "nought", "creak", "collapse", "rising", "drains", "splash", "back", "silence", "quake", "cork", "shoved", "buffer", "got_up", "borrowed", "small", "stroll", "small_down", "heave", "clang", "through",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
+/// How each kind of enemy warns you, if that is on.
+const CALLS: [&str; 12] = [
+    "call_reveller", "call_latecomer", "call_fire_eater", "call_barrel", "call_huddle", "call_triplets", "call_big_head", "call_big_mouth", "call_gentleman", "call_godmother", "call_judge", "call_king",
+];
 /// The layers of the band, `band_pulse.ogg` and so on. The night and the rain are two more, they only have no beat.
 const LAYERS: [&str; 12] = ["pulse", "street", "drums", "bass", "guitars", "heat", "flow", "near", "menu", "stall", "night", "rain"];
 const NIGHT: usize = LAYERS.len() - 2;
@@ -107,7 +111,55 @@ struct Waiting {
     side: f32,
 }
 
+/// What of the song is in the sounds of a fight. Each is a switch in the menu, under Sound.
+#[derive(Clone, Copy, Default)]
+pub struct Ideas {
+    /// Kills play the tune of the song, and the last one of a fight ends it.
+    pub tune: bool,
+    pub end: bool,
+    /// A shot pushes only the guitars and the brass aside.
+    pub room: bool,
+    /// Every fifth kill the brass plays the chord of the bar.
+    pub brass: bool,
+    /// The bell of a kill follows the chords.
+    pub key: bool,
+    /// More takes of what you hear all the time.
+    pub takes: bool,
+    /// Every kind of enemy has its own warning.
+    pub calls: bool,
+}
+impl Ideas {
+    pub fn of(feel: &crate::feel::Feel) -> Ideas {
+        let on = |id: &str| feel.get(id, "on") > 0.0;
+        Ideas { tune: on("song_tune"), end: on("song_end"), room: on("song_room"), brass: on("song_brass"), key: on("song_key"), takes: on("more_takes"), calls: on("enemy_calls") }
+    }
+}
+
+/// An instrument: a take every few keys, from the lowest one up. What is between them is bent a little.
+struct Keys {
+    takes: Vec<Arc<Vec<[f32; 2]>>>,
+    /// In piano keys above D.
+    low: f32,
+    apart: f32,
+    loud: f32,
+}
+impl Keys {
+    /// The take that is closest to this key, and how much faster it has to be.
+    fn at(&self, key: f32) -> (Arc<Vec<[f32; 2]>>, f32) {
+        let i = (((key - self.low) / self.apart).round().max(0.0) as usize).min(self.takes.len() - 1);
+        (self.takes[i].clone(), 2f32.powf((key - self.low - i as f32 * self.apart) / 12.0))
+    }
+}
+
+/// The key closest to `want` that is one of these notes, in any octave. The lower one if two are as close.
+fn nearest(notes: &[f32], want: f32) -> f32 {
+    let near = |n: &f32| n + 12.0 * ((want - n - 0.1) / 12.0).round();
+    notes.iter().map(near).min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs()).then(a.total_cmp(b))).unwrap_or(want)
+}
+
 struct Sound {
+    /// How many of the takes there were from the start. The rest only plays when more of them are wanted.
+    own: usize,
     /// Every take, with its voices.
     takes: Vec<Vec<ffi::Sound>>,
     /// The same as numbers, for films and for the band. Left and right.
@@ -147,7 +199,32 @@ struct Put {
     hold: f32,
     /// How many of the same name may wait. The rest is dropped.
     line: usize,
+    /// Played on an instrument: the note it would like, and which ones go with each bar.
+    sing: Option<(f32, Arc<Keys>, Arc<Vec<Vec<f32>>>)>,
+    /// Together with others that were put there at the same moment. The sixteenth is worked out when the speakers see it.
+    when: When,
+    due: Option<i64>,
+    /// Until this one comes the drums and the guitars step back, and the others a little.
+    hush: bool,
 }
+impl Put {
+    fn new(name: &'static str, take: Arc<Vec<[f32; 2]>>, loud: [f32; 2]) -> Put {
+        Put { name, take, loud, pitch: 1.0, grid: 1, note: None, turn: false, hold: 0.0, line: 1, sing: None, when: When::Grid, due: None, hush: false }
+    }
+}
+#[derive(Clone, Copy, PartialEq)]
+enum When {
+    /// By its `grid`, one of each name.
+    Grid,
+    /// So many sixteenths after the next one that the first number divides.
+    After(i64, i64),
+    /// So many sixteenths before a bar begins: the next one, or the one after it if that is too soon.
+    Before(i64),
+}
+/// This many sixteenths at least until everybody lands together.
+const BREATH: i64 = 4;
+/// And this many before it they step back.
+const HUSH: i64 = 8;
 /// What the game put there and the speakers haven't seen yet.
 static PUT: Mutex<Vec<Put>> = Mutex::new(vec![]);
 
@@ -182,14 +259,17 @@ struct Asked {
     part: AtomicU32,
     /// How far it steps back for a moment, 0 to 1.
     dip: Dial,
+    /// The same for the guitars and the brass alone.
+    room: Dial,
     /// How hard it was knocked, 0 to 1: slower, lower and dull, like a hand on the record.
     knock: Dial,
     /// Samples in a beat, and the beats on which layers come and go.
     beat: Dial,
     come: Dial,
     go: Dial,
-    /// How many beats there were. The game reads it.
+    /// How many beats there were, and which bar it is. The game reads them.
     beats: AtomicU32,
+    bar: AtomicU32,
 }
 static ASKED: Asked = Asked {
     layers: [const { Dial::new(0) }; LAYERS.len()],
@@ -200,11 +280,13 @@ static ASKED: Asked = Asked {
     song: AtomicU32::new(0),
     part: AtomicU32::new(0),
     dip: Dial::new(0),
+    room: Dial::new(0),
     knock: Dial::new(0),
     beat: Dial::new(0x4693_a800), // 18900: 140 beats a minute
     come: Dial::new(0x4000_0000), // 2
     go: Dial::new(0x4080_0000), // 4
     beats: AtomicU32::new(0),
+    bar: AtomicU32::new(0),
 };
 
 /// Lets low sounds through, or high ones. Simper's filter, which stays calm while it is being turned.
@@ -249,6 +331,10 @@ struct Player {
     bottom: f32,
     dip: f32,
     pushed: f32,
+    room: f32,
+    roomy: f32,
+    /// 0 while the drums wait for the last note of a fight.
+    hush: f32,
     knock: f32,
     knocked: f32,
     /// 0 while it holds its breath.
@@ -280,6 +366,9 @@ impl Player {
             bottom: 20.0,
             dip: 0.0,
             pushed: 0.0,
+            room: 0.0,
+            roomy: 0.0,
+            hush: 1.0,
             knock: 0.0,
             knocked: 0.0,
             breath: 1.0,
@@ -298,7 +387,10 @@ impl Player {
         while i < self.waiting.len() {
             let (p, since) = &self.waiting[i];
             let old = self.begun.iter().position(|b| b.0 == p.name);
-            let ready = self.step % p.grid == 0 && self.at >= since + p.hold as f64 * beat && old.is_none_or(|o| self.begun[o].1 != self.step);
+            let ready = match p.due {
+                Some(due) => self.step >= due,
+                None => self.step % p.grid == 0 && self.at >= since + p.hold as f64 * beat && old.is_none_or(|o| self.begun[o].1 != self.step),
+            };
             if !ready {
                 i += 1;
                 continue;
@@ -313,12 +405,36 @@ impl Player {
             {
                 p.pitch *= step_up(&bars[(self.step / 16) as usize % bars.len()], n);
             }
+            if let Some((want, keys, bars)) = p.sing.take() {
+                let bar = (self.step / 16) as usize;
+                let key = if bars.is_empty() { want } else { nearest(&bars[bar % bars.len()], want) };
+                let (take, faster) = keys.at(key);
+                (p.take, p.pitch) = (take, p.pitch * faster);
+            }
             turn |= p.turn;
             if self.voices.len() < 40 {
                 self.voices.push((p, 0.0));
             }
         }
         turn
+    }
+
+    /// Something new from the game. What belongs together gets its sixteenth here, so that it stays together.
+    fn take(&mut self, mut x: Put) {
+        x.due = match x.when {
+            When::Grid => None,
+            When::After(grid, more) => Some((self.step.div_euclid(grid) + 1) * grid + more),
+            When::Before(n) => {
+                let left = 16 - self.step.rem_euclid(16);
+                Some(self.step + left + if left < BREATH { 16 } else { 0 } - n)
+            }
+        };
+        if x.due.is_some_and(|d| d <= self.step) {
+            return;
+        }
+        if x.due.is_some() || self.waiting.iter().filter(|w| w.0.name == x.name).count() < x.line {
+            self.waiting.push((x, self.at));
+        }
     }
 
     /// At the start of every bar: which song and which part of it goes on. Gives how far to jump, in samples. It only
@@ -350,6 +466,9 @@ impl Player {
         (self.left, self.song, self.leaving, self.ahead) = (self.song, song, 1.0, on);
         for w in &mut self.waiting {
             w.1 += on;
+            if let Some(due) = &mut w.0.due {
+                *due += (on / bar * 16.0).round() as i64;
+            }
         }
         on
     }
@@ -364,6 +483,7 @@ impl Player {
         let (come, go) = (asked.come.get().max(1.0) as i64, asked.go.get().max(1.0) as i64);
         let step = RATE as f64 / rate as f64;
         self.dip = self.dip.max(f32::from_bits(asked.dip.0.swap(0, Ordering::Relaxed)));
+        self.room = self.room.max(f32::from_bits(asked.room.0.swap(0, Ordering::Relaxed)));
         self.knock = self.knock.max(f32::from_bits(asked.knock.0.swap(0, Ordering::Relaxed)));
         // Somebody who is a few milliseconds late is still on time.
         if self.step >= 0 && self.at - self.step as f64 * beat / 4.0 < 0.022 * RATE as f64 && !self.waiting.is_empty() && self.start(beat) {
@@ -383,6 +503,7 @@ impl Player {
             }
             if sixteenth != self.step {
                 self.step = sixteenth;
+                asked.bar.store((sixteenth / 16) as u32, Ordering::Relaxed);
                 turn = self.start(beat);
             }
             let b = sixteenth.div_euclid(4);
@@ -407,6 +528,10 @@ impl Player {
             // The first moment of a step back is quick but not a click.
             self.dip -= self.dip * slow;
             self.pushed += (self.dip - self.pushed) * up;
+            self.room -= self.room * soon;
+            self.roomy += (self.room - self.roomy) * up;
+            let hush = if self.waiting.iter().any(|w| w.0.hush && w.0.due.is_some_and(|d| d - self.step <= HUSH)) { 0.0 } else { 1.0 };
+            self.hush += (hush - self.hush) * if hush > self.hush { up } else { soon };
             self.knock -= self.knock * slow;
             self.knocked += (self.knock - self.knocked) * up;
             let breath = if self.done || self.waiting.iter().any(|w| w.0.hold > 0.0) { 0.0 } else { 1.0 };
@@ -435,7 +560,8 @@ impl Player {
                     let o = read(old, self.at - self.ahead);
                     x = [0, 1].map(|k| x[k] + (o[k] - x[k]) * self.leaving);
                 }
-                (out[0], out[1]) = (out[0] + x[0] * *now, out[1] + x[1] * *now);
+                let now = *now * step_back(i, self.roomy, self.hush);
+                (out[0], out[1]) = (out[0] + x[0] * now, out[1] + x[1] * now);
             }
             for (k, x) in out.iter_mut().enumerate() {
                 *x = self.sieves[k][0].split(*x, low).0;
@@ -467,6 +593,16 @@ impl Player {
             self.night += step;
         }
         self.voices.retain(|(p, at)| (*at as usize) + 1 < p.take.len());
+    }
+}
+
+/// How loud a layer still is when a shot pushes at it, and when the drums wait for the last note.
+fn step_back(layer: usize, room: f32, hush: f32) -> f32 {
+    match LAYERS[layer] {
+        "guitars" => (1.0 - room) * (0.1 + 0.9 * hush),
+        "heat" => (1.0 - room * 0.6) * (0.5 + 0.5 * hush),
+        "drums" | "bass" => 0.1 + 0.9 * hush,
+        _ => 0.5 + 0.5 * hush,
     }
 }
 
@@ -523,6 +659,8 @@ struct Mixed {
     /// How far the band steps back for it, and how hard it knocks the band.
     dip: f32,
     knock: f32,
+    /// How far only the guitars and the brass step back for it, instead of `dip`, if that is on.
+    room: f32,
     /// The band plays it, on a sixteenth that this divides. 0 is at once.
     grid: i64,
     /// It's one of the notes of the bar, and this many of them follow each other.
@@ -582,12 +720,18 @@ pub struct Sounds {
     ting_voices: [Vec<ffi::Sound>; 2],
     ting_next: usize,
     kills: Kills,
+    pub ideas: Ideas,
+    /// The instruments of [keys] in data/sound.toml.
+    keys: BTreeMap<String, Arc<Keys>>,
     waiting: Vec<Waiting>,
     /// When the last bell was given to the speakers.
     rang: f64,
     /// The notes that go with each bar of what is playing, and for which part of the table that was worked out.
     bars: Arc<Vec<Vec<f32>>>,
     bars_of: (&'static str, usize),
+    /// The three notes of the chord of each bar, and which song it is.
+    chords: Arc<Vec<Vec<f32>>>,
+    song: usize,
     /// The names of the songs in data/sound.toml, in the order they were read.
     songs: Vec<String>,
     /// Who goes on playing after a fight, and what it was a moment ago.
@@ -633,11 +777,8 @@ unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
     {
         // When the game is just writing something down, it's read the next time.
         if let Ok(mut put) = PUT.try_lock() {
-            let at = p.at;
             for x in put.drain(..) {
-                if p.waiting.iter().filter(|w| w.0.name == x.name).count() < x.line {
-                    p.waiting.push((x, at));
-                }
+                p.take(x);
             }
         }
         p.add(band, &ASKED, all, rate);
@@ -666,10 +807,14 @@ impl Sounds {
             ting_voices: [vec![], vec![]],
             ting_next: 0,
             kills: Kills::default(),
+            ideas: Ideas::default(),
+            keys: BTreeMap::new(),
             waiting: vec![],
             rang: -1.0,
             bars: Arc::default(),
             bars_of: ("", 0),
+            chords: Arc::default(),
+            song: 0,
             songs: vec![],
             rest: None,
             rested: usize::MAX,
@@ -692,7 +837,7 @@ impl Sounds {
             }
             ffi::AttachAudioMixedProcessor(Some(limit));
         }
-        for name in ONCE.into_iter().chain(MORE) {
+        for name in ONCE.into_iter().chain(MORE).chain(CALLS) {
             match load(files, name) {
                 Ok(x) => {
                     s.list.insert(name, x);
@@ -700,6 +845,7 @@ impl Sounds {
                 Err(e) => s.fault = Some(e),
             }
         }
+        s.read_keys(files);
         for (take, voices) in s.tings.iter().zip(&mut s.ting_voices) {
             let w = ffi::Wave { frameCount: take.len() as u32, sampleRate: RATE, sampleSize: 32, channels: 2, data: take.as_ptr() as *mut _ };
             // It takes a copy, so the numbers stay ours.
@@ -737,6 +883,22 @@ impl Sounds {
         s
     }
 
+    /// The instruments in [keys]: NAME_1.ogg is the lowest note.
+    fn read_keys(&mut self, files: &Files) {
+        for (name, t) in self.table.get("keys").and_then(|k| k.as_table()).cloned().unwrap_or_default() {
+            let get = |key: &str, or: f32| t.get(key).and_then(number).unwrap_or(or);
+            let mut takes = vec![];
+            while let Some(w) = files.read(&format!("sounds/{name}_{}.ogg", takes.len() + 1)).ok().and_then(|f| wave(&f)) {
+                takes.push(Arc::new(plain(w)));
+            }
+            if takes.is_empty() {
+                self.fault = Some(format!("data/sounds/{name}_1.ogg is missing"));
+                continue;
+            }
+            self.keys.insert(name, Arc::new(Keys { takes, low: get("low", 0.0), apart: get("apart", 3.0).max(0.1), loud: get("loud", 1.0) }));
+        }
+    }
+
     pub fn reload(&mut self, raw: &Table) {
         self.table = raw.get("sound").and_then(|v| v.as_table()).cloned().unwrap_or_default();
         self.bars_of = ("", 0);
@@ -761,6 +923,7 @@ impl Sounds {
             line: get("line"),
             tuned: get("tuned") > 0.0,
             dip: get("dip"),
+            room: get("room"),
             knock: get("knock"),
             grid: get("grid") as i64,
             chord: get("chord") > 0.0,
@@ -819,15 +982,18 @@ impl Sounds {
             note = Some(0);
         }
         // Never the same take twice in a row.
-        let n = s.takes.len();
-        if n > 1 {
+        let n = if self.ideas.takes { s.takes.len() } else { s.own };
+        if n < 2 {
+            s.last = 0;
+        } else {
             s.last = (s.last + 1 + self.rng.next_u32() as usize % (n - 1)) % n;
         }
         let pitch = pitch * self.slow.powf(0.6) * (1.0 + self.rng.range(-m.vary, m.vary));
         if !filming {
             self.heat = (self.heat + m.heat * volume).clamp(0.0, 1.0);
             self.flow = (self.flow + m.flow * volume).clamp(0.0, 1.0);
-            for (dial, x) in [(&ASKED.dip, m.dip), (&ASKED.knock, m.knock)] {
+            let (dip, room) = if self.ideas.room && m.room > 0.0 { (0.0, m.room) } else { (m.dip, 0.0) };
+            for (dial, x) in [(&ASKED.dip, dip), (&ASKED.room, room), (&ASKED.knock, m.knock)] {
                 // Not less for something far away: it's the quiet ones that need the room.
                 if volume > 0.0 && x > dial.get() {
                     dial.set(x.min(0.9));
@@ -843,7 +1009,7 @@ impl Sounds {
             let loud = [1.0 - side.max(0.0), 1.0 + side.min(0.0)].map(|k| k * volume * m.loud * self.effects * MIDDLE);
             let mut put = PUT.lock().unwrap_or_else(|e| e.into_inner());
             for i in 0..m.run {
-                put.push(Put { name, take: s.plain[s.last].clone(), loud, pitch, grid: m.grid, note: note.map(|n| (n + i, self.bars.clone())), turn: m.turn, hold: 0.0, line: m.line as usize + m.run });
+                put.push(Put { pitch, grid: m.grid, note: note.map(|n| (n + i, self.bars.clone())), turn: m.turn, line: m.line as usize + m.run, ..Put::new(name, s.plain[s.last].clone(), loud) });
             }
             return;
         }
@@ -889,7 +1055,9 @@ impl Sounds {
         let (most, less) = (self.get("ting", "most", 3.0) as usize, self.get("ting", "less", 0.65));
         let Some((at, quieter, n)) = self.kills.add(now, m.forget as f64, m.rest as f64, most, less, notes.len()) else { return };
         let in_tune = if self.film.is_some() { 1.0 } else { self.speed };
-        let pitch = 2f32.powf(notes[n] / 12.0) * self.slow.powf(0.6) * in_tune * (1.0 + self.rng.range(-m.vary, m.vary));
+        // In the chord the band is on, or always the same notes.
+        let chord = self.bars.get(ASKED.bar.load(Ordering::Relaxed) as usize % self.bars.len().max(1)).filter(|c| !c.is_empty() && self.ideas.key && self.by_band());
+        let pitch = chord.map_or(2f32.powf(notes[n] / 12.0), |c| step_up(c, n)) * self.slow.powf(0.6) * in_tune * (1.0 + self.rng.range(-m.vary, m.vary));
         let bell = Waiting { at, bright, volume: volume * quieter, pitch, side: side.clamp(-0.8, 0.8) };
         if let Some(film) = &mut self.film {
             let take = &self.tings[bright as usize];
@@ -909,6 +1077,93 @@ impl Sounds {
         }
         self.waiting.push(bell);
         self.ring();
+    }
+
+    /// The band plays, and not into a film.
+    fn by_band(&self) -> bool {
+        self.film.is_none() && self.music > 0.0 && BAND.get().is_some()
+    }
+    /// Something about the song that is on, like its `tune`, as keys above D.
+    fn line(&self, key: &str) -> Option<Vec<f32>> {
+        numbers(self.table.get("band")?.get("song")?.get(self.songs.get(self.song)?)?.get(key)?).filter(|l| !l.is_empty())
+    }
+    /// The instrument that leads this song, short (`lead`) or long (`held`).
+    fn leads(&self, how: &str) -> Option<Arc<Keys>> {
+        self.keys.get(&format!("{how}_{}", self.songs.get(self.song)?)).cloned()
+    }
+    fn note(&self, name: &'static str, keys: &Arc<Keys>, want: f32, bars: &Arc<Vec<Vec<f32>>>, loud: f32, side: f32) -> Put {
+        let loud = [1.0 - side.max(0.0), 1.0 + side.min(0.0)].map(|k| k * loud * keys.loud * self.effects * MIDDLE);
+        Put { sing: Some((want, keys.clone(), bars.clone())), ..Put::new(name, keys.takes[0].clone(), loud) }
+    }
+
+    /// A kill plays the next note of the song's tune, on the next sixteenth. False if that's off or can't be.
+    pub fn sing(&mut self, volume: f32, side: f32) -> bool {
+        if !self.ideas.tune || !self.by_band() {
+            return false;
+        }
+        let (Some(tune), Some(lead)) = (self.line("tune"), self.leads("lead")) else { return false };
+        let (m, now) = (self.mixed("pop"), self.time());
+        let Some(s) = self.list.get_mut("pop") else { return false };
+        // It counts together with [pop], because the rewards for many in a row do too.
+        s.row = if (now - s.row_at).abs() < m.forget as f64 { s.row + 1 } else { 0 };
+        (s.row_at, s.last) = (now, (s.last + 1) % s.own);
+        let (row, voice) = (s.row, s.takes[s.last][s.next[s.last] % VOICES]);
+        let knock = (now - s.at).abs() >= m.rest as f64;
+        if knock {
+            s.at = now;
+            s.next[s.last] += 1;
+            // The crack of it is there at once, so that you feel which kill it was.
+            unsafe {
+                ffi::SetSoundVolume(voice, (volume * m.loud * 0.45 * self.effects).clamp(0.0, 2.0));
+                ffi::SetSoundPitch(voice, self.slow.powf(0.6));
+                ffi::SetSoundPan(voice, side.clamp(-0.8, 0.8));
+                ffi::PlaySound(voice);
+            }
+        }
+        let put = Put { line: m.line as usize, ..self.note("lead", &lead, tune[row % tune.len()], &self.bars, volume, side.clamp(-0.8, 0.8)) };
+        PUT.lock().unwrap_or_else(|e| e.into_inner()).push(put);
+        true
+    }
+
+    /// Every fifth in a row: the brass shouts the chord of the bar, twice. False if that's off or can't be.
+    pub fn shout(&mut self) -> bool {
+        let Some(brass) = self.keys.get("brass").cloned().filter(|_| self.ideas.brass && self.by_band()) else { return false };
+        let m = self.mixed("streak");
+        self.heat = (self.heat + m.heat).clamp(0.0, 1.0);
+        ASKED.dip.set(ASKED.dip.get().max(m.dip));
+        let both = [0, 3].into_iter().flat_map(|after| [-12.0, -5.0, 0.0, 4.0, 7.0].into_iter().enumerate().map(move |x| (after, x)));
+        let puts: Vec<Put> = both.map(|(after, (i, want))| Put { when: When::After(2, after), ..self.note("shout", &brass, want, &self.chords, 1.0, [-0.4, 0.3, -0.2, 0.4, 0.0][i]) }).collect();
+        PUT.lock().unwrap_or_else(|e| e.into_inner()).extend(puts);
+        true
+    }
+
+    /// The last one of a room: the band steps back, the lead runs up, and all land together on the bar. False if that's
+    /// off or can't be.
+    pub fn ending(&mut self) -> bool {
+        if !self.ideas.end || !self.by_band() {
+            return false;
+        }
+        let (Some(run), Some(lead), Some(held), Some(chord)) = (self.line("run"), self.leads("lead"), self.leads("held"), self.keys.get("chord").cloned()) else { return false };
+        self.heat = (self.heat + self.mixed("cleared").heat).clamp(0.0, 1.0);
+        let mut puts: Vec<Put> = run.iter().rev().enumerate().map(|(i, n)| Put { when: When::Before(i as i64 + 1), ..self.note("run", &lead, *n, &self.bars, 0.7, 0.0) }).collect();
+        let land = |p: Put| Put { when: When::Before(0), ..p };
+        for (i, want) in [-12.0, -5.0, 0.0, 4.0, 7.0, 12.0].into_iter().enumerate() {
+            puts.push(land(self.note("land", &chord, want, &self.chords, 1.0, [0.0, 0.3, -0.3, 0.45, -0.45, 0.1][i])));
+        }
+        // All layers change with this one: the drums are gone and somebody else goes on.
+        puts.push(Put { turn: true, hush: true, ..land(self.note("land", &held, 12.0, &self.chords, 1.0, 0.0)) });
+        if let Some(s) = self.list.get("fill") {
+            puts.push(land(Put::new("land", s.plain[0].clone(), [self.mixed("fill").loud * self.effects * MIDDLE; 2])));
+        }
+        PUT.lock().unwrap_or_else(|e| e.into_inner()).extend(puts);
+        true
+    }
+
+    /// This kind of enemy is about to hit. At once, because you have to do something about it.
+    pub fn call(&mut self, kind: &str, volume: f32, side: f32) {
+        if let Some(name) = CALLS.into_iter().find(|c| c[5..] == *kind).filter(|_| self.ideas.calls) {
+            self.play_from(name, volume, 1.0, side);
+        }
     }
 
     /// Plays the next bell if its time has come. Never two at once, also not after a slow frame.
@@ -942,7 +1197,7 @@ impl Sounds {
     fn drop(&mut self, beats: f32) {
         let m = self.mixed("drop");
         let Some(s) = self.list.get("drop").filter(|_| self.music > 0.0 && BAND.get().is_some()) else { return };
-        let put = Put { name: "drop", take: s.plain[0].clone(), loud: [m.loud * self.music * MIDDLE; 2], pitch: 1.0, grid: 16, note: None, turn: true, hold: beats, line: 1 };
+        let put = Put { grid: 16, turn: true, hold: beats, ..Put::new("drop", s.plain[0].clone(), [m.loud * self.music * MIDDLE; 2]) };
         PUT.lock().unwrap_or_else(|e| e.into_inner()).push(put);
     }
 
@@ -1056,10 +1311,12 @@ impl Sounds {
             let own = self.songs.get(song).and_then(|n| table?.get("song")?.get(n)?.get("plan"));
             let plan = mood.and_then(|m| m.get("plan")).or(own).or(table.and_then(|b| b.get("plan"))).and_then(|p| p.as_str()).unwrap_or("");
             let notes = |c: &str| table.and_then(|b| numbers(b.get("chords")?.get(c)?)).unwrap_or_else(|| self.scale());
-            self.bars = Arc::new(plan.split_whitespace().map(notes).collect());
+            let three = |c: &str| table.and_then(|b| numbers(b.get("triads")?.get(c)?)).unwrap_or_else(|| notes(c));
+            let (bars, chords) = (plan.split_whitespace().map(notes).collect(), plan.split_whitespace().map(three).collect());
+            (self.bars, self.chords) = (Arc::new(bars), Arc::new(chords));
             self.bars_of = (scene.mood, song);
         }
-        (self.speed, self.heat, self.flow) = (speed, heat, flow);
+        (self.speed, self.heat, self.flow, self.song) = (speed, heat, flow, song);
     }
 
     /// How many beats the band has played, or nothing if you can't hear it.
@@ -1158,8 +1415,11 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
         takes.push(voices);
         Ok(())
     };
-    match files.read(&format!("sounds/{name}.ogg")) {
-        Ok(f) => add(f)?,
+    let own = match files.read(&format!("sounds/{name}.ogg")) {
+        Ok(f) => {
+            add(f)?;
+            1
+        }
         Err(_) => {
             let mut i = 1;
             while let Ok(f) = files.read(&format!("sounds/{name}_{i}.ogg")) {
@@ -1169,10 +1429,17 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
             if i == 1 {
                 return Err(format!("data/sounds/{name}.ogg is missing"));
             }
+            i - 1
         }
+    };
+    // More of them, for whoever wants them.
+    let mut i = 1;
+    while let Ok(f) = files.read(&format!("sounds/{name}_more_{i}.ogg")) {
+        add(f)?;
+        i += 1;
     }
     let n = takes.len();
-    Ok(Sound { takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, row: 0, row_at: -100.0, along: 0.0, half: long / 2.0 })
+    Ok(Sound { own, takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, row: 0, row_at: -100.0, along: 0.0, half: long / 2.0 })
 }
 
 #[cfg(test)]
@@ -1187,7 +1454,7 @@ mod tests {
         layers
     }
     fn put(name: &'static str, grid: i64) -> Put {
-        Put { name, take: Arc::new(vec![[0.1; 2]; 100_000]), loud: [1.0; 2], pitch: 1.0, grid, note: None, turn: false, hold: 0.0, line: 9 }
+        Put { grid, line: 9, ..Put::new(name, Arc::new(vec![[0.1; 2]; 100_000]), [1.0; 2]) }
     }
     fn asked(first: f32, second: f32) -> Asked {
         let a = Asked {
@@ -1197,6 +1464,7 @@ mod tests {
             top: Dial::new(20000f32.to_bits()),
             bottom: Dial::new(20f32.to_bits()),
             dip: Dial::new(0),
+            room: Dial::new(0),
             knock: Dial::new(0),
             beat: Dial::new(1000f32.to_bits()),
             come: Dial::new(2f32.to_bits()),
@@ -1204,6 +1472,7 @@ mod tests {
             song: AtomicU32::new(0),
             part: AtomicU32::new(0),
             beats: AtomicU32::new(0),
+            bar: AtomicU32::new(0),
         };
         a.layers[0].set(first);
         a.layers[1].set(second);
@@ -1371,6 +1640,76 @@ mod tests {
     }
 
     #[test]
+    fn the_last_kill_lands_on_a_bar_with_everybody_also_when_the_part_turns_round() {
+        // Four bars of 4000 samples, a sixteenth is 250. The first two go round and round.
+        let mut band = counting();
+        band[0] = vec![[1000, 1000]; 16000];
+        band[2] = band[0].clone();
+        let a = asked(1.0, 0.0);
+        a.layers[2].set(1.0);
+        a.part.store(pages(0, 2, false), Ordering::Relaxed);
+        let mut p = Player::new();
+        run(&mut p, &band, &a, 6100);
+        assert_eq!(p.step, 24);
+        let keys = Arc::new(Keys { takes: vec![Arc::new(vec![[0.1; 2]; 100_000]); 5], low: -6.0, apart: 3.0, loud: 1.0 });
+        let bars = Arc::new(vec![vec![0.0, 3.0, 7.0], vec![1.0, 5.0], vec![0.0; 1], vec![0.0; 1]]);
+        let note = |n: i64, want: f32| Put { when: When::Before(n), sing: Some((want, keys.clone(), bars.clone())), ..put("land", 1) };
+        for x in [note(1, 4.4), note(9, 0.0), note(0, 2.0), Put { hush: true, turn: true, ..note(0, 8.0) }] {
+            p.take(x);
+        }
+        // Nine before it was already over.
+        assert_eq!(p.waiting.len(), 3);
+        a.layers[2].set(0.0);
+        run(&mut p, &band, &a, 1600);
+        assert!(p.voices.is_empty() && p.hush < 0.7 && p.goal[2] == 1.0, "{} {}", p.hush, p.goal[2]);
+        run(&mut p, &band, &a, 200);
+        assert_eq!(p.voices.len(), 1, "the run up");
+        run(&mut p, &band, &a, 300);
+        assert_eq!((p.voices.len(), p.goal[2], p.step % 64), (3, 0.0, 0), "all of them on the first bar");
+        assert!(p.hush > 0.5);
+        // The first one was sung in the second bar, the others in the first: F, then D flat and G over D.
+        let halves: Vec<_> = p.voices.iter().map(|v| (v.0.pitch.log2() * 12.0).round()).collect();
+        assert_eq!(halves, [-1.0, 0.0, 1.0]);
+        // Too close to the bar, so it's the one after it.
+        run(&mut p, &band, &a, 3300);
+        p.take(note(0, 0.0));
+        assert_eq!(p.waiting[0].0.due.unwrap() - p.step, 16 + 3);
+    }
+
+    #[test]
+    fn a_note_that_fits_is_never_far_away() {
+        let c = [-1.0, 2.0, 5.0, 7.0, 9.0];
+        assert_eq!([7.0, 8.0, 12.0, 10.0, -11.0, 23.2].map(|w| nearest(&c, w)), [7.0, 7.0, 11.0, 9.0, -10.0, 23.0]);
+        assert_eq!(nearest(&[], 5.0), 5.0);
+        // A shot leaves the drums alone, and the last note leaves a bit of everybody.
+        assert_eq!((step_back(2, 0.5, 1.0), step_back(4, 0.5, 1.0)), (1.0, 0.5));
+        assert!((0..LAYERS.len()).all(|i| step_back(i, 0.0, 0.0) >= 0.1 && step_back(i, 0.0, 1.0) > 0.999));
+    }
+
+    #[test]
+    fn every_song_has_an_instrument_a_tune_and_chords() {
+        let toml: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
+        let band = &toml["band"];
+        let there = |f: String| assert!(data().join("sounds").join(&f).exists(), "{f} is missing");
+        for s in band["songs"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()) {
+            for k in ["tune", "run"] {
+                assert!(numbers(&band["song"][s][k]).unwrap().len() > 4, "{s}: {k}");
+            }
+            for c in band["song"][s]["plan"].as_str().unwrap().split_whitespace() {
+                assert_eq!(numbers(&band["triads"][c]).unwrap().len(), 3, "{c}");
+            }
+            for how in ["lead", "held"] {
+                assert!(toml["keys"].get(format!("{how}_{s}")).is_some(), "{how}_{s}");
+            }
+        }
+        toml["keys"].as_table().unwrap().keys().for_each(|k| there(format!("{k}_1.ogg")));
+        for c in CALLS {
+            there(format!("{c}.ogg"));
+            assert!(data().join(format!("enemies/{}.toml", &c[5..])).exists(), "{c}: nobody is called that");
+        }
+    }
+
+    #[test]
     fn it_holds_its_breath_until_a_bar_begins() {
         let (band, a) = (counting(), asked(1.0, 0.0));
         let mut p = Player::new();
@@ -1416,7 +1755,7 @@ mod tests {
             }
             let n = takes.len();
             assert!(n > 0, "{name}");
-            s.list.insert(name, Sound { takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, row: 0, row_at: -100.0, along: 0.0, half: 1.0 });
+            s.list.insert(name, Sound { own: n, takes, plain: plains, last: 0, next: vec![0; n], at: -1.0, row: 0, row_at: -100.0, along: 0.0, half: 1.0 });
         }
         s.film = Some(vec![]);
         s

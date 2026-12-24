@@ -366,3 +366,74 @@ pick = "far"
 "2_only the night" = { volume = 0.0, night = 1.0 }
 3_far = { volume = 0.7, night = 1.0 }
 4_near = { volume = 1.5, night = 0.8 }
+
+# What the fight and the song do together. What they play is in sound.toml.
+[song_tune]
+name = "Kills play the song"
+about = "Kills in a row play the tune of the song, one note each: saxophone in the heavy one, trumpet in the fast one."
+group = "Sound"
+order = 80
+pick = "on"
+[song_tune.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[song_end]
+name = "The last kill ends the song's phrase"
+about = "When the street is empty the drums step back, the lead runs up, and everybody lands together."
+group = "Sound"
+order = 81
+pick = "on"
+[song_end.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[song_key]
+name = "The bell of a kill follows the song"
+about = "It rings in the chord the band is on. Off, it always has the same notes."
+group = "Sound"
+order = 82
+pick = "on"
+[song_key.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[song_room]
+name = "Shots push only the guitars aside"
+about = "The guitars and the brass make room for a shot, and the drums go on as loud as before. Off, the whole band steps back."
+group = "Sound"
+order = 83
+pick = "off"
+[song_room.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[song_brass]
+name = "The brass shouts every fifth kill"
+about = "Two short hits in the chord of the bar. Off, it's the shout from before."
+group = "Sound"
+order = 84
+pick = "off"
+[song_brass.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[more_takes]
+name = "More takes of the same sound"
+about = "The reload has four instead of one and the revolver six instead of three. Also for a shell that goes in and the hammer."
+group = "Sound"
+order = 85
+pick = "off"
+[more_takes.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[enemy_calls]
+name = "Every enemy has its own warning"
+about = "A small instrument for each kind, on top of the warning you know. It comes at once and never waits for the beat."
+group = "Sound"
+order = 86
+pick = "off"
+[enemy_calls.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }

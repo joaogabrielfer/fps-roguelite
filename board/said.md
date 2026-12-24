@@ -1560,3 +1560,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 123. Synths less hidden, even loudness, and what to do with the sound effects, 2026-12-24
 
 > synths seem a bit to hidden and the first part of the heavy song feels a bit louder compared to the rest, make sure they are on equal levels. what can we work on sound effects? where can we improve? how can we improve even more to make the sound effects interact with the music?
+
+### 124. The sound ideas into the game, as switches, 2026-12-24
+
+> i like the clip, we just maybe could be a bit more subtle on this (just a bit, dont exaggerate). add all those to the game as toggles in the menu, with the ones you suggested as selected

@@ -154,6 +154,10 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 - `climb` makes a sound a note higher each time it comes in a row, like teeth and kills.
 - With `grid` the band plays it: it waits for the next sixteenth, beat or bar. The note is taken from the chord of that bar. Record such a sound on D.
 - Mono files work best for things that happen somewhere, because the game moves them left and right.
+- `[keys.NAME]` is an instrument: `NAME_1.ogg` and so on, a note every `apart` keys, the first one `low` keys above D. The game picks the closest one and bends it. `lead_SONG` plays the `tune` of `[band.song.SONG]` when you kill, and `held_SONG` the last note of a fight, after its `run`. Every song needs both.
+- `call_KIND.ogg` is how an enemy warns you, and `NAME_more_1.ogg` are extra takes. Both only play when they are on in the menu, under Sound. The switches are in `feel.toml`, with `group = "Sound"`.
+- `tools/sounds/keys.py` makes all of these.
+- `room` is how far only the guitars and the brass step back for a shot, if that is on.
 - `wind`, `scrape` and `dread` never stop. They have to swell and fade like half a sine wave, because the game lays two of them over each other. `night` has to loop without a seam.
 - They were mixed by a script. To change one there: `bash tools/sounds/fetch.sh DIR` once, then `python3 -I tools/sounds/mix.py DIR whip`.
 
@@ -165,7 +169,7 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 - When a fight is over the drums stop, and one `[[band.rest]]` goes on until the next one. Which one is a surprise, but never the same twice in a row.
 - `[band.calm]`, `[band.fight]` and the others in `sound.toml` say how loud each layer is then. A layer can follow `heat`, `flow`, `near` or `tired`.
 - Any sound can make the fight hotter (`heat`), show that you move well (`flow`), push the band back (`dip`), knock it (`knock`), or make it hold its breath and come back with everything (`hold`).
-- A layer can have any length that is a whole number of bars. `plan` in `[band.song.NAME]` has the chord of each bar, and `[band.chords]` the notes that go with it. New music needs a new plan.
+- A layer can have any length that is a whole number of bars. `plan` in `[band.song.NAME]` has the chord of each bar, `[band.chords]` the notes that go with it, and `[band.triads]` the three that make the chord for the brass. New music needs a new plan.
 - `SONG=stomp python3 -I tools/sounds/music.py DIR drums` makes one layer again. The notes are written in there as numbers.
 
 ## A new room
