@@ -439,7 +439,9 @@ pub fn refresh(sim: &mut Sim) {
     if r.stitched("no_brakes") {
         (m.ram.damage, m.ram.least) = (m.ram.damage * 2.0, m.ram.least * 2.0);
     }
-    sim.arms.loaded = sim.arms.loaded.min(w.magazine);
+    // New chambers come with shells in them. One weapon can't be reloaded at all.
+    let more = if w.name == r.gear.name { w.magazine.saturating_sub(r.gear.magazine) } else { 0 };
+    sim.arms.loaded = (sim.arms.loaded + more).min(w.magazine);
     r.gear = Arc::new(w);
     r.legs = Arc::new(m);
 }

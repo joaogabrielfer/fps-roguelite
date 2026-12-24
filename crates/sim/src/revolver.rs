@@ -368,7 +368,7 @@ fn further(sim: &Sim, dist: f32) -> f32 {
 }
 
 /// How much more a shot is worth for the one who is number `n` on its way, and whether it hit the head.
-pub(crate) fn along(sim: &Sim, data: &Data, def: &Attack, id: u32, from: Vec3, dir: Vec3, dist: f32, n: usize) -> (f32, bool) {
+pub fn along(sim: &Sim, data: &Data, def: &Attack, id: u32, from: Vec3, dir: Vec3, dist: f32, n: usize) -> (f32, bool) {
     let Some(e) = sim.enemy(id).filter(|_| def.head > 0.0) else { return (1.0, false) };
     let kind = &data.enemies[&e.kind];
     let lying = e.down > 0.0 && e.on_ground;

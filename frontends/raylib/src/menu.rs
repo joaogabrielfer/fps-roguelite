@@ -87,11 +87,12 @@ const CREAM: Rgb = [226, 214, 184];
 const BLUE: Rgb = [156, 180, 202];
 const ORANGE: Rgb = [224, 156, 98];
 
-const PLAY: [Booklet; 5] = [
+const PLAY: [Booklet; 6] = [
     Booklet("Go on", "go", ORANGE, "Back to where you were.", Goes::Asks(Ask::Resume)),
     Booklet("Your things", "door_mask", CREAM, "You, your masks, the parts on your weapon and what you learned.", Goes::Asks(Ask::Bag)),
     Booklet("The whip", "whip", YELLOW, "Two acts, 8 fights. Kills feed the candle on your weapon. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
     Booklet("The shotgun", "shotgun", TEAL, "The same way through town, up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
+    Booklet("The revolver", "revolver", BLUE, "Six heavy shots. They go where you aim, and the head counts twice.", Goes::Asks(Ask::Run("revolver"))),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
 ];
 const REST: [Booklet; 7] = [

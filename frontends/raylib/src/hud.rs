@@ -262,7 +262,9 @@ impl<'a> Hud<'a> {
             }
         }
         if let Some(w) = sim.weapon() {
-            if w.attack.pellets > 1 {
+            if w.attack.head > 0.0 {
+                self.six(sim, view, w, c);
+            } else if w.attack.pellets > 1 {
                 self.cloud(sim, view, &w.attack, w.magazine, w.reload, c);
             } else if let (Some(from), Some(a)) = (w.attack.sweet_from, aim) {
                 self.distance(&w.attack, from, &a);
@@ -312,6 +314,92 @@ impl<'a> Hud<'a> {
             let on = i < full;
             arc(x, y, r, 4.0 * u, from - step + 1.5, from - 1.5, INK, 0.55);
             arc(x, y, r, 2.0 * u, from - step + 2.5, from - 2.5, if on { RED } else { DIM }, if on { 1.0 } else { 0.25 });
+        }
+    }
+
+    /// For the revolver: the cylinder itself, one piece for every chamber, and exactly as wide as the next shot can go.
+    /// Outside of it is whatever you are holding: a breath, a shot that looks for somebody, or one that gets harder.
+    fn six(&self, sim: &Sim, view: &View, w: &sim::data::Weapon, c: Rgb) {
+        let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
+        let (a, six) = (&sim.arms, &sim.arms.six);
+        let steady = w.attack.steady && sim.player.sliding || six.aiming;
+        let wide = if steady { 0.0 } else { w.attack.spread + six.bloom };
+        let r = ((wide * 0.5).to_radians().tan() / view.half_view.max(0.1) * self.h * 0.5).max(11.0 * u);
+        let busy = a.reloading > 0.0 || a.loaded == 0;
+        let n = w.magazine.max(1);
+        let step = 360.0 / n as f32;
+        let gap = if n > 8 { 4.0 } else { 7.0 };
+        for i in 0..n {
+            let mid = -90.0 + i as f32 * step;
+            let (from, to) = (mid - step * 0.5 + gap, mid + step * 0.5 - gap);
+            let on = i < a.loaded;
+            let thick = if on && c == GOLD { 3.0 } else { 2.0 } * u;
+            arc(x, y, r, thick + 2.0 * u, from - 2.0, to + 2.0, INK, if on { 0.6 } else { 0.35 });
+            arc(x, y, r, thick, from, to, if on { c } else { DIM }, if on { if busy { 0.6 } else { 0.95 } } else { 0.35 });
+        }
+        let out = r + 6.0 * u;
+        let part = |from: f32, to: f32, k: f32, c: Rgb| {
+            arc(x, y, out, 4.0 * u, from.min(to) - 2.0, from.max(to) + 2.0, INK, 0.55);
+            arc(x, y, out, 2.0 * u, from.min(to), from.max(to), DIM, 0.35);
+            let end = from + (to - from) * k.clamp(0.0, 1.0);
+            arc(x, y, out, 2.0 * u, from.min(end), from.max(end), c, 1.0);
+        };
+        if let Some(d) = w.second.as_ref() {
+            // What is left of your breath, and then how it comes back.
+            if d.aims > 0.0 && (six.aiming || six.rest > 0.0) {
+                let (k, c) = if six.aiming { (six.breath / d.aims, NEAR) } else { (1.0 - six.rest / d.rest.max(0.1), DIM) };
+                part(140.0, 40.0, k, c);
+            }
+            if d.finds > 0.0 && let Some(t) = six.pick {
+                let due = d.windup + d.every * six.marks.len() as f32;
+                let before = if six.marks.is_empty() { 0.0 } else { due - d.every };
+                part(-90.0, 269.0, if six.next.is_some() || t < due { (t - before) / (due - before).max(0.05) } else { 1.0 }, if six.marks.is_empty() { PAPER } else { GOLD });
+            }
+        }
+        if let Some(k) = six.thumb {
+            part(-90.0, 269.0, k, if k >= 1.0 { GOLD } else { PAPER });
+        }
+        if sim.run.as_ref().is_some_and(|r| r.part("dead_mans_hand")) {
+            // Five cards, and the ones you have.
+            for i in 0..sim::revolver::HAND {
+                let (cx, cy) = (x + (i as f32 - 2.0) * 7.0 * u - 2.0 * u, y + out + 9.0 * u);
+                let on = i < six.hand;
+                rect(cx - u, cy - u, 6.0 * u, 8.0 * u, INK, 0.6);
+                rect(cx, cy, 4.0 * u, 6.0 * u, if six.hand >= sim::revolver::HAND { GOLD } else if on { PAPER } else { DIM }, if on { 1.0 } else { 0.3 });
+            }
+        }
+        self.found(sim, view);
+    }
+
+    /// Whom a shot has found: a ring that closes on the next one, and a cross on everyone it already has.
+    fn found(&self, sim: &Sim, view: &View) {
+        let u = self.u as f32;
+        let six = &sim.arms.six;
+        let Some(t) = six.pick else { return };
+        let at = |id: u32| {
+            let e = sim.enemy(id)?;
+            let d = &sim.data.enemies[&e.kind];
+            let (x, y, far) = view.on_screen(e.middle(d))?;
+            let tall = d.height / (far * view.half_view.max(0.05)) * self.h * 0.5;
+            Some((self.w * 0.5 * (1.0 + x), self.h * 0.5 * (1.0 - y), (tall * 0.34).clamp(9.0 * u, 60.0 * u)))
+        };
+        if let Some((x, y, r)) = six.next.and_then(at) {
+            let (long, every) = sim.weapon().and_then(|w| w.second.as_ref()).map_or((0.5, 0.0), |d| (d.windup, d.every));
+            let before = if six.marks.is_empty() { 0.0 } else { long + every * (six.marks.len() as f32 - 1.0) };
+            let k = ((t - before) / (long + every * six.marks.len() as f32 - before).max(0.05)).clamp(0.0, 1.0);
+            let r = r * (1.7 - 0.7 * k);
+            for i in 0..4 {
+                let mid = i as f32 * 90.0 + 45.0 + 45.0 * (1.0 - k);
+                arc(x, y, r, 4.0 * u, mid - 24.0, mid + 24.0, INK, 0.6);
+                arc(x, y, r, 2.0 * u, mid - 22.0, mid + 22.0, PAPER, 0.5 + 0.5 * k);
+            }
+        }
+        for (x, y, r) in six.marks.iter().filter_map(|id| at(*id)) {
+            ring(x, y, r + u, 4.0 * u, INK, 0.6);
+            ring(x, y, r, 2.0 * u, RED, 1.0);
+            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0f32)] {
+                stroke(x + dx * r * 0.7, y + dy * r * 0.7, x + dx * r * 1.35, y + dy * r * 1.35, 2.0 * u, RED, 1.0);
+            }
         }
     }
 
@@ -766,8 +854,14 @@ impl<'a> Hud<'a> {
             let b = self.px(2.0);
             self.block(x - b, y - b, wide + b * 2.0, high + b * 2.0, INK, if full { 0.95 } else { 0.5 });
             if full {
-                self.block(x, y, wide, high * 0.72, RED, 1.0);
-                self.block(x, y + high * 0.70, wide, high * 0.30, [222, 170, 80], 1.0);
+                if w.attack.head > 0.0 {
+                    // Lead in brass.
+                    self.block(x + self.px(1.0), y, wide - self.px(2.0), high * 0.40, [196, 194, 206], 1.0);
+                    self.block(x, y + high * 0.36, wide, high * 0.64, [222, 170, 80], 1.0);
+                } else {
+                    self.block(x, y, wide, high * 0.72, RED, 1.0);
+                    self.block(x, y + high * 0.70, wide, high * 0.30, [222, 170, 80], 1.0);
+                }
             }
         }
     }
@@ -784,7 +878,7 @@ impl<'a> Hud<'a> {
             if c.on_pad {
                 format!("{} other weapon   {} time trial   {} adds 20 runners", c.name("swap"), c.name("restart"), c.name("crowd"))
             } else {
-                "1 whip   2 shotgun   T time trial   G next place   C adds 20 runners   X removes them".into()
+                "1 whip   2 shotgun   3 revolver   T time trial   G next place   C adds 20 runners   X removes them".into()
             },
             if c.on_pad { format!("{} menu", c.name("menu")) } else { "Esc menu   the key left of 1 is the console   Arrows switch effects while you play".into() },
         ];

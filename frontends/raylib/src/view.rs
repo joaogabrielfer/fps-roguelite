@@ -25,6 +25,7 @@ use std::sync::mpsc::{Receiver, channel};
 use toml::{Table, Value};
 
 mod blaze;
+mod six;
 mod hand;
 
 pub struct Picture {
@@ -411,6 +412,7 @@ pub struct View {
     most: f32,
     goes_at: Option<f32>,
     blaze: blaze::Blaze,
+    six: six::Six,
     /// Jumps to 1 when a kill feeds the candle.
     flare: f32,
     /// How loud a heartbeat is that should sound now.
@@ -448,6 +450,7 @@ impl View {
             most: 1.0,
             goes_at: None,
             blaze: Default::default(),
+            six: Default::default(),
             souls: vec![],
             shared: vec![],
             rings: vec![],
@@ -594,7 +597,11 @@ impl View {
             let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
             (1.0 / (1.0 + to.length() / 9.0), to.normalize_or_zero().dot(right))
         };
+        self.six_clicks(snd);
         for e in &sim.events {
+            if self.six_happens(e, sim, feel, snd) {
+                continue;
+            }
             match e {
                 Event::Jump { perfect, .. } => snd.play("jump", 1.0, if *perfect { 1.15 } else { 1.0 }),
                 Event::Slam => snd.play("swing", 1.2, 0.7),
@@ -1321,6 +1328,7 @@ impl View {
         self.drunk = ease(self.drunk, sim.run.as_ref().is_some_and(|r| r.quirks.sways) as u8 as f32, 0.9, dt);
         self.burn(sim, feel, dt);
         self.blaze(sim, dt);
+        self.six(sim, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
         let far = sim.run.as_ref().map_or(open, |r| {
@@ -1387,6 +1395,7 @@ impl View {
         self.shared.clear();
         self.rings.clear();
         self.calm();
+        self.six_calm();
         self.numbers.clear();
         self.markers.clear();
         self.hurts.clear();
@@ -1408,7 +1417,10 @@ impl View {
 
     /// Sideways degrees to the vertical ones raylib wants.
     fn tall(fov: f32, aspect: f32) -> f32 {
-        (2.0 * ((fov.clamp(40.0, 150.0).to_radians() * 0.5).tan() / aspect).atan()).to_degrees()
+        Self::tall_of(fov.clamp(40.0, 150.0), aspect)
+    }
+    fn tall_of(fov: f32, aspect: f32) -> f32 {
+        (2.0 * ((fov.to_radians() * 0.5).tan() / aspect).atan()).to_degrees()
     }
 
     /// Draws the whole world into the small picture. With a `lens` it's seen from there, and you're in it. `k` is how far we are between two ticks.
@@ -1468,7 +1480,9 @@ impl View {
             let side = Vec3::new(l.yaw.cos(), 0.0, -l.yaw.sin());
             (l.at, fwd, Quat::from_axis_angle(fwd, l.tilt) * side.cross(fwd), l.fov)
         });
-        let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(fov, aspect) };
+        // Looking closer.
+        let fov = if lens.is_none() { ((fov.to_radians() * 0.5).tan() / self.zoom()).atan().to_degrees() * 2.0 } else { fov };
+        let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall_of(fov, aspect) };
         let half = |f: f32| (f.to_radians() * 0.5).tan();
         self.half_view = half(cam.fov);
         self.lens_at = (eye, fwd, up, aspect);
@@ -1524,6 +1538,7 @@ impl View {
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
             self.embers(g, sim, feel, eye, look, &mut loose);
+            self.streaks(eye, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);
@@ -1658,6 +1673,9 @@ impl View {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
         let mut polish = polish(feel, self.half_view, self.time);
+        // When time slows down the colours step back and the edges come in.
+        polish.saturation *= 1.0 - 0.75 * self.six.slow;
+        polish.film[1] += 0.9 * self.six.slow + 0.10 * self.six.closer;
         let (eye, fwd, up, _) = self.lens_at;
         polish.from = [eye, fwd, fwd.cross(up), up];
         polish.air = Some(self.pic.air);
@@ -2140,5 +2158,7 @@ fn aim(sim: &Sim) -> Option<Aim> {
     // A weapon that goes through people counts the furthest one it reaches.
     let (id, far) = *all.iter().rev().find(|t| t.1 <= w.range).or(all.first())?;
     let reached = far <= w.range;
-    Some(Aim { id, far, strong: reached && sim::weapon::strength(w, far).1, reached })
+    // The head, for a weapon that cares.
+    let head = sim::revolver::along(sim, &sim.data, w, id, eye, look, far, 0).1;
+    Some(Aim { id, far, strong: reached && (head || sim::weapon::strength(w, far).1), reached })
 }

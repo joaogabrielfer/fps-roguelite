@@ -528,6 +528,70 @@ def burning():
     save("wax", room(a, "chapel", 1.3, 3400, -13), -17)
 
 
+def revolver():
+    """Six heavy shots, and everything in between that clicks. All of it is one piece of iron with a spring in it."""
+    six = 60 / 140 / 4
+    click = lambda k=1.0, name="metal_05.ogg": fall(band(pitch(rec(name, 0, 0.3), k), 900, 11000), 45)
+    tock = lambda name, k=1.0: fall(band(pitch(rec(name, 0, 0.4), k), 180, 4200), 28)
+    # One round instead of a cloud of them: harder at the front, more iron in it, and it hangs in the street for longer.
+    for i, (gun, k) in enumerate([("M_21P.wav", 0.90), ("U_14P.wav", 0.86), ("W_24P.wav", 0.94)]):
+        real = pitch(rec(gun, 0, 1.5), k)
+        snap = fall(band(real, 1500), 30)
+        body = fall(grit(band(real, 70, 6000), 3.6), 7.5, 0.03)
+        iron = fall(band(pitch(rec("metal_0%d.ogg" % (3 + i), 0, 0.5), 0.8), 500, 5200), 16)
+        a = mix((snap, 2, 0), (body, 0, 0.001), (tone(0.50, 170, 44, 30, 8.5), 1, 0), (fall(band(noise("six%d" % i, 0.16), 120, 900), 30), -3, 0), (iron, -13, 0.012))
+        save("heavy_%d" % (i + 1), room(grit(a, 1.7), gun, 1.25, 2900, -14, 0.02), -7.5)
+    # The hammer goes back in two steps, and the cylinder goes on by one.
+    for i in range(2):
+        a = mix((click(0.9 + 0.08 * i), -3, 0), (tock("switch_01.ogg", 0.8), -5, 0.004), (click(1.25 + 0.1 * i), 0, 0.055), (tock("switch_02.ogg", 0.7), -3, 0.058))
+        save("cock_%d" % (i + 1), a, -25)
+    # Pulled back slowly for half a second: the spring gets tighter, three teeth go by, and then it's all the way there.
+    n = int(0.5 * R)
+    t = np.arange(n) / R
+    creak = band(pitch(rec("bfh1_wood_breaking_02.ogg", 0, 0.6), 1.9), 700, 5200)[:n]
+    creak = creak * (0.25 + 0.75 * t[: len(creak)] / 0.5)
+    tight = np.sin(TAU * np.cumsum(150 + 190 * (t / 0.5) ** 2) / R) * (t / 0.5) ** 2 * (0.7 + 0.3 * np.sin(TAU * 31 * t))
+    teeth = [(click(0.75 + 0.14 * j), -9 + 1.5 * j, at) for j, at in enumerate((0.03, 0.19, 0.32))]
+    a = mix((creak, -7, 0), (tight, -15, 0), *teeth, (click(1.35), 1, 0.455), (tock("switch_02.ogg", 0.62), 0, 0.458))
+    save("pull", a, -21)
+    # It falls open, and what was shot falls out.
+    a = mix((click(0.7, "metal_08.ogg"), 0, 0), (tock("switch_01.ogg", 0.6), -2, 0.01), *[(fall(band(pitch(rec("metal_1%d.ogg" % (j % 3), 0, 0.4), 1.5 + 0.13 * j), 1800), 17), -15 - j, 0.12 + 0.05 * j + 0.015 * (j % 2)) for j in range(4)])
+    save("opened", a, -21)
+    # One shell goes in: brass on iron, and the first note of the band under it.
+    for i in range(2):
+        a = mix((tock("First Shell.mp3", 1.35), -2, 0), (click(1.1 + 0.12 * i), -4, 0.035), (tone(0.10, 587, 523, 26, 9), -17, 0.03))
+        save("chamber_%d" % (i + 1), a, -20)
+    # Shut with one turn of the wrist.
+    a = mix((fall(rec("swosh-14.flac"), 14), -13, 0), (click(0.62, "metal_08.ogg"), 0, 0.05), (tock("switch_02.ogg", 0.5), 1, 0.052), (tone(0.12, 160, 80, 28, 24), -7, 0.05), *[(click(1.5), -15 - 2 * j, 0.09 + 0.022 * j) for j in range(4)])
+    save("shut", a, -19)
+    # It hits a wall and goes on to somebody else.
+    for i in range(2):
+        t = np.arange(int(0.55 * R)) / R
+        f = (2650 - 300 * i) * np.exp(-t * 1.9) + 380
+        whine = np.sin(TAU * np.cumsum(f * (1 + 0.012 * np.sin(TAU * 38 * t))) / R) * np.exp(-t * 6.5) * np.minimum(t / 0.004, 1)
+        a = mix((click(0.9, "metal_03.ogg"), 0, 0), (fall(band(noise("chip%d" % i, 0.1), 900, 7000), 40), -3, 0), (whine, -5, 0.004))
+        save("bounced_%d" % (i + 1), room(a, "roofs", 0.7, 4200, -14), -16)
+    # The same shot again, from where you were, as if through a wall.
+    real = pitch(rec("M_21P.wav", 0, 1.2), 0.82)
+    a = mix((fall(band(real, 90, 1500), 8), 0, 0), (tone(0.4, 120, 48, 20, 9), -2, 0), (swell(band(noise("ghost", 0.5), 300, 1400), 0.12, 0.3), -14, 0))
+    save("echoed", room(a, "dark", 1.8, 1600, -7, 0.03), -14)
+    # Somebody is next. One note higher for each.
+    save("marked", mix((click(1.2), -4, 0), (fall(note("bone", 62, 0.6), 9), 0, 0.002), (fall(note("glass", 74, 0.9), 6), -9, 0.002)), -17)
+    # Air in, and everything else steps back. Air out, and it's all there again.
+    a = mix((swell(band(noise("in", 0.62), 500, 3800), 0.40, 0.14), 0, 0), (swell(band(noise("in2", 0.62), 180, 700), 0.36, 0.2), -6, 0), (fall(tom(18), 7), -3, 0.44), (fall(tom(18), 9), -9, 0.62))
+    save("inhale", a, -21)
+    a = mix((swell(band(noise("out", 0.55), 350, 2400), 0.05, 0.42), 0, 0), (swell(band(noise("out2", 0.5), 150, 600), 0.04, 0.4), -5, 0))
+    save("exhale", a, -23)
+    # Once around your finger.
+    a = mix((swell(band(noise("spin", 0.17), 500, 4200), 0.06, 0.10), 0, 0), (click(1.6), -9, 0.05))
+    save("twirl", a, -25)
+    # A shot that can't get any harder: cold, high and very small.
+    save("ready", mix((click(1.3), 0, 0), (tock("switch_02.ogg", 0.6), -2, 0.002), (fall(note("glass", 81, 1.0), 6), -6, 0.01), (fall(note("chime", 74, 1.0), 5), -10, 0.01)), -19)
+    # Five without a miss, and the hand goes down on the table.
+    a = mix((tock("wood_03.ogg", 0.9), 0, 0), (brass((50, 57, 62, 65), 0.20, 0.8), -5, 0.0), (run_up("bone", (74, 77, 81, 86), six / 2, 7), -6, six / 2), (fall(note("bell", 74, 1.6, 0.6), 3), -9, 2 * six))
+    save("aces", room(a, "chapel", 0.8, 3800, -15), -14)
+
+
 # ---------- without an end ----------
 
 def loops():
@@ -566,6 +630,6 @@ def level(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, loops):
+    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, revolver, loops):
         part()
     print("from:", *sorted(USED))

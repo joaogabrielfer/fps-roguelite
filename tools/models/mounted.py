@@ -588,3 +588,7 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 # What build.py makes for your hand, and what fine.py makes for the table.
 HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, ejector_chair, spur, spur_wheel, skid_plate,
                                        riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, coat_hook, both_feet, stomp)}
+
+# The parts of the revolver have a file of their own, together with it.
+import revolver
+HAND |= {f"on_{f.__name__}": (lambda f=f: f(FINE)) for f in revolver.ALL}

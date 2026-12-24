@@ -45,6 +45,40 @@ vary = 0.0
 [fuse]
 [rocket]
 dip = 0.15
+[heavy]            # the revolver
+vary = 0.025
+dip = 0.2
+heat = 0.01
+[cock]             # the hammer goes back after a shot
+vary = 0.05
+rest = 0.09
+[pull]             # and slowly, for a shot that finds somebody. As long as the shot takes
+vary = 0.0
+[opened]
+[chamber]          # one shell
+vary = 0.05
+[shut]
+[bounced]          # off a wall and on to somebody else
+vary = 0.08
+[echoed]           # the shot that comes again
+vary = 0.03
+[marked]           # High Noon: one more. A note higher each time
+climb = 6
+forget = 1.2
+vary = 0.0
+[inhale]           # you look closer
+vary = 0.0
+dip = 0.45
+[exhale]
+vary = 0.0
+[twirl]
+vary = 0.04
+[ready]            # a shot that can't get any harder
+vary = 0.0
+[aces]             # Dead Man's Hand: the next one kills
+vary = 0.0
+chord = 1
+dip = 0.2
 
 # ---------- Bodies ----------
 [hit]

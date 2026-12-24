@@ -9,7 +9,9 @@
 # [WEAPON.weapon] is the weapon itself:
 #   models = files in data/models (without this it's the one with its name), held = where it is in front of your eye,
 #   cord = true if a cord hangs from its place "Cord", slides = pieces that slide back after a shot,
-#   opens = { at, pieces, places } what swings open to reload, around where, spins = what it turns around on your finger
+#   opens = { at, pieces, places } what swings open to reload, around where, spins = what it turns around on your finger,
+#   cocks = the same for what you pull back before a shot, turns = pieces that go one further with every shot (what sits in
+#   those places turns too)
 # [WEAPON.grips] says where your hands go: `right`, and `left` if it needs two. A hand closes around whatever is there
 # by itself, with every part that's on. Without any grips the game looks for a good place.
 #   at = the middle of what is held, along = which way it goes there (towards the first finger),
@@ -113,6 +115,97 @@ laid = [{ file = "on_both_feet" }]
 [shotgun.stomp]
 hand = [{ file = "on_stomp" }]
 laid = [{ file = "on_stomp", turn = [-32.0, 0.0, 0.0] }]
+
+# ---------- revolver ----------
+# It has no top, so there is room for whatever goes where the cylinder was. Pieces: barrel, block, cylinder, body, hammer and grip.
+
+[revolver.weapon]
+held = [0.20, -0.185, -0.80]
+# The cylinder and what sits there swings out to the left, around the strap below it.
+opens = { at = [-0.030, -0.030, -0.090], pieces = ["cylinder"], places = ["Cylinder"] }
+spins = [0.0, -0.075, -0.022]
+turns = ["cylinder"]
+cocks = { at = [0.0, 0.030, 0.030], pieces = ["hammer"], places = ["Hammer"] }
+
+[revolver.grips]
+right = { at = [0.0, -0.080, 0.088], along = [0.0, 0.93, -0.36], kind = "grip", finger = [0.0, -0.080, -0.034] }
+
+[revolver.places]
+Muzzle = { hand = [0.0, 0.066, -0.470], laid = [-0.470, 0.066, 0.0] }
+Cylinder = { hand = [0.0, 0.030, -0.090], laid = [-0.090, 0.030, 0.0], point = [-0.05, 0.02, 0.0], show = 14.0, tall = 0.80 }
+Barrel = { hand = [0.0, 0.066, -0.156], laid = [-0.156, 0.066, 0.0], mark = [-0.34, 0.070, 0.0], point = [0.0, 0.03, -0.16], show = 5.0, tall = 0.95 }
+Hammer = { hand = [0.0, 0.030, 0.030], laid = [0.030, 0.030, 0.0], mark = [0.034, 0.090, 0.0], point = [0.0, 0.06, 0.0], show = 20.0, tall = 0.74 }
+Grip = { hand = [0.0, -0.080, 0.088], laid = [0.088, -0.080, 0.0], point = [0.0, -0.05, 0.03], show = 16.0, tall = 0.80 }
+Candle = { hand = [0.0, 0.092, -0.270] }
+
+[revolver.seventh_chamber]
+hand = [{ file = "on_seventh_chamber" }]
+laid = [{ file = "on_seventh_chamber" }]
+hides = ["cylinder"]
+
+[revolver.lazy_susan]
+hand = [{ file = "on_lazy_susan" }]
+laid = [{ file = "on_lazy_susan" }]
+hides = ["cylinder"]
+
+[revolver.merry_go_round]
+hand = [{ file = "on_merry_go_round", at = [0.0, 0.016, 0.0] }]
+laid = [{ file = "on_merry_go_round", at = [0.0, 0.016, 0.0] }]
+hides = ["cylinder"]
+
+[revolver.long_nose]
+hand = [{ file = "on_long_nose" }]
+laid = [{ file = "on_long_nose" }]
+hides = ["barrel"]
+moves = { Muzzle = { hand = [0.0, 0.0, -0.198], laid = [-0.198, 0.0, 0.0] } }
+
+[revolver.trick_shot]
+hand = [{ file = "on_trick_shot" }]
+laid = [{ file = "on_trick_shot" }]
+hides = ["barrel"]
+moves = { Muzzle = { hand = [0.0, 0.0, -0.052], laid = [-0.052, 0.0, 0.0] }, Candle = { hand = [0.0, 0.045, 0.0] } }
+
+[revolver.needles_eye]
+hand = [{ file = "on_needles_eye" }]
+laid = [{ file = "on_needles_eye" }]
+hides = ["barrel"]
+moves = { Muzzle = { hand = [0.0, 0.0, -0.060], laid = [-0.060, 0.0, 0.0] } }
+
+[revolver.cold_thumb]
+hand = [{ file = "on_cold_thumb" }]
+laid = [{ file = "on_cold_thumb" }]
+hides = ["hammer"]
+
+[revolver.dead_eye]
+hand = [{ file = "on_dead_eye" }]
+laid = [{ file = "on_dead_eye" }]
+hides = ["hammer"]
+
+[revolver.echo]
+hand = [{ file = "on_echo" }]
+laid = [{ file = "on_echo" }]
+hides = ["hammer"]
+
+[revolver.high_noon]
+hand = [{ file = "on_high_noon" }]
+laid = [{ file = "on_high_noon" }]
+hides = ["hammer"]
+
+[revolver.twirl]
+hand = [{ file = "on_twirl" }]
+laid = [{ file = "on_twirl" }]
+
+[revolver.hot_foot]
+hand = [{ file = "on_hot_foot" }]
+laid = [{ file = "on_hot_foot" }]
+
+[revolver.glass_eye]
+hand = [{ file = "on_glass_eye" }]
+laid = [{ file = "on_glass_eye" }]
+
+[revolver.dead_mans_hand]
+hand = [{ file = "on_dead_mans_hand" }]
+laid = [{ file = "on_dead_mans_hand" }]
 
 # ---------- whip ----------
 

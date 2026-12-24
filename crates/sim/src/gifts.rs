@@ -1013,6 +1013,9 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     let hit = |damage: f32| r.lifted(damage * (1.0 + r.get(Stat::Damage)), 0.0);
     let (a, attack) = (&gear.attack, "Attack");
     add(attack, "Damage", hit(a.damage), "");
+    if a.head > 0.0 {
+        add(attack, "Damage to the head", hit(a.damage * a.head), "");
+    }
     if a.sweet_from.is_some() {
         add(attack, "Damage at the tip", hit(a.damage * a.sweet_damage), "");
     }
@@ -1026,7 +1029,9 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     add(attack, "Critical damage", r.crit_damage(data) * 100.0, "%");
     if gear.magazine > 0 {
         add(attack, "Shells", gear.magazine as f32, "");
-        add(attack, "Reload time", gear.reload, " s");
+        if !r.part("merry_go_round") {
+            add(attack, "Reload time", gear.whole_reload(), " s");
+        }
     }
     if let Some(a) = &gear.second {
         let second = second_name.map_or("Second attack".to_string(), |n| format!("Second attack: {n}"));
@@ -1343,7 +1348,7 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
                     ("Pushes them", x.push, y.push, true),
                     ("Pushes you", x.recoil, y.recoil, true),
                     ("Shells", a.magazine as f32, b.magazine as f32, true),
-                    ("Seconds to reload", a.reload, b.reload, false),
+                    ("Seconds to reload", a.whole_reload(), if parts.iter().any(|p| p == "merry_go_round") { a.whole_reload() } else { b.whole_reload() }, false),
                 ] {
                     if (from - to).abs() > 0.004 * from.abs().max(0.1) {
                         let n = |v: f32| if v.abs() >= 20.0 || v.fract().abs() < 0.01 { format!("{v:.0}") } else if v.abs() >= 3.0 { format!("{v:.1}") } else { format!("{v:.2}") };

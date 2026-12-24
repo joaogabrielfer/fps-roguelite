@@ -221,6 +221,13 @@ pub struct Weapon {
     pub places: Vec<String>,
 }
 
+impl Weapon {
+    /// Seconds from empty to full.
+    pub fn whole_reload(&self) -> f32 {
+        self.reload + self.by_one * self.magazine as f32
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Shape {

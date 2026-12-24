@@ -1016,6 +1016,51 @@ def gold():
     return m, (0, 0, 0)
 
 
+# ---------- items for the revolver ----------
+
+def held_breath():
+    """A pair of lungs with a cork in it."""
+    m = Mesh()
+    for d in (-1, 1):
+        side = lambda pts: [(d * x, y) for x, y in pts][::d]
+        # Three pieces each, the lower ones larger.
+        m = m + slab(side([(0.07, 0.30), (0.20, 0.36), (0.31, 0.24), (0.36, 0.06), (0.08, 0.02)]), 0, 0.26, "red", 0.05)
+        m = m + slab(side([(0.08, 0.05), (0.37, 0.09), (0.44, -0.14), (0.41, -0.26), (0.11, -0.16)]), 0.01, 0.30, "red", 0.055)
+        m = m + slab(side([(0.11, -0.13), (0.42, -0.22), (0.45, -0.40), (0.34, -0.50), (0.17, -0.38)]), 0.0, 0.25, "dred", 0.05)
+        # The pipe goes into it, with two branches.
+        m = m + limb([(0, 0.30, -0.10), (d * 0.13, 0.16, -0.16), (d * 0.21, -0.02, -0.17)], [0.045, 0.036, 0.022], "bone", 5) + limb([(d * 0.13, 0.16, -0.16), (d * 0.27, 0.15, -0.15)], [0.028, 0.015], "bone", 5) + limb([(d * 0.20, 0.0, -0.17), (d * 0.31, -0.10, -0.165)], [0.024, 0.012], "bone", 5) + limb([(d * 0.205, -0.02, -0.17), (d * 0.22, -0.18, -0.165)], [0.020, 0.010], "bone", 5)
+    for i in range(4):
+        m = m + lathe([(0.29 + i * 0.075, 0.060), (0.305 + i * 0.075, 0.076), (0.345 + i * 0.075, 0.076), (0.36 + i * 0.075, 0.060)], 8, "bone").moved((0, 0, -0.06))
+    # The cork, tied down like on a bottle.
+    m = m + lathe([(0.57, 0.056), (0.60, 0.062), (0.72, 0.082), (0.76, 0.078), (0.765, 0.001)], 8, "bare").moved((0, 0, -0.06))
+    m = m + tube([v(math.cos(a) * 0.088, 0.585, math.sin(a) * 0.088 - 0.06) for a in np.linspace(0, TAU, 11)], 0.016, 5, "rope", caps=False)
+    for a in (0.6, 2.54, 3.74, 5.68):
+        m = m + tube([v(math.cos(a) * 0.088, 0.585, math.sin(a) * 0.088 - 0.06), v(math.cos(a) * 0.088, 0.74, math.sin(a) * 0.088 - 0.06), v(0, 0.79, -0.06)], 0.012, 5, "rope")
+    return m + loop((0, 0.75, -0.06), 0.045), (0, 0.87, -0.06)
+
+
+def sure_shot():
+    """A shot with wings and an eye. It knows the way."""
+    m = lathe([(-0.44, 0.001), (-0.44, 0.17), (-0.40, 0.18), (-0.37, 0.18), (-0.355, 0.145), (-0.33, 0.145), (-0.31, 0.17), (0.12, 0.165), (0.13, 0.145), (0.30, 0.125), (0.42, 0.075), (0.47, 0.001)], 9, ["ochre"] * 7 + ["lead"] * 4)
+    m = m + tube([v(math.cos(a) * 0.17, 0.05, math.sin(a) * 0.17) for a in np.linspace(0, TAU, 10)], 0.017, 5, "red", caps=False)
+    # Three feathers on each side, one over the other.
+    for d in (-1, 1):
+        for i, (c, l, a) in enumerate((("cream", 0.50, 36), ("teal", 0.44, 12), ("red", 0.34, -14))):
+            pts = [(0.0, 0.055), (l * 0.6, 0.075), (l, 0.02), (l * 0.86, -0.045), (l * 0.3, -0.06), (0.0, -0.045)]
+            f = slab(pts, 0, 0.045, c, 0.012)
+            f = f.moved(rot=turn(z=a)).moved((0.12, -0.06 - i * 0.075, 0.03 + 0.028 * i))
+            m = m + (f if d > 0 else f.mirrored())
+        # The tail.
+    for x in (-1, 0, 1):
+        m = m + slab([(-0.045, 0.0), (0.045, 0.0), (0.06, -0.20), (0.0, -0.27), (-0.06, -0.20)], 0, 0.04, ["teal", "red", "teal"][x + 1], 0.012).moved(rot=turn(z=x * 24)).moved((x * 0.06, -0.43, 0.02 * abs(x)))
+    # One eye, and it looks at you.
+    disc = lambda r, z, d, mat, k=9: hull([v(math.cos(a) * q, 0.21 + math.sin(a) * q * 0.86, z - h) for q, h in ((r, 0.0), (r * 0.82, d)) for a in np.arange(k) / k * TAU], mat)
+    m = m + disc(0.092, -0.125, 0.035, "cream") + disc(0.055, -0.155, 0.022, "red", 7) + disc(0.028, -0.174, 0.016, "ink", 6)
+    m = m + slab([(-0.10, 0.02), (0.0, 0.055), (0.10, 0.02), (0.09, -0.005), (0.0, 0.028), (-0.09, -0.005)][:4], -0.15, 0.06, "ochre", 0.01).moved((0, 0.275, 0))
+    m = m.moved(rot=turn(z=-9))
+    return m + wires(((-0.10, 0.36, 0.0), (0.20, 0.33, 0.0)), (0.07, 0.72, 0)), (0.07, 0.83, 0)
+
+
 # ---------- the file ----------
 
 def pack(name, m, top):
@@ -1054,6 +1099,7 @@ ALL = {
     "third_arm": third_arm, "understudy": understudy, "cut_strings": strings, "stage_fright": stage_fright, "rewound": rewound,
     "candles": candles, "bellows": bellows, "second_wick": second_wick, "snuffer": snuffer, "black_wick": black_wick,
     "greased_soles": greased_soles, "false_step": false_step, "coffin_springs": coffin_springs, "comet_tail": comet_tail,
+    "held_breath": held_breath, "sure_shot": sure_shot,
     "steel": steel, "ribbon": ribbon_loop, "gold": gold,
     # For later: they need exits that close, and somebody who still wants them.
     "crown_of_teeth": crown,

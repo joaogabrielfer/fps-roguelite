@@ -23,6 +23,7 @@ photo_right = ["E"]
 photo_film = ["F"]      # plays it and saves a video. Needs ffmpeg
 whip = ["ONE"]
 shotgun = ["TWO"]
+revolver = ["THREE"]
 restart = ["T"]
 try = ["V"]             # the next version of your second attack
 crowd = ["C"]

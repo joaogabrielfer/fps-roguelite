@@ -1011,6 +1011,9 @@ def laid_shotgun():
 # The parts that bring another second attack have a file of their own.
 import seconds
 PARTS += seconds.CARDS["whip"] + seconds.CARDS["shotgun"]
+# And so has the revolver, with everything that goes on it.
+import revolver
+PARTS += revolver.CARDS
 
 # What fine.py makes besides the masks.
-FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun]}
+FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver]}

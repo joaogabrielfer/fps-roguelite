@@ -727,6 +727,8 @@ if __name__ == "__main__":
     # Parts for the weapon in your hand.
     from mounted import HAND
     MODELS.update({k: (f, 0.07) for k, f in HAND.items()})
+    import revolver
+    MODELS["revolver"] = (revolver.revolver, 0.05)
     for name, (make, reach) in MODELS.items():
         if not only or name in only:
             save(make(), os.path.join(OUT, name + ".obj"), reach)

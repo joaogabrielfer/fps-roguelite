@@ -70,7 +70,7 @@ use view::View;
 const USAGE: &str = "\
 game                      play
   --place ID              start at yard, course, street or wall
-  --weapon ID             start with whip or shotgun
+  --weapon ID             start with whip, shotgun or revolver
   --run ID                start a run with this weapon at once
   --room N                and go straight to this room
   --replay FILE           watch a recording, for example one from reports/
@@ -974,11 +974,13 @@ fn play() -> Result<(), String> {
                 still = (still - 1).max(0);
             }
             let up = if set.invert { -1.0 } else { 1.0 };
-            let k = (keys.mouse_scale * set.sensitivity).to_radians();
+            // Slower while you look closer, so that it feels the same on the picture.
+            let calm = view.calm_hand();
+            let k = (keys.mouse_scale * set.sensitivity).to_radians() * calm;
             yaw -= mx * k;
             pitch -= my * k * up;
             let (sx, sy) = if choosing || over { (0.0, 0.0) } else { keys.look() };
-            let slow = if near { keys.stick.slow_near } else { 1.0 } * set.stick * dt;
+            let slow = if near { keys.stick.slow_near } else { 1.0 } * set.stick * calm * dt;
             yaw -= sx * keys.stick.turn.to_radians() * slow;
             pitch -= sy * keys.stick.tilt.to_radians() * slow * up;
             pitch = pitch.clamp(-1.55, 1.55);
@@ -999,13 +1001,13 @@ fn play() -> Result<(), String> {
                 again = Some(sim.arms.weapon.clone());
             }
             let grey = !sim.in_run();
-            for (k, w) in [("whip", "whip"), ("shotgun", "shotgun")] {
+            for (k, w) in [("whip", "whip"), ("shotgun", "shotgun"), ("revolver", "revolver")] {
                 if keys.hit(k) && grey {
                     todo.push(Command::Weapon(w.into()));
                 }
             }
             if keys.hit("swap") && grey {
-                todo.push(Command::Weapon(if sim.arms.weapon == "whip" { "shotgun" } else { "whip" }.into()));
+                todo.push(Command::Weapon(match sim.arms.weapon.as_str() { "whip" => "shotgun", "shotgun" => "revolver", _ => "whip" }.into()));
             }
             // The Understudy: the second weapon on your back.
             if !grey && let Some(w) = sim.on_your_back().filter(|w| keys.hit("swap") || keys.hit(w)) {
@@ -1071,7 +1073,7 @@ fn play() -> Result<(), String> {
             if view.freeze > 0.0 {
                 view.freeze -= dt;
             } else if tip.is_none() {
-                behind += dt * pace;
+                behind += dt * pace * sim::revolver::pace(&sim);
             }
             let walk = keys.walk();
             // The Marching Drum listens to the band. In a recording the beats are written down.
@@ -1588,7 +1590,8 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         rain: feel.get("rain", "amount"),
         storm: feel.sky.storm,
         burning: run.is_some_and(|r| r.flame.burning),
-        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (r.time * 1.3).sin()),
+        // The band takes a breath with you.
+        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (r.time * 1.3).sin()) - 6.0 * (1.0 - sim::revolver::pace(sim)),
     }
 }
 

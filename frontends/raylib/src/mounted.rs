@@ -141,12 +141,15 @@ pub struct Bare {
     /// Pieces that slide back after a shot.
     pub slides: Vec<String>,
     pub opens: Opens,
+    /// What you pull back before a shot, and what goes one further with it.
+    pub cocks: Opens,
+    pub turns: Vec<String>,
     /// What it turns around when you spin it on a finger.
     pub spins: [f32; 3],
 }
 impl Default for Bare {
     fn default() -> Bare {
-        Bare { models: vec![], held: [0.25, -0.26, -0.68], cord: false, slides: vec![], opens: Opens::default(), spins: [0.0; 3] }
+        Bare { models: vec![], held: [0.25, -0.26, -0.68], cord: false, slides: vec![], opens: Opens::default(), cocks: Opens::default(), turns: vec![], spins: [0.0; 3] }
     }
 }
 

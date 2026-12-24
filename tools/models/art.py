@@ -281,6 +281,11 @@ def pic_shotgun():
     return woodcut(m.moved((0, 0, 0), turn(x=14)), 72, 6, lines=42, seed=4, light=(-0.4, 0.8, -0.5), fill=0.96)
 
 
+def pic_revolver():
+    m = read("revolver") + candle((0, 0.092, -0.27), 0.12, 0.26)
+    return woodcut(m.moved((0, 0, 0), turn(x=14)), 72, 6, lines=42, seed=6, light=(-0.4, 0.8, -0.5), fill=0.96)
+
+
 def pic_grey():
     m = person(1, (10, 128), (-8, 118)).moved((0, 0, 0), turn(z=7))
     m = m + tube([(-0.26, 2.2, 0.1), (-0.27, 3.0, 0.1)], 0.03, 7, "rope")

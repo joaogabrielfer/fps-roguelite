@@ -268,14 +268,14 @@ def sheet(f, nu, nv, mat, wrap=False, smooth=30.0):
 
 
 def lathe(rings, n, mat, axis="y", smooth=50.0):
-    """Rings of (height, radius) around an axis. `mat` can be a list, one for each step."""
+    """Rings of (height, radius) around an axis. `mat` can be a list, one for each step, or a function like in `sheet`."""
     def f(u, w):
         i = w * (len(rings) - 1)
         h, r = rings[int(round(i))]
         a = u * math.tau
         x, y = math.cos(a) * r, math.sin(a) * r
         return {"y": (x, h, y), "z": (y, x, h), "x": (h, x, y)}[axis]
-    pick = mat if isinstance(mat, str) else (lambda u, w: mat[min(int(w * (len(rings) - 1)), len(mat) - 1)])
+    pick = mat if isinstance(mat, str) or callable(mat) else (lambda u, w: mat[min(int(w * (len(rings) - 1)), len(mat) - 1)])
     return outward(sheet(f, n, len(rings) - 1, pick, wrap=True, smooth=smooth), axis)
 
 
