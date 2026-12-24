@@ -1552,3 +1552,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 121. The heavy song's first half is still odd, synths and dirt, 2026-12-24
 
 > it is still odd. i liked the rest very much. lets try something different on that part.  you can go weirder if you would like. maybe even get some synths if you can make it work, but make it subtle-ish. you can also make some parts of the heavy one dirtier, heavier drums, etc. i think the fast one is good now.
+
+### 122. Synths in the street drums of the heavy song, 2026-12-24
+
+> i just find it a bit weird from 1:23 section to about 1:35, lets add some more synths (almost in disguise in the dirt) there

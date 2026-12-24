@@ -495,7 +495,7 @@ def drums():
         # A second kit, crushed in a box, only where it gets dirty: the machine, the two saxophones, and the last wide part.
         box = amp(press(out, -34, 8, 8), 9.0, 0.25)
         box = level(shape(box, (50, -6), (90, 2), (200, 1), (500, 0), (1600, 1), (3200, -5), (6000, -16), (12000, -34)), -24)
-        out = out * (played(range(8, 24), -0.5) * played(range(64, 80), 0.5)) + box * np.maximum(played(range(8, 24), 0, -60), played(range(64, 80), -1.5, -60))
+        out = out * (played(range(8, 24), -0.5) * played(range(64, 80), 0.5)) + box * np.maximum(np.maximum(played(range(8, 24), 0, -60), played(range(64, 80), -1.5, -60)), played(range(48, 56), -5, -60))
     out = shape(out, (40, 0), (70, 1.5), (110, 1), (180, -2), (500, -1.5), (1500, 0), (12000, 1))
     return level(amp(out / 0.9, 1.15, 0.05), -19.5)
 
@@ -567,6 +567,8 @@ def riff(bar):
         return [(s, 38, 1, "m") for s, _, _, _ in RIFF[bar % 4]]
     if bar in SOLO:
         return [(s, root + k, l, w) for s, k, l, w in ((0, 0, 3.4, "o"), (4, 0, 1, "m"), (5, 0, 2.6, "o"), (8, 0, 1, "m"), (9, -2 if root == 38 else 0, 2.6, "o"), (12, 0, 1, "m"), (13, 3 if root == 38 else 0, 2.4, "o"))]
+    if bar in BREAK and GRIND and PLAN[bar] == "Eb":
+        return [(0, 39, 15.5, "o")]  # a D held against it was one of the things that sounded wrong here
     if bar in BREAK:
         return [(0, 38, 15.5, "o")] if bar % 2 == 0 else [(0, 38, 7.5, "o"), (11, 38, 2.4, "o"), (14, 39, 1.8, "o")]
     if PLAN[bar] == HOME_CHORD and bar not in B1:
@@ -607,11 +609,17 @@ def bass():
             if bar in GRIND or bar in DUEL:
                 # The same line on a synth, hidden inside the bass. You hear it when the filter opens.
                 put(synth, wire(k + 12 if k < 36 else k, l * STEP / R, 130, 1500 if v == 9 else 600, 9), at, h.db(v))
+    for bar in bars(BREAK if GRIND else ()):
+        # Under the street drums the machine from the beginning goes on, and its filter opens for eight bars.
+        k, root = bar - 32, CHORDS[PLAN[bar]][0]
+        root = root if root >= 36 else root + 12
+        for s, up, l, v in ((0, 0, 3.2, 9), (4, 0, 0.8, 6), (5, 0, 0.8, 6), (6, 0, 1.8, 9), (10, 12 if k % 2 else 0, 1.8, 9), (12, 0, 0.8, 6), (13, 0, 0.8, 7), (14, 0, 1.8, 8)):
+            put(synth, wire(root + up, l * STEP / R, 150, (900 if v == 9 else 500) + 190 * k, 7, bite=0.8), h.at(bar, s), h.db(v) + 3)
     clean = shape(press(out, -20, 4, 25), (28, -14), (55, 0), (110, 1), (260, -2), (700, -5), (2500, -14), (6000, -30))
     dirt = amp(shape(level(out, -16), (60, -14), (150, 0), (500, 2), (1200, 3), (3000, 0)), 9.0)
     dirt = shape(dirt, (90, -20), (180, -3), (700, 0), (1400, 1), (2400, -4), (4200, -16), (8000, -40))
     if GRIND:
-        dirt = dirt * bars_at((GRIND, 4.5), (DUEL, 3))
+        dirt = dirt * bars_at((GRIND, 4.5), (DUEL, 3), (BREAK, 3))
         synth = amp(shape(level(synth, -18), (60, -10), (110, 0), (3000, 0), (6000, -10)), 2.0, 0.2)
     mono = level(clean, -20) + level(dirt, -27) + level(shape(sub, (25, -10), (40, 0), (90, 0), (160, -20)), -27)
     if GRIND:
@@ -694,7 +702,7 @@ def guitars():
     v = v + level(around(v, "arcade", 0.9, 4200, 0, 0.02), -31)
     # In A only the guitars play, so the two are weighed by section.
     wide = level(wide, -20)
-    out = wide * bars_at((GRIND[:8], 0.5), (GRIND[8:], -2.5), ((*A1, *A2), -2 if SONG == "stomp" else 0), (HAZE, -5), (SEVEN, -5), (DUEL, -4.5), (B1, -2.5), (BREAK, -6), (INTRO, -2), (SOLO, -1.5), (BUILD, -2)) + v * 10 ** (-5.5 / 20)
+    out = wide * bars_at((GRIND[:8], 0.5), (GRIND[8:], -2.5), ((*A1, *A2), -2 if SONG == "stomp" else 0), (HAZE, -5), (SEVEN, -5), (DUEL, -4.5), (B1, -2.5), (BREAK, -4 if GRIND else -6), (INTRO, -2), (SOLO, -1.5), (BUILD, -2)) + v * 10 ** (-5.5 / 20)
     return level(shape(out, (90, -1), (170, -3), (320, -3), (900, -2), (2000, 1), (6000, 2)), -21.5)
 
 
@@ -1071,6 +1079,22 @@ def heat():
             for j, key in enumerate(ladder[1:4]):
                 put(wires, swell(wire(key, 16.5 * STEP / R, 300, 500 + 90 * k, open_=1.0, bite=0.2, apart=0.14), 0.5, 0.2), hw.at(bar, 0), -9, (j - 1) * 0.7)
 
+    # In the street drums they hide in the dirt: a fifth that opens and shuts like a mouth, and the song of the theremin an
+    # octave lower, both through a broken speaker.
+    rust, voice = silence(), silence()
+    song = [(0, 74, 20), (20, 78, 12), (32, 79, 10), (42, 75, 6), (48, 74, 16), (64, 81, 16), (80, 78, 16), (96, 82, 10), (106, 79, 6), (112, 76, 8), (120, 73, 8)]
+    for bar in bars(BREAK if GRIND else ()):
+        k, root = bar - 32, CHORDS[PLAN[bar]][0]
+        root = root + 12 if root >= 38 else root + 24
+        for s in (0, 3, 6, 8, 11, 14):
+            l = 2.8 if s in (0, 3, 8, 11) else 1.8
+            for up, side in ((0, -0.5), (7, 0.5)):
+                put(rust, wire(root + up, l * STEP / R, 300, 1100 + 230 * k, 9, bite=1.0), hw.at(bar, s), hw.db(9 if s in (0, 6, 11) else 7), side)
+        for i, (at, key, l) in enumerate(song):
+            if at // 16 == k:
+                before = song[i - 1][1] if i else key
+                put(voice, swell(wire([before - 12] + [key - 12] * max(4, l), l * STEP / R, 500, 1300 + 120 * k, open_=0.7, bite=0.6), 0.04, 0.05), hw.at(bar, at % 16), 0, 0.1)
+
     for bar in bars():
         line = tune(bar)
         # The second time around nobody waits for an answer: the saxophones run under the tune.
@@ -1143,7 +1167,7 @@ def heat():
             # Low brass, waiting: D, then the note above it that doesn't belong.
             if bar % 2 == 0:
                 for i, k in ((2, 50 if PLAN[bar] != "Eb" else 51), (3, 57 if PLAN[bar] != "Eb" else 58), (5, 62 if PLAN[bar] != "Eb" else 63)):
-                    blow(i, bar, 0, k, 29, 7, (0, 0, 0.3, -0.3, 0, 0)[i])
+                    blow(i, bar, 0, k, 15 if GRIND and PLAN[bar] == "Eb" else 29, 7, (0, 0, 0.3, -0.3, 0, 0)[i])
             if bar == 39:
                 for n, s in enumerate((0, 3, 6, 8, 10, 12, 13, 14, 15)):
                     for i, k in enumerate((73, 69, 64, 57)):
@@ -1197,6 +1221,9 @@ def heat():
         wires = shape(wires, (90, -20), (250, -2), (900, 0), (4000, -2), (9000, -10))
         wires = wires + level(around(wires, "echo", 1.4, 3200, 0, 0.32), lufs(wires) - 7)
         out = out + level(wires, -30)
+        rust = amp(level(rust, -16), 5.0, 0.2) + 1.2 * amp(level(voice, -16), 7.0, 0.2)
+        rust = shape(rust, (120, -24), (280, -3), (600, 0), (1500, 1), (2800, -4), (5000, -14), (9000, -34))
+        out = out + level(rust + level(around(rust, "shed", 0.5, 2600, 0, 0.01), lufs(rust) - 9), -30)
     out = shape(out, (70, 0), (180, -3), (400, -2), (1300, -2), (2600, 0.5), (9000, 1.5))
     return level(press(out, -20, 2, 30), -21)
 

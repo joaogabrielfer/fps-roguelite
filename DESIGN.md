@@ -621,3 +621,4 @@ Two on the way, then the King.
 | 2026-12-24 | Songs get bigger towards the boss. João wants songs that are real songs, and at least one full one of two minutes to show |
 | 2026-12-24 | The fast song is good as a whole, also its guitar solo, but the acoustic guitar repeats too much. The heavy song becomes a whole song too, with more saxophones and solos of them, and it may be weirder, like the music of Hades 2. Its first half stays, but masked, because it still sounds a bit odd |
 | 2026-12-24 | The fast song is good now. The rest of the heavy one is liked very much, but its first half gets something different instead of a mask: weirder is fine, synths too if they stay subtle. Some parts of it dirtier, with heavier drums |
+| 2026-12-24 | The street drums in the middle of the heavy song sound a bit weird. They get more synths, almost in disguise in the dirt |
