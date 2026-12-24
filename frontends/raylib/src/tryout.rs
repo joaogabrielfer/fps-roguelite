@@ -521,7 +521,7 @@ impl Table {
         }
         let mut lines: Vec<(String, String)> = vec![];
         let name = sim.data.weapons.get(&sim.arms.weapon).map_or("", |w| &w.name);
-        lines.push((name.into(), sim.second_title().map_or(String::new(), |s| format!("second attack: {}", s.to_lowercase()))));
+        lines.push((name.into(), sim.second_title().map_or(String::new(), |s| format!("second attack: {}", s.to_lowercase().replace('_', " ")))));
         if let Some(r) = run {
             for id in &r.parts {
                 if let Some(p) = sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)) {

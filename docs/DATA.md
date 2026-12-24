@@ -29,7 +29,19 @@ Add a file. Attacks come in three shapes: `line` (whip, bullets, pellets), `cone
 
 Two numbers make a tip worth aiming: from `sweet_from` metres on it does `sweet_damage` times as much, and `snap` hurts everyone that close to the one it hit, with `snap_damage` of the damage.
 
-Start with it using `--weapon ID`. The keys 1 and 2 only know the whip and the shotgun for now.
+Start with it using `--weapon ID`. The keys 1, 2 and 3 only know the whip, the shotgun and the revolver for now.
+
+## A weapon like the revolver
+
+What it does is in `crates/sim/src/revolver.rs`. Any weapon with `head` in its `[attack]` works like this:
+
+- `head`: this many times as much to the head. `bloom`: every shot makes the next one this many degrees wilder, and `calms` takes that away again, in degrees a second. `steady`: not while you slide.
+- `by_one` (outside of `[attack]`): `reload` opens it, and then every missing shell takes this long. A shot closes it with whatever is in there.
+- A second attack with `every` goes on until the cylinder is empty, one shot every so many seconds.
+- With `aims` you hold it to look closer, for that many seconds. `rest` is how long until you can again, `slows` how fast time runs, `sliding` means time only slows in a slide, and `gives` adds seconds for every kill.
+- With `finds` you hold it for `windup` seconds and it hits whoever is closest to where you look, that many degrees around. With `marks` it picks more people in the air, one every `every` seconds.
+
+The rules always count in steps, so slow time is up to whoever shows the game: multiply the seconds that go by with `sim::revolver::pace(&sim)`.
 
 ## People who fly into each other
 
@@ -192,4 +204,5 @@ sweet_from = 11.0
 - `[WEAPON.grips]` only says where your hands go: `at`, `along` and a `kind` (around, grip, under, over). The glove closes around the weapon by itself, with all its parts. A part can move a hand with its own `grips`. A weapon without any gets a guess, and a line in the log.
 - An `.obj` can have pieces (`o NAME`), and a part `hides` them.
 - The glove's bones are in `data/hands.toml`.
+- `[WEAPON.weapon]` says what moves: `opens` (swings out while you reload), `turns` (goes one further with every shot), `cocks` (is pulled back before a shot) and `spins` (what it goes around on your finger). The parts in those places move with them.
 - `cargo test --release -p game hands -- --nocapture` measures every weapon with every part: how deep hands go into it and it into you, in millimetres.

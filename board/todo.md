@@ -112,9 +112,32 @@ Proposals by Claude in here, for João to say yes or no to:
 
 Not checked yet: how it all sounds (nobody listened), the band getting faster, the wider view in motion, the controller, and burning in the grey room.
 
-**4. The revolver**
+**4. The revolver.** Built, waiting to be played
 
-- [ ] **The weapon and its twelve parts**, all yes. Starts with Fan the Hammer. Then Held Breath, Glass Eye, Sure Shot ("the feel of the secondary shot of the old revolver in csgo") and High Noon
+- [x] **The weapon**: six exact shots, twice the damage to the head, no spread and no kick while you slide, shells one by one. Fan the Hammer is the first second attack
+- [x] **Its twelve parts**, all yes, plus Glass Eye and High Noon. All of them can be seen on the weapon
+- [x] **Held Breath and Sure Shot** as items
+- [~] **"The feel of the secondary shot of the old revolver in csgo"**: the hammer goes back slowly for half a second, the cylinder turns with it, it clicks, and then it shoots by itself. Is that what João means?
+
+Proposals by Claude in here, for João to say yes or no to:
+
+- The crosshair is the cylinder: one piece for every chamber, as wide as the next shot can go, gold on a head
+- Shooting right after a shot is wilder. It is gone after half a second, or at once in a slide
+- A shot closes the revolver while you reload, with whatever is in there
+- Fan the Hammer does a bit less with each shot than aiming does (28 instead of 36)
+- Seventh Chamber: the last shell of the seven is the critical one
+- Merry-Go-Round: when it is empty, a shell comes back every 1.2 seconds, so you never stand there with nothing
+- Dead Eye: you hold it to look closer whenever you like, and time only slows down in a slide. A kill gives half a second back
+- Held Breath: if you only look for a moment, you also wait less
+- Glass Eye counts for the normal attack in the air, not for the second one
+- High Noon on the ground is a Sure Shot. In the air it marks people in red, and the ring closes on the next one
+- Chambers that come with a part have shells in them already. This is true for the shotgun too
+- Time slowing down also takes the colour out, and the band plays slower
+- In the grey room 3 is the revolver
+
+Not checked yet: how it all sounds (nobody listened), how slow time and looking closer feel in motion, the controller, and whether it is as strong as the others in João's hands. In the hands of the bot it kills 78 in a run, the shotgun 89 and the whip 134.
+
+Still open: a second attack for the revolver that moves you, because Juggler was turned down.
 
 **5. Nights at their full length**, by far the largest
 

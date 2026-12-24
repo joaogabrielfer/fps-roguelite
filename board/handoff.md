@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md` first, then this, `todo.md` and `relics.html`. Nothing is half finished or uncommitted.
 
-**Where it stands (23 December 2026):** João answered the page "Relics, second attacks and long nights" and said **start building**. The order is in `todo.md`, section 5. Steps 1 (small screens, weather), 2 (items, relics, second attacks) and 3 (the candle) are built and wait to be played. Step 4, the revolver, is next.
+**Where it stands (23 December 2026):** João answered the page "Relics, second attacks and long nights" and said **start building**. The order is in `todo.md`, section 5. Steps 1 (small screens, weather), 2 (items, relics, second attacks), 3 (the candle) and 4 (the revolver) are built and wait to be played. Step 5, nights at their full length, is next.
 
 ## Where things are
 
@@ -44,4 +44,5 @@ The Fitting, answered: https://claude.ai/artifact/JXHkwNyxGPk76UNwHJepaS (made f
 The looks page, answered: https://claude.ai/artifact/WopZMY6d3ENSfKXMhigVuk (made from `board/looks.html` and `board/looks/*.webp`, same rule about the ids).
 
 - `--take part` opens the choice behind a door, `--weather storm` sets the weather, `--console 'line;'` runs a console line first, `--laid NAME` saves one thing alone without a background. All of them work with `scripts/pic.sh`.
+- The revolver and everything on it is one file, `tools/models/revolver.py`. What moves on it is in `frontends/raylib/src/view/six.rs`, its rules in `crates/sim/src/revolver.rs`.
 - New models of items: `tools/models/cuts.py`. Masks and parts: `tools/models/things.py`, their prints in `tools/models/art.py`. Signs over doors: `tools/models/houses.py`.

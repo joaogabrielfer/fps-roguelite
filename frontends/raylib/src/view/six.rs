@@ -261,10 +261,10 @@ impl View {
         let mid = wear.places.get("Cylinder").map_or(Vec3::ZERO, |p| Vec3::from(p.hand));
         let shell = |l: &mut Loose, tail: Vec3, way: Vec3, full: bool| {
             let way = way.normalize_or(Vec3::NEG_Z) * unit;
-            l.stick(tail, tail + way * 0.006, 0.0140 * unit, 0.0140 * unit, hex("#8a5f24"), Paint::Metal);
-            l.stick(tail + way * 0.006, tail + way * 0.046, 0.0118 * unit, 0.0118 * unit, hex("#c89344"), Paint::Metal);
+            round(l, tail, tail + way * 0.006, 0.0140 * unit, 0.0140 * unit, hex("#6e4c20"), Paint::Plain);
+            round(l, tail + way * 0.006, tail + way * 0.046, 0.0118 * unit, 0.0118 * unit, hex("#8f6a30"), Paint::Plain);
             if full {
-                l.stick(tail + way * 0.046, tail + way * 0.066, 0.0112 * unit, 0.0040 * unit, hex("#b9b8c6"), Paint::Metal);
+                round(l, tail + way * 0.046, tail + way * 0.066, 0.0112 * unit, 0.0040 * unit, hex("#77757f"), Paint::Plain);
             }
         };
         // The one with twelve is wider.
@@ -278,7 +278,7 @@ impl View {
             let out = place.transform_vector3(Vec3::Z).normalize_or(Vec3::Z) * unit;
             for i in a.loaded..w.magazine {
                 let at = place.transform_point3(chamber(i));
-                l.stick(at - out * 0.010, at + out * 0.0050, 0.0150 * unit, 0.0150 * unit, [14, 9, 14], Paint::Plain);
+                round(l, at - out * 0.010, at + out * 0.0050, 0.0150 * unit, 0.0150 * unit, [14, 9, 14], Paint::Plain);
             }
         }
         if s.fell < 0.60 && a.reloading > 0.0 {
@@ -335,6 +335,23 @@ impl View {
     }
     pub(super) fn six_calm(&mut self) {
         self.six = Six::default();
+    }
+}
+
+/// Something turned, with eight sides and both ends closed.
+fn round(l: &mut Loose, a: Vec3, b: Vec3, ra: f32, rb: f32, c: Rgb, paint: Paint) {
+    let way = (b - a).normalize_or(Vec3::Z);
+    let x = way.any_orthonormal_vector();
+    let y = way.cross(x);
+    let at = |i: usize| {
+        let t = i as f32 / 8.0 * TAU;
+        x * t.cos() + y * t.sin()
+    };
+    for i in 0..8 {
+        let (p, q) = (at(i), at(i + 1));
+        l.quad([a + p * ra, a + q * ra, b + q * rb, b + p * rb], c, paint);
+        l.tri([a, a + q * ra, a + p * ra], c, paint);
+        l.tri([b, b + p * rb, b + q * rb], c, paint);
     }
 }
 
