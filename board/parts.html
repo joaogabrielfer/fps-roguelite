@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weapon parts, judged</title>
+<meta name="claude:search" content="A review of all 42 weapon parts of a dark carnival first-person roguelite: which ones look and feel different in your hand, which only do one of the two, and which do neither. Each part has a picture in the hand and one laid out, and a button shows the weapon without it. You mark answers and copy a report. Also four ideas for a new shotgun part. A design review or feedback page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Sancreek&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and seams, as on the pages before. It opens with six pictures that should differ and don't.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Sancreek", "Rockwell", serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.3rem, 6vw, 4rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { padding: 44px 0 34px; }
+header .wrap { display: grid; gap: 18px; }
+.same { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+.same figure { margin: 0; position: relative; }
+.same img { aspect-ratio: 1; object-fit: cover; object-position: 26% 50%; }
+.same figcaption { padding-top: 6px; font-size: .98rem; line-height: 1.3; }
+
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 76px; }
+.head { display: grid; gap: 10px; margin-bottom: 26px; }
+.all { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 6px; }
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(500px, 100%), 1fr)); gap: 40px 36px; }
+.part { display: grid; gap: 11px; align-content: start; min-width: 0; }
+.see { position: relative; display: grid; grid-template-columns: 1fr; background: #0d0712; border: 0; padding: 0; width: 100%; text-align: left; }
+.see .laid { border-top: 3px solid var(--night); }
+.see .tag { position: absolute; left: 8px; top: 8px; background: rgb(18 10 20 / .82); padding: 3px 9px; font-size: .92rem; }
+.see.off { outline: 3px solid var(--candle); }
+.name { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+.name span { color: var(--soft); font-size: .98rem; }
+.part p { font-size: 1rem; line-height: 1.45; }
+.two { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 5px 10px; margin: 0; font-size: 1rem; line-height: 1.45; }
+.two dt { font-weight: 700; } .two dd { margin: 0; }
+.two b { font-weight: 700; } .yes { color: var(--teal); } .half { color: var(--candle); } .no { color: #ff8a80; }
+
+.q { padding: 28px 0; border-top: 1px solid var(--seam); display: grid; gap: 14px; }
+.head + .q { border-top: 0; padding-top: 0; }
+.q > div:first-child { display: grid; gap: 7px; }
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button, .all button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover, .all button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; } footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; } .main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 300px; } #out.open { display: block; }
+@media (max-width: 640px) { .same { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Four of these five revolvers wear a part</h1>
+  <p>This is what you see while you play. Your hand covers every part that sits on the grip, so these four look like nothing. All 42 parts are judged below by what you said: a part has to feel different and look different. 9 do both, 22 do one of the two, 11 do neither.</p>
+  <div class="same">
+    <figure><img data-pic="revolver-hand" alt="The plain revolver in the hand"><figcaption>No part</figcaption></figure>
+    <figure><img data-pic="revolver-twirl-hand" alt="The revolver with Twirl, it looks the same"><figcaption>Twirl</figcaption></figure>
+    <figure><img data-pic="revolver-hot_foot-hand" alt="The revolver with Hot Foot, it looks the same"><figcaption>Hot Foot</figcaption></figure>
+    <figure><img data-pic="revolver-glass_eye-hand" alt="The revolver with Glass Eye, it looks the same"><figcaption>Glass Eye</figcaption></figure>
+    <figure><img data-pic="revolver-dead_mans_hand-hand" alt="The revolver with Dead Man's Hand, it looks the same"><figcaption>Dead Man's Hand</figcaption></figure>
+  </div>
+</div></header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#line">How I judged</a><a href="#fits">Both (9)</a><a href="#stuck">Only feels different (17)</a><a href="#plays">Only looks different (5)</a><a href="#neither">Neither (11)</a><a href="#widow">Widow Maker</a><a href="#end">Anything else</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<script src="pics-whip.js"></script><script src="pics-shotgun.js"></script><script src="pics-revolver.js"></script>
+<script>
+const pic = n => window.PICS?.[n] || `looks/parts/${n}.webp`; // the published page has them in pics-*.js, see sketches/pics.py
+document.querySelectorAll("[data-pic]").forEach(i => i.src = pic(i.dataset.pic));
+const KEY = "carnival-parts-1"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : v == null ? 0 : e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const now = id => st[id] || {}, on = (id, v) => [].concat(now(id).v || []).includes(v), has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+const LIST = [], PAINT = {}; let SEC = "";
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} const n = LIST.filter(l => has(st[l[1]])).length; document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet"; }
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+function choices(id, opts, multi) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = PAINT[id] = () => [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i])));
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "Throw it out"].includes(v) ? "bad" : "", onclick: () => {
+    if (!multi) set(id, { v: on(id, v) ? "" : v });
+    else { const l = [].concat(now(id).v || []); set(id, { v: l.includes(v) ? l.filter(x => x !== v) : opts.filter(x => x === v || (l.includes(x) && REDO.includes(x) && REDO.includes(v))) }); }
+    paint(); } }, v));
+  paint(); return box;
+}
+function note(id, name) { const t = $("textarea", { id: "n-" + id, rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || ""; t.oninput = () => set(id, { n: t.value }); return t; }
+function q(id, name, html, opts, multi) { LIST.push([SEC, id, name]); return $("div", { class: "q" }, $("div", {}, $("h3", {}, name), html && $("p", { html })), opts && choices(id, opts, multi), note(id, name)); }
+const main = document.getElementById("main");
+function section(id, title, lead, make) { SEC = title; main.append($("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...make())); }
+
+const REDO = ["Redo the look", "Redo what it does"], OPTS = ["Keep it", ...REDO, "Throw it out"];
+const WORD = { y: ["Yes", "yes"], h: ["Almost", "half"], n: ["No", "no"] };
+const WPN = { s: "shotgun", r: "revolver", w: "whip" };
+// [weapon, file, name, place, what it does, looks, why, feels, why]
+function part([w, file, name, place, does, l, lw, f, fw]) {
+  const id = `${w}-${file.replaceAll("_", "-")}`; LIST.push([SEC, id, name]);
+  const src = (p, v) => pic(`${WPN[w]}${p ? "-" + p : ""}-${v}`);
+  const hand = $("img", { src: src(file, "hand"), alt: `${name} on the ${WPN[w]}, in your hand`, width: 760, height: 428, loading: "lazy" }), laid = $("img", { class: "laid", src: src(file, "laid"), alt: `${name} on the ${WPN[w]}, laid out`, width: 760, height: { s: 290, r: 395, w: 230 }[w], loading: "lazy" }), tag = $("span", { class: "tag" }, "Press to see it without");
+  let off = false;
+  const see = $("button", { type: "button", class: "see", "aria-label": `Show the ${WPN[w]} without ${name}`, "aria-pressed": "false", onclick: () => { off = !off; hand.src = src(off ? "" : file, "hand"); laid.src = src(off ? "" : file, "laid"); see.classList.toggle("off", off); see.setAttribute("aria-pressed", off); tag.textContent = off ? "Without the part" : "Press to see it without"; } }, hand, laid, tag);
+  const say = (k, why) => $("dd", {}, $("b", { class: WORD[k][1] }, WORD[k][0] + ". "), why);
+  return $("article", { class: "part" }, see, $("div", { class: "name" }, $("h3", {}, name), $("span", {}, `${WPN[w][0].toUpperCase() + WPN[w].slice(1)}, ${place}`)), $("p", {}, does),
+    $("dl", { class: "two" }, $("dt", {}, "Looks"), say(l, lw), $("dt", {}, "Feels"), say(f, fw)), choices(id, OPTS, true), note(id, name));
+}
+function parts(id, title, lead, all, list) {
+  section(id, title, lead, () => {
+    const ids = list.map(p => `${p[0]}-${p[1].replaceAll("_", "-")}`);
+    const each = $("button", { type: "button", onclick: () => { ids.forEach(i => { if (![].concat(now(i).v || []).length) st[i] = { ...st[i], v: [].concat(all) }; }); keep(); ids.forEach(i => PAINT[i]()); } }, `Mark the unmarked ones here: ${[].concat(all).join(" and ")}`);
+    const grid = $("div", { class: "parts" }, list.map(part)); return [$("div", { class: "all", style: "margin-bottom:28px" }, each), grid];
+  });
+}
+
+section("line", "How I judged", "I looked at every part in the hand and laid out, and read what it does in the rules. The pictures stand still, so I haven't judged how they move.", () => [
+  q("l-line", "What counts", "<b>Looks different:</b> a piece of the weapon is another piece now, or has another shape, and you see it in your hand without searching. A thing that hangs on the weapon doesn't count.<br><b>Feels different:</b> you do something you couldn't do before. The same shot with bigger numbers doesn't count.", ["That's the line", "Be stricter", "Be softer"]),
+  q("l-where", "What I noticed", "All 9 that pass sit on a muzzle, a barrel, a cylinder, a handle or a cord. Those are pieces that get replaced. Not one part on a hammer, a grip, a trigger, a stock, the underside or the tip of the whip passes, because there we put a thing on top of the weapon that was already there.<br>So my proposal for the redone ones: every part replaces its piece, and changes the outline of the whole weapon.", ["Yes", "Change it"]),
+]);
+
+parts("fits", "Looks and feels different", "These I'd leave alone.", "Keep it", [
+  ["s", "kickback", "Kickback", "Muzzle", "Every shot in the air throws you the other way, hard.", "y", "A crown of feathers around a new muzzle.", "y", "Your shots are how you fly."],
+  ["s", "reverse_choke", "Reverse Choke", "Muzzle", "Shots pull you to whoever they hit.", "y", "A magnet as wide as the gun. From behind it's a red hump and hard to read, that could be better.", "y", "You shoot to get somewhere."],
+  ["s", "brass_horn", "Brass Horn", "Muzzle", "Every shot blows away those close to you, and sends fireballs back.", "y", "The best one we have. You know what it is at once.", "y", "You shoot to push and to send fire back."],
+  ["s", "long_tom", "Long Tom", "Barrel", "All pellets in one line, through everybody.", "y", "The gun is half as long again, and so is the view along it.", "y", "It's a rifle now. You look for rows."],
+  ["r", "merry_go_round", "Merry-Go-Round", "Cylinder", "Holds twelve and can't be reloaded. Every kill puts two back.", "y", "A cylinder twice as big, a whole carousel.", "y", "You never reload. You have to kill to keep shooting."],
+  ["r", "trick_shot", "Trick Shot", "Barrel", "A shot that hits nobody bounces off the wall to somebody.", "y", "A barrel with four bends.", "y", "You shoot at walls on purpose."],
+  ["r", "needles_eye", "Needle's Eye", "Barrel", "Goes through everyone in a line, and hits harder with each.", "y", "Laid out it's very clear. In the hand the needle hides behind the gun, that could be better.", "y", "You wait until they stand in a row."],
+  ["w", "ball_and_chain", "Ball and Chain", "Handle", "You run a third slower, and drag an iron ball. It sweeps wide and stops for nobody.", "y", "The cord is gone. A chain and a ball lie on the floor.", "y", "Another weapon, and another way to move."],
+  ["w", "three_tails", "Three Tails", "Cord", "Three cords in a fan. Each one hurts less.", "y", "Three ends in place of one. The big coil still looks as before.", "y", "The whip is for crowds now."],
+]);
+
+parts("stuck", "Feels different, looks strapped on", "What they do is good. The model is a thing tied, hung or clipped to the same old weapon. I'd redo only the look.", "Redo the look", [
+  ["s", "ejector_seat", "Ejector Seat", "Stock", "Starting a reload in the air throws you up.", "h", "The spring for a stock is good, but you never see it. What you see is a red chair lying on the gun.", "y", "Reloading is a jump."],
+  ["s", "coat_hook", "Coat Hook", "Stock", "Second attack: hold to carry somebody in front of you. They take the hits.", "n", "Two hooks screwed to the same stock.", "y", "You carry a shield that kicks."],
+  ["s", "both_feet", "Both Feet", "Stock", "Second attack: kick with both feet. In the air, a whole row flies one way and you the other.", "n", "Two boots hanging by their laces.", "y", "The kick is a jump off somebody."],
+  ["s", "stomp", "Stomp", "Underside", "Second attack: kick the ground. Everyone close goes up in the air, and each one loads a shell.", "n", "A horseshoe clipped under the barrel.", "y", "Nothing else throws a whole circle up."],
+  ["r", "lazy_susan", "Lazy Susan", "Cylinder", "In the air a shell comes back every half second.", "h", "It's a new cylinder, but the same size and shape as the old one.", "y", "You stay up in place of reloading."],
+  ["r", "cold_thumb", "Cold Thumb", "Hammer", "Hold to load up a shot, up to three times the damage.", "h", "A big thumb for a hammer. Easy to see and funny, the rest is the same gun.", "y", "Holding is another rhythm."],
+  ["r", "dead_eye", "Dead Eye", "Hammer", "Second attack: hold to look closer. While you slide time runs at half speed, and kills keep it going.", "h", "A ring on the hammer. It would count if you looked through it.", "y", "Sliding in slow time is its own thing."],
+  ["r", "echo", "Echo", "Hammer", "Every shot comes again half a second later, from where you were.", "n", "A small figure sitting on the back of the gun.", "y", "You shoot, move, and shoot from two places."],
+  ["r", "high_noon", "High Noon", "Hammer", "Second attack: a shot that finds somebody. In the air it picks up to six, and hits them all when you land.", "n", "A sun on a stick.", "y", "Jump, pick six, land."],
+  ["r", "twirl", "Twirl", "Grip", "Hold reload in the air to fall slower. It's loaded when you land.", "n", "A ring with ribbons under the gun. You can't see it while you play.", "y", "The gun spins and carries you."],
+  ["r", "hot_foot", "Hot Foot", "Grip", "Shoot at the ground and you go up.", "n", "A shoe under the grip. You can't see it while you play.", "y", "A new way to jump."],
+  ["w", "riding_crop", "Riding Crop", "Handle", "Half as long and twice as fast. It's strong up close too.", "h", "The handle is new, but the whole long cord still hangs from it. It should be a short stick.", "y", "Twice as fast and close up is another weapon."],
+  ["w", "spinning_top", "Spinning Top", "Handle", "Hold attack in the air to spin. You fall slowly and hit everyone around you.", "h", "A big top in good colours, stuck on like a bead.", "y", "You spin."],
+  ["w", "flail_grip", "Flail Grip", "Handle", "Second attack: swing the one you caught. They hurt everyone they touch, and fly further.", "n", "A ring of spikes at the end of the handle.", "y", "A person on a rope as a weapon."],
+  ["w", "fishermans_reel", "Fisherman's Reel", "Handle", "Second attack: you fly at each other and they bounce. With heavy ones only you fly.", "h", "The clearest of the whip's add-ons. Still, a reel clipped to the same handle.", "y", "You travel along the cord."],
+  ["w", "wrecking_ball", "Wrecking Ball", "Handle", "Second attack: the one you caught circles you. The faster you move, the harder it hits.", "n", "A ball hanging off the handle, and too close to Ball and Chain.", "y", "Somebody flies around you while you run."],
+  ["w", "faster_than_sound", "Faster Than Sound", "Tip", "Crack above 16 m/s and the bang stops everyone for a second.", "h", "A firework at the tip. The rest of the whip is the same.", "y", "You run up first, then stop the whole room."],
+]);
+
+parts("plays", "Looks different, plays the same", "The model does its job. What it does is mostly a bigger number. I'd redo only what it does.", "Redo what it does", [
+  ["s", "both_barrels", "Both Barrels", "Barrel", "Two shells at once.", "y", "Twice as much gun.", "n", "The same shot, twice. You had agreed on something stronger: hold to fire everything that's loaded at once. The game has only the small version."],
+  ["r", "long_nose", "Long Nose", "Barrel", "The further away they are, the harder it hits.", "y", "A long red barrel with a face.", "n", "You stand further back. The shot is the same."],
+  ["w", "skipping_rope", "Skipping Rope", "Cord", "Crack the floor as you fall and it throws you up, high.", "y", "Red and white, with a handle at its end.", "h", "Every whip hops when it cracks the floor. This one hops twice as hard."],
+  ["w", "bell_cord", "Bell Cord", "Cord", "Every hit in a row hurts and shoves more, until you miss.", "y", "Bells all over it.", "n", "7% more damage for each hit. Nobody feels that."],
+  ["w", "tailwhip", "Tailwhip", "Cord", "The faster you move, the longer and harder it hits.", "y", "A green tail with spikes.", "h", "At 16 m/s it's only a fifth longer. You need 36 m/s for all of it, and hardly anyone gets there."],
+]);
+
+parts("neither", "Neither", "The ones you were talking about. I'd send all of them back, or throw some out.", ["Redo the look", "Redo what it does"], [
+  ["s", "widow_maker", "Widow Maker", "Stock", "A single shell. Whoever it touches dies.", "h", "A coffin for a stock is a good idea, but your arm hides most of it.", "n", "You're right about it. One good shot does 90 damage. A Reveller has 26 health in the first rooms and a Runner 40, so they die anyway. New ideas are further down."],
+  ["s", "loose_screw", "Loose Screw", "Trigger", "Everything hurts twice as much. One shot in twelve goes off in your face.", "n", "A big screw stuck in the side.", "n", "Double damage and bad luck. You can't do anything about either."],
+  ["s", "hair_trigger", "Hair Trigger", "Trigger", "Every shot in a row comes sooner than the last.", "n", "A braid hung over the gun, and it covers the trigger.", "h", "It does get faster, 11% with each shot. But after six shells you reload, and the rhythm breaks."],
+  ["s", "spur", "Spur", "Underside", "Everyone you run into loads a shell.", "n", "A spur tied to the barrel.", "n", "You run into people anyway. It just happens."],
+  ["s", "skid_plate", "Skid Plate", "Underside", "Shooting while you slide makes you faster.", "h", "A sled runner under the barrel. It's big, but it's an add-on.", "h", "3 m/s for every shot. A good idea, too small to feel."],
+  ["r", "seventh_chamber", "Seventh Chamber", "Cylinder", "One more shot. The last one in there is always critical.", "h", "A new cylinder of the same size, with red shells.", "n", "One more shot."],
+  ["r", "glass_eye", "Glass Eye", "Grip", "Every shot you aim in the air is critical.", "n", "You can't see it while you play.", "n", "A bigger number for something you do anyway."],
+  ["r", "dead_mans_hand", "Dead Man's Hand", "Grip", "After five kills without a miss, the next shot kills anyone who isn't a boss.", "n", "You can't see it while you play.", "h", "You do start to aim with care. But the prize is the same as the Widow Maker's: somebody dies who would have died anyway."],
+  ["w", "drovers_cord", "Drover's Cord", "Cord", "A third longer. The strong part moves out with it.", "h", "The same coil, thicker and lighter.", "n", "12 metres in place of 9."],
+  ["w", "fish_hooks", "Fish Hooks", "Tip", "They stay in. A moment later they tear out and it hurts again.", "h", "You see the hooks well. The rest of the whip is the same.", "h", "It hurts twice, and you do nothing for it. If you had to pull them out, it would count."],
+  ["w", "needle", "Needle", "Tip", "The strong part is twice as long.", "h", "You see the needle well. The rest of the whip is the same.", "n", "It only makes the whip easier."],
+]);
+
+section("widow", "In place of the Widow Maker", "Four proposals for the same place: the stock, as a Royal part. All of them change the whole gun. No models are made yet, I'd make the one you pick.", () => [
+  q("m-hearse", "The Hearse", "<b>Looks:</b> a coffin on small wheels lies along the whole gun. When it's gone, the gun is short and bare.<br><b>Feels:</b> you don't shoot pellets, you send the coffin off. It rolls over everyone in its way, and you can jump on it and ride. You have only one: wait until it rolls back, or go and get it.<br><b>But:</b> it's the most work, because it's a new thing that moves and that you can stand on.", ["This one first", "Good, later", "No"]),
+  q("m-room", "Room for One More", "<b>Looks:</b> an open coffin under the barrel. Everyone you kill up close goes in, up to four, and their feet stick out.<br><b>Feels:</b> the next shot fires all of them, and they knock down whoever they hit. You go close to load, then shoot far.<br><b>But:</b> it's close to the Meat Grinder, which you agreed to and which isn't built. It would take its place.", ["This one first", "Good, later", "No"]),
+  q("m-short", "Short Goodbye", "<b>Looks:</b> the stock is sawn off, and the barrel is short and as wide as a pot. You hold it low, in one hand.<br><b>Feels:</b> one huge shell that clears everything in front of you and throws you back. You can't reload: a kick that hits somebody loads it. So it's shoot, kick, shoot.<br><b>But:</b> it's a little like Kickback. It's the least work.", ["This one first", "Good, later", "No"]),
+  q("m-stitch", "Black Stitches", "<b>Looks:</b> a big spool of black thread for a stock. A thread runs from the gun to everyone you've hit.<br><b>Feels:</b> your shots don't hurt yet, they only sew people to you. Reload, and all of them are pulled to one spot and take all of it there, together.<br><b>But:</b> many threads can get messy on the screen, and the facão's Red Thread also sews enemies together.", ["This one first", "Good, later", "No"]),
+  q("m-pick", "My pick", "The Hearse. It's the only one that gives you something to ride, and nobody will confuse it with another shotgun. If you'd like to try something sooner, Short Goodbye.", null),
+]);
+section("end", "Anything else", "", () => [q("e-else", "Something I didn't ask", "", null)]);
+keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function report() {
+  const out = ["PARTS REPORT"]; let last = "";
+  for (const [s, id, name] of LIST) if (has(st[id])) { if (s !== last) out.push("", s), last = s; out.push(`- [${id}] ${name}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); }
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>

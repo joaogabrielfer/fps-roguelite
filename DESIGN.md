@@ -345,6 +345,9 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - Glass is now Thin Skin (blades): double damage, and you take 50% more from every hit.
   - Families don't have to match. Some weapons have exclusive types, and some have more types than others, as long as it's balanced.
 - Every upgrade changes the physical model.
+- **A weapon part has to feel different and look different.** Not a pin strapped to the gun, not a slightly different stock, nothing that doesn't alter much. João is very strict about this. Which of the 42 parts pass is being judged on `board/parts.html`.
+- **Widow Maker makes no sense as it is:** almost everyone dies from one good shot of the shotgun anyway. It gets a new idea, still open.
+- **The revolver** shoots and reloads a bit faster than it did at first.
 - **Mutations** are late-game and must feel very strong, because they cost 3 pins and only come near the end: find the recipe page, bring ash to the run, collect the parts, and have the smith do it. The smith has different tents for the different jobs, see [The tents](#the-tents). One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
   - In: Event Horizon and Brood Mother (shotgun), Constellation and Tax Collector (facão), Right of Way and Carousel (whip), Puppeteer and Applause (gauntlets), Cathedral and Sinkhole (hammer), all at the full strength described in round 4. Also Power Grid, Everywhere. Maybe: Helicopter, Full House.
 
@@ -626,3 +629,4 @@ Two on the way, then the King.
 | 2026-12-24 | The synths of the heavy song may be heard a bit more, and all parts of it have to be equally loud. Next are the sound effects, and João wants them to work together with the music even more |
 | 2026-12-24 | The clip of kills that play the song is liked, a bit more subtle. All seven ideas for the sounds come into the game as switches in the menu, with three on: the tune, the end of the phrase, the bell in the chord |
 | 2026-12-24 | Turning a sound on in the menu plays it there |
+| 2026-12-24 | Every weapon part has to feel different and look different, a thing strapped on isn't enough. João judges all 42 and may send some back. Widow Maker needs a new idea. The revolver shoots and reloads a bit faster |

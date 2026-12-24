@@ -35,6 +35,8 @@ Read `CLAUDE.md` first, then this and `todo.md`. Nothing is half finished or unc
 - Yellow like a candle helps you, red hurts you. Plain words. Dirty, but nothing jiggles or overlaps.
 - Few things on screen, but never less than you need to decide.
 
+The weapon parts, waiting for João's report: https://claude.ai/artifact/5ujYwTJZ7wizkDGkc3Um7D (made from `board/parts.html`. `python board/sketches/pics.py FOLDER` packs its pictures into three scripts, publish those next to it as `index.html`. Same rule about the ids).
+
 The plan page: https://claude.ai/artifact/MfCBPgrMoA6zw7YVccijAp (made from `board/plan.html`; publish it again after changing the file, and keep the ids so João's marks survive).
 
 Relics, second attacks and long nights, answered: https://claude.ai/artifact/1oURq8uimZPRCKMpSfmYuQ (made from `board/relics.html`, `board/sketches/charms.js`, `board/sketches/charm.js` and `board/looks/`, same rule about the ids).
