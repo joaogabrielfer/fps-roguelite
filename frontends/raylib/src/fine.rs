@@ -275,11 +275,17 @@ impl Fine {
             let (mut fine, on) = (ffi::LoadRenderTexture(size.0 * 2, size.1 * 2), ffi::LoadRenderTexture(size.0, size.1));
             // One thing by its own name gets nothing behind it, to put it somewhere else.
             let alone = self.has(weapon);
-            let item = weapon.strip_prefix("cut_").and_then(|n| Some((n, self.cuts.shape(n)?)));
+            let flat = weapon.strip_prefix("print_");
+            let item = weapon.strip_prefix("cut_").or(flat).and_then(|n| Some((n, self.cuts.shape(n)?)));
             if alone || item.is_some() {
                 if let Some((name, (long, wide))) = item {
                     let size = (1.86 / long).min(0.95 / wide);
-                    self.cuts.draw(&mut fine, &[crate::cut::Hung { name, at: (0.0, 0.95), size, turn: 0.45, nod: -0.12, ..Default::default() }]);
+                    let hung = crate::cut::Hung { name, at: (0.0, 0.95), size, turn: 0.45, nod: -0.12, ..Default::default() };
+                    if flat.is_some() {
+                        self.cuts.print(&mut fine, &crate::cut::Hung { at: (0.0, long * size * 0.5), ..hung }, [255; 3]);
+                    } else {
+                        self.cuts.draw(&mut fine, &[hung]);
+                    }
                 } else {
                     self.draw(&mut fine, weapon, Held { turn: 0.25, lean: 0.10, near: 0.86, ..Default::default() });
                 }

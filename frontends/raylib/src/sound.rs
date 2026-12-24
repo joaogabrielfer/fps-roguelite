@@ -13,11 +13,12 @@ use toml::Table;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 74] = [
+const ONCE: [&str; 86] = [
     "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
     "open", "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
     "deal", "hover", "note", "read", "flip", "flip_worn", "flip_fine", "flip_royal", "take_worn", "take_fine", "take_royal", "take_mask", "take_stitch", "take_part", "sack", "take_hook", "take_drink", "leave",
+    "take_item", "take_relic", "take_single", "drum", "drum_all", "crow", "again", "shared", "kneel", "stub", "letter", "along",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 /// The layers of the band, `band_pulse.ogg` and so on. The night and the rain are two more, they only have no beat.
@@ -177,6 +178,8 @@ struct Asked {
     beat: Dial,
     come: Dial,
     go: Dial,
+    /// How many beats there were. The game reads it.
+    beats: AtomicU32,
 }
 static ASKED: Asked = Asked {
     layers: [const { Dial::new(0) }; LAYERS.len()],
@@ -189,6 +192,7 @@ static ASKED: Asked = Asked {
     beat: Dial::new(0x4693_a800), // 18900: 140 beats a minute
     come: Dial::new(0x4000_0000), // 2
     go: Dial::new(0x4080_0000), // 4
+    beats: AtomicU32::new(0),
 };
 
 /// Lets low sounds through, or high ones. Simper's filter, which stays calm while it is being turned.
@@ -316,6 +320,9 @@ impl Player {
             }
             let b = sixteenth.div_euclid(4);
             if b != self.beat || turn {
+                if b != self.beat {
+                    asked.beats.fetch_add(1, Ordering::Relaxed);
+                }
                 self.beat = b;
                 for (i, goal) in self.goal.iter_mut().enumerate() {
                     let want = asked.layers[i].get();
@@ -455,6 +462,8 @@ pub struct Scene {
     /// How much rain falls, and how much of a storm it is: 1 is one, -1 is a dry night.
     pub rain: f32,
     pub storm: f32,
+    /// How drunk the band is: -1 too slow, 1 too fast.
+    pub drunk: f32,
 }
 
 pub struct Sounds {
@@ -900,7 +909,7 @@ impl Sounds {
         let open = if scene.under { get("under_top", 500.0) } else { 20000.0 };
         ASKED.top.set(open.min(20000.0 * (get("tired_top", 2500.0) / 20000.0).powf(gone)).max(50.0));
         ASKED.bottom.set(20.0 * (get("tired_bottom", 300.0) / 20.0).max(1.0).powf(gone));
-        let speed = (1.0 - (1.0 - get("tired_speed", 0.84)) * gone).clamp(0.3, 2.0);
+        let speed = ((1.0 - (1.0 - get("tired_speed", 0.84)) * gone) * (1.0 + 0.05 * scene.drunk)).clamp(0.3, 2.0);
         ASKED.speed.set(speed);
         ASKED.beat.set(RATE as f32 * 60.0 / get("beats", 140.0).max(20.0));
         ASKED.come.set(get("come", 1.0));
@@ -913,6 +922,11 @@ impl Sounds {
             self.bars_of = scene.mood;
         }
         (self.speed, self.heat, self.flow) = (speed, heat, flow);
+    }
+
+    /// How many beats the band has played, or nothing if you can't hear it.
+    pub fn beats(&self) -> Option<u32> {
+        (self.music > 0.0 && self.volume > 0.0 && ASKED.all.get() > 0.0 && BAND.get().is_some_and(|b| !b[0].is_empty())).then(|| ASKED.beats.load(Ordering::Relaxed))
     }
 
     /// Everything that was heard in the film, calmed down like the game's own sound.
@@ -1038,6 +1052,7 @@ mod tests {
             beat: Dial::new(1000f32.to_bits()),
             come: Dial::new(2f32.to_bits()),
             go: Dial::new(4f32.to_bits()),
+            beats: AtomicU32::new(0),
         };
         a.layers[0].set(first);
         a.layers[1].set(second);
@@ -1185,7 +1200,7 @@ mod tests {
         // The band in a hot fight, eight seconds of it.
         let layers: Vec<Piece> = LAYERS.iter().map(|n| piece(&std::fs::read(data().join(if matches!(*n, "night" | "rain") { format!("sounds/{n}.ogg") } else { format!("sounds/band_{n}.ogg") })).unwrap()).unwrap()).collect();
         (s.heat, s.flow) = (0.7, 0.5);
-        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0 }, 0.016);
+        s.band(&Scene { mood: "fight", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0 }, 0.016);
         let mut music = vec![0.0; RATE as usize * 8 * 2];
         Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
         let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();

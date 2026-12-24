@@ -192,6 +192,35 @@ vary = 0.0
 dip = 0.5
 [bang]
 dip = 0.3
+[drum]             # Marching Drum: a hit in time, and the one that pushes everybody away
+vary = 0.0
+rest = 0.05
+[drum_all]
+heat = 0.2
+vary = 0.0
+dip = 0.4
+[crow]             # the Rooster, from where one of the last ones is
+vary = 0.02
+[again]            # The Good Hand
+vary = 0.0
+tuned = 1
+rest = 0.1
+[along]            # Rope Belt
+[shared]           # Wedding Rings
+vary = 0.03
+rest = 0.06
+[kneel]            # Drowned Rosary
+vary = 0.0
+tuned = 1
+dip = 0.7
+[stub]             # Candle Stub
+vary = 0.0
+tuned = 1
+dip = 0.5
+[letter]           # you found your letter
+vary = 0.0
+tuned = 1
+dip = 0.5
 [known]            # the Neighbour is here
 knock = 0.8
 vary = 0.0
@@ -280,6 +309,20 @@ tuned = 1
 [take_drink]
 vary = 0.0
 tuned = 1
+[take_item]
+vary = 0.0
+tuned = 1
+dip = 0.2
+[take_relic]
+vary = 0.0
+tuned = 1
+dip = 0.5
+[take_single]      # one of a kind
+heat = 1.0
+hold = 2
+vary = 0.0
+tuned = 1
+dip = 0.7
 [leave]            # you took nothing
 vary = 0.0
 tuned = 1

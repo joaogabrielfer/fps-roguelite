@@ -8,6 +8,7 @@ import math
 import random
 
 import numpy as np
+import seconds
 from build import TAU
 from shapes import *
 from things import LAID_END, LAID_MID, braid, laid_line, pip
@@ -472,6 +473,37 @@ def faster_than_sound():
     return m
 
 
+# ---------- parts that bring another second attack, from seconds.py ----------
+
+def flail_grip():
+    return seconds.flail_grip(FINE)
+
+
+def fishermans_reel():
+    # In your hand the crank is a piece of its own, so that it can turn.
+    return seconds.fishermans_reel(FINE, FINE)
+
+
+def reel_crank():
+    return seconds.reel_crank(FINE)
+
+
+def wrecking_ball():
+    return seconds.wrecking_ball(FINE)
+
+
+def coat_hook():
+    return seconds.coat_hook(FINE)
+
+
+def both_feet():
+    return seconds.both_feet(FINE)
+
+
+def stomp():
+    return seconds.stomp(FINE)
+
+
 # ---------- the candle in your other hand ----------
 
 def candlestick():
@@ -555,4 +587,4 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
 HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, ejector_chair, spur, spur_wheel, skid_plate,
-                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound)}
+                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, coat_hook, both_feet, stomp)}

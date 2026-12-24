@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md` first, then this, `todo.md` and `relics.html`. Nothing is half finished or uncommitted.
 
-**Where it stands (23 December 2026):** João answered the page "Relics, second attacks and long nights" and said **start building**. The order is in `todo.md`, section 5.
+**Where it stands (23 December 2026):** João answered the page "Relics, second attacks and long nights" and said **start building**. The order is in `todo.md`, section 5. Steps 1 (small screens, weather) and 2 (items, relics, second attacks) are built and wait to be played. Step 3, the candle, is next.
 
 ## Where things are
 

@@ -11,6 +11,7 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `run.toml` | A run: the acts and their rooms, doors, teeth, prices, the candle, health, the Neighbour, level-ups and every card |
 | `masks.toml` | Every mask, how it grows, and its three stitches |
 | `parts/*.toml` | The parts of one weapon each |
+| `items.toml` | Items, relics and what is one of a kind |
 | `feel.toml` | The feel lab. Doesn't touch the rules |
 | `picture.toml` | The picture lab: texture size, dirt, colours, screens, fonts. Doesn't touch the rules |
 | `sound.toml` | How loud each sound is, how it changes, and what the band plays when |
@@ -20,7 +21,7 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `sounds/*.ogg` | Every sound. `CREDITS.txt` says where they come from |
 | `art/*.png` | Woodcuts and paper for menus, cards and end screens |
 
-Misspelled names in the first seven are errors that say which file and which word. If you save a mistake while playing, the game shows it and keeps the old numbers.
+Misspelled names in the first eight are errors that say which file and which word. If you save a mistake while playing, the game shows it and keeps the old numbers.
 
 ## A new weapon
 
@@ -42,6 +43,16 @@ One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash
 - **A mask** says what makes it grow (`by`) and what it does at level 1 and level 10 (`amounts`). Every mask and stitch does something of its own, so a new one needs code too: `r.power("...")` and `r.stitched("...")`.
 - A mask also hangs from your belt as `models/mask_ID.obj`, about 0.7 tall. Without one it only exists as a card. `build.py` makes them from the same shapes.
 - All of them need a picture called `art/ID.png`. `tools/models/things.py` has the shapes and `art.py` prints them.
+
+## Items
+
+`items.toml` has everything you carry for a whole run. `kind` says where it comes from and what its card is made of: `item` (paper, among the level-ups and at the stall), `relic` (tin, behind a door) or `single` (one of a kind, a name on black iron, behind a double or red door). `much` are the numbers it works with. How often each kind comes is in `run.toml`.
+
+- `second` brings a second attack, by its name in `[others]` of the weapon's file. A part can do the same with `second` in `parts/*.toml`. `weapon`, `loads` and `fighting` say who gets it at all.
+- What an item does is code, by its name, in `crates/sim/src/items.rs`. One that counts something says how far it is in `fill()`, and is then shown next to your masks. Those need a small print, `art/item_ID.png`.
+- The thing on the card is `models/fine_ID.mask` and the picture behind it `art/ID.png`. The six parts that bring a second attack have their shapes in `tools/models/seconds.py`.
+- To look at one: `scripts/pic.sh OUT.png --run whip --give item/rooster`. `--see NAME:SECONDS` shows an effect that long after it began: kneel, stomp, drum, stub, letter, shared. `--see near:1 --act second:0.9 --hold` puts somebody in front of you and holds the second attack.
+- The Letter to Yourself is kept from one run to the next in `save/grave.json`.
 
 ## Acts, doors and the stall
 

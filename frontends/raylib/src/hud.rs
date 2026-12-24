@@ -71,6 +71,11 @@ pub fn clock(ticks: u32) -> String {
     if s >= 60.0 { format!("{}:{:05.2}", s as u32 / 60, s % 60.0) } else { format!("{s:.2}") }
 }
 
+/// Nothing hangs over your health: no mask, and no item that counts.
+fn bare_row(sim: &Sim, r: &sim::run::Run) -> bool {
+    r.masks.is_empty() && !r.items.iter().any(|i| sim::items::fill(&sim.data, r, i).is_some())
+}
+
 /// Letter sizes on a screen 1080 pixels high. The first is for everything you read, the others are titles.
 const SIZES: [f32; 5] = [27.0, 27.0, 44.0, 66.0, 96.0];
 
@@ -185,6 +190,27 @@ impl<'a> Hud<'a> {
             if m.level < sim.data.run.masks.levels {
                 self.bar(mx - side * 0.5, y + self.px(2.0), side, self.px(2.5), m.got / r.needs(&sim.data, m).max(0.01), PAPER);
             }
+        }
+    }
+
+    /// Items that count something, next to the masks, and how far each one is. The others have nothing to say.
+    fn counting(&self, sim: &Sim, x: f32, y: f32) {
+        let Some(r) = &sim.run else { return };
+        let side = self.px(26.0);
+        let mut x = x;
+        for id in &r.items {
+            let Some(full) = sim::items::fill(&sim.data, r, id) else { continue };
+            let name = format!("item_{id}");
+            let ready = full >= 0.999;
+            let (mx, my) = (x, y - side);
+            for (dx, dy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0f32)] {
+                let d = self.u as f32;
+                self.print.layer(&name, true, mx + dx * d, my + dy * d, side, side, INK, 1.0);
+            }
+            self.print.layer(&name, true, mx, my, side, side, if ready { GOLD } else { [222, 206, 172] }, 1.0);
+            self.print.layer(&name, false, mx, my, side, side, INK, 1.0);
+            self.bar(mx, y + self.px(2.0), side, self.px(2.5), full, if ready { GOLD } else { PAPER });
+            x += side + self.px(9.0);
         }
     }
 
@@ -311,7 +337,7 @@ impl<'a> Hud<'a> {
     pub fn overlay(&self, sim: &Sim, view: &View, ghost: Option<&Ghost>, meter: &Meter) {
         let u = self.u as f32;
         // Above your health, if things you tried on gave you some.
-        let up = sim.run.as_ref().map_or(0.0, |r| if r.masks.is_empty() { 52.0 } else { 92.0 } + if r.curse.is_some() { 42.0 } else { 0.0 });
+        let up = sim.run.as_ref().map_or(0.0, |r| if bare_row(sim, r) { 52.0 } else { 92.0 } + if r.curse.is_some() { 42.0 } else { 0.0 });
         let (x, y) = (self.px(16.0), self.h - self.px(74.0 + up));
         let v = sim.player.speed();
         let run = sim.data.movement.run.speed;
@@ -408,9 +434,11 @@ impl<'a> Hud<'a> {
             self.teeth(x + long + self.px(44.0) + self.width(&t, 2), y + self.px(5.0), r.teeth, true);
         }
         self.belt(sim, view, x, y - self.px(12.0));
+        // A gap after the masks, so the two kinds are easy to tell apart.
+        self.counting(sim, x + if r.masks.is_empty() { 0.0 } else { r.masks.len() as f32 * self.px(43.0) + self.px(8.0) }, y - self.px(12.0));
         if let Some(curse) = r.curse {
             // A row of its own over the masks, just as large as they are.
-            let up = if r.masks.is_empty() { 48.0 } else { 89.0 };
+            let up = if bare_row(sim, r) { 48.0 } else { 89.0 };
             // First large, in the middle. Then it goes to its corner and stays until the act is over.
             let k = ((view.arrived - 3.2) / 0.5).clamp(0.0, 1.0);
             let k = if r.fresh_curse() { k * k * (3.0 - 2.0 * k) } else { 1.0 };
@@ -673,7 +701,7 @@ impl<'a> Hud<'a> {
 
     /// Which second attack your weapon has now, in the corner, above the shells.
     fn second(&self, sim: &Sim, c: Option<&Controls>, y: f32) {
-        let Some(name) = sim.second_name() else { return };
+        let Some(name) = sim.second_title() else { return };
         let name = crate::tryout::title(&name);
         let px = self.px(15.0);
         let w = self.print.width(&name, px, Face::Title);
@@ -701,7 +729,18 @@ impl<'a> Hud<'a> {
     pub fn ammo(&self, sim: &Sim, c: Option<&Controls>) {
         if !sim.run.as_ref().is_some_and(|r| r.waits() || matches!(r.phase, Phase::Over(_))) {
             let shells = sim.weapon().is_some_and(|w| w.magazine > 0);
-            self.second(sim, c, self.h - self.px(if shells { 66.0 } else { 36.0 }));
+            let y = self.h - self.px(if shells { 66.0 } else { 36.0 });
+            self.second(sim, c, y);
+            if let Some(w) = sim.on_your_back() {
+                // What hangs on your back, and the key for it.
+                let name = &sim.data.weapons[w].name;
+                let (right, up) = (self.w - self.px(18.0) - self.width(name, 1), y - self.px(17.0));
+                self.say(name, right, up, 1, DIM);
+                if let Some(c) = c {
+                    let key = c.name("swap");
+                    self.say(&key, right - self.width(&key, 1) - self.px(7.0), up, 1, GOLD);
+                }
+            }
         }
         let Some(w) = sim.weapon().filter(|w| w.magazine > 0 && !sim.run.as_ref().is_some_and(|r| r.waits())) else { return };
         let (wide, high) = (self.px(9.0), self.px(24.0));

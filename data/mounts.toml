@@ -102,6 +102,18 @@ laid = [{ file = "on_spur" }]
 hand = [{ file = "on_skid_plate" }]
 laid = [{ file = "on_skid_plate" }]
 
+[shotgun.coat_hook]
+hand = [{ file = "on_coat_hook" }]
+laid = [{ file = "on_coat_hook" }]
+
+[shotgun.both_feet]
+hand = [{ file = "on_both_feet" }]
+laid = [{ file = "on_both_feet" }]
+
+[shotgun.stomp]
+hand = [{ file = "on_stomp" }]
+laid = [{ file = "on_stomp", turn = [-32.0, 0.0, 0.0] }]
+
 # ---------- whip ----------
 
 [whip.weapon]
@@ -126,6 +138,19 @@ moves = { Cord = { hand = [0.0, 0.006, -0.110] } }
 [whip.spinning_top]
 hand = [{ file = "on_spinning_top", at = [0.0, 0.026, -0.150], turn = [4.0, 0.0, 0.0], spin = 0.6 }]
 laid = [{ file = "on_spinning_top", at = [-0.165, 0.020, 0.0], turn = [0.0, 8.0, 0.0] }]
+
+[whip.flail_grip]
+hand = [{ file = "on_flail_grip" }]
+laid = [{ file = "on_flail_grip" }]
+moves = { Cord = { hand = [0.0, 0.0, -0.120] } }
+
+[whip.fishermans_reel]
+hand = [{ file = "on_fishermans_reel" }, { file = "on_reel_crank", at = [-0.040, 0.082, -0.165], roll = 0.12 }]
+laid = [{ file = "on_fishermans_reel" }]
+
+[whip.wrecking_ball]
+hand = [{ file = "on_wrecking_ball" }]
+laid = [{ file = "on_wrecking_ball" }]
 
 [whip.drovers_cord]
 laid = [{ file = "on_drovers_cord" }]

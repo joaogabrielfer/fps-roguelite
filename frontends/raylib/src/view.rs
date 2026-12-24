@@ -136,6 +136,17 @@ struct Soul {
 /// Seconds it takes, and how many there can be. More than that go into the ones that are flying already.
 const FLIES: f32 = 0.62;
 const SOULS: usize = 9;
+/// A blow that runs over the ground, cut in dashes like in a woodcut.
+struct Ring {
+    at: Vec3,
+    wide: f32,
+    age: f32,
+    color: Rgb,
+}
+/// Seconds until it's as wide as it gets, and until it's gone.
+const RUNS: (f32, f32) = (0.22, 0.34);
+/// Seconds the thread between two rings shines after a wound went along it.
+const SHARED: f32 = 0.35;
 
 struct Stain {
     at: Mat4,
@@ -361,6 +372,11 @@ pub struct View {
     /// Drops that just hit the ground, and how long ago.
     splashes: Vec<(Vec3, f32)>,
     souls: Vec<Soul>,
+    /// Wounds that went over from one ring to the other, and how long ago.
+    shared: Vec<(Vec3, Vec3, f32)>,
+    rings: Vec<Ring>,
+    /// How much everything sways after the Rum Cake, 0 to 1.
+    drunk: f32,
     stains: VecDeque<Stain>,
     layer: u32,
     cracks: Vec<Crack>,
@@ -425,6 +441,9 @@ impl View {
             beat: 0.9,
             wax: 0.85,
             souls: vec![],
+            shared: vec![],
+            rings: vec![],
+            drunk: 0.0,
             flare: 0.0,
             thump: 0.0,
             spilled: 0,
@@ -875,6 +894,70 @@ impl View {
                         (b.vel, b.size, b.left) = (Vec3::new(s, 0.05, c) * 17.0, b.size * 2.2, 0.55);
                     }
                 }
+                Event::Stomp { at, wide } => {
+                    snd.play("slam", 1.0, 0.9);
+                    self.shake = self.shake.max(1.1);
+                    self.rumble = (1.0, 0.16);
+                    self.freeze = self.freeze.max(0.02);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.1, wide: *wide, age: 0.0, color: hex("#e8dcc8") });
+                    self.wave(*at, *wide);
+                    // What lay on the ground jumps up with them.
+                    for _ in 0..26 {
+                        let (s, c) = self.rng.range(0.0, PI * 2.0).sin_cos();
+                        let far = wide * self.rng.unit().sqrt();
+                        self.puff(*at + Vec3::new(s, 0.05, c) * far, 1.0);
+                        let up = self.rng.range(4.0, 8.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.vel, b.dust, b.left) = (Vec3::new(s * 0.6, up, c * 0.6), false, 0.9);
+                    }
+                }
+                Event::Drum { count, of } if count < of => snd.play("drum", 0.8, 1.0 + 0.09 * (*count as f32 - 1.0)),
+                Event::Drum { .. } => {
+                    snd.play("drum_all", 1.0, 1.0);
+                    self.shake = self.shake.max(0.9);
+                    self.rumble = (1.0, 0.15);
+                    let wide = sim.data.items.get("marching_drum").and_then(|d| d.much.get(2)).copied().unwrap_or(8.0);
+                    self.rings.push(Ring { at: p.pos + Vec3::Y * 0.25, wide, age: 0.0, color: hex("#ffcf5a") });
+                    self.wave(p.pos, wide);
+                }
+                Event::Crow { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    // It has to be found, so it never gets too quiet.
+                    snd.play_from("crow", 0.45 + 0.55 * loud, 1.0, side);
+                }
+                Event::Along => {
+                    snd.play("along", 1.0, 1.0);
+                    self.fov_extra += 5.0;
+                }
+                Event::Again => {
+                    snd.play("again", 1.0, 1.0);
+                    self.edge = self.edge.max(0.35);
+                }
+                Event::Shared { from, to } => {
+                    let (loud, side) = heard(*to);
+                    snd.play_from("shared", 0.4 + 0.6 * loud, 1.0, side * 0.6);
+                    self.shared.push((*from, *to, 0.0));
+                }
+                Event::Kneel => {
+                    snd.play("kneel", 1.0, 1.0);
+                    for e in sim.enemies.iter().filter(|e| e.kneel > 0.0) {
+                        for _ in 0..4 {
+                            self.puff(e.pos + Vec3::Y * 0.1, 1.6);
+                        }
+                    }
+                }
+                Event::Stub => {
+                    snd.play("stub", 1.0, 1.0);
+                    self.flare = self.flare.max(0.8);
+                }
+                Event::Letter { .. } => {
+                    snd.play("letter", 1.0, 1.0);
+                    for i in 0..18 {
+                        self.puff(p.pos + Vec3::Y * 0.5, 2.5);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow) = (hex(["#f2e6c4", "#ffd070"][i % 2]), true);
+                    }
+                }
                 Event::Neighbour { here } => {
                     self.opened = 0.0;
                     snd.play(if *here { "known" } else { "gone" }, 1.0, 1.0);
@@ -894,6 +977,17 @@ impl View {
         self.markers.truncate(40);
         let many = self.numbers.len().saturating_sub(48);
         self.numbers.drain(..many);
+    }
+
+    /// Dust that runs out over the ground until it's this wide.
+    fn wave(&mut self, at: Vec3, wide: f32) {
+        for i in 0..44 {
+            let (s, c) = (i as f32 / 44.0 * PI * 2.0).sin_cos();
+            self.puff(at + Vec3::Y * 0.12, 1.0);
+            let b = self.bits.last_mut().unwrap();
+            // Dust slows down by three each second, so this is about how far it gets in its time.
+            (b.vel, b.size, b.left) = (Vec3::new(s, 0.04, c) * wide * 4.2, b.size * 1.9, 0.45);
+        }
     }
 
     fn puff(&mut self, at: Vec3, speed: f32) {
@@ -1133,6 +1227,11 @@ impl View {
             }
         }
         self.souls.retain(|s| s.t < 1.0);
+        self.rings.iter_mut().for_each(|r| r.age += dt);
+        self.rings.retain(|r| r.age < RUNS.1);
+        self.shared.iter_mut().for_each(|s| s.2 += dt);
+        self.shared.retain(|s| s.2 < SHARED);
+        self.drunk = ease(self.drunk, sim.run.as_ref().is_some_and(|r| r.quirks.sways) as u8 as f32, 0.9, dt);
         self.burn(sim, feel, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
@@ -1197,6 +1296,8 @@ impl View {
         self.spilled = self.spilled.min(spilled);
         self.bits.clear();
         self.souls.clear();
+        self.shared.clear();
+        self.rings.clear();
         self.numbers.clear();
         self.markers.clear();
         self.hurts.clear();
@@ -1264,13 +1365,15 @@ impl View {
             + w(71.0, 113.0);
         let yaw_all = yaw + w(83.0, 59.0);
         let fwd = look_dir(yaw_all, pitch_all.clamp(-1.553, 1.553));
-        let roll = (self.roll + self.slide_roll + self.turn_roll + bob("roll") * step.sin()).to_radians() + w(67.0, 97.0);
+        // The Rum Cake: the street leans, but what you aim at stays in the middle.
+        let sways = self.drunk * ((self.time * 0.83).sin() * 5.0 + (self.time * 1.37).sin() * 2.5);
+        let roll = (self.roll + self.slide_roll + self.turn_roll + bob("roll") * step.sin() + sways).to_radians() + w(67.0, 97.0);
         let side = Vec3::new(yaw_all.cos(), 0.0, -yaw_all.sin());
         let up = Quat::from_axis_angle(fwd, roll) * side.cross(fwd);
         // Your candle, for whoever looks at you from outside.
         let mine = lens.map_or(eye, |_| feet + Vec3::Y * (self.eye - 0.15) + look_dir(yaw, 0.0) * 0.6);
 
-        let fov = if set.fov > 0.0 { set.fov } else { self.pic.fov } + self.fov_extra;
+        let fov = if set.fov > 0.0 { set.fov } else { self.pic.fov } + self.fov_extra + self.drunk * (self.time * 1.1).sin() * 3.5;
         let (eye, fwd, up, fov) = lens.map_or((eye, fwd, up, fov), |l| {
             let fwd = look_dir(l.yaw, l.pitch);
             let side = Vec3::new(l.yaw.cos(), 0.0, -l.yaw.sin());
@@ -1330,6 +1433,7 @@ impl View {
             }
             self.dangers(sim, k, &mut loose);
             self.teeth(sim, k, &mut loose);
+            self.carried(sim, k, eye, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);
@@ -1416,7 +1520,7 @@ impl View {
         }
         self.flare = ease(self.flare, 0.0, 4.5, dt);
         let low = sim.data.run.candle.low;
-        let now = sim.run.as_ref().filter(|r| r.phase == Phase::Fight && r.wax > 0.0 && r.wax < low).map_or(0.0, |r| 0.25 + 0.75 * (1.0 - r.wax / low));
+        let now = sim.run.as_ref().filter(|r| r.phase == Phase::Fight && (r.wax > 0.0 || r.quirks.stub > 0.0) && r.wax < low).map_or(0.0, |r| 0.25 + 0.75 * (1.0 - r.wax / low));
         self.dying = ease(self.dying, now, 5.0, dt);
         if self.dying < 0.02 {
             (self.dying, self.beat) = (0.0, 0.9);
@@ -1540,6 +1644,87 @@ impl View {
                 }
                 p += d;
                 v.y -= BALL_PULL * 0.05;
+            }
+        }
+    }
+
+    /// What your items put into the room: the two rings and the thread between them, and your letter.
+    fn carried(&self, sim: &Sim, k: f32, eye: Vec3, loose: &mut Loose) {
+        for r in &self.rings {
+            let out = 1.0 - (1.0 - (r.age / RUNS.0).min(1.0)).powi(2);
+            let left = ((RUNS.1 - r.age) / (RUNS.1 - RUNS.0)).clamp(0.0, 1.0);
+            let far = r.wide * (0.12 + 0.88 * out);
+            // Three rows of dashes, each thinner and further behind.
+            for (row, back, thick) in [(0, 0.0, 0.16), (1, 0.34, 0.09), (2, 0.60, 0.05)] {
+                let far = far - back * out;
+                let n = 40;
+                for i in 0..n {
+                    // Uneven, but the same ones all the way out.
+                    let odd = ((i * 7 + row * 5) % 11) as f32 / 11.0;
+                    let at = |k: f32, far: f32| {
+                        let (s, c) = ((i as f32 + k + row as f32 * 0.4) / n as f32 * PI * 2.0).sin_cos();
+                        r.at + Vec3::new(s, 0.0, c) * far
+                    };
+                    let (from, to) = (0.06, 0.50 + 0.42 * odd);
+                    let w = thick * (0.6 + 0.8 * odd) * left;
+                    let mid = (from + to) * 0.5;
+                    // Pointed at both ends, flat on the ground.
+                    let p = [at(from, far), at(mid, far + w), at(to, far), at(mid, far - w)];
+                    loose.quad(p, r.color, Paint::Glow);
+                    loose.quad([p[3], p[2], p[1], p[0]], r.color, Paint::Glow);
+                }
+            }
+        }
+        let Some(r) = &sim.run else { return };
+        let gold = hex("#ffd070");
+        if let Some((a, b)) = r.quirks.pair {
+            let over = |id: u32| sim.enemies.iter().find(|e| e.id == id && e.alive()).map(|e| e.pos + e.vel * (k - 1.0) * DT + Vec3::Y * (sim.data.enemies[&e.kind].height + 0.22));
+            if let (Some(a), Some(b)) = (over(a), over(b)) {
+                for (at, way) in [(a, 1.0), (b, -1.0)] {
+                    // A ring that turns around itself, not a halo. Far away it's larger, or you'd never see it.
+                    let size = 0.15 + 0.005 * at.distance(eye);
+                    let turn = self.time * 1.5 * way;
+                    let side = Vec3::new(turn.cos(), 0.0, turn.sin());
+                    let q = |i: usize| {
+                        let (s, c) = (i as f32 / 12.0 * PI * 2.0).sin_cos();
+                        at + (side * c + Vec3::Y * s) * size
+                    };
+                    for i in 0..12 {
+                        loose.stick(q(i), q(i + 1), size * 0.17, size * 0.17, gold, Paint::Glow);
+                    }
+                }
+                let shine = self.shared.iter().map(|s| 1.0 - s.2 / SHARED).fold(0.0, f32::max);
+                let far = a.distance(b);
+                let hang = |t: f32| a.lerp(b, t) - Vec3::Y * (t * (1.0 - t) * 4.0) * (0.06 * far).min(0.5) * (1.0 - shine);
+                for i in 0..10 {
+                    let (from, to) = (hang(i as f32 / 10.0), hang((i + 1) as f32 / 10.0));
+                    loose.thread(from, to, 0.012 + 0.0012 * from.distance(eye) + 0.03 * shine, eye, gold, 0.30 + 0.70 * shine);
+                }
+            }
+        }
+        for (a, b, age) in &self.shared {
+            // The one it went to may already be dead, so the thread has its own places.
+            let left = 1.0 - age / SHARED;
+            loose.thread(*a, *b, 0.05 * left + 0.001 * a.distance(eye), eye, [255, 236, 180], left);
+        }
+        if let Some(at) = r.quirks.letter {
+            // Folded once, it stands on its two edges like a tent, and light comes out from under it.
+            let turn = 0.6f32;
+            let (x, z) = (Vec3::new(turn.cos(), 0.0, turn.sin()), Vec3::new(-turn.sin(), 0.0, turn.cos()));
+            let top = at + Vec3::Y * 0.30;
+            for (way, c) in [(1.0, "#f6ecd0"), (-1.0, "#cdbd96")] {
+                let p = [top - x * 0.26, top + x * 0.26, at + x * 0.26 + z * 0.17 * way, at - x * 0.26 + z * 0.17 * way];
+                loose.quad(p, hex(c), Paint::Glow);
+                loose.quad([p[1], p[0], p[3], p[2]], hex(c), Paint::Glow);
+                let mid = (p[0] + p[2]) * 0.5 + z * 0.012 * way;
+                loose.cube(mid, 0.05, 0.0, hex("#9c1e2a"), Paint::Glow);
+            }
+            // So it can be found: sparks go up from it.
+            for i in 0..14 {
+                let t = (self.time * 0.28 + i as f32 / 14.0).fract();
+                let a = i as f32 * 2.4 + t * 1.5;
+                let p = top + Vec3::new(a.cos() * 0.16, 0.05 + t * 3.6, a.sin() * 0.16);
+                loose.cube(p, (0.014 + 0.0018 * p.distance(eye)) * (1.0 - t).sqrt(), a, gold, Paint::Glow);
             }
         }
     }
@@ -1711,6 +1896,14 @@ impl View {
             }
             _ => {}
         }
+        if e.kneel > 0.0 && !dead && !hanging && e.down <= 0.0 {
+            // On their knees with the robe on the ground, bent over their hands. Down fast, up slowly.
+            let q = (e.kneel * 4.0).min(1.0);
+            lift = -PERSON_HEIGHT * 0.24 * q;
+            lean = Vec3::new(-0.34 * q, 0.0, (t * 1.2).sin() * 0.02);
+            left = (1.25 * q, -0.22 * q);
+            right = (1.25 * q, -0.22 * q);
+        }
         if e.grabbed {
             lean = Vec3::new(0.35, 0.0, (t * 40.0).sin() * 0.12);
             left = (1.8, 0.7);
@@ -1756,7 +1949,8 @@ impl View {
             tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
         }
         crowd.add(&who.body, copy, base, &look);
-        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, 0.0, (t * 2.3).sin() * 0.07);
+        let bow = if e.kneel > 0.0 && !dead { -0.45 * (e.kneel * 4.0).min(1.0) } else { 0.0 };
+        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, bow, (t * 2.3).sin() * 0.07);
         let big = Vec3::splat(if kind == Some(BlowKind::Spit) { puffed } else { 1.0 }) / Vec3::new(wide, 1.0, wide).max(Vec3::ONE);
         crowd.add(&who.head, copy, base * Mat4::from_scale_rotation_translation(big, nod, NECK), &look);
         for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
@@ -1821,7 +2015,8 @@ pub fn polish(feel: &Feel, slope: f32, time: f32) -> Finish {
 
 /// The candle as the rules have it. In the grey room it never burns down.
 fn wax(sim: &Sim) -> f32 {
-    sim.run.as_ref().map_or(0.85, |r| r.wax)
+    // The stub is the last finger's width of it.
+    sim.run.as_ref().map_or(0.85, |r| if r.quirks.stub > 0.0 { r.wax.max(0.045) } else { r.wax })
 }
 
 /// The enemy the weapon would hit from here, or the one it would hit from a few steps closer.

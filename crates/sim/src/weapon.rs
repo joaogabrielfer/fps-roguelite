@@ -645,6 +645,9 @@ fn flail(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
     }
 }
 
+/// How far to the left of your aim you carry somebody, in metres.
+const SIDE: f32 = 0.75;
+
 /// An enemy is on the end of the weapon. It hangs in front of you, and letting go throws it where you look.
 fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let Some(id) = sim.arms.holding else { return };
@@ -699,6 +702,8 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
     } else {
         // Pulled along instead of put there, so walls stop them and a quick turn swings them around.
         let goal = eye + look_dir(sim.player.yaw, sim.player.pitch.clamp(-0.25, 0.6)) * def.reel - Vec3::Y * 0.25;
+        // Somebody who takes the hits for you hangs to the left of where you aim, not on it.
+        let goal = if def.shield { goal + look_dir(sim.player.yaw + std::f32::consts::FRAC_PI_2, 0.0) * SIDE } else { goal };
         let e = sim.enemy_mut(id).unwrap();
         let want = (goal - middle) * def.drag / kind.weight + mine;
         e.vel = want.clamp_length_max(if def.flail { 28.0 } else { 26.0 });

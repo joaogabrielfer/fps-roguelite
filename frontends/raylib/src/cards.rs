@@ -219,7 +219,7 @@ impl Pose {
 const NOTES: [f32; 5] = [1.0, 1.189, 1.335, 1.498, 1.782];
 
 /// What taking it sounds like. Everything has its own sound, and a better card adds more on top.
-fn taking(card: &Card) -> Vec<(&'static str, f32, f32)> {
+fn taking(card: &Card, sim: &Sim) -> Vec<(&'static str, f32, f32)> {
     let rank = ["take_worn", "take_fine", "take_royal"][card.rank.min(2)];
     match card.what {
         Thing::Stat(_) => vec![(rank, 1.0, 1.0)],
@@ -228,8 +228,13 @@ fn taking(card: &Card) -> Vec<(&'static str, f32, f32)> {
         Thing::Stitch { .. } => vec![("take_stitch", 1.0, 1.0)],
         Thing::Hook => vec![("take_hook", 1.0, 1.0)],
         Thing::Drink => vec![("take_drink", 1.0, 1.0)],
-        Thing::Item(_) => vec![("take_part", 1.0, 1.0)],
+        Thing::Item(ref i) => vec![(["take_item", "take_relic", "take_single"][sort(sim, i)], 1.0, 1.0)],
     }
+}
+
+/// 0 for an item, 1 for a relic, 2 for what is one of a kind.
+fn sort(sim: &Sim, id: &str) -> usize {
+    sim.data.items.get(id).map_or(0, |d| d.kind as usize)
 }
 
 /// A place on the weapon that lies there, and what is on it.
@@ -574,7 +579,7 @@ impl Deck {
         if let Some(i) = sold.filter(|i| *i < self.printed.len() && *i < self.poses.len() && !now.is_empty()) {
             let card = self.printed.remove(i);
             self.leaving.push(Leaving { card, from: self.poses.remove(i), age: 0.0, chosen: true, side: 1.0 });
-            self.sounds.extend(taking(&self.cards[i]));
+            self.sounds.extend(taking(&self.cards[i], sim));
             (self.lean.remove(i), self.lift.remove(i), self.cards.remove(i));
             (self.over, self.at) = (None, None);
             self.sounds.push(("paid", 0.9, 1.0));
@@ -595,7 +600,7 @@ impl Deck {
                 if self.ask == Ask::Stall {
                     self.sounds.push(("paid", 0.8, 1.0));
                 }
-                self.sounds.extend(taking(&self.cards[i]));
+                self.sounds.extend(taking(&self.cards[i], sim));
                 if let Thing::Part(id) = &self.cards[i].what {
                     self.sack.take(id);
                 }
@@ -614,7 +619,12 @@ impl Deck {
         } else {
             // A sound for each one that lands and each one that turns.
             for (i, card) in now.iter().enumerate() {
-                let turned = ["flip_worn", "flip_fine", "flip_royal"][if matches!(card.what, Thing::Mask(_) | Thing::Stitch { .. }) { 1 } else { card.rank.min(2) }];
+                let high = match &card.what {
+                    Thing::Mask(_) | Thing::Stitch { .. } => 1,
+                    Thing::Item(id) => sort(sim, id),
+                    _ => card.rank.min(2),
+                };
+                let turned = ["flip_worn", "flip_fine", "flip_royal"][high];
                 for (at, name) in [(landed(i), "deal"), (turns(i) + 0.07, turned)] {
                     if self.age <= at && self.age + dt > at {
                         self.sounds.push((name, 1.0, if name == "flip_royal" { 1.0 } else { NOTES[i.min(4)] }));

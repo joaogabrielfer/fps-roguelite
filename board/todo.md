@@ -56,25 +56,38 @@ Not checked by anybody yet: how the kill bell, the rain and the storm music soun
 
 In the order João agreed to build them:
 
-**1. The small screens and the weather**
+**1. The small screens and the weather.** Built, waiting to be played
 
-- [ ] **Into the sack**: a sewn patch of a sack with an arrow while you point at the part, an animation and a sound when it goes in. João: Good
-- [ ] **What hurts you**: the red strip shrinks to a patch with only the picture. As big as the mask signs, in a row above them `[s-patch2]`
-- [ ] **Your numbers**: "a thin strip that covers basically the whole height, expanding it is like bringing the paper over". The short numbers "should disappear or be incorporated into the expanded one, not to be like one odd column" `[s-strip]`
-- [ ] **Question mark room**: red, no sign that somebody is in there. Can hold ash. João: Good
-- [ ] **What you don't have yet** stays a dark shape in menus
-- [ ] **Weather**: splashes, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground
+- [x] **Into the sack**: a sewn patch of a sack with an arrow while you point at the part, an animation and a sound when it goes in. João: Good
+- [x] **What hurts you**: the red strip is a small patch with only the picture, as big as the mask signs, in a row above them `[s-patch2]`
+- [x] **Your numbers**: a thin strip that covers the whole height, and opening it pulls the paper over. The short numbers are part of it `[s-strip]`
+- [ ] **Question mark room**: red, no sign that somebody is in there. Can hold ash. João: Good. Put off to step 5, because that is when there is somebody to be in there
+- [ ] **What you don't have yet** stays a dark shape in menus. Put off to step 6, together with the menu it belongs to
+- [x] **Weather**: splashes, clouds in front of the moon in a storm, dirty water on the walls, soft lightning far away, longer slides on wet ground
 
-**2. Items, relics and second attacks**
+**2. Items, relics and second attacks.** Built, waiting to be played
 
-- [ ] **Item cards**: print on its side, the real thing hangs from the bottom right corner. Fits the level-ups
-- [ ] **Relics and one-of-a-kind items**: "either we don't have the better ones on cards, or they could be metal cards". Relics: metal card. One of a kind: no card, only a name on metal `[i-up2] [i-tin] [i-iron]`
-- [ ] **One-of-a-kind items stronger**, and only once in 15 to 20 runs. A relic in one of 1.5 runs `[r-often]`
-- [ ] **Models that don't look generated.** João: "those models feel too AI slop". Cut in flat planes, painted by hand. Only the items `[m-look] [m-more]`
-- [ ] **Relics that help in the run**: Lead Sash, The Good Hand, Wedding Rings, Letter to Yourself, Black Wick, Drowned Rosary, The Thirteenth Chair `[r-*]`
-- [ ] **Parts that bring second attacks** for whip and shotgun: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp
-- [ ] **Items for any second attack**: "there should be normal items that change just the secondary attack, with parts being the better versions". Left Glove, Loose Button, Spare Spring, Dancing Shoe, Rope Belt `[b-*]`
+- [x] **Item cards**: print on its side, the real thing hangs from the bottom right corner
+- [x] **Relics and one-of-a-kind items**: relics on a tin card, one of a kind only a name on black iron `[i-up2] [i-tin] [i-iron]`
+- [~] **One-of-a-kind items stronger**, and only once in 15 to 20 runs. A relic in one of 1.5 runs `[r-often]`. How often is a first guess and has to be counted in real runs. How they get stronger is still a question
+- [x] **Models that don't look generated**: cut in flat planes, painted by hand `[m-look] [m-more]`
+- [~] **Relics that help in the run**: Lead Sash, The Good Hand, Wedding Rings, Letter to Yourself, Drowned Rosary are in. Black Wick comes with the candle (step 3), The Thirteenth Chair with the full nights (step 5) `[r-*]`
+- [x] **Parts that bring second attacks**: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp
+- [x] **Items for any second attack**: Left Glove, Loose Button, Spare Spring, Dancing Shoe, Rope Belt `[b-*]`
 - [ ] **Second attacks for facão, gauntlets and hammer**, once those weapons are built `[a-*]`
+
+Held back on purpose: Black Powder and Crown of Teeth, with what they need.
+
+Proposals by Claude in here, for João to say yes or no to:
+
+- The plain versions of the swing and the wrecking ball are items called Censer and Yo-Yo
+- A relic lies behind 8.5% of the doors with a reward, a one-of-a-kind item behind 5% of the double and red ones. An item comes with 17% of the level-ups and costs 35 teeth at the stall
+- A run starts with the weapon's own second attack: throw for the whip, kick for the shotgun
+- Items that count something show it next to your masks and turn gold when they are ready
+- Whoever you carry with the Coat Hook hangs to the left of where you aim, so you can still see and shoot
+- The Understudy: the button that swaps weapons shows on screen, with the name of the weapon on your back
+
+Not checked yet: how all the new sounds sound (nobody listened), the drum in time with the real band, Rum Cake in motion, the letter from one run to the next, and the item cards with a controller.
 
 **3. The candle**
 

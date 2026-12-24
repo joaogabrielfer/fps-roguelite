@@ -3,6 +3,7 @@
 //! sticks out on the right with only what changed. Pull it over and it says what you are in numbers, or what the thing you picked does.
 //! Whatever you point at, the camera looks at it on you. Whatever you take in your hand comes close, can be turned around, and tells everything.
 
+use crate::cut::Hung;
 use crate::cards::{Deck, Printed, drop_target, printed, wrapped};
 use crate::controls::Controls;
 use crate::fine::{Fine, Held, Laid};
@@ -44,6 +45,8 @@ enum What {
     Place(String, Option<String>),
     Sack(String),
     Learned(Stat),
+    /// Something from data/items.toml.
+    Carried(String),
 }
 struct Item {
     what: What,
@@ -148,6 +151,9 @@ impl Bag {
                 put(What::Learned(s), 3, Focus::You);
             }
         }
+        for id in &r.items {
+            put(What::Carried(id.clone()), 4, Focus::You);
+        }
         self.lift = vec![0.0; self.items.len()];
         (self.open, self.from_menu, self.age, self.turn, self.at) = (true, from_menu, 0.0, 0.0, usize::MAX);
         (self.went, self.zoom, self.away) = (None, 0.0, 0.0);
@@ -232,20 +238,27 @@ impl Bag {
         for (i, it) in self.items.iter_mut().enumerate() {
             let name = match &it.what {
                 What::Mask(m) => &r.masks[*m].id,
-                What::Sack(id) => id,
+                What::Sack(id) | What::Carried(id) => id,
                 _ => continue,
             };
             let first = it.picture.is_none();
             if first && new == 0 {
                 continue;
             }
-            let side = high * if it.row == 0 { 0.27 } else { 0.13 };
+            let side = high * match it.row {
+                0 => 0.27,
+                4 => 0.24,
+                _ => 0.13,
+            };
             let on = it.picture.get_or_insert_with(|| printed(side, side, || {}));
             let lift = self.lift.get(i).copied().unwrap_or(0.0);
             if first {
                 new -= 1;
             }
-            if first || lift > 0.01 && it.row == 0 {
+            if it.row == 4 && (first || lift > 0.01) {
+                let t = self.age * 1.3 + i as f32;
+                charm(on, fine, name, 0.42 + t.sin() * 0.5 * lift, -0.13, 0.05 * (t * 1.7).sin() * lift);
+            } else if first || lift > 0.01 && it.row == 0 {
                 let sway = (self.age * 1.3).sin() * 0.35 * lift;
                 fine.draw(on, name, Held { turn: 0.22 + sway, lean: 0.05, near: 0.93, ..Default::default() });
             }
@@ -275,6 +288,10 @@ impl Bag {
                     };
                     let on = c.picture.get_or_insert_with(|| printed(high * 0.86, high * 0.86, || {}));
                     fine.draw(on, name, h);
+                }
+                What::Carried(id) => {
+                    let on = c.picture.get_or_insert_with(|| printed(high * 0.86, high * 0.86, || {}));
+                    charm(on, fine, id, h.turn + 0.2, h.lean - 0.1, (1.0 - ease) * (c.age * 11.0).sin() * 0.4);
                 }
                 What::Hook => {}
             }
@@ -318,7 +335,15 @@ impl Bag {
         let learned = count(3);
         let each = if learned > 5 { learned.div_ceil(2) } else { learned.max(1) };
         let (sw, sh) = if learned > 5 { (q(45.0), q(58.0)) } else { (q(51.0), q(66.0)) };
-        let line = |row: usize, x: f32| q(233.0) + row as f32 * (sh + q(22.0)) + bow(x);
+        // What you carry hangs from the last one. Then there is less room for the others.
+        let carried = count(4);
+        let (sw, sh) = if carried > 0 && learned > 5 { (q(35.0), q(44.0)) } else { (sw, sh) };
+        let gap = if carried > 0 && learned > 5 { q(15.0) } else if carried > 0 { q(17.0) } else { q(22.0) };
+        let charms = if learned > 5 { q(31.0) } else { q(35.0) };
+        let up = if carried > 0 { q(7.0) } else { 0.0 };
+        let line = |row: usize, x: f32| q(233.0) - up + row as f32 * (sh + gap) + bow(x);
+        let below = if learned == 0 { q(262.0) } else { q(226.0) + learned.div_ceil(each) as f32 * (sh + gap) + q(24.0) };
+        let chain = |x: f32| below.max(q(336.0)) + bow(x) * 0.6;
         let spares = sim.data.run.parts.sack.max(r.sack.len());
         let (low, side) = (q(466.0), q(46.0));
         let sack = middle - spares as f32 * q(56.0) * 0.5;
@@ -348,12 +373,12 @@ impl Bag {
         let over = (hud.w - ends) * 0.5 * self.away * self.away * (3.0 - 2.0 * self.away);
         // The weapon itself, around everything on it.
         let hold = d.stage.iter().map(|(_, p)| across(p)).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
-        let mut nth = [0usize; 5];
+        let mut nth = [0usize; 6];
         let at: Vec<[f32; 4]> = self
             .items
             .iter()
             .map(|it| {
-                let row_of = it.row + matches!(it.what, What::Sack(_) | What::Learned(_)) as usize;
+                let row_of = it.row + matches!(it.what, What::Sack(_) | What::Learned(_) | What::Carried(_)) as usize;
                 let i = nth[row_of];
                 nth[row_of] += 1;
                 match &it.what {
@@ -369,6 +394,11 @@ impl Bag {
                         [x, row + q(16.0), long(p) * self.squeeze * 0.5 + q(3.0), q(18.0)]
                     }
                     What::Sack(_) => [sack + (i as f32 + 0.5) * q(56.0), low, side * 0.5, side * 0.5],
+                    What::Carried(_) => {
+                        let step = ((right - left) / carried as f32).min(q(54.0));
+                        let x = middle + step * (i as f32 + 0.5 - carried as f32 * 0.5);
+                        [x, chain(x) + charms, step.min(q(48.0)) * 0.5, charms]
+                    }
                     What::Learned(_) => {
                         let (r, c) = (i / each, i % each);
                         let here = if r == 0 { each.min(learned) } else { learned - each };
@@ -468,8 +498,8 @@ impl Bag {
         let n = 24;
         let x = |i: usize| left + (right - left) * i as f32 / n as f32;
         let strings = if learned == 0 { 1 } else { 1 + learned.div_ceil(each) };
-        for row in 0..strings {
-            let y = |x: f32| if row == 0 { sag(x) } else { line(row - 1, x) };
+        for row in 0..strings + (carried > 0) as usize {
+            let y = |x: f32| if row == 0 { sag(x) } else if row == strings { chain(x) } else { line(row - 1, x) };
             for (dy, thick, c, a) in [(q(2.0), 2.4, INK, 0.5), (0.0, 2.2, [96, 74, 48], 1.0), (-q(0.5), 1.0, [196, 164, 112], 1.0)] {
                 for i in 0..n {
                     stroke(x(i), y(x(i)) + dy, x(i + 1), y(x(i + 1)) + dy, q(thick), c, a);
@@ -479,11 +509,14 @@ impl Bag {
         let quiet = [206, 190, 156];
         hud.say("Your belt", left, q(10.0), 1, quiet);
         if learned > 0 {
-            hud.say("What you learned", left, q(210.0), 1, quiet);
+            hud.say("What you learned", left, q(210.0) - up, 1, quiet);
         } else {
             for (i, l) in wrapped(hud.print, "Every few kills you learn something. It will hang here.", q(14.0), q(210.0)).iter().enumerate() {
-                hud.say_mid(l, middle, q(280.0) + i as f32 * q(17.0), 1, quiet);
+                hud.say_mid(l, middle, q(if carried > 0 { 226.0 } else { 280.0 }) + i as f32 * q(17.0), 1, quiet);
             }
+        }
+        if carried > 0 {
+            hud.say("What you carry", left, chain(left) - q(21.0), 1, quiet);
         }
         hud.say_mid(if r.sack.is_empty() { "Your sack is empty" } else { "In your sack" }, middle, low + side * 0.5 + q(6.0), 1, quiet);
 
@@ -568,6 +601,12 @@ impl Bag {
                 What::Sack(_) => {
                     if let Some(p) = &it.picture {
                         hud.thing(p, x, y, w * 2.0 * (1.0 + 0.2 * lift), w * 2.0 * (1.0 + 0.2 * lift), 1.0);
+                    }
+                }
+                What::Carried(_) => {
+                    if let Some(p) = &it.picture {
+                        let s = h * 2.12 * (0.55 + w / q(48.0) * 0.90).min(1.0) * (1.0 + 0.16 * lift);
+                        hud.thing(p, x, chain(x) + s * 0.5 - q(3.0), s, s, 1.0);
                     }
                 }
                 What::Learned(s) => {
@@ -848,6 +887,18 @@ impl Bag {
                 if !on {
                     block("The weaponsmith can put it on.", tx, y + q(6.0), wide, q(14.0), FADED);
                 }
+            }
+            What::Carried(id) => {
+                let Some(def) = sim.data.items.get(id) else { return };
+                let (sort, color) = sort(def.kind);
+                let mut y = title(&def.name, sort, color);
+                y = block(&def.text, tx, y, wide, q(18.0), INK) + q(10.0);
+                rule(y);
+                y += q(8.0);
+                if let Some(now) = sim::items::state(&sim.data, r, id) {
+                    y = block(&now, tx, y, wide, q(17.0), BLOOD) + q(8.0);
+                }
+                block("It stays with you until the run is over.", tx, y, wide, q(14.0), FADED);
             }
             What::Learned(s) => {
                 let def = &sim.data.run.cards[s];
@@ -1149,6 +1200,16 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
                 block("The weaponsmith can put it on.", at + q(6.0), q(13.0), FADED);
             }
         }
+        What::Carried(id) => {
+            let Some(def) = sim.data.items.get(id) else { return };
+            let (sort, color) = sort(def.kind);
+            let mut at = title(&def.name, sort, color);
+            at = block(&def.text, at, q(17.0), INK) + q(10.0);
+            if let Some(now) = sim::items::state(&sim.data, r, id) {
+                scratch(hud, tx, at, wide, k);
+                block(&now, at + q(9.0), q(16.0), BLOOD);
+            }
+        }
         What::Learned(s) => {
             let def = &sim.data.run.cards[s];
             let mut at = title(&def.name, "What you learned", BLOOD);
@@ -1173,6 +1234,21 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
         }
         What::Weapon | What::Place(..) => {}
     }
+}
+
+/// What a kind of item is called, and in which colour.
+fn sort(k: sim::data::ItemKind) -> (&'static str, Rgb) {
+    match k {
+        sim::data::ItemKind::Item => ("An item", TONES[1]),
+        sim::data::ItemKind::Relic => ("A relic", [86, 74, 82]),
+        sim::data::ItemKind::Single => ("One of a kind", BLOOD),
+    }
+}
+/// An item from its hook down, as large as fits.
+pub fn charm(on: &mut ffi::RenderTexture2D, fine: &Fine, name: &str, turn: f32, nod: f32, swing: f32) {
+    let Some((long, wide)) = fine.cuts.shape(name) else { return };
+    let size = (1.84 / long).min(0.96 / wide);
+    fine.cuts.draw(on, &[Hung { name, at: (0.0, 0.94), size, turn, nod, swing, light: 1.0 }]);
 }
 
 /// The arrows, whatever they are pressed on.

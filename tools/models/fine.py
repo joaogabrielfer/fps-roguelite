@@ -218,7 +218,7 @@ def make(name):
     key = np.column_stack([who[m.tri].ravel(), np.repeat(mi, 3), np.repeat(which, 3), np.round(nrm.reshape(-1, 3) * 12).astype(int)])
     _, first, ids = np.unique(key, axis=0, return_index=True, return_inverse=True)
     pos, way, mat = m.pos[m.tri].reshape(-1, 3)[first], nrm.reshape(-1, 3)[first], np.repeat(mi, 3)[first]
-    tri = ids.reshape(-1, 3)
+    tri, place = ids.reshape(-1, 3), who[m.tri].ravel()[first]
     # Blender doesn't survive a triangle that uses a point twice.
     real = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 2] != tri[:, 0])
     tri, nrm, m.tri, which = tri[real], nrm[real], m.tri[real], which[real]
@@ -239,7 +239,7 @@ def make(name):
         s = np.zeros_like(out)
         for i, j in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)): np.add.at(s, w[:, i], out[w[:, j]])
         out = 0.5 * out + 0.5 * s / np.maximum(many, 1)
-    bend = out[who[m.tri].ravel()[first]]
+    bend = out[place]
     paint = PAINTS.get(name, LIKE)
     base = np.array([srgb(paint.get(q, FIXED.get(q, "#ff00ff"))) for q in mats])[mat]
     shine = np.array([SHINE.get(q, (0.7, 0)) for q in mats])[mat]

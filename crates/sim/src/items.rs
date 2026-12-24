@@ -118,11 +118,58 @@ pub fn seconds(data: &Data, chosen: &BTreeMap<String, String>, r: &Run) -> BTree
 }
 
 impl Sim {
+    /// The same for people to read: what brings it has a better name than the rules do.
+    pub fn second_title(&self) -> Option<String> {
+        let id = self.second_name()?;
+        let r = self.run.as_ref().filter(|r| r.weapon == self.arms.weapon);
+        let part = r.and_then(|r| r.parts.iter().filter_map(|p| self.data.parts.get(&r.weapon)?.get(p)).find(|p| p.second == id).map(|p| p.name.clone()));
+        let item = r.and_then(|r| r.items.iter().filter_map(|i| self.data.items.get(i)).find(|i| i.second == id && i.weapon == r.weapon).map(|i| i.name.clone()));
+        part.or(item).or(Some(id))
+    }
+    /// The weapon you can change to in the middle of a run, with The Understudy.
+    pub fn on_your_back(&self) -> Option<&str> {
+        self.run.as_ref().filter(|r| r.quirks.main.is_some())?;
+        self.bag.first().map(|a| a.weapon.as_str())
+    }
     /// What the second attack of the weapon in your hand is called.
     pub fn second_name(&self) -> Option<String> {
         let now = self.run.as_ref().map(|r| seconds(&self.data, &self.seconds, r));
         crate::weapon::second_name(&self.data, now.as_ref().unwrap_or(&self.seconds), &self.arms.weapon).map(String::from)
     }
+}
+
+/// How full an item is that counts something: 1 means it does its thing with the next one.
+pub fn fill(data: &Data, r: &Run, id: &str) -> Option<f32> {
+    let part = |n: u32| (n + 1) as f32 / (much(data, id, 0) as u32).max(1) as f32;
+    match id {
+        "firecracker_string" | "drowned_rosary" => Some(part(r.quirks.kills % (much(data, id, 0) as u32).max(1))),
+        "marching_drum" => Some(part(r.quirks.drum)),
+        "lead_sash" => Some(r.quirks.sash),
+        _ => None,
+    }
+}
+
+/// How an item you carry is doing right now, in words. Most of them have nothing to say.
+pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
+    let q = &r.quirks;
+    let left = |id: &str| {
+        let every = (much(data, id, 0) as u32).max(1);
+        match every - q.kills % every {
+            1 => "The next kill does it".to_string(),
+            n => format!("{n} more kills"),
+        }
+    };
+    Some(match id {
+        "firecracker_string" | "drowned_rosary" => left(id),
+        "marching_drum" => format!("{} of {} hits in time", q.drum, much(data, id, 0) as u32),
+        "church_key" => if q.knock { "Ready for your first hit" } else { "Used in this room" }.into(),
+        "candle_stub" => if q.stubbed { "Used in this room" } else { "Still here if your candle goes out" }.into(),
+        "spare_spring" => if q.spring { "Wound up" } else { "Winding up" }.into(),
+        "lead_sash" => format!("+{:.0}% damage right now", much(data, id, 0) * q.sash * 100.0),
+        "letter_to_yourself" if q.found_letter => "You found it".into(),
+        "letter_to_yourself" if q.letter.is_some() => "It lies in this room".into(),
+        _ => return None,
+    })
 }
 
 // --- Where they come from ------------------------------------------------------

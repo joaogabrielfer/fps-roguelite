@@ -26,14 +26,16 @@ enum Shelf {
     Weapon,
     Parts,
     Masks,
+    Items,
     Levels,
     People,
     Body,
 }
-const SHELVES: [(Shelf, &str); 6] = [
+const SHELVES: [(Shelf, &str); 7] = [
     (Shelf::Weapon, "Weapons"),
     (Shelf::Parts, "Parts"),
     (Shelf::Masks, "Masks"),
+    (Shelf::Items, "Items"),
     (Shelf::Levels, "Level-ups"),
     (Shelf::People, "Enemies"),
     (Shelf::Body, "You"),
@@ -105,6 +107,11 @@ impl Table {
             fine.draw(&mut t, &id, Held { turn: 0.22, lean: 0.05, near: 0.93, ..Default::default() });
             self.pictures.insert(id, t);
         }
+        for id in sim.data.items.keys().filter(|id| !self.pictures.contains_key(&format!("cut_{id}"))).cloned().collect::<Vec<_>>().into_iter().take(4) {
+            let mut t = printed(q(150.0), q(150.0), || {});
+            crate::bag::charm(&mut t, fine, &id, 0.45, -0.10, 0.0);
+            self.pictures.insert(format!("cut_{id}"), t);
+        }
     }
 
     pub fn draw(&mut self, hud: &Hud, c: &Controls, d: Did, sim: &Sim, pace: f32) -> Vec<Act> {
@@ -165,6 +172,7 @@ impl Table {
         let on_now = |s: Shelf| match (s, run) {
             (Shelf::Parts, Some(r)) => r.parts.len(),
             (Shelf::Masks, Some(r)) => r.masks.len(),
+            (Shelf::Items, Some(r)) => r.items.len(),
             (Shelf::Levels, Some(r)) => r.taken.iter().filter(|c| matches!(c.what, Thing::Stat(_))).count(),
             (Shelf::People, _) => sim.enemies.iter().filter(|e| e.crowd && e.alive()).count(),
             _ => 0,
@@ -218,7 +226,9 @@ impl Table {
                 let now = sim.second_name().unwrap_or_default();
                 if let Some(def) = sim.data.weapons.get(&sim.arms.weapon) {
                     let first = def.second.iter().map(|a| (&def.second_name, &a.text));
-                    for (i, (name, text)) in first.chain(def.others.iter().map(|(n, a)| (n, &a.text))).enumerate() {
+                    // What a part brings is on the shelf with the parts.
+                    let part = |n: &String| sim.data.parts.get(&sim.arms.weapon).is_some_and(|p| p.values().any(|p| p.second == *n));
+                    for (i, (name, text)) in first.chain(def.others.iter().filter(|o| !part(o.0)).map(|(n, a)| (n, &a.text))).enumerate() {
                         let b = [sx, y + q(30.0) + i as f32 * q(58.0), sw, q(50.0)];
                         let (hot, hit) = spot(b);
                         let on = now == *name;
@@ -236,9 +246,7 @@ impl Table {
                             out.push(Act::Second(sim.arms.weapon.clone(), name.clone()));
                         }
                     }
-                    if def.others.is_empty() {
-                        write("The only one it has so far", sx, y + q(96.0), q(14.0), Face::Text, FAINT);
-                    }
+                    write("Some parts and items bring another one. It counts as long as you have them on", sx, shelf[1] + shelf[3] - q(26.0), q(14.0), Face::Text, FAINT);
                 }
             }
             Shelf::Parts => {
@@ -347,6 +355,35 @@ impl Table {
                             out.push(toggle(e, on));
                         }
                     }
+                }
+            }
+            Shelf::Items => {
+                let across = 6;
+                let (w, tall) = (sw / across as f32, q(67.0));
+                let mut y = sy - q(4.0);
+                for (rank, name) in ["Items", "Relics", "One of a kind"].iter().enumerate() {
+                    write(name, sx + q(2.0), y, q(16.0), Face::Title, QUIET);
+                    y += q(20.0);
+                    let all: Vec<&Entry> = have.iter().filter(|e| matches!(e.card.what, Thing::Item(_)) && e.card.rank == rank).collect();
+                    for (i, e) in all.iter().enumerate() {
+                        let b = [sx + (i % across) as f32 * w + q(2.0), y + (i / across) as f32 * (tall + q(4.0)), w - q(4.0), tall];
+                        let (hot, hit) = spot(b);
+                        let id = id_of(&e.card.what);
+                        let on = run.is_some_and(|r| r.item(&id));
+                        framed(b, hot, if on { ON } else { CELL });
+                        if let Some(p) = self.pictures.get(&format!("cut_{id}")) {
+                            let s = (tall - q(16.0)) * if hot { 1.06 } else { 1.0 };
+                            hud.thing(p, b[0] + b[2] * 0.5, b[1] + (tall - q(15.0)) * 0.5, s, s, 1.0);
+                        }
+                        mid(&e.words.name, b[0] + b[2] * 0.5, b[1] + tall - q(16.0), q(13.0), Face::Title, if on { LIT } else { PAPER }, b[2] - q(6.0));
+                        if hot {
+                            tell(&e.words.name, ["An item", "A relic", "One of a kind"][rank], &e.words.text, if on { "Take it off" } else { "Put it on" });
+                        }
+                        if hit {
+                            out.push(toggle(e, on));
+                        }
+                    }
+                    y += all.len().div_ceil(across) as f32 * (tall + q(4.0));
                 }
             }
             Shelf::Levels => {
@@ -477,7 +514,7 @@ impl Table {
         }
         let mut lines: Vec<(String, String)> = vec![];
         let name = sim.data.weapons.get(&sim.arms.weapon).map_or("", |w| &w.name);
-        lines.push((name.into(), sim.second_name().map_or(String::new(), |s| format!("second attack: {s}"))));
+        lines.push((name.into(), sim.second_title().map_or(String::new(), |s| format!("second attack: {}", s.to_lowercase()))));
         if let Some(r) = run {
             for id in &r.parts {
                 if let Some(p) = sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)) {
@@ -490,6 +527,7 @@ impl Table {
                     lines.push((d.name.clone(), if sewn.is_empty() { format!("level {}", m.level) } else { format!("{}, {}", m.level, sewn.join(", ")) }));
                 }
             }
+            lines.extend(r.items.iter().filter_map(|id| Some((sim.data.items.get(id)?.name.clone(), sim::items::state(&sim.data, r, id).unwrap_or_default()))));
             let up: Vec<String> = sim.data.run.cards.iter().filter(|c| r.get(*c.0) > 0.0).map(|(_, c)| c.name.to_lowercase()).collect();
             if !up.is_empty() {
                 lines.push(("Level-ups".into(), up.join(", ")));

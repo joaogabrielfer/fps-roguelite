@@ -137,6 +137,8 @@ struct Args {
     weather: Option<String>,
     /// With lightning, at its brightest.
     bolt: bool,
+    /// Something an item does, this many seconds before the picture.
+    see: Option<(String, f32)>,
     take: Option<sim::data::DoorKind>,
     shop: bool,
     bag: Option<String>,
@@ -212,6 +214,11 @@ fn args() -> Result<Args, String> {
                 a.take = Some(serde_json::from_value(k.as_str().into()).map_err(|_| format!("no door \"{k}\""))?);
             }
             "--bolt" => a.bolt = true,
+            "--see" => {
+                let t = v()?;
+                let (what, ago) = t.split_once(':').unwrap_or((&t, "0.15"));
+                a.see = Some((what.into(), ago.parse().map_err(|_| "--see wants NAME:SECONDS")?));
+            }
             "--weather" => a.weather = Some(v()?),
             "--curse" => a.curse = v()?.parse().ok(),
             "--talk" => a.talk = true,
@@ -505,6 +512,13 @@ fn play() -> Result<(), String> {
     let runs_file = root.join("save/runs.json");
     let mut runs: Vec<Gone> = std::fs::read_to_string(&runs_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let old_runs = runs.len();
+    // Where you died last time, for the Letter to Yourself.
+    let grave_file = root.join("save/grave.json");
+    let grave = || std::fs::read_to_string(&grave_file).ok().and_then(|t| serde_json::from_str(&t).ok()).map(Command::Grave);
+    if args.run.is_some() {
+        todo.splice(0..0, grave());
+    }
+    let mut beats = None;
     // Seconds the cards, or the end, have been on screen.
     let mut shown = 0.0f32;
     let mut still = 0;
@@ -977,6 +991,10 @@ fn play() -> Result<(), String> {
             if keys.hit("swap") && grey {
                 todo.push(Command::Weapon(if sim.arms.weapon == "whip" { "shotgun" } else { "whip" }.into()));
             }
+            // The Understudy: the second weapon on your back.
+            if !grey && let Some(w) = sim.on_your_back().filter(|w| keys.hit("swap") || keys.hit(w)) {
+                todo.push(Command::Weapon(w.into()));
+            }
             if keys.hit("restart") && grey {
                 todo.push(Command::Restart);
             }
@@ -1040,6 +1058,12 @@ fn play() -> Result<(), String> {
                 behind += dt * pace;
             }
             let walk = keys.walk();
+            // The Marching Drum listens to the band. In a recording the beats are written down.
+            let now = snd.beats();
+            if now != beats && now.is_some() && watching.is_none() && sim.run.as_ref().is_some_and(|r| r.item("marching_drum")) {
+                todo.push(Command::Beat);
+            }
+            beats = now;
             let began = Instant::now();
             let mut ran = 0;
             while behind >= DT {
@@ -1080,6 +1104,15 @@ fn play() -> Result<(), String> {
                     runs.push(Gone { teeth: kept, weapon: r.weapon.clone(), room: r.fights + 1, end: format!("{end:?}").to_lowercase(), seconds: r.time as u32, kills: r.kills, cards: r.taken.len() as u32 });
                     let _ = std::fs::create_dir_all(root.join("save"));
                     let _ = std::fs::write(&runs_file, serde_json::to_string(&runs).unwrap_or_default());
+                }
+                if watching.is_none() && !helped {
+                    if sim.events.iter().any(|e| matches!(e, Event::Letter { .. })) {
+                        let _ = std::fs::remove_file(&grave_file);
+                    }
+                    let died = sim.events.iter().any(|e| matches!(e, Event::Over { end } if *end != sim::run::End::Won));
+                    if let Some(g) = sim::items::grave(&sim).filter(|_| died) {
+                        let _ = std::fs::write(&grave_file, serde_json::to_string(&g).unwrap_or_default());
+                    }
                 }
                 // Somebody else's recording never becomes your best lap on disk.
                 if laps.after_tick(&sim) && watching.is_none() {
@@ -1144,6 +1177,7 @@ fn play() -> Result<(), String> {
             todo.clear();
             if !w.is_empty() {
                 todo.extend(wanted(&set, &sim));
+                todo.extend(grave());
                 todo.push(Command::Run(w));
                 view.before_tick(&sim);
                 record.add(&Input::default(), &todo);
@@ -1312,7 +1346,7 @@ fn play() -> Result<(), String> {
             hud.effect(&feel, effect, effect_age);
         } else {
             view_hud(&hud, &sim, &feel, &view, laps.best.as_ref(), &meter, &set, Some(&keys));
-            hud.hints(&keys, if played < 14.0 && watching.is_none() { 1.0 } else { 0.0 });
+            hud.hints(&keys, if played < 14.0 && watching.is_none() && !table.open { 1.0 } else { 0.0 });
             hud.effect(&feel, effect, effect_age);
         }
         if toast.2 < 2.0 {
@@ -1537,7 +1571,49 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         // Quiet from the grey room on, and only what falls can be heard.
         rain: feel.get("rain", "amount"),
         storm: feel.sky.storm,
+        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (r.time * 1.3).sin()),
     }
+}
+
+/// For pictures: something an item does, as if it just happened.
+fn see(sim: &mut Sim, what: &str) {
+    let (me, ahead) = (sim.player.pos, sim.player.look().with_y(0.0).normalize_or_zero());
+    let q = sim.run.as_ref().and_then(|r| r.quirks.pair);
+    let e = match what {
+        "kneel" => {
+            sim.enemies.iter_mut().for_each(|e| (e.kneel, e.act) = (1.0, sim::enemy::Act::Rest(1.0)));
+            Event::Kneel
+        }
+        // Somebody right in front of you, for what you do with your second attack.
+        "near" => {
+            let near = sim.enemies.iter_mut().filter(|e| e.alive()).min_by(|a, b| a.pos.distance(me).total_cmp(&b.pos.distance(me)));
+            if let Some(e) = near {
+                (e.pos, e.vel) = (me + ahead * 2.4, sim::Vec3::ZERO);
+            }
+            return;
+        }
+        "stomp" => Event::Stomp { at: me + ahead * 2.0, wide: 5.0 },
+        "drum" => Event::Drum { count: 4, of: 4 },
+        "stub" => {
+            if let Some(r) = &mut sim.run {
+                (r.wax, r.quirks.stub) = (0.0, 4.0);
+            }
+            Event::Stub
+        }
+        "letter" => {
+            if let Some(r) = &mut sim.run {
+                r.quirks.letter = Some(me + ahead * 3.0);
+            }
+            return;
+        }
+        "shared" => {
+            let Some((a, b)) = q else { return };
+            let at = |id| sim.enemy(id).map_or(me, |e| e.pos + sim::Vec3::Y * 1.2);
+            Event::Shared { from: at(a), to: at(b) }
+        }
+        _ => return,
+    };
+    sim.events.push(e);
 }
 
 /// Plays without a window at a steady 60 pictures a second and saves some of them.
@@ -1582,7 +1658,7 @@ fn shots(
                 }
                 if let Some((button, ago)) = args.act {
                     let left = when - tick as f32 * DT;
-                    hands.buttons = if left <= ago + DT * 0.5 && left > ago - 0.05 { button } else { 0 };
+                    hands.buttons = if left <= ago + DT * 0.5 && (args.hold || left > ago - 0.05) { button } else { 0 };
                     if button == Input::RELOAD && left > ago {
                         sim.arms.loaded = sim.arms.loaded.min(1);
                     }
@@ -1591,6 +1667,9 @@ fn shots(
                 sim.step(&hands, &cmds);
                 if inputs.is_empty() {
                     hands.yaw = sim.player.yaw;
+                }
+                if let Some((what, _)) = args.see.as_ref().filter(|s| (when - tick as f32 * DT - s.1).abs() < DT * 0.5) {
+                    see(sim, what);
                 }
                 view.after_tick(sim, feel, snd);
                 view.follow(sim, g);
@@ -1794,7 +1873,7 @@ fn shots(
             if args.tip {
                 hud.tip(keys, 9.0);
             }
-            if tick < 240 && !sim.in_run() {
+            if tick < 240 && !sim.in_run() && args.table.is_none() {
                 hud.hints(keys, 1.0);
             }
         }

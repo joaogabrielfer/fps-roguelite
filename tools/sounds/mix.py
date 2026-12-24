@@ -428,6 +428,68 @@ def paper():
     save("tick", mix((fall(rec("wood_02.ogg"), 45), 0, 0), (tone(0.05, 880, None, 1, 70), -8, 0)), -27)
 
 
+# ---------- things you carry ----------
+
+def bent(a, hz):
+    """A note whose height goes through these, one after another."""
+    k = np.interp(np.linspace(0, 1, len(a)), np.linspace(0, 1, len(hz)), hz)
+    at = np.cumsum(k)
+    return np.interp(at[at < len(a) - 1], np.arange(len(a)), a)
+
+
+def carried():
+    six = 60 / 140 / 4
+    keys = [(fall(pitch(rec("bfh1_metal_hit_03.ogg"), 1.7 + i * 0.23), 26), -12 - i * 1.5, 0.03 + t) for i, t in enumerate((0, 0.045, 0.075, 0.13, 0.19))]
+    # An item: off the string, its chain rattles, and wood knocks on wood.
+    a = mix((fall(rec("card-shove-2.ogg"), 7), -2, 0), *keys, (fall(rec("bfh1_wood_hit_02.ogg"), 24), -5, 0.02), (fall(note("wood", 62, 0.4), 11), -3, 0.02), (fall(note("wood", 69, 0.5), 9), -4, 0.02 + six), (fall(note("tines", 74, 1.0), 5), -4, 0.02 + six), (tone(0.2, 120, 60, 18, 16), -3, 0.02))
+    save("take_item", room(a, "take", 0.5, 4500, -18), -17.5)
+    # A relic: a sheet of tin that bends, a bell a street away, and somebody holds one low note.
+    tin = mix((fall(pitch(rec("bfh1_metal_hit_03.ogg"), 0.55), 7), 0, 0), (fall(band(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit1_v1_rr1_Mid.wav", 0, 0.8), 300, 3000), 6), -7, 0.004))
+    wob = bent(tin, (1.0, 1.35, 0.85, 1.2, 0.95, 1.05, 1.0))
+    a = mix((wob, 0, 0), (fall(note("bell", 50, 2.8, 0.7), 1.4), -4, 0.10), (fall(note("bell", 57, 2.4, 0.7), 1.8), -9, 0.10), (swell(note("bow", 38, 1.8, 0.4), 0.25, 0.9), -7, 0.08), (run_up("tines", (62, 65, 69, 74), six / 2, 4), -4, 0.10), (fall(tom(18), 4), -4, 0.10))
+    save("take_relic", room(a, "relic", 1.3, 3400, -13), -15)
+    # One of a kind: the chain falls into your hand, everything stops, and then the band stands up.
+    links = [(fall(pitch(rec("bfh1_metal_hit_03.ogg"), 1.25 + (i % 3) * 0.2), 22), -9 + i * 0.5, i * 0.036) for i in range(9)]
+    on = 4 * six
+    a = mix(*links, (swell(crash(1.2, 3)[::-1][-int(0.40 * R):], 0.3), -9, 0.03), (kick(), 2, on), (tom(18), 0, on), (tom(15), -4, on), (brass((38, 50, 57, 62, 69, 74, 77), 1.5, 1.0), 0, on), (crash(3.0), -8, on), (fall(note("bell", 62, 3.4, 0.8), 1.0), -5, on),
+            (fall(note("bell", 38, 3.4, 0.8), 1.0), -4, on), (run_up("glass", (74, 77, 81, 86, 89, 93, 98, 101), six / 2, 4), -11, on + six))
+    save("take_single", room(a, "crown", 1.6, 4200, -13), -12.5)
+    # A hit in time: the rim of the drum. The fourth is all of it.
+    for i in range(3):
+        a = mix((fall(of("frankensnare/Samples/14p_basic/top/sn_vl%d_rr%d.flac" % (7 + i, 1 + i), 0, 0.2), 20), -6, 0), (fall(tom(14), 13), 0, 0), (fall(note("wood", 62, 0.3), 16), -5, 0))
+        save("drum_%d" % (i + 1), a, -19)
+    a = mix((kick(), 1, 0), (tom(18), 0, 0), (fall(tom(15), 4), -2, 0.012), (tone(0.9, 73.42, 36.7, 5, 4), -1, 0), (fall(of("frankensnare/Samples/14p_basic/top/sn_vl10_rr1.flac", 0, 0.25), 12), -4, 0), (swell(band(noise("skin", 0.5), 120, 1400), 0.02, 0.4), -9, 0))
+    save("drum_all", room(a, "square", 0.8, 3000, -15), -12.5)
+    # A rooster made of tin, with a reed in it: co-co-ri-coo.
+    t = lambda long: band(note("trumpet", 69, long, 0.05), 500, 4200)
+    parts, at = [], 0.0
+    for long, hz, db in ((0.16, (0.8, 1.05, 0.95), -4), (0.15, (0.95, 1.2, 1.1), -3), (0.26, (1.2, 1.62, 1.55, 1.4), 0), (0.75, (1.3, 1.7, 1.62, 1.5, 1.35, 1.05, 0.72), -1)):
+        n = bent(t(long * 1.7), hz)[:int(long * R)]
+        n = n / np.abs(n).max()
+        wah = band(n, 900, 1900) * 1.6 + n * 0.5
+        parts.append((swell(grit(wah, 3.2), 0.012, 0.06 if long < 0.5 else 0.25), db, at))
+        at += long + 0.035
+    save("crow", room(mix(*parts, (swell(band(noise("reed", at), 1800, 5000), 0.02, 0.3), -24, 0)), "roofs", 1.1, 3800, -13), -16)
+    # Ready again at once: a spring jumps back, and two quick notes.
+    a = mix((bent(fall(note("stick", 50, 0.7), 5), (0.7, 1.9, 1.2, 1.6, 1.4)), -5, 0), (fall(rec("contact1.wav"), 40), -3, 0), (fall(note("tines", 69, 0.6), 8), -2, 0), (fall(note("tines", 81, 0.8), 6), -1, six / 2), (fall(note("chime", 81, 0.9), 5), -8, six / 2))
+    save("again", a, -19)
+    # A wound that goes over: two rings knock against each other.
+    save("shared", mix((fall(note("glass", 81, 0.7), 8), 0, 0), (fall(note("glass", 82, 0.7), 7), -2, 0.03), (fall(pitch(rec("bfh1_metal_hit_03.ogg"), 2.4), 30), -8, 0)), -25)
+    # Everybody on their knees: a bell, cloth, and a floor of wood.
+    knees = [(fall(rec("bfh1_wood_hit_0%d.ogg" % (1 + i % 3)), 15), -7 - (i * 5) % 4, 0.05 + i * 0.031) for i in range(7)]
+    a = mix((fall(note("bell", 50, 3.0, 0.8), 1.1), 0, 0), (fall(note("bell", 57, 2.6, 0.8), 1.4), -6, 0), *knees, (fall(rec("rustle09.flac"), 5), -9, 0.04), (swell(rec("qubodup-GhostMoan02.wav", 0, 1.6), 0.4, 0.8), -15, 0.1))
+    save("kneel", room(a, "tower", 1.5, 3000, -12), -14.5)
+    # The candle was out, and then it wasn't.
+    a = mix((fall(band(noise("blown", 0.4), 200, 2200), 9), -6, 0), (swell(pitch(rec("spell_fire_03.ogg"), 0.9), 0.05), 0, 0.14), (run_up("tines", (62, 69, 74), six / 2, 5), -4, 0.16), (fall(note("chime", 74, 1.4), 3), -8, 0.24))
+    save("stub", room(a, "flare", 0.7, 4000, -16), -16)
+    # Paper that was folded for a long time.
+    a = mix((fall(rec("card-slide-6.ogg"), 8), 0, 0), (fall(band(rec("paper_01.ogg"), 400), 9), -2, 0.09), (run_up("tines", (57, 62, 65, 72, 69), 0.12, 3), -3, 0.12), (swell(note("bow", 50, 1.6, 0.4), 0.3, 0.8), -12, 0.15))
+    save("letter", room(a, "letter", 1.0, 3600, -14), -17)
+    # Up into the air behind somebody: a rope runs out and pulls.
+    a = mix((swell(band(noise("rope", 0.45), 500, 3200), 0.12, 0.25), -5, 0), (swell(pitch(rec("rustle07.flac", 0.9, 0.35), 1.2), 0.05, 0.15), -3, 0), (tone(0.35, 70, 190, 7, 7), -1, 0.03), (fall(note("stick", 50, 0.6), 8), -5, 0.05))
+    save("along", a, -18)
+
+
 # ---------- without an end ----------
 
 def loops():
@@ -466,6 +528,6 @@ def level(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, crashes, moving, others, run, paper, loops):
+    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, loops):
         part()
     print("from:", *sorted(USED))
