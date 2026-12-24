@@ -116,6 +116,8 @@ pub struct Stranger {
     pub head: Many,
     /// The left one and the right one.
     pub arm: Many,
+    /// What is in the right hand.
+    pub hold: Option<Many>,
 }
 
 pub const PERSON_HEIGHT: f32 = 2.2;
@@ -123,6 +125,9 @@ pub const NECK: Vec3 = Vec3::new(0.0, 1.45, 0.0);
 pub const SHOULDER: Vec3 = Vec3::new(0.36, 1.38, 0.0);
 /// How many sorts of people there are, and in how many colours each.
 pub const KINDS: usize = 3;
+/// The kinds after those have only one set of colours each, and these come in one piece.
+const ALONE: [usize; 4] = [3, 0, 1, 2];
+pub const THINGS: [&str; 3] = ["barrel", "drum_cart", "stand_leg"];
 pub const COLOURS: usize = 4;
 
 /// Each kind of enemy has its own colours and its own face, so you know who it is from far away.
@@ -132,6 +137,10 @@ pub fn who(model: &str, id: u32) -> (usize, usize, f32) {
         "reveller" => (2, 1, 1.0),
         "latecomer" => (1, 0, 0.82),
         "fire_eater" => (0, 2, 1.15),
+        "big_head" => (0, 3, 1.0),
+        "huddle" => (0, 4, 1.0),
+        "judge" => (0, 5, 1.0),
+        "king" => (0, 6, 1.0),
         // The dummies of the grey room are all mixed.
         _ => (id as usize * 7 % COLOURS, id as usize % KINDS, 1.0),
     }
@@ -146,8 +155,13 @@ pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
         let (body, head, arm) = (body?, head?, arm?);
         for i in 0..COLOURS {
             let p = palette(i);
-            all.push(Stranger { body: body.many(&p), head: head.many(&p), arm: arm.many(&p) });
+            all.push(Stranger { body: body.many(&p), head: head.many(&p), arm: arm.many(&p), hold: None });
         }
+    }
+    for (i, colours) in ALONE.iter().enumerate() {
+        let (kind, p) = (KINDS + i, palette(*colours));
+        let part = |n: &str| Ok::<_, String>(Model::read(files, &format!("{n}_{kind}"))?.many(&p));
+        all.push(Stranger { body: part("body")?, head: part("head")?, arm: part("arm")?, hold: part("hold").ok() });
     }
     let p = palette(COLOURS);
     let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));
@@ -203,6 +217,16 @@ fn material(name: &str, p: &Palette) -> (Rgb, Paint) {
         "smile" => of("#6a332e", Paint::Plain),
         "veil" => of("#2c1836", Paint::Cloth),
         "hair" => of("#241b1b", Paint::Cloth),
+        "robe" => of("#2b2236", Paint::Cloth),
+        "robe2" => of("#4a1638", Paint::Cloth),
+        "velvet" => of("#7a1a3a", Paint::Cloth),
+        "satin" => of("#c9963a", Paint::Cloth),
+        "stave" => of("#6a3a20", Paint::Wood),
+        "stave2" => of("#8a5230", Paint::Wood),
+        "water" => of("#2c5a78", Paint::Metal),
+        "leaf" => of("#3a6b3f", Paint::Cloth),
+        "leaf2" => of("#24482f", Paint::Cloth),
+        "glow" => of("#ffd98a", Paint::Glow),
         _ => of("#ff00ff", Paint::Plain),
     }
 }
@@ -341,6 +365,11 @@ pub fn thing(files: &Files, name: &str) -> Result<Mesh, String> {
     Ok(Model::read(files, name)?.mesh(&palette(0)))
 }
 
+/// The same in several copies, for the crowd.
+pub fn copies(files: &Files, name: &str) -> Result<Many, String> {
+    Ok(Model::read(files, name)?.many(&palette(0)))
+}
+
 /// The same in its pieces, so that some can be left out.
 pub fn pieces(files: &Files, name: &str) -> Result<Vec<(String, Mesh)>, String> {
     let m = Model::read(files, name)?;
@@ -379,8 +408,8 @@ fn cut(p: &[Vec3], n: Vec3, d: f32) -> (Vec<Vec3>, Vec<Vec3>) {
 }
 
 /// The solid parts of a map.
-pub fn level(s: &mut Shape, solid: &Solid, looks: &BTreeMap<String, Look>) {
-    for b in solid.brushes.iter().filter(|b| b.visible) {
+pub fn level<'a>(s: &mut Shape, brushes: impl Iterator<Item = &'a Brush>, looks: &BTreeMap<String, Look>) {
+    for b in brushes.filter(|b| b.visible) {
         let look = looks.get(&b.look).cloned().unwrap_or(Look { color: hex("#ff00ff"), paint: Paint::Plain, trim: None });
         for f in 0..b.faces {
             let n = b.planes[f].n;
@@ -476,7 +505,11 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
             "barrel" => barrel(s, p.at, p.size.y.max(0.9)),
             "cart" => cart(s, p, &mut r),
             // These move, so view.rs and doors.rs draw them.
-            "person" | "sign" => {}
+            "person" | "sign" | "big_mask" => {}
+            "crypt" => crypt(s, &mut g, p, &mut r),
+            "cross" => cross(s, p, &mut r),
+            "fence" => fence(s, p.at, p.to, &mut r),
+            "chandelier" => chandelier(s, &mut g, p),
             // Outside the walls, built by `land`.
             m if m.starts_with("far_") => {}
             "church_front" => church_front(s, &mut g, p),
@@ -488,6 +521,144 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
         }
     }
     g
+}
+
+/// A small stone house for the dead, with a door that nobody closed well.
+fn crypt(s: &mut Shape, g: &mut Glow, p: &PropDef, r: &mut Rng) {
+    let k = turned(p);
+    let (w, h, d) = (p.size.x, p.size.y, p.size.z);
+    let wall = hex(match p.look.as_str() { "rose" => "#a8807a", "blue" => "#7f93a8", _ => "#b9b2a2" });
+    let stone = shade(wall, 0.72);
+    let high = h - 0.75;
+    slab(s, &k, [0.0, -0.3, 0.0], [w * 0.92, high + 0.3, d * 0.92], wall, Paint::Plaster);
+    // Steps at the bottom, a ledge at the top, and a pillar at every corner.
+    slab(s, &k, [0.0, -0.3, 0.0], [w, 0.3 + (h - 2.6).max(0.2) * 0.35, d], stone, Paint::Plaster);
+    slab(s, &k, [0.0, high, 0.0], [w * 1.04, 0.20, d * 1.04], stone, Paint::Plaster);
+    for x in [-1.0, 1.0] {
+        for z in [-1.0, 1.0] {
+            slab(s, &k, [x * w * 0.45, 0.0, z * d * 0.45], [0.28, high, 0.28], shade(wall, 0.88), Paint::Plaster);
+        }
+    }
+    // A roof with two slopes, and a cross.
+    let top = [k(0.0, h, -d * 0.52), k(0.0, h, d * 0.52)];
+    let mid = k(0.0, high, 0.0);
+    for x in [-1.0, 1.0] {
+        let e = [k(x * w * 0.52, high + 0.2, -d * 0.52), k(x * w * 0.52, high + 0.2, d * 0.52)];
+        s.poly(&[e[0], e[1], top[1], top[0]], mid, shade(stone, 0.85), Paint::Plaster);
+    }
+    for (z, t) in [(-1.0, top[0]), (1.0, top[1])] {
+        s.poly(&[k(-w * 0.52, high + 0.2, z * d * 0.52), k(w * 0.52, high + 0.2, z * d * 0.52), t], mid, wall, Paint::Plaster);
+    }
+    // The door is downhill, so you see it when you look back up: dark, with a light somewhere inside.
+    let door = 1.75f32.min(high - 0.3);
+    let from = high - door - 0.25;
+    for z in [-1.0, 1.0] {
+        slab(s, &k, [0.0, from, z * d * 0.462], [0.95, door, 0.02], hex("#120b14"), Paint::Plain);
+        for i in 0..6 {
+            slab(s, &k, [-0.40 + i as f32 * 0.16, from, z * d * 0.475], [0.035, door, 0.035], hex("#2b2436"), Paint::Metal);
+        }
+        for y in [0.15, 0.9] {
+            slab(s, &k, [0.0, from + y, z * d * 0.478], [0.95, 0.05, 0.03], hex("#2b2436"), Paint::Metal);
+        }
+        slab(s, &k, [0.0, from + door, z * d * 0.47], [1.20, 0.14, 0.10], stone, Paint::Plaster);
+        if r.unit() < 0.7 {
+            candle(s, k(0.52 * if r.unit() < 0.5 { 1.0 } else { -1.0 }, from.max(0.05), z * d * 0.50 + z * 0.12), 1.2, r.range(0.3, 0.9));
+            g.lamp(k(0.0, from + 0.5, z * (d * 0.5 + 0.4)), FLAME, 1.6, 5.0);
+        }
+    }
+    let at = p.at + Vec3::Y * h;
+    s.block(at, v(0.10, 0.62, 0.10), stone, Paint::Plaster);
+    s.block(at + Vec3::Y * 0.36, v(0.42, 0.10, 0.10), stone, Paint::Plaster);
+}
+
+/// On a grave. Some lean, and somebody hung flowers of paper on most of them.
+fn cross(s: &mut Shape, p: &PropDef, r: &mut Rng) {
+    let c = shade(hex("#9a968c"), r.range(0.75, 1.1));
+    let lean = v(r.range(-0.12, 0.12), 0.0, r.range(-0.06, 0.06));
+    let (w, h) = (p.size.x, p.size.y);
+    let top = p.at + Vec3::Y * h + lean * h;
+    let arm = p.at.lerp(top, 0.68);
+    s.tube::<4>(p.at - Vec3::Y * 0.1, top, 0.11, 0.085, c, Paint::Plaster);
+    s.tube::<4>(arm - Vec3::X * w * 0.5, arm + Vec3::X * w * 0.5, 0.085, 0.085, c, Paint::Plaster);
+    if r.unit() < 0.65 {
+        let col = [hex("#c8372e"), hex("#e0b040"), hex("#2f7f78"), hex("#d7c3a0")];
+        for i in 0..14 {
+            let a = i as f32 / 14.0 * TAU;
+            let q = arm + v(a.cos() * 0.27, a.sin() * 0.27, -0.12);
+            s.block(q - Vec3::Y * 0.05, v(0.11, 0.10, 0.07), col[(i * 5 + (w * 10.0) as usize) % 4], Paint::Cloth);
+        }
+    }
+    if r.unit() < 0.6 {
+        candle(s, p.at + v(r.range(-0.6, 0.6), 0.0, -0.4 - r.unit()), 1.0, r.range(0.1, 0.9));
+    }
+}
+
+/// Iron bars with points, between posts of stone.
+fn fence(s: &mut Shape, from: Vec3, to: Vec3, r: &mut Rng) {
+    let long = flat_len(to - from);
+    let n = (long / 3.4).round().max(1.0) as usize;
+    let iron = hex("#2b2436");
+    for i in 0..=n {
+        let at = from.lerp(to, i as f32 / n as f32);
+        s.block(at - Vec3::Y * 0.4, v(0.42, 2.85, 0.42), shade(hex("#8d8778"), r.range(0.8, 1.05)), Paint::Plaster);
+        s.block(at + Vec3::Y * 2.45, v(0.56, 0.14, 0.56), hex("#6d675c"), Paint::Plaster);
+        s.lathe(at + Vec3::Y * 2.59, &[[0.0, 0.16, 0.16], [0.16, 0.20, 0.20], [0.34, 0.10, 0.10], [0.40, 0.0, 0.0]], 6, &[hex("#7d7668")], 0.0, r);
+        if i == n {
+            break;
+        }
+        let next = from.lerp(to, (i + 1) as f32 / n as f32);
+        for y in [0.35, 1.75] {
+            s.tube::<4>(at + Vec3::Y * y, next + Vec3::Y * y, 0.03, 0.03, iron, Paint::Metal);
+        }
+        let bars = (long / n as f32 / 0.34) as usize;
+        for j in 1..bars {
+            let q = at.lerp(next, j as f32 / bars as f32);
+            // A few are bent, where something went through.
+            let bent = if r.unit() < 0.06 { v(r.range(-0.2, 0.2), 0.0, r.range(-0.2, 0.2)) } else { Vec3::ZERO };
+            s.tube::<4>(q, q + Vec3::Y * 1.95 + bent, 0.022, 0.022, iron, Paint::Metal);
+            s.tube::<4>(q + Vec3::Y * 1.95 + bent, q + Vec3::Y * 2.18 + bent, 0.045, 0.004, iron, Paint::Metal);
+        }
+    }
+}
+fn flat_len(d: Vec3) -> f32 {
+    d.with_y(0.0).length()
+}
+
+/// Two rings of candles, big enough to stand on. `at` is the top of the lower one, and it hangs from `size.y` above.
+fn chandelier(s: &mut Shape, g: &mut Glow, p: &PropDef) {
+    let (gold, iron) = (hex("#b98a35"), hex("#2b2436"));
+    let ring = |s: &mut Shape, y: f32, r: f32, n: usize, thick: f32| {
+        let q = |i: usize| { let a = i as f32 / n as f32 * TAU; p.at + v(a.cos() * r, y, a.sin() * r) };
+        for i in 0..n {
+            s.tube::<5>(q(i), q(i + 1), thick, thick, gold, Paint::Metal);
+        }
+    };
+    let r = p.size.x * 0.5;
+    ring(s, -0.15, r - 0.1, 16, 0.12);
+    ring(s, -0.15, r * 0.55, 12, 0.08);
+    ring(s, 1.5, r * 0.42, 10, 0.08);
+    for i in 0..8 {
+        let a = i as f32 / 8.0 * TAU + 0.2;
+        let o = v(a.cos(), 0.0, a.sin());
+        s.tube::<4>(p.at - Vec3::Y * 0.15, p.at + o * r - Vec3::Y * 0.15, 0.06, 0.06, gold, Paint::Metal);
+        s.tube::<4>(p.at + o * (r - 0.1), p.at + o * r * 0.42 + Vec3::Y * 1.5, 0.025, 0.025, iron, Paint::Metal);
+        // Drops of glass, those that are left.
+        if i % 3 != 1 {
+            s.lathe(p.at + o * (r - 0.1) - Vec3::Y * 0.75, &[[0.0, 0.0, 0.0], [0.16, 0.09, 0.09], [0.42, 0.02, 0.02]], 5, &[hex("#a9c4d0"), hex("#7f9db0")], 0.0, &mut Rng::new(i));
+        }
+        candle(s, p.at + o * (r - 0.1), 1.5, 0.35 + 0.09 * (i * 3 % 7) as f32);
+        if i % 2 == 0 {
+            candle(s, p.at + o * r * 0.42 + Vec3::Y * 1.58, 1.3, 0.3 + 0.1 * (i % 5) as f32);
+        }
+    }
+    for i in 0..4 {
+        let a = i as f32 / 4.0 * TAU;
+        s.tube::<4>(p.at + v(a.cos(), 0.0, a.sin()) * r * 0.42 + Vec3::Y * 1.5, p.at + Vec3::Y * 2.9, 0.025, 0.025, iron, Paint::Metal);
+    }
+    s.tube::<5>(p.at + Vec3::Y * 2.9, p.at + Vec3::Y * p.size.y, 0.05, 0.05, iron, Paint::Metal);
+    for k in [v(0.0, 1.2, 0.0), v(0.0, -1.0, 0.0)] {
+        g.lamp(p.at + k, FLAME, 9.0, 17.0);
+    }
 }
 
 /// An iron post with a lantern on an arm.

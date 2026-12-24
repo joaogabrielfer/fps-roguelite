@@ -122,12 +122,12 @@ class Map:
                 self.box(m, 0.0, z0 - 0.5 if side == "n" else z1 + 0.5, w + (e if a == x0 or b == x1 else 0) * 0, high, 1.0, look)
         for side, at in exits:
             x, z = {"w": (x0 - 0.5, at), "e": (x1 + 0.5, at), "n": (at, z0 - 0.5), "s": (at, z1 + 0.5)}[side]
-            self.box(x, 5.0, z, 1.0 if side in "we" else 4.8, high - 5.0, 4.8 if side in "we" else 1.0, look)
+            self.box(x, 7.9, z, 1.0 if side in "we" else 4.8, high - 7.9, 4.8 if side in "we" else 1.0, look)
 
     def write(self):
         self.note("Nobody gets behind a way out")
         for (x, y, z), (a, b, c) in self.exits:
-            self.box(x, y - self.up + b, z, a, 36 - y, c, "invisible")
+            self.box(x, y - self.up + 7.9, z, a, 30 - y, c, "invisible")
         s = self.head + "\n[room]\n"
         s += "door = [" + ", ".join(v(*d) for d in self.door) + "]\nexit = [\n"
         s += "".join(f"    {{ at = {v(*a)}, size = {v(*b)} }},\n" for a, b in self.exits) + "]\n" + self.more

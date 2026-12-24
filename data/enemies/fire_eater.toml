@@ -15,9 +15,13 @@ climb = 3.7
 
 [[dress]]
 name = "Two torches"
+model = "dress_torch"
+on = "body"
 balls = 1
 [[dress]]
 name = "Three torches"
+model = "dress_torches"
+on = "body"
 balls = 2
 
 [attack]

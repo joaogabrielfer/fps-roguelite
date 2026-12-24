@@ -433,10 +433,10 @@ yaw = 180.0
 
 # --- Nobody gets behind a way out ---
 [[box]]
-at = [0.0, -3.6, -46.0]
-size = [4.8, 44.6, 4.0]
+at = [0.0, -0.7, -46.0]
+size = [4.8, 38.6, 4.0]
 look = "invisible"
 [[box]]
-at = [-22.0, 6.39, 5.5]
-size = [4.0, 34.61, 4.8]
+at = [-22.0, 9.29, 5.5]
+size = [4.0, 28.61, 4.8]
 look = "invisible"

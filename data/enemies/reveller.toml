@@ -14,10 +14,14 @@ lead = 0.8              # runs to where you're going, not to where you are
 
 # What some of them wear from the second act on, and then from the third one on too.
 [[dress]]
+model = "dress_pot"
+on = "head"
 name = "Pot"            # on the head. The first hit only knocks it off
 pot = true
 [[dress]]
 name = "Long nails"
+model = "dress_nails"
+on = "hands"
 reach = 0.9
 
 [attack]

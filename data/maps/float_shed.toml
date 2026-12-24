@@ -16,6 +16,7 @@ exit = [
 ]
 [[room.rail]]
 float = "float_a"
+model = "shed_float_a"
 mid = [-6.5, 0.0, 0.0]
 size = [4.4, 2.0, 7.0]
 way = [0.0, 0.0, 19.0]
@@ -27,6 +28,7 @@ from = 3.5                      # faster than this it runs people over
 damage = 6.0                    # for every m/s
 [[room.rail]]
 float = "float_b"
+model = "shed_float_b"
 mid = [6.5, 0.0, 0.0]
 size = [4.4, 2.0, 7.0]
 way = [0.0, 0.0, 19.0]
@@ -291,12 +293,12 @@ at = [0.0, 0.0, 30.5]
 size = [36.0, 8.6, 1.0]
 look = "shed"
 [[box]]
-at = [-10.0, 5.0, -30.5]
-size = [4.8, 3.6, 1.0]
+at = [-10.0, 7.9, -30.5]
+size = [4.8, 0.7, 1.0]
 look = "shed"
 [[box]]
-at = [10.0, 5.0, -30.5]
-size = [4.8, 3.6, 1.0]
+at = [10.0, 7.9, -30.5]
+size = [4.8, 0.7, 1.0]
 look = "shed"
 
 # --- What it looks like ---
@@ -411,10 +413,10 @@ to = [18.0, 8.2, 24.0]
 
 # --- Nobody gets behind a way out ---
 [[box]]
-at = [-10.0, 5.0, -32.0]
-size = [4.8, 36.0, 4.0]
+at = [-10.0, 7.9, -32.0]
+size = [4.8, 30.0, 4.0]
 look = "invisible"
 [[box]]
-at = [10.0, 5.0, -32.0]
-size = [4.8, 36.0, 4.0]
+at = [10.0, 7.9, -32.0]
+size = [4.8, 30.0, 4.0]
 look = "invisible"

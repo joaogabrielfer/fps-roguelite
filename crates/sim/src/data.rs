@@ -406,6 +406,11 @@ pub struct Enemy {
 #[serde(deny_unknown_fields, default)]
 pub struct Dress {
     pub name: String,
+    /// What it looks like, and where: "head", "hands" or "body".
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub on: String,
     /// The first hit only knocks it off.
     pub pot: bool,
     /// Reaches this much further.
@@ -940,6 +945,9 @@ pub struct Room {
 pub struct RailDef {
     /// Every box whose id begins like this belongs to it.
     pub float: String,
+    /// What hangs on it.
+    #[serde(default)]
+    pub model: String,
     /// The middle of its floor and how big it is, for whoever stands in the way.
     pub mid: Vec3,
     pub size: Vec3,
@@ -1038,6 +1046,9 @@ pub struct KingDef {
     pub seat: Vec3,
     /// Every box whose id begins like this is the float. It goes back and forth this far, this fast.
     pub float: String,
+    /// What hangs on it.
+    #[serde(default)]
+    pub model: String,
     pub way: Vec3,
     pub speed: f32,
     /// The drums go around it in a circle like this, once in so many seconds.

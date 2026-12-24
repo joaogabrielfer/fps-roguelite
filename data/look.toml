@@ -44,6 +44,7 @@ planks_floor = { color = "#6b5240", paint = "wood" }
 shed = { color = "#7a5a44", paint = "wood", trim = "#a8805c" }
 stand = { color = "#8f6f56", paint = "wood", trim = "#d8b070" }
 parquet = { color = "#7a4a30", paint = "wood" }
+burnt = { color = "#2c2024", paint = "wood", trim = "#4a3630" }
 balcony = { color = "#6a3a40", paint = "wood", trim = "#e0b050" }
 ballroom = { color = "#8a5a60", paint = "plaster", trim = "#d8b060" }
 tomb = { color = "#a49cae", paint = "slabs", trim = "#d8d2e0" }

@@ -27,6 +27,7 @@ use toml::{Table, Value};
 mod blaze;
 mod six;
 mod hand;
+mod movers;
 
 pub struct Picture {
     fine: i32,
@@ -109,6 +110,8 @@ impl Picture {
 
 /// You, among the numbers of the enemies.
 const ME: u32 = u32::MAX;
+/// Where the light of what's on rails is kept.
+const FLOATS: u32 = u32::MAX - 100;
 
 struct Bit {
     at: Vec3,
@@ -159,6 +162,7 @@ struct Stain {
 /// A map, ready to draw.
 struct Scene {
     level: Mesh,
+    movers: movers::Moving,
     sky: Mesh,
     land: Option<Mesh>,
     light: Light,
@@ -175,6 +179,7 @@ impl Scene {
 /// A map worked out, but not on the graphics card yet. Any thread can do this part.
 struct Plan {
     shape: Shape,
+    movers: Vec<(movers::What, Shape)>,
     land: Option<Shape>,
     light: Light,
     dots: (usize, Vec<u8>),
@@ -183,19 +188,23 @@ struct Plan {
 impl Plan {
     fn new(def: &MapDef, solid: &Solid, looks: &BTreeMap<String, Look>, night: Night, quietly: bool) -> Plan {
         let mut s = Shape::default();
-        models::level(&mut s, solid, looks);
+        models::level(&mut s, solid.brushes.iter().filter(|b| !movers::own(def, &b.id, b.rides)), looks);
         let mut glow = models::props(&mut s, &def.prop, solid);
         doors::houses(&mut s, &mut glow, def.room.as_ref().map_or(&[], |r| &r.exit[..]));
         let mut stops = solid.clone();
-        stops.brushes.retain(|b| b.visible);
+        stops.brushes.retain(|b| b.visible && !movers::own(def, &b.id, b.rides));
         stops.brushes.extend(glow.stops);
         let light = Light::new(night, stops, glow.lamps);
+        // They are lit with the rest, and then cut off again.
+        let (what, froms): (Vec<_>, Vec<_>) = movers::parts(def, solid, looks).into_iter().map(|(w, p)| (w, s.join(p))).unzip();
         let dots = light.bake(&mut s, quietly);
-        Plan { shape: s, land: models::land(&def.prop), light, dots }
+        let mut own: Vec<_> = what.into_iter().zip(froms).rev().map(|(w, from)| (w, s.split(from))).collect();
+        own.reverse();
+        Plan { shape: s, movers: own, land: models::land(&def.prop), light, dots }
     }
     fn build(self, air: &Air) -> Scene {
         let sky = models::sky(air, self.land.is_none());
-        Scene { level: self.shape.build(), sky, land: self.land.map(Shape::build), light: self.light, dots: self.dots }
+        Scene { level: self.shape.build(), movers: self.movers.into_iter().map(|(w, s)| (w, s.build())).collect(), sky, land: self.land.map(Shape::build), light: self.light, dots: self.dots }
     }
 }
 
@@ -333,6 +342,10 @@ pub struct View {
     splats: Vec<Many>,
     blob: Many,
     neighbour: Mesh,
+    /// Who and what comes in one piece.
+    things: BTreeMap<String, Many>,
+    /// How far everything on rails was one tick ago.
+    rails: Vec<Vec3>,
     /// The houses you leave through.
     pub doors: Doors,
     /// The masks that can hang from your belt.
@@ -460,6 +473,8 @@ impl View {
             spilled: 0,
             tread: false,
             neighbour: models::thing(files, "neighbour")?,
+            things: movers::things(files, &sim.data)?,
+            rails: vec![],
             doors: Doors::new(files, &sim.data.raw)?,
             masks: sim.data.masks.keys().filter_map(|id| Some((id.clone(), models::mask(files, id)?))).collect(),
             stage: models::stage(),
@@ -555,6 +570,7 @@ impl View {
     pub fn rebuild(&mut self, sim: &Sim, g: &mut Gfx, files: &Files) -> Result<(), String> {
         self.ahead = None;
         ((self.people, self.myself), self.held, self.neighbour) = (models::people(files)?, Held::new(files)?, models::thing(files, "neighbour")?);
+        self.things = movers::things(files, &sim.data)?;
         self.kit = hand::Kit::new(sim, files)?;
         self.pic = Picture::load(&sim.data.raw)?;
         self.scenes.clear();
@@ -571,6 +587,7 @@ impl View {
     /// Call before every tick of the rules.
     pub fn before_tick(&mut self, sim: &Sim) {
         self.last_pos = sim.player.pos;
+        self.rails.clone_from(&sim.solid.moved);
         self.before.clear();
         self.before.extend(sim.enemies.iter().map(|e| (e.id, (e.pos, e.yaw))));
     }
@@ -1340,7 +1357,11 @@ impl View {
 
         // Light is only looked up again after moving a little, and changes smoothly.
         let me = std::iter::once((ME, p.pos + Vec3::Y * 1.2));
-        for (id, at) in me.chain(sim.enemies.iter().map(|e| (e.id, e.pos + Vec3::Y * 1.0))) {
+        let floats = self.scenes[&self.now].movers.iter().filter_map(|(w, _)| match w {
+            movers::What::Float(i, _, mid) => Some((FLOATS + *i as u32, *mid + sim.solid.moved.get(i - 1).copied().unwrap_or_default() + Vec3::Y * 3.5)),
+            _ => None,
+        });
+        for (id, at) in me.chain(floats).chain(sim.enemies.iter().map(|e| (e.id, e.pos + Vec3::Y * 1.0))) {
             let near = self.lit.get(&id).is_some_and(|l| l.0.distance_squared(at) < 0.25);
             if !near {
                 let now = self.scenes[&self.now].light.at(at);
@@ -1516,6 +1537,8 @@ impl View {
                 self.enemy(sim, feel, e, k, (eye, fwd, far, dots), &mut crowd, &mut shadows, &mut loose);
             }
             self.folk(eye, dots, &mut crowd, &mut shadows);
+            self.big_masks(&mut crowd);
+            self.movers(g, sim, k, &mut crowd);
             g.crowd(&crowd);
             g.crowd(&shadows);
             if let Some(q) = ghost.filter(|_| set.ghost && sim.lap.running).and_then(|h| h.at(sim.lap.ticks as f32 + k)) {
@@ -1604,6 +1627,60 @@ impl View {
             }
         }
         all
+    }
+
+    pub(self) fn who(&self, kind: usize, colours: usize) -> &models::Stranger {
+        let n = models::KINDS;
+        &self.people[if kind < n { kind * models::COLOURS + colours } else { n * models::COLOURS + kind - n }]
+    }
+
+    /// Someone, or something, that comes in one piece.
+    #[allow(clippy::too_many_arguments)]
+    fn thing<'a>(&'a self, sim: &Sim, feel: &Feel, e: &Enemy, m: &'a Many, at: Vec3, yaw: f32, copy: usize, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
+        let d = &sim.data.enemies[&e.kind];
+        let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
+        let (mut lean, mut up, mut size) = (Vec3::ZERO, 0.0, Vec3::ONE);
+        match d.model.as_str() {
+            "barrel" => {
+                // It floats.
+                lean = Vec3::new((t * 1.7).sin() * 0.07, 0.0, (t * 1.3).cos() * 0.08);
+                up = (t * 2.2).sin() * 0.10;
+            }
+            "drum_cart" => {
+                // Two beats, and it jumps with each.
+                let beat = (t * 2.3).fract();
+                let hit = (1.0 - (beat * 6.0).min(1.0)) + 0.6 * (1.0 - ((beat - 0.38).max(0.0) * 6.0).min(1.0)) * (beat > 0.38) as u8 as f32;
+                (up, lean.x) = (hit * 0.07, hit * 0.03);
+                size = Vec3::new(1.0 + hit * 0.02, 1.0 - hit * 0.03, 1.0 + hit * 0.02);
+            }
+            _ => {}
+        }
+        let mut warn = 0.0;
+        if let (Act::Wind(age), Some(b), true) = (e.act, &d.attack, e.alive()) {
+            let q = (age / b.windup).min(1.0);
+            warn = 0.2 + 0.35 * (q * PI * 5.0).sin().abs();
+            size *= 1.0 + 0.12 * q;
+            lean.x += 0.22 * q;
+        }
+        if e.since_hurt < 0.25 {
+            let q = (1.0 - e.since_hurt / 0.25) * feel.get("hurt_look", "flinch");
+            lean.z += (self.time * 60.0).sin() * 0.05 * q;
+            lean.x += 0.05 * q;
+        }
+        if !e.alive() {
+            // Down on one side, and into the ground.
+            let q = (e.dead_for * 1.8).min(1.0);
+            lean.z += q * q * 0.9;
+            up -= (e.dead_for - 0.35).max(0.0) * d.height * 0.6;
+            if e.dead_for > 2.2 {
+                return;
+            }
+        }
+        let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
+        let c = hex("#ff3050").map(|c| c as f32 / 255.0);
+        let look = crowd::Look { light: self.light_of(e.id), flash, tint: if warn > 0.0 && flash <= 0.0 { [c[0], c[1], c[2], warn] } else { [0.0; 4] } };
+        crowd.add(m, copy, Mat4::from_scale_rotation_translation(size, Quat::from_euler(EulerRot::YXZ, yaw, lean.x, lean.z), at + Vec3::Y * up), &look);
+        shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * 0.03, Vec3::Y, 0.0, d.width * 1.5), &look);
     }
 
     fn light_of(&self, id: u32) -> Probe {
@@ -1726,9 +1803,31 @@ impl View {
             loose.stick(at - Vec3::Y * 0.3, at + Vec3::Y * 0.14, 0.05, 0.05, hex("#a83028"), Paint::Plain);
             loose.cube(at + Vec3::Y * 0.2, if on { 0.17 } else { 0.09 }, self.time * 12.0, hex("#ffe0a0"), Paint::Glow);
         }
+        let wet = matches!(sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind), Some(sim::boss::Kind::Flood(_)));
         for b in &sim.balls {
             let (hot, pink, dark) = if b.yours { (hex("#ffc040"), hex("#fff0c0"), hex("#d08020")) } else { (hot, pink, dark) };
             let at = b.at + b.vel * (k - 1.0) * DT;
+            if wet && !b.yours || b.wax {
+                // A ball of wax with water in it. The big one has a ring of gold: hit it, and it goes back.
+                let shell = if b.wax { hex("#f0dfae") } else { [hex("#3f9f94"), hex("#d0503e"), hex("#e0a83c"), hex("#6487c8")][(b.vel.x.abs() * 10.0) as usize % 4] };
+                let r = if b.wax { 0.52 } else { 0.27 };
+                loose.orb(at, r, self.time * 5.0, shell, Paint::Mask);
+                if b.wax {
+                    let to = (at - self.last_pos).normalize_or(Vec3::Z);
+                    let (u, w) = to.any_orthonormal_pair();
+                    let wide = r * (1.55 + 0.25 * (self.time * 16.0).sin());
+                    let n = 18;
+                    let q = |i: usize, r: f32| { let a = i as f32 / n as f32 * PI * 2.0; at + (u * a.cos() + w * a.sin()) * r };
+                    for i in 0..n {
+                        loose.quad([q(i, wide), q(i + 1, wide), q(i + 1, wide - 0.07), q(i, wide - 0.07)], hex("#ffc040"), Paint::Glow);
+                    }
+                }
+                for i in 1..5 {
+                    let back = i as f32 * 0.05;
+                    let was = at - b.vel * back - Vec3::Y * BALL_PULL * 0.5 * back * back;
+                    loose.cube(was + Vec3::new((i as f32 * 2.1).sin(), 0.4, (i as f32 * 3.7).cos()) * r * 0.4, r * (0.34 - i as f32 * 0.05), self.time * 5.0 + i as f32, hex("#8fc4d8"), Paint::Plain);
+                }
+            } else {
             let r = 0.24 + (self.time * 30.0).sin() * 0.03;
             loose.cube(at, r, self.time * 9.0, hot, Paint::Glow);
             loose.cube(at, r * 0.75, -self.time * 7.0, pink, Paint::Glow);
@@ -1736,6 +1835,7 @@ impl View {
                 let back = i as f32 * 0.035;
                 let was = at - b.vel * back - Vec3::Y * BALL_PULL * 0.5 * back * back;
                 loose.cube(was, r * (1.0 - i as f32 * 0.17), self.time * 5.0 + i as f32, if i < 3 { hot } else { dark }, Paint::Glow);
+            }
             }
             let (mut p, mut v) = (b.at, b.vel);
             for _ in 0..if b.yours { 0 } else { 90 } {
@@ -1884,7 +1984,7 @@ impl View {
         for (i, (p, lit)) in self.doors.stand.iter().filter(|p| p.0.model == "person").enumerate() {
             let mut n = p.look.split(' ').filter_map(|w| w.parse::<usize>().ok());
             let (kind, colours) = (n.next().unwrap_or(0) % models::KINDS, n.next().unwrap_or(0) % models::COLOURS);
-            let who = &self.people[kind * models::COLOURS + colours];
+            let who = self.who(kind, colours);
             let t = (self.time * self.pic.poses).floor() / self.pic.poses + i as f32 * 1.7;
             let far = eye.distance(p.at);
             let copy = Many::copy(far * dots);
@@ -1937,7 +2037,10 @@ impl View {
         }
         let copy = Many::copy(distance * dots);
         let (colours, kind_of, wide) = models::who(&d.model, e.id);
-        let who = &self.people[kind_of * models::COLOURS + colours];
+        if let Some(m) = self.things.get(&d.model) {
+            return self.thing(sim, feel, e, m, at, yaw, copy, crowd, shadows);
+        }
+        let who = self.who(kind_of, colours);
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
         let speed = flat(e.vel).length();
         let s = d.height / PERSON_HEIGHT;
@@ -2064,7 +2167,16 @@ impl View {
         let bow = if e.kneel > 0.0 && !dead { -0.45 * (e.kneel * 4.0).min(1.0) } else { 0.0 };
         let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, bow, (t * 2.3).sin() * 0.07);
         let big = Vec3::splat(if kind == Some(BlowKind::Spit) { puffed } else { 1.0 }) / Vec3::new(wide, 1.0, wide).max(Vec3::ONE);
-        crowd.add(&who.head, copy, base * Mat4::from_scale_rotation_translation(big, nod, NECK), &look);
+        let head = base * Mat4::from_scale_rotation_translation(big, nod, NECK);
+        crowd.add(&who.head, copy, head, &look);
+        // What they wear on top of that, later in the night.
+        let worn = e.dress.checked_sub(1).and_then(|i| d.dress.get(i as usize)).filter(|w| !w.pot || e.pot);
+        let worn = worn.and_then(|w| Some((w.on.as_str(), self.things.get(&w.model)?)));
+        match worn {
+            Some(("head", m)) => crowd.add(m, copy, head, &look),
+            Some(("body", m)) => crowd.add(m, copy, base, &look),
+            _ => {}
+        }
         for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
             let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
             let m = Mat4::from_scale_rotation_translation(
@@ -2073,6 +2185,12 @@ impl View {
                 Vec3::new(SHOULDER.x * mirror, SHOULDER.y, SHOULDER.z),
             );
             crowd.add(&who.arm, copy, base * m, &look);
+            if let Some(h) = who.hold.as_ref().filter(|_| mirror > 0.0) {
+                crowd.add(h, copy, base * m, &look);
+            }
+            if let Some(("hands", h)) = worn {
+                crowd.add(h, copy, base * m, &look);
+            }
         }
         if distance > 45.0 {
             return;

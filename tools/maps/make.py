@@ -196,6 +196,7 @@ cart = "drum_cart"
 carts = 4
 seat = [0.0, 4.2, -0.6]
 float = "float"
+model = "king_float"
 way = [0.0, 0.0, 15.0]          # this far to both sides of the middle
 speed = 2.6
 ring = [9.2, 12.5]              # the way of the drums around him
@@ -242,7 +243,7 @@ def float_shed():
     m.wave(6, reveller=7, latecomer=4, fire_eater=1)
     for i, (x, z) in enumerate([(-6.5, 5), (6.5, -5)]):
         a = "ab"[i]
-        m.more += f'[[room.rail]]\nfloat = "float_{a}"\nmid = [{x}, 0.0, 0.0]\nsize = [4.4, 2.0, 7.0]\nway = [0.0, 0.0, 19.0]\nlight = 0.95                    # how much of your speed it takes on\nhit = 9.0                       # what a hit gives it, in m/s\nmost = 22.0\ndrag = 2.6                      # and what it loses every second\nfrom = 3.5                      # faster than this it runs people over\ndamage = 6.0                    # for every m/s\n'
+        m.more += f'[[room.rail]]\nfloat = "float_{a}"\nmodel = "shed_float_{a}"\nmid = [{x}, 0.0, 0.0]\nsize = [4.4, 2.0, 7.0]\nway = [0.0, 0.0, 19.0]\nlight = 0.95                    # how much of your speed it takes on\nhit = 9.0                       # what a hit gives it, in m/s\nmost = 22.0\ndrag = 2.6                      # and what it loses every second\nfrom = 3.5                      # faster than this it runs people over\ndamage = 6.0                    # for every m/s\n'
         m.box(x, 0, 0, 4.4, 1.4, 7, "float", id=f"float_{a}_1")
         m.box(x, 1.4, -1.2 if i else 1.2, 3.2, 1.4, 3.6, "float", id=f"float_{a}_2")
     m.note("The floor, and the rails in it")
@@ -339,8 +340,13 @@ def the_club():
         m.ramp(s * 10.6, 2.8, s * 10.5, 3.4, 3.6, 9, "+z" if s > 0 else "-z", "steps")
         m.box(s * 10.6, 0, s * 10.5, 3.4, 2.8, 9, "steps")
     m.note("The chandelier. It still hangs")
-    m.box(0, 6.1, 0, 4.6, 0.3, 4.6, "invisible_top", id="chandelier")
-    m.prop("chandelier", 0, 6.4, 0, size=(4.6, 5, 4.6))
+    m.box(0, 6.1, 0, 4.6, 0.3, 4.6, "invisible", id="chandelier")
+    m.prop("chandelier", 0, 6.4, 0, size=(4.6, 4, 4.6))
+    m.note("What the fire left of the roof")
+    for z in (-14, 0, 14):
+        m.box(0, 10.4, z, 36, 0.5, 0.6, "burnt")
+    for x, z, d in [(-9, 3, 23), (0, -1, 30), (9, -6, 17)]:
+        m.box(x, 10.9, z, 0.5, 0.4, d, "burnt")
     m.note("The stage, the bar, and what the curtain became")
     m.box(0, 0, -17.5, 12, 1.4, 6, "planks")
     m.box(-4.5, 0, 9.5, 5, 1.4, 1.6, "tall")

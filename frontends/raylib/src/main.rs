@@ -117,6 +117,9 @@ struct Args {
     weapon: Option<String>,
     run: Option<String>,
     room: Option<u32>,
+    /// A run that begins on this map, and what the night is like.
+    visit: Option<String>,
+    night: sim::night::Night,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
     tip: Option<String>,
@@ -195,6 +198,9 @@ fn args() -> Result<Args, String> {
             "--weapon" => a.weapon = Some(v()?),
             "--run" => a.run = Some(v()?),
             "--room" => a.room = v()?.parse().ok(),
+            "--visit" => a.visit = Some(v()?),
+            "--long" => a.night.long = v()?.parse().map_err(|_| "--long wants 0, 1 or 2")?,
+            "--with" => a.night.with = v()?.split(',').map(String::from).collect(),
             "--replay" => a.replay = Some(v()?.into()),
             "--shot" => {
                 let s = v()?;
@@ -479,8 +485,10 @@ fn play() -> Result<(), String> {
         if let Some(w) = &args.weapon {
             todo.push(Command::Weapon(w.clone()));
         }
+        todo.push(Command::Night(args.night.clone()));
         todo.extend(args.run.clone().map(Command::Run));
         todo.extend(args.room.map(|r| Command::Room(r.saturating_sub(1))));
+        todo.extend(args.visit.clone().map(Command::Visit));
         todo.extend(args.give.iter().map(|c| Command::Give(c.what.clone())));
         if args.benchmark {
             let mut stage = bench::Stage { data, view: &mut view, g: &mut g, feel: &mut feel, set: &set, keys: &keys, snd: &mut snd, print: &mut print, deck: &mut deck, fine: &fine };
@@ -519,8 +527,10 @@ fn play() -> Result<(), String> {
     if let Some(w) = &args.weapon {
         todo.push(Command::Weapon(w.clone()));
     }
+    todo.push(Command::Night(args.night.clone()));
     todo.extend(args.run.clone().map(Command::Run));
     todo.extend(args.room.map(|r| Command::Room(r.saturating_sub(1))));
+    todo.extend(args.visit.clone().map(Command::Visit));
     let runs_file = root.join("save/runs.json");
     let mut runs: Vec<Gone> = std::fs::read_to_string(&runs_file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let old_runs = runs.len();

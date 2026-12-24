@@ -388,7 +388,7 @@ impl Doors {
     pub fn moved(&mut self, sim: &Sim, light: &Light) {
         let exits = sim.map_def().room.iter().flat_map(|r| &r.exit);
         self.lit = exits.map(|x| { let f = x.front(); light.at(f.at + f.out * 1.6 + Vec3::Y * 3.0) }).collect();
-        let moves = sim.map_def().prop.iter().filter(|p| p.model == "person" || p.model == "sign");
+        let moves = sim.map_def().prop.iter().filter(|p| matches!(p.model.as_str(), "person" | "sign" | "big_mask"));
         self.stand = moves.map(|p| (p.clone(), light.at(p.at + Mat4::from_rotation_y(p.yaw.to_radians()).transform_vector3(Vec3::Z) * if p.model == "sign" { 0.8 } else { 0.0 } + Vec3::Y * 1.2))).collect();
         self.open = None;
         self.far = vec![0.0; self.lit.len()];

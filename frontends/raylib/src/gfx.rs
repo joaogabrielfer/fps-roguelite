@@ -117,6 +117,28 @@ pub struct Shape {
 }
 
 impl Shape {
+    /// Adds all of another one, and tells the corner it begins with.
+    pub fn join(&mut self, o: Shape) -> usize {
+        let from = self.pos.len() / 3;
+        self.pos.extend(o.pos);
+        self.normal.extend(o.normal);
+        self.color.extend(o.color);
+        self.kind.extend(o.kind);
+        self.sides.extend(o.sides.iter().map(|(a, n)| (a + from, *n)));
+        from
+    }
+    /// Everything from this corner on becomes its own shape. Where each corner finds its light stays.
+    pub fn split(&mut self, from: usize) -> Shape {
+        let i = self.sides.partition_point(|s| s.0 < from);
+        Shape {
+            pos: self.pos.split_off(from * 3),
+            normal: self.normal.split_off(from * 3),
+            color: self.color.split_off(from * 4),
+            kind: self.kind.split_off(from * 2),
+            spot: self.spot.split_off((from * 2).min(self.spot.len())),
+            sides: self.sides.split_off(i).into_iter().map(|(a, n)| (a - from, n)).collect(),
+        }
+    }
     pub fn sides(&self) -> &[(usize, usize)] {
         &self.sides
     }
@@ -963,6 +985,20 @@ impl Loose {
             let l = shade(c, [1.0, 0.8, 0.6, 0.85][i]);
             self.tri([nose, k(i), k(i + 1)], l, Paint::Plain);
             self.tri([tail, k(i), k(i + 1)], l, Paint::Plain);
+        }
+    }
+    /// A round one, squashed a little by how it turns.
+    pub fn orb(&mut self, at: Vec3, r: f32, spin: f32, c: Rgb, paint: Paint) {
+        let (n, m) = (10, 6);
+        let q = |i: usize, j: usize| {
+            let (a, b) = (i as f32 / n as f32 * std::f32::consts::TAU + spin, (j as f32 / m as f32 - 0.5) * std::f32::consts::PI);
+            at + Vec3::new(a.cos() * b.cos(), b.sin() * (1.0 + 0.10 * (spin * 1.7).sin()), a.sin() * b.cos()) * r
+        };
+        for j in 0..m {
+            let l = 0.62 + 0.5 * (j as f32 + 0.5) / m as f32;
+            for i in 0..n {
+                self.quad([q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)], shade(c, l), paint);
+            }
         }
     }
     pub fn cube(&mut self, at: Vec3, r: f32, spin: f32, c: Rgb, paint: Paint) {
