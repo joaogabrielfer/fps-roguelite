@@ -325,7 +325,7 @@ impl Photo {
         let fwd = look_dir(self.yaw, self.pitch);
         let side = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
         let up = c.held("jump") as i32 as f32 - c.held("slide") as i32 as f32;
-        let fast = if c.held("gear") { 22.0 } else { 6.5 };
+        let fast = if c.held("burn") { 22.0 } else { 6.5 };
         let to = (side * walk.0 + fwd * walk.1 + Vec3::Y * up).clamp_length_max(1.0) * fast;
         self.vel += (to - self.vel) * (1.0 - (-dt * 7.0).exp());
         self.at += self.vel * dt;

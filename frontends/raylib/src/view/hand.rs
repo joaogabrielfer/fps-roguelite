@@ -301,7 +301,10 @@ impl View {
             let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (1.0 - out) * (1.0 + 0.95 * self.blaze.on * (1.0 + 0.12 * (self.time * 23.0).sin())) * (0.6 + 0.4 * breath.min(3.0));
             let grow = 0.44 * (0.42 + 0.58 * (full * 1.6).min(1.0)) * wild;
             let lean = Quat::from_rotation_z((self.time * 7.0).sin() * 0.12 - self.sway.0 * 1.5);
+            // Hotter, and more orange than yellow, while you burn it.
+            g.tint([255, 104, 20], 0.55 * self.blaze.on);
             g.draw(&self.held.flame, stand * Mat4::from_scale_rotation_translation(Vec3::new(0.30 + grow * 0.3, grow, 0.30 + grow * 0.3) * wide, lean, Vec3::Y * high));
+            g.tint([0; 3], 0.0);
         }
         self.melting(stand, high, fat, wide, unit, loose);
         if self.dying > 0.0 || full <= 0.0 || out > 0.1 {
@@ -560,20 +563,23 @@ impl View {
         let breath = self.breath(feel);
         g.candle(candle.transform_point3(Vec3::new(-0.03, self.high(wide) + 0.03, 0.0)), 0.75 * (1.0 + self.flare * 0.8) * breath.min(1.7) * if full > 0.0 { 0.2 + 0.8 * self.level(sim) } else { 0.10 });
         g.probe(&self.light_of(ME));
+        let mut fire = Fire::default();
+        self.torch(candle.transform_point3(Vec3::Y * self.high(wide)), TINY, eye, up, right, &mut fire);
+        for line in &lines {
+            // The one that starts at the flame has the candle to go around, and the other arm catches fire a moment later.
+            let (wide, arm) = if line.len() > 4 { (0.074, 0.052) } else { (0.058, 0.066) };
+            self.wrapped(line, if line.len() > 4 { 0.0 } else { 0.14 }, (wide * TINY, arm * TINY), TINY, eye, up, &mut fire);
+        }
         g.in_front(if whip { 0.5 } else { 0.7 });
         g.camera(&cam, 0.004, 40.0, |g| {
             set.iter().for_each(|(m, at)| g.draw(m, *at));
             self.candle(g, feel, candle, wide, TINY, &mut loose);
-            for line in &lines {
-                // The one that starts at the flame has the candle to go around.
-                let (wide, arm) = if line.len() > 4 { (0.074, 0.050) } else { (0.070, 0.066) };
-                self.strings(line, (wide * TINY, arm * TINY), TINY, up, &mut loose);
-            }
             self.fly(candle.transform_point3(Vec3::Y * (self.high(wide) + 0.045)), eye, fwd, up, &mut loose);
             if let Some(leg) = leg {
                 g.draw(&self.held.boot, leg);
             }
             g.loose(&loose);
+            g.fire(&fire);
         });
     }
 

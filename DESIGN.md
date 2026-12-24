@@ -153,11 +153,11 @@ Picked in the feel lab. All of it can be changed in the menu.
 | Attack, second attack | Left click, right click | RT, LT |
 | Jump | Space | RB, and A |
 | Slide, slam | Left Ctrl | LB |
-| Gear | Left Shift | L3, and B |
-| Second gear | Q | B |
+| Gear | Q | L3, and B |
+| Second gear | F | B |
 | Reload | R | X |
 | Take, knock | E | X |
-| Burn the candle | F | Y |
+| Burn the candle | Left Shift | Y |
 | Book | Tab | View |
 | Level-up cards | 1, 2, 3 | D-pad left, up, right |
 
@@ -198,9 +198,9 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
 - **The candle is speed.** The more of it you have, the higher your top speed. 36 with a full candle to start with, because 41 is faster than any street was built for, and running speed with an empty one.
-- **Burning it on purpose.** Everyone has a button for it. While you hold it the candle burns much faster, and you run and speed up faster. It doesn't make you hit faster. The button is F, or Y on a controller.
+- **Burning it on purpose.** Everyone has a button for it. While you hold it the candle burns much faster, and you run and speed up faster. It doesn't make you hit faster. The button is Left Shift, or Y on a controller.
   - To be tried like this: you run half again as fast, pick up speed at once, and your top speed is the one of a full candle. It burns four times as fast. It stops by itself at the red quarter.
-  - **How it looks:** the flame gets bigger and wraps your arms, almost like strings, and leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
+  - **How it looks:** the flame of the candle reaches out, gets warmer colours and wraps your arms and hands. Strong and bright, real flames and not strings. It leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
   - The view gets wider while you burn, never narrower. Wax drops stay on the ground as small flames, and the band plays faster.
   - Wildcards and costumes that change the candle can block it, and block the gear for it. Akimbo blocks burning, Comet Tail and anything that makes the candle taller. Second Wick makes the button do nothing. Bone Stilts and Greased Soles never go together. The Widow's Dress and Short Candle can still burn, it just ends sooner. In the Fitting the blocked thing is grey and says why.
 - **Some things you only see with enough light.** Only extras, never the way forward.
@@ -604,3 +604,4 @@ Two on the way, then the King.
 | 2026-12-23 | Looks report: three kinds of items, each a card with the real thing hanging from it. The candle is speed, with a button to burn it. 20 minutes from the first run, then +5, +10 and a tree. Red question marks, red patches, numbers tucked away, shiny perks. Next: item cards, candle, revolver, full length. Everything about pins, perks and costumes written out again, and every message kept in `board/said.md` |
 | 2026-12-23 | Fitting report: pins, perks and costumes are right as written. Relic is the name again, trunks are set aside, gear costs 1 to 3, Needle and Thread is the ninth perk. The revolver has twelve parts, and four things for slow builds are in. Candle from 41 to 8, burned with F or Y, and the Neighbour goes at about 10%. The endless part belongs to every run, nights of 20, 25 and 30 minutes, daily challenges. The smith does everything, in different tents. Masks grow to 10. The best items need another look than paper cards, and models that don't look generated |
 | 2026-12-23 | Relics report: **start building.** Items cut in flat planes and painted, relics on metal cards, one-of-a-kind items only a name on metal, stronger and once in 15 to 20 runs. Six more relics. Second attacks for all six weapons, items for any of them. The Neighbour leaves at 15%, more each time, up to 45%. 36 as top speed. Comet Tail. Harder nights pay in looks and teeth, never pins. Four tents |
+| 2026-12-23 | João tried burning and the gear: burning is on Left Shift, gear on Q and F. The flames were like string, now they are strong, warm and wrap arms and hands. Greased Soles were too easy to stop |

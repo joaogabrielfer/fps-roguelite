@@ -203,6 +203,15 @@ fn greased_soles_keep_your_speed_and_leave_fire() {
         s.player.speed()
     };
     assert!(slid(&["greased_soles"]) > slid(&[]) + 1.0);
+    // Without a button it hardly stops, and with one the other way it takes a while.
+    for (z, least) in [(0.0, 5.5), (-1.0, 3.0)] {
+        let mut s = quiet(&["greased_soles"]);
+        s.player.vel = s.player.look() * 8.0;
+        for _ in 0..HZ / 2 {
+            s.step(&Input { z, yaw: s.player.yaw, ..Default::default() }, &[]);
+        }
+        assert!(s.player.speed() > least, "with {z}: only {} m/s left", s.player.speed());
+    }
     let mut s = quiet(&["greased_soles"]);
     let me = s.player.pos;
     let id = put(&mut s, "dummy", me + Vec3::new(0.7, 0.0, -2.0));

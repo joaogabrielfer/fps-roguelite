@@ -1492,3 +1492,11 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > Next
 > - [o-go] After this round: Start building
 > - [o-down] Written down from your report: Right
+
+### 110. 23:07, while the full nights are being built
+
+> few more things: 
+>
+> lets have blaze on shift and gear on q/f
+> make the blaze effect visually more strong, the flames brigher (not it looks like string). the flame of the candle should extend, get warmer colors and wrap my arms and hands
+> the sliding gear is too easy to stop

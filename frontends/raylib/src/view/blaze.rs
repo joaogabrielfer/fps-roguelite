@@ -1,10 +1,10 @@
-//! Burning the candle on purpose: strings of flame around your arms, wax that flies off, sparks at your feet, a trail
+//! Burning the candle on purpose: fire that wraps your arms and hands, wax that flies off, sparks at your feet, a trail
 //! behind you and small flames where the wax came down. Also the fires of the rules and what only shows in good light.
 
 use super::*;
 
 /// Three colours from the middle of a flame outwards.
-const HOT: [Rgb; 3] = [[255, 208, 96], [255, 166, 48], [226, 84, 28]];
+const HOT: [Rgb; 3] = [[255, 214, 104], [255, 146, 34], [236, 66, 14]];
 /// How many places of your way the trail remembers, how long it stays, and how long wax burns on the ground.
 const TRAIL: usize = 90;
 const STAYS: f32 = 0.75;
@@ -16,6 +16,8 @@ pub(super) struct Blaze {
     /// 0 to 1: how much you burn, and how much the candle is put out.
     pub on: f32,
     pub out: f32,
+    /// Seconds since you began.
+    since: f32,
     trail: VecDeque<(Vec3, f32, u32)>,
     steps: u32,
     drops: Vec<(Vec3, f32, f32)>,
@@ -50,6 +52,7 @@ impl View {
         let good = sim.data.run.burn.offer_light;
         let b = &mut self.blaze;
         b.on = ease(b.on, burning as u8 as f32, if burning { 13.0 } else { 6.0 }, dt);
+        b.since = if burning || b.on > 0.05 { b.since + dt } else { 0.0 };
         b.out = ease(b.out, out as u8 as f32, 16.0, dt);
         b.shows = ease(b.shows, (light >= good) as u8 as f32, 5.0, dt);
         b.trail.iter_mut().for_each(|t| t.1 += dt);
@@ -102,39 +105,25 @@ impl View {
     }
 
     /// Everything of it that lies or stands in the street.
-    pub(super) fn embers(&self, g: &Gfx, sim: &Sim, feel: &Feel, eye: Vec3, look: (f32, f32), loose: &mut Loose) {
+    pub(super) fn embers(&self, g: &Gfx, sim: &Sim, feel: &Feel, eye: Vec3, look: (f32, f32), loose: &mut Loose, fire: &mut Fire) {
         for (i, (at, age, size)) in self.blaze.drops.iter().enumerate() {
             let k = (age * 9.0).min(1.0) * ((WAX - age) / 1.1).min(1.0);
             // Not right under your eyes, where they would hide the ground you land on.
             let near = ((at.distance(eye) - 1.4) / 1.6).clamp(0.25, 1.0);
             flame(loose, *at, size * k * near, self.time, i as f32);
+            fire.leaf(*at, Vec3::Y * size * 2.1 * k, eye, size * 1.1 * k, (size * 0.3, i as f32 + self.time * 8.0), 0.85, 0.8 * near);
         }
-        // Threads of fire and small flames where you were. You see them when you turn around.
-        let trail: Vec<_> = self.blaze.trail.iter().collect();
-        for w in trail.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            let left = 1.0 - a.1 / STAYS;
-            let d = flat(b.0 - a.0).normalize_or(Vec3::X);
-            let side = Vec3::new(d.z, 0.0, -d.x);
-            for n in 0..3 {
-                let at = |q: Vec3, seed: u32| {
-                    let t = seed as f32 * 0.42 + n as f32 * 2.094;
-                    q + side * 0.36 * t.sin() + Vec3::Y * (0.30 * t.cos() + 0.35 * (1.0 - left))
-                };
-                let (from, to) = (at(a.0, a.2), at(b.0, b.2));
-                // It must never run through your own eyes, and it grows out of nothing close to them.
-                let near = ((to.distance(eye).min(from.distance(eye)) - 1.6) / 2.0).clamp(0.0, 1.0);
-                if near <= 0.0 {
-                    continue;
-                }
-                let left = left * near;
-                let heat = HOT[if left > 0.75 { 0 } else if left > 0.4 { 1 } else { 2 }];
-                // The same width in the picture from near and far.
-                let thick = (0.014 + 0.0022 * to.distance(eye)) * left;
-                loose.stick(from, to, thick, thick, heat, Paint::Glow);
-                if (a.2 + n * 2) % 6 == 0 {
-                    flame(loose, from, 0.46 * left, self.time, a.2 as f32);
-                }
+        // A wall of fire where you were, that sinks to the ground. You see it when you turn around.
+        for (at, age, n) in &self.blaze.trail {
+            let left = 1.0 - age / STAYS;
+            // It must never burn in front of your own eyes.
+            let near = ((at.distance(eye) - 1.8) / 2.0).clamp(0.0, 1.0);
+            for q in 0..2 {
+                let seed = (n * 2 + q) as f32 * 2.4;
+                let side = Vec3::new(seed.cos(), 0.0, seed.sin()) * 0.34;
+                let foot = *at + side - Vec3::Y * (0.35 + 0.35 * (1.0 - left)) + Vec3::Y * 0.5 * (seed * 0.61).fract();
+                let high = (0.55 + 0.5 * (seed * 0.37).fract()) * (0.4 + 0.6 * left);
+                fire.leaf(foot, Vec3::Y * high, eye, 0.34 * (0.5 + 0.5 * left), (0.12, seed + self.time * 8.0), 0.35 + 0.65 * left, left.sqrt() * near * 0.8);
             }
         }
         // Ground that really burns, as wide as it hurts.
@@ -144,6 +133,8 @@ impl View {
                 let a = n as f32 * 2.4 + i as f32;
                 let r = f.wide * (0.18 + 0.72 * (n as f32 / 6.0).sqrt());
                 flame(loose, f.at + Vec3::new(a.cos() * r, 0.02, a.sin() * r), (0.62 - 0.05 * n as f32) * k, self.time, (i * 7 + n) as f32);
+                let seed = (i * 7 + n) as f32;
+                fire.leaf(f.at + Vec3::new(a.cos() * r, 0.0, a.sin() * r), Vec3::Y * (0.8 + 0.25 * (self.time * 7.0 + seed).sin()) * k, eye, 0.5 * k, (0.14, seed + self.time * 7.0), 0.9, 0.8);
             }
         }
         let Some(r) = &sim.run else { return };
@@ -190,11 +181,17 @@ impl View {
         }
     }
 
-    /// Strings of flame from the candle down your arm and around it. `line` is the way they take, `size` how large
-    /// your hand is drawn.
-    pub(super) fn strings(&self, line: &[Vec3], thick: (f32, f32), size: f32, up: Vec3, l: &mut Loose) {
+    /// Fire that runs from the candle down your arm and wraps it, and your hand with it. `line` is the way it takes, `from`
+    /// how long after the first moment it gets there, `thick` how far from the middle of the arm it stands.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn wrapped(&self, line: &[Vec3], from: f32, thick: (f32, f32), size: f32, eye: Vec3, up: Vec3, f: &mut Fire) {
         let k = self.blaze.on;
         if k < 0.02 || line.len() < 2 {
+            return;
+        }
+        // How far down the arm it has come.
+        let there = ((self.blaze.since - from) / 0.22).clamp(0.0, 1.0);
+        if there <= 0.0 {
             return;
         }
         let along = |t: f32| {
@@ -202,33 +199,57 @@ impl View {
             let i = x as usize;
             (line[i].lerp(line[i + 1], x.fract()), (line[i + 1] - line[i]).normalize_or(up))
         };
-        for n in 0..14 {
-            let seed = n as f32 * 1.7;
-            // Each one is only a piece that runs along the arm, and starts again.
-            let head = (self.time * (0.62 + 0.09 * (n % 4) as f32) + seed * 0.61).fract() * 1.6;
-            let long = 0.52;
-            let at = |t: f32| {
-                let (p, d) = along(t);
-                let u = d.cross(up).normalize_or(Vec3::X);
-                let v = d.cross(u);
-                // Half of them wind the other way round, so they cross.
-                let way = if n % 2 == 0 { 1.0 } else { -1.0 };
-                let a = way * (t * (13.0 + (n % 3) as f32 * 3.0) + self.time * 2.0) + seed * 2.2;
-                // Wide around the candle, and close to the arm further down.
-                let thick = thick.0 + (thick.1 - thick.0) * (t * 2.2).min(1.0);
-                p + (u * a.cos() + v * a.sin()) * thick * (0.88 + 0.06 * (n % 4) as f32) * (1.0 + 0.10 * (self.time * 9.0 + t * 20.0 + seed).sin())
-            };
-            const STEPS: usize = 26;
-            for i in 0..STEPS {
-                let (a, b) = (i as f32 / STEPS as f32, (i + 1) as f32 / STEPS as f32);
-                let (from, to) = (head - long * a, head - long * b);
-                if to < 0.0 || from > 1.0 {
+        let on = |t: f32, a: f32| {
+            let (p, d) = along(t);
+            let u = d.cross(up).normalize_or(Vec3::X);
+            let out = u * a.cos() + d.cross(u) * a.sin();
+            // Wide around the candle, and close to the arm further down.
+            (p + out * (thick.0 + (thick.1 - thick.0) * (t * 2.2).min(1.0)), out, d)
+        };
+        // Two bands that wind around it, one each way, made of flames that overlap.
+        for n in 0..2 {
+            let way = if n == 0 { 1.0 } else { -1.0 };
+            for i in 0..34 {
+                let t = (i as f32 / 34.0 + self.time * 0.28).fract();
+                if t > there {
                     continue;
                 }
-                // Thin in front, thick behind the head, and thin again at the end.
-                let w = |q: f32| (q * 7.0).min(1.0) * (1.0 - q).powf(0.7) * (0.0036 + 0.0012 * (n % 3) as f32) * size * k;
-                l.stick(at(from), at(to), w(a), w(b), HOT[if a < 0.3 { 0 } else if a < 0.65 { 1 } else { 2 }], Paint::Glow);
+                let a = way * (t * 11.0 - self.time * 2.6) + n as f32 * 2.0;
+                let (at, out, d) = on(t, a);
+                let next = on((t + 0.05).min(1.0), way * ((t + 0.05) * 11.0 - self.time * 2.6) + n as f32 * 2.0).0;
+                let lick = 0.75 + 0.35 * (self.time * 13.0 + i as f32 * 1.9).sin();
+                let flow = (next - at).normalize_or(d) * 0.085 + (up * 0.050 + out * 0.026) * lick;
+                f.leaf(at, flow * size, eye, 0.050 * size, (0.010 * size, self.time * 9.0 + i as f32), 0.92, k * 0.85);
             }
+        }
+        // And tongues that let go of it and rise.
+        for i in 0..30 {
+            let beat = self.time * (1.5 + 0.5 * (i as f32 * 0.618).fract()) + i as f32 * 0.37;
+            let (t, seed) = (beat.fract(), beat.floor() * 7.31 + i as f32 * 12.9);
+            let (s, a) = ((seed * 0.7548).fract(), (seed * 0.5698).fract() * TAU);
+            if s > there {
+                continue;
+            }
+            let (at, out, d) = on(s, a);
+            let life = (t * PI).sin();
+            let flow = (up + out * 0.45 + d * 0.30).normalize_or(up) * (0.05 + 0.075 * (seed * 0.31).fract()) * (0.35 + 0.65 * life);
+            f.leaf(at + up * 0.05 * t * size, flow * size, eye, (0.026 + 0.022 * life) * size, (0.016 * size, seed + self.time * 6.0), 1.0 - 0.55 * t, k * life.sqrt());
+        }
+    }
+
+    /// What the flame of the candle becomes: tall, wide and warm, and leaning over the hand that holds it.
+    pub(super) fn torch(&self, foot: Vec3, size: f32, eye: Vec3, up: Vec3, right: Vec3, f: &mut Fire) {
+        let k = self.blaze.on;
+        if k < 0.02 {
+            return;
+        }
+        for i in 0..15 {
+            let beat = self.time * (1.9 + 0.5 * (i as f32 * 0.618).fract()) + i as f32 / 15.0;
+            let (t, seed) = (beat.fract(), i as f32 * 2.4 + beat.floor() * 1.7);
+            let life = (t * PI).sin();
+            let at = foot + (right * seed.cos() * 0.026 + (right.cross(up)) * seed.sin() * 0.026) * size + up * (0.07 * t - 0.02) * size;
+            let flow = (up + right * (0.30 * (seed * 1.3 + self.time * 3.0).sin())).normalize_or(up) * (0.09 + 0.13 * life) * (0.55 + 0.45 * k);
+            f.leaf(at, flow * size, eye, (0.042 + 0.034 * life) * size, (0.016 * size, seed + self.time * 8.0), 1.0 - 0.45 * t, k * life.sqrt());
         }
     }
 
