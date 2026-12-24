@@ -1,0 +1,24 @@
+# Slow, under a giant head of papier-mache that takes a lot. The best thing to bounce on: three slams and it's broken.
+name = "Big Head"
+model = "big_head"
+mind = "chase"
+special = true
+health = 150.0
+width = 1.35
+height = 2.6
+weight = 3.2
+speed = 3.6
+accel = 20.0
+stop_at = 1.7
+climb = 3.7
+lead = 0.5
+slams = 3.0
+
+[attack]
+kind = "claw"           # with the head
+range = 2.7
+reach = 3.1
+windup = 0.85
+rest = 1.6
+damage = 19.0
+lead = 1.0

@@ -252,7 +252,11 @@ pub fn step_all(
                             go = flat(meet(e.pos, h.you, def.lead, def.speed, 0.0, 1.2) - e.pos).normalize_or(dir);
                         }
                     } else {
-                        if let Some(next) = h.nav.next(h.field, e.pos, def.climb) {
+                        // Half over an edge already, and still held up by it: all the way over, or it goes back and forth.
+                        let below = h.nav.centre(e.pos).filter(|c| e.on_ground && c.y < e.pos.y - 1.0 && flat(*c - e.pos).length() > 0.1);
+                        if let Some(c) = below {
+                            go = flat(c - e.pos).normalize_or_zero();
+                        } else if let Some(next) = h.nav.next(h.field, e.pos, def.climb) {
                             go = flat(next - e.pos).normalize_or_zero();
                             let rise = next.y - e.pos.y;
                             let half = Vec3::new(def.width, def.height, def.width) * 0.5;

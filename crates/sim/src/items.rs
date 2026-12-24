@@ -29,6 +29,9 @@ pub struct Quirks {
     /// Seconds the Candle Stub still burns, and whether it was used here.
     pub stub: f32,
     pub(crate) stubbed: bool,
+    /// Who died in this room, and whether the Cork was used in it.
+    pub blood: u32,
+    pub(crate) corked: bool,
     /// Hits in time, up to the one that pushes.
     pub drum: u32,
     pub(crate) crow: f32,
@@ -66,6 +69,8 @@ impl Default for Quirks {
             knock: true,
             stub: 0.0,
             stubbed: false,
+            blood: 0,
+            corked: false,
             drum: 0,
             crow: 0.0,
             cake: false,
@@ -327,7 +332,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
     (q.knock, q.stub, q.stubbed, q.pair, q.letter, q.crow) = (true, 0.0, false, None, None, 0.0);
-    q.sways = false;
+    (q.sways, q.blood, q.corked) = (false, 0, false);
     if fight {
         q.sways = std::mem::take(&mut q.cake);
     }
@@ -552,6 +557,15 @@ pub(crate) fn notice(sim: &mut Sim, kills: &[(u32, Vec3)]) {
         for at in fell {
             let (s, c) = libm::sincosf(sim.rng.range(0.0, std::f32::consts::TAU));
             sim.teeth.push(Tooth { at, vel: Vec3::new(s * 2.0, 5.0, c * 2.0), age: 0.0, coming: false });
+        }
+    }
+    if r.item("cork") {
+        r.quirks.blood += kills.len() as u32;
+        if !r.quirks.corked && r.health < r.most_health * much(&data, "cork", 0) && r.quirks.blood > 3 && r.health > 0.0 {
+            r.quirks.corked = true;
+            let by = (r.quirks.blood as f32 * much(&data, "cork", 1)).min(much(&data, "cork", 2));
+            r.heal(by);
+            sim.events.push(Event::Uncorked { by });
         }
     }
     rings(sim);

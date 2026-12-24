@@ -13,6 +13,13 @@ stop_at = 7.0
 climb = 3.7
 row = 3
 
+[[dress]]
+name = "Firecrackers"   # around the neck. They fall down when the one who wears them dies, and go off
+bang = [11.0, 2.6]
+[[dress]]
+name = "Second wind"
+runs = 1                # straight on into another run
+
 [attack]
 kind = "rush"
 from = 3.0

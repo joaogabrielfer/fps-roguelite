@@ -167,6 +167,32 @@ kind = "relic"
 name = "Black Wick"
 text = "In the red part of your candle you are as fast as with a full one"
 
+# --- What a boss leaves -----------------------------------------------------------
+# Relics that lie nowhere else.
+
+[sign_claw]
+kind = "relic"
+name = "No Claws"
+text = "A judge's sign. Everyone who claws at you hurts you half as much"
+much = [0.5]
+boss = true
+[sign_rush]
+kind = "relic"
+name = "No Running"
+text = "A judge's sign. Nobody may run you over any more"
+boss = true
+[sign_spit]
+kind = "relic"
+name = "No Fire"
+text = "A judge's sign. Nobody may throw anything at you any more"
+boss = true
+[cork]
+kind = "relic"
+name = "The Cork"
+text = "Once in every room, when you're badly hurt, all the blood on the ground comes back to you as health"
+much = [0.35, 2.5, 70]          # under this part of your health, this much for everybody who died here, and the most
+boss = true
+
 # --- Gear ---------------------------------------------------------------------------
 # How you move. You pin it before a run, so for now it's only on the table in the grey room.
 

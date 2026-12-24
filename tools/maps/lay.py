@@ -16,7 +16,9 @@ def v(*a):
 
 
 class Map:
-    def __init__(self, id, name, about, spawn, yaw=0):
+    def __init__(self, id, name, about, spawn, yaw=0, up=0.0):
+        # Everything is moved up by this in the end. Nobody finds a way above 9 m, so tall maps start below 0.
+        self.up, spawn = up, (spawn[0], spawn[1] + up, spawn[2])
         self.id, self.r, self.out = id, random.Random(id), []
         self.head = "".join(f"# {l}\n" for l in about.strip().split("\n"))
         self.head += f'\nname = "{name}"\nfloor = -20.0\n\n[spawn]\nat = {v(*spawn)}\nyaw = {n(yaw)}\n'
@@ -26,10 +28,10 @@ class Map:
         self.out.append(f"\n# --- {text} ---\n")
 
     def box(self, x, y, z, w, h, d, look="block", **more):
-        self.thing("box", at=v(x, y, z), size=v(w, h, d), look=f'"{look}"', **more)
+        self.thing("box", at=v(x, y + self.up, z), size=v(w, h, d), look=f'"{look}"', **more)
 
     def ramp(self, x, y, z, w, h, d, up, look="ramp", **more):
-        self.thing("ramp", at=v(x, y, z), size=v(w, h, d), up=f'"{up}"', look=f'"{look}"', **more)
+        self.thing("ramp", at=v(x, y + self.up, z), size=v(w, h, d), up=f'"{up}"', look=f'"{look}"', **more)
 
     def thing(self, kind, id=None, **keys):
         s = f"[[{kind}]]\n" + (f'id = "{id}"\n' if id else "")
@@ -41,9 +43,9 @@ class Map:
         k = dict(model=f'"{model}"')
         if look:
             k["look"] = f'"{look}"'
-        k["at"] = v(x, y, z)
+        k["at"] = v(x, y + self.up, z)
         if to:
-            k["to"] = v(*to)
+            k["to"] = v(to[0], to[1] + self.up, to[2])
         if size:
             k["size"] = v(*size)
         if yaw is not None:
@@ -72,7 +74,7 @@ class Map:
             x, z = {"w": (x0 - 2, at), "e": (x1 + 2, at), "n": (at, z0 - 2), "s": (at, z1 + 2)}[side]
             fx, fz = {"w": (x0, at), "e": (x1, at), "n": (at, z0), "s": (at, z1)}[side]
             size = (4.0, 5.0, wide) if side in "we" else (wide, 5.0, 4.0)
-            self.exits.append(((x, base(fx, fz), z), size))
+            self.exits.append(((x, base(fx, fz) + self.up, z), size))
         for side, a, b in [("w", z0, z1), ("e", z0, z1), ("n", x0, x1), ("s", x0, x1)]:
             gaps = sorted(at for s, at in exits if s == side)
             for g in gaps:

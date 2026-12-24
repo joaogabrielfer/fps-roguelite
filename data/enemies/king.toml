@@ -1,0 +1,17 @@
+# The King of the parade, on his float. While the drums play nobody dies. How he fights is in the map, under [room.boss].
+name = "The King"
+model = "king"
+mind = "sit"
+boss = true
+health = 3600.0
+width = 1.7
+height = 3.4
+weight = 9.0
+
+[attack]
+kind = "spit"
+windup = 0.9
+rest = 0.5
+damage = 13.0
+speed = 15.0
+burst = 2.4

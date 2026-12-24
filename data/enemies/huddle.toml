@@ -1,0 +1,26 @@
+# Three people in one costume. Hits three times in a row, and when it dies there are three of them.
+name = "Huddle"
+model = "huddle"
+mind = "chase"
+special = true
+health = 95.0
+width = 1.4
+height = 2.0
+weight = 2.6
+speed = 5.0
+accel = 26.0
+stop_at = 1.6
+climb = 3.7
+lead = 0.7
+splits = { reveller = 3 }
+
+[attack]
+kind = "claw"
+range = 2.5
+reach = 2.9
+windup = 0.65
+rest = 1.5
+damage = 8.0
+lead = 1.0
+hits = 3
+apart = 0.28

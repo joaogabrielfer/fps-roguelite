@@ -12,12 +12,9 @@ fn data() -> Arc<Data> {
     Arc::new(Data::from_table(Data::load(root).unwrap().raw, vec![]).unwrap())
 }
 
-/// Every map with a fight, and a room number that has it.
-fn fights(d: &Arc<Data>) -> Vec<(String, u32)> {
-    let mut s = Sim::new(d.clone(), "grey_room", 1).unwrap();
-    s.step(&Input::default(), &[Command::Run("whip".into())]);
-    let plan = s.run.unwrap().plan;
-    d.run.act.iter().flat_map(|a| &a.rooms).map(|m| (m.clone(), plan.iter().position(|p| p.map == *m).unwrap_or_else(|| panic!("{m} isn't in this run")) as u32)).collect()
+/// Every map with a fight.
+fn fights(d: &Arc<Data>) -> Vec<String> {
+    d.run.act.iter().flat_map(|a| &a.rooms).cloned().collect()
 }
 
 fn known(d: &Data, map: &str) -> Nav {
@@ -30,7 +27,7 @@ fn known(d: &Data, map: &str) -> Nav {
 #[test]
 fn they_come_out_where_a_normal_jump_or_stairs_get_you() {
     let d = data();
-    for (map, _) in fights(&d) {
+    for map in fights(&d) {
         let nav = known(&d, &map);
         for at in &d.maps[&map].room.as_ref().unwrap().door {
             assert!(nav.easy(*at), "{map}: the door at {at}");
@@ -42,7 +39,7 @@ fn they_come_out_where_a_normal_jump_or_stairs_get_you() {
 #[test]
 fn nobody_stays_out_of_reach() {
     let d = data();
-    for (map, room) in fights(&d) {
+    for map in fights(&d) {
         let nav = known(&d, &map);
         let def = &d.maps[&map];
         // Not those behind the walls around the map: no way leads there, and nothing can be seen of them.
@@ -56,7 +53,7 @@ fn nobody_stays_out_of_reach() {
         stands.extend(r.exit.iter().map(|x| x.at.lerp(Vec3::ZERO.with_y(x.at.y), 0.3)));
         for you in stands {
             let mut s = Sim::new(d.clone(), "grey_room", 5).unwrap();
-            s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(room)]);
+            s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit(map.clone())]);
             sim::run::empty(&mut s);
             s.run.as_mut().unwrap().phase = Phase::Fight;
             for (i, at) in hard.iter().enumerate() {
@@ -85,10 +82,10 @@ fn nobody_stays_out_of_reach() {
 #[test]
 fn nobody_stays_out_of_reach_in_a_real_fight() {
     let d = data();
-    for (map, room) in fights(&d) {
+    for map in fights(&d) {
         let nav = known(&d, &map);
         let mut s = Sim::new(d.clone(), "grey_room", 8).unwrap();
-        s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(room)]);
+        s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit(map.clone())]);
         let doors = d.maps[&map].room.as_ref().unwrap().door.clone();
         let mut up = std::collections::BTreeMap::new();
         for t in 0..60 * HZ {

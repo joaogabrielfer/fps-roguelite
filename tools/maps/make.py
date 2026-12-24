@@ -50,7 +50,7 @@ def three_terraces():
 
 
 def cemetery_hill():
-    m = Map("cemetery_hill", "Cemetery Hill", "Nobody here wants to hurt you. One long slope with graves as jumps, down to the last street.\nSomewhere in the fence stands a house with its door already open: that one is the way home.", (0, 17, 45), 0)
+    m = Map("cemetery_hill", "Cemetery Hill", "Nobody here wants to hurt you. One long slope with graves as jumps, down to the last street.\nSomewhere in the fence stands a house with its door already open: that one is the way home.", (0, 17, 45), 0, up=-8.6)
     top, low, high = 36.0, -28.0, 17.0
     g = lambda x, z: max(0.0, min(high, (z - low) / (top - low) * high))
     m.note("The hill")
@@ -71,7 +71,7 @@ def cemetery_hill():
             m.box(x, y, z, w, tall, d, "tomb")
             m.prop("cross", x, y + tall, z + d / 2 - 0.35, size=(0.9, 1.3, 0.2))
     m.note("The doorstep of the house in the fence")
-    m.box(-16.6, g(0, 1), 5.5, 7.4, g(0, 9.6) - g(0, 1), 8.4, "tomb")
+    m.box(-18.6, g(0, 1), 5.5, 11.4, g(0, 9.6) - g(0, 1), 8.4, "tomb")
     flat = lambda x, z: g(0, 9.6) if x < -15 and 1 <= z <= 10 else g(x, z)
     exits = [("n", 0.0), ("w", 5.5)]
     m.edge(-20, 20, -44, 49, 0.6, top=60)
@@ -97,7 +97,7 @@ def cemetery_hill():
             m.box((a + b) / 2, 0, z, b - a, 60, 0.6, "invisible")
             m.prop("fence", a, g(0, z), z, to=(b, g(0, z), z))
     m.note("Down where it's flat")
-    m.more = "stall = { at = [-9.0, 0.0, -35.0], yaw = 25.0 }\n"
+    m.more = "stall = { at = [-9.0, -8.6, -35.0], yaw = 25.0 }\n"
     m.prop("stall", -9, 0, -35, size=(4.4, 2.9, 2.6), yaw=25, look="sign")
     m.prop("sign", -9, 4.0, -35, yaw=25, look="shop")
     m.prop("person", -9.3, 0, -36.1, size=(0, 1.8, 0), yaw=25, look="1 2", id="serve")
@@ -118,7 +118,7 @@ def cemetery_hill():
 
 
 def the_flood():
-    m = Map("the_flood", "The Entrudo", "The end of the second act. A square that floods, and a barrel that drifts around on the water.\nThe water stops just under 1.4, 2.8 and 6.4 m, so there is always a place that is dry.", (0, 0, 11), 0)
+    m = Map("the_flood", "The Entrudo", "The end of the second act. A square that floods, and a barrel that drifts around on the water.\nThe water stops just under 1.4, 2.8 and 6.4 m, so there is always a place that is dry.", (0, 0, 9.4), 0)
     m.door = [(-9.6, 0, -17), (9.6, 0, -17), (-9.6, 0, 17), (9.6, 0, 17), (-17, 0, 8), (17, 0, -8)]
     m.wave(0, reveller=6)
     m.boss = """
@@ -170,8 +170,8 @@ soft = 1.7                      # and everything hurts it this many times more
     for s in (-1, 1):
         m.box(s * 12.5, 2.8, s * 2.2, 3, 0.35, 2.4, "awning", bounce=4.6)
         m.box(-s * 5.2, 2.8, s * 12.2, 2.4, 0.35, 3, "awning", bounce=4.6)
-        m.box(s * 9.2, 0, -s * 9.2, 2.4, 1.3, 2.4, "block")
-        m.box(s * 9.2, 1.3, -s * 9.2, 3.4, 0.3, 3.4, "awning", bounce=6.4)
+        m.box(s * 7.4, 0, -s * 6.8, 2.0, 1.3, 2.0, "block")
+        m.box(s * 7.4, 1.3, -s * 6.8, 3.0, 0.3, 3.0, "awning", bounce=6.4)
     m.town(-20, 20, -20, 20, [("w", -8), ("e", 8)], high=(11, 14))
     m.note("Light")
     m.lamps((-12, 6.4, -12, 315), (12, 6.4, -12, 225), (-12, 6.4, 12, 45), (12, 6.4, 12, 135), (-6, 0, 9.6, 0), (6, 0, -9.6, 180))
@@ -264,7 +264,9 @@ def float_shed():
         m.box(x, 0, -23.4, 0.45, 6.1, 0.45, "post")
     for z in (-12, 4, 18):
         m.box(0, 6.0, z, 38, 0.4, 1.1, "planks")
-    m.box(0, 6.0, -2, 1.1, 0.4, 42, "planks")
+    # With a gap to jump over.
+    m.box(0, 6.0, -14.5, 1.1, 0.4, 17, "planks")
+    m.box(0, 6.0, 9, 1.1, 0.4, 20, "planks")
     m.note("Work that nobody finished")
     m.box(0, 0, 10, 3.4, 1.4, 4, "block")
     m.box(0, 0, -11, 3.4, 1.4, 4, "block")

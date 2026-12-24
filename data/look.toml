@@ -38,6 +38,16 @@ planks = { color = "#8a6848", paint = "wood", trim = "#c8a070" }
 steps = { color = "#a88f86", paint = "slabs", trim = "#e8d4b4" }
 church = { color = "#d8cdb8", paint = "plaster", trim = "#e8a93a" }
 earth = { color = "#8a4a38", paint = "plaster" }
+float = { color = "#b23a3e", paint = "wood", trim = "#f2c04a" }
+rail = { color = "#4a4654", paint = "metal" }
+planks_floor = { color = "#6b5240", paint = "wood" }
+shed = { color = "#7a5a44", paint = "wood", trim = "#a8805c" }
+stand = { color = "#8f6f56", paint = "wood", trim = "#d8b070" }
+parquet = { color = "#7a4a30", paint = "wood" }
+balcony = { color = "#6a3a40", paint = "wood", trim = "#e0b050" }
+ballroom = { color = "#8a5a60", paint = "plaster", trim = "#d8b060" }
+tomb = { color = "#a49cae", paint = "slabs", trim = "#d8d2e0" }
+water = { color = "#23405a", paint = "metal" }
 row_teal = { color = "#3f8f86", paint = "plaster", trim = "#f0e2bd" }
 row_ochre = { color = "#d99a3a", paint = "plaster", trim = "#f0e2bd" }
 row_rose = { color = "#c07f98", paint = "plaster", trim = "#f0e2bd" }

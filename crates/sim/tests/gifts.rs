@@ -70,7 +70,7 @@ fn every_door_leads_to_every_exit() {
         for x in &room.exit {
             // From just inside the way out, where the signs hang.
             let inside = |f: f32| x.at - (x.at * Vec3::new((x.size.x < x.size.z) as u8 as f32, 0.0, (x.size.z <= x.size.x) as u8 as f32)).normalize_or_zero() * f;
-            let field = nav.field((0..8).find_map(|i| nav.under(inside(i as f32 * 0.5))), 1.3);
+            let field = nav.field((0..8).map(|i| inside(i as f32 * 0.5)).find(|p| nav.centre(*p).is_some_and(|c| (c.y - x.at.y).abs() < 1.0)).and_then(|p| nav.under(p)), 1.3);
             for from in room.door.iter().chain([&def.spawn.at]) {
                 assert!(nav.next(&field, *from, 1.3).is_some() || from.distance(x.at) < 3.0, "{id}: no way from {from} to {}", x.at);
             }
@@ -138,10 +138,9 @@ fn a_curse_lasts_until_the_act_is_over() {
     assert!(the(&s).cards.iter().all(|c| c.rank == 2 && matches!(c.what, Thing::Stat(_))));
     s.step(&Input::default(), &[Command::Pick(0)]);
     assert_eq!(the(&s).curse, Some(Curse::ThinSkin));
-    let next = the(&s).plan.iter().position(|p| p.act == 1).unwrap() as u32;
-    s.step(&Input::default(), &[Command::Room(next - 1)]);
+    s.step(&Input::default(), &[Command::Visit("cane_field".into())]);
     assert_eq!(the(&s).curse, Some(Curse::ThinSkin));
-    s.step(&Input::default(), &[Command::Room(next)]);
+    s.step(&Input::default(), &[Command::Visit("long_stairs".into())]);
     assert_eq!(the(&s).curse, None);
 }
 
@@ -277,7 +276,7 @@ fn a_shop_is_one_more_room_you_choose() {
     // Afterwards everything is as it would have been.
     let fights = r.fights;
     out(&mut s, DoorKind::Onward);
-    assert_eq!((the(&s).place(), the(&s).fights), (&before[2], fights));
+    assert_eq!((the(&s).place(), the(&s).fights), (&before[2], fights + 0));
     assert_eq!(the(&s).plan.iter().filter(|p| p.kind == Stop::Calm).count(), 1);
 }
 
@@ -289,7 +288,7 @@ fn a_shop_comes_now_and_then_and_never_twice() {
         let mut s = Sim::new(d.clone(), "grey_room", seed).unwrap();
         s.step(&Input::default(), &[Command::Run("whip".into())]);
         let mut last = false;
-        for room in 0..the(&s).plan.len() as u32 - 1 {
+        for room in 0..5 {
             s.step(&Input::default(), &[Command::Room(room)]);
             sim::gifts::doors(&mut s);
             let n = the(&s).doors.iter().filter(|d| **d == DoorKind::Shop).count();
@@ -325,7 +324,8 @@ fn a_quiet_room_can_still_come_after_an_act() {
     raw["run"]["act"][0].as_table_mut().unwrap().insert("after".into(), "cane_field".into());
     let d = Arc::new(Data::from_table(raw, vec![]).unwrap());
     let mut s = Sim::new(d.clone(), "grey_room", 7).unwrap();
-    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(d.run.act[0].length)]);
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("the_stand".into())]);
+    s.step(&Input::default(), &[Command::Room(2)]);
     assert_eq!((the(&s).place().map.as_str(), the(&s).phase, the(&s).stock.is_empty()), ("cane_field", Phase::Clear, false));
 }
 

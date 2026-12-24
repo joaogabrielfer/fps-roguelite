@@ -4,6 +4,7 @@ use crate::game::{Game, Skill, r1, r2};
 use crate::pilot::{aim, wobble};
 use crate::search::{each, threads};
 use serde_json::{Value, json};
+use sim::boss::Kind;
 use sim::data::{DoorKind, Stat};
 use sim::enemy::Act;
 use sim::gifts::{Ask, Thing};
@@ -29,8 +30,20 @@ struct Bot {
     /// Who it's after, and seconds until it has made up its mind about them.
     after: u32,
     think: f32,
+    /// Goes on after the King, and never home.
+    stays: bool,
     /// The last place whose stall it has seen.
     shopped: u32,
+}
+
+/// Whether it helps to hit this one now.
+fn worth(s: &sim::Sim, e: &sim::enemy::Enemy) -> bool {
+    match s.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind) {
+        Some(Kind::King(k)) => k.king != e.id || k.silent.is_some(),
+        // First the legs of the stand.
+        Some(Kind::Judges(j)) => j.fallen.is_some() || j.creak.is_none() && !j.judges.iter().any(|x| x.0 == e.id),
+        _ => true,
+    }
 }
 
 /// Plays one tick of a run.
@@ -72,7 +85,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let target = s
         .enemies
         .iter()
-        .filter(|e| e.alive())
+        .filter(|e| e.alive() && worth(s, e))
         .map(|e| {
             let kind = &s.data.enemies[&e.kind];
             // Whoever has a gun that likes heads aims at heads.
@@ -81,7 +94,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             let turn = angle_diff(angles_to(mid - eye).0, g.hands.yaw).abs();
             let hidden = !sees(mid);
             // Close, in front, and first of all whoever is taking a breath.
-            let cost = far + turn * 2.0 + if hidden { 25.0 } else { 0.0 } - if matches!(e.act, Act::Wind(_)) { 3.0 } else { 0.0 };
+            let cost = far + turn * 2.0 + if hidden { 25.0 } else { 0.0 } - if matches!(e.act, Act::Wind(_)) { 3.0 } else { 0.0 } - if kind.boss { 7.0 } else { 0.0 };
             (cost, mid, far, hidden, s.data.enemies[&e.kind].width, e.pos, e.id)
         })
         .min_by(|a, b| a.0.total_cmp(&b.0));
@@ -94,6 +107,8 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                 Some(DoorKind::Part) => 6.0,
                 Some(DoorKind::Cursed) => 14.0,
                 Some(DoorKind::Shop) => if run.teeth > 80 { 0.0 } else { 30.0 },
+                Some(DoorKind::Home) => if b.stays { 90.0 } else { 0.0 },
+                Some(DoorKind::Ash) => 40.0,
                 _ => 20.0,
             };
             let door = r.exit.iter().enumerate().min_by(|a, b| {
@@ -240,6 +255,20 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// How each boss went: how many met it, how many got past it, and how long that took.
+fn bosses(all: &[(&sim::run::Run, &Vec<(f32, f32, f32, f32, f32)>)]) -> Value {
+    let mut by: BTreeMap<&str, (u32, u32, f32)> = BTreeMap::new();
+    for (r, rooms) in all {
+        let fights = r.plan[..=r.room as usize].iter().filter(|p| p.kind != sim::run::Stop::Calm);
+        for (i, p) in fights.enumerate().filter(|(_, p)| p.kind == sim::run::Stop::Boss) {
+            let past = i < r.fights as usize || matches!(r.phase, Phase::Over(sim::run::End::Won));
+            let e = by.entry(&p.map).or_default();
+            (e.0, e.1, e.2) = (e.0 + 1, e.1 + past as u32, e.2 + if past { rooms.get(i).map_or(0.0, |x| x.0) } else { 0.0 });
+        }
+    }
+    by.into_iter().map(|(id, (met, past, time))| (id.to_string(), json!({ "met": met, "past": past, "seconds": r1(time / past.max(1) as f32) }))).collect::<serde_json::Map<_, _>>().into()
+}
+
 /// The level of each mask at the end of the runs that were won, and how many wore it.
 fn won_masks(all: &[&sim::run::Run]) -> Value {
     let mut by: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
@@ -249,7 +278,7 @@ fn won_masks(all: &[&sim::run::Run]) -> Value {
     by.into_iter().map(|(id, l)| (id.to_string(), json!([r1(l.iter().sum::<u32>() as f32 / l.len() as f32), l.len()]))).collect::<serde_json::Map<_, _>>().into()
 }
 
-pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool, slams: bool) -> Result<Value, String> {
+pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64, skill: &str, reports: &Path, record: Option<&Path>, rams: bool, slams: bool, night: &sim::night::Night, stays: bool) -> Result<Value, String> {
     if !data.weapons.contains_key(weapon) {
         return Err(format!("no weapon \"{weapon}\""));
     }
@@ -259,8 +288,8 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
         let mut g = Game::new(data.clone(), &first, seed + i as u64).unwrap();
         g.reports = Some(reports.to_path_buf());
         g.skill = hands;
-        let mut b = Bot { rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
-        let mut fault = g.tick(&[Command::Run(weapon.into())]).err();
+        let mut b = Bot { stays, rams, slams, side: 1.0, turn_in: 1, way: Field::default(), way_age: 99, off: (0.0, 0.0), reading: 0, after: 0, think: 0.0, shopped: 0 };
+        let mut fault = g.tick(&[Command::Night(night.clone()), Command::Run(weapon.into())]).err();
         // Seconds in each room, and the lowest the candle and your health got there.
         let mut rooms: Vec<(f32, f32, f32, f32, f32)> = vec![];
         let (mut called, mut harmed, mut knocked, mut found, mut shops) = (0, 0.0, 0, 0, 0);
@@ -339,6 +368,7 @@ pub fn runs(data: Arc<Data>, weapon: &str, games: usize, minutes: f32, seed: u64
     let faults: Vec<_> = all.iter().enumerate().filter_map(|(i, a)| a.5.as_ref().map(|f| json!({ "seed": seed + i as u64, "problem": f }))).collect();
     Ok(json!({
         "weapon": weapon, "skill": skill, "games": games, "threads": threads(), "ends": ends,
+        "bosses": bosses(&all.iter().map(|a| (&a.0, &a.1)).collect::<Vec<_>>()),
         "minutes": mean(&|r| r.time / 60.0), "kills": mean(&|r| r.kills as f32), "kills_by_knocking": r1(all.iter().map(|a| a.7 as f32).sum::<f32>() / n), "levels": mean(&|r| r.level as f32),
         "health_lost": r1(all.iter().map(|a| a.3).sum::<f32>() / n), "hits_by_damage": hits.iter().map(|(k, v)| (k.clone(), json!(r1(*v)))).collect::<serde_json::Map<_, _>>(),
         "neighbour_came": r1(all.iter().map(|a| a.2 as f32).sum::<f32>() / n),

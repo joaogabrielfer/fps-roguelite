@@ -31,10 +31,13 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
             g.forget();
             if room && g.sim.run.as_ref().is_none_or(|r| matches!(r.phase, sim::run::Phase::Over(_))) {
                 let second = any_second(&g, &mut r);
-                fault = g.tick(&[second, Command::Run(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())]).err();
+                let steps: Vec<String> = g.sim.data.night.arm.iter().flat_map(|a| &a.step).map(|s| s.id.clone()).collect();
+                let night = sim::night::Night { long: r.next_u32() as usize % 3, with: steps.into_iter().filter(|_| r.next_u32() % 3 == 0).collect(), seed: None };
+                fault = g.tick(&[second, Command::Night(night), Command::Run(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())]).err();
                 // Not always from the first room, or the last ones are never seen.
-                let n = r.next_u32() % g.sim.run.as_ref().map_or(1, |r| r.plan.len() as u32);
-                fault = fault.or(g.tick(&[Command::Room(n)]).err());
+                let maps: Vec<String> = g.sim.data.run.maps().into_iter().cloned().collect();
+                let there = if r.next_u32() % 2 == 0 { Command::Room(r.next_u32() % 34) } else { Command::Visit(maps[r.next_u32() as usize % maps.len()].clone()) };
+                fault = fault.or(g.tick(&[there]).err());
                 for _ in 0..r.next_u32() % 7 {
                     let what = any_gift(&g, &mut r);
                     fault = fault.or(g.tick(&[Command::Give(what), Command::Talk]).err());

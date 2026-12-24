@@ -20,6 +20,12 @@ who = { reveller = 4 }
 
 [room.boss]
 name = "The Judges"
+wax = 1.6                       # full candles you get for killing all of them, bit by bit
+keep = 5                        # about this many others are always there
+every = 1.6
+who = { reveller = 2 }
+drop = ["sign_claw", "sign_rush", "sign_spit"]      # you take one
+[room.boss.judges]
 judge = "judge"
 leg = "stand_leg"
 seat = [
@@ -27,6 +33,7 @@ seat = [
     { at = [0.0, 6.4, -16.8], rule = "ground" },
     { at = [4.6, 6.4, -16.8], rule = "reload" },       # "miss" with a weapon that doesn't reload
 ]
+extra = { at = [-2.3, 6.4, -17.8], rule = "miss" }      # who else sits there when they know you
 legs = [[-6.0, 0.0, -15.4], [6.0, 0.0, -15.4]]
 stand = "stand"
 down_at = [0.0, 0.0, -17.0]     # where the stand lies once both are broken
@@ -39,10 +46,6 @@ misses = 2.0                    # in a row
 balls = 3                       # thrown for every broken rule, by whoever is left
 apart = 0.35                    # seconds between two
 peace = 2.6                     # seconds after that in which nothing counts
-wax = 1.6                       # full candles you get for killing all of them, bit by bit
-keep = 5                        # about this many others are always there
-every = 1.6
-who = { reveller = 2 }
 
 # --- Ground and edges ---
 [[box]]

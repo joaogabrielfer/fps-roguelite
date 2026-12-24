@@ -1,0 +1,17 @@
+# The Entrudo. A barrel that drifts on the water and throws balls of wax. How it fights is in the map, under [room.boss].
+name = "The Entrudo"
+model = "barrel"
+mind = "sit"
+boss = true
+health = 2300.0
+width = 2.4
+height = 3.0
+weight = 9.0
+
+[attack]
+kind = "spit"
+windup = 0.75
+rest = 0.5
+damage = 11.0
+speed = 13.0
+burst = 2.3

@@ -130,10 +130,10 @@ impl Nav {
             around.filter_map(|n| self.places(n).rev().find(fits).map(|p| (near(n), p))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|n| n.1)
         })
     }
-    /// Someone at `low` can jump to `high`, without a roof in the way.
+    /// Someone at `low` can jump to `high`, or drop to it, without a roof in the way.
     fn links(&self, low: usize, high: usize, up: f32) -> bool {
         let rise = self.y[high] - self.y[low];
-        rise <= up && (rise < 0.55 || self.free[low] >= rise)
+        rise <= up && if rise < -1.6 { self.free[high] >= -rise } else { rise < 0.55 || self.free[low] >= rise }
     }
     /// The middle of the spot somebody stands on.
     pub fn centre(&self, at: Vec3) -> Option<Vec3> {

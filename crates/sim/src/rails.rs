@@ -176,6 +176,20 @@ pub(crate) fn step(sim: &mut Sim) {
             _ => None,
         })
         .collect();
+    // So does a slam next to it.
+    if let Some(fall) = sim.events.iter().find_map(|e| match e {
+        Event::Land { fall, slam: true, .. } => Some(*fall),
+        _ => None,
+    }) {
+        let me = sim.player.pos;
+        for (c, d) in sim.carts.iter_mut().zip(&defs) {
+            let to = d.mid + d.way.normalize_or(Vec3::Z) * c.at - me;
+            let near = to.abs() - d.size * 0.5;
+            if near.x < 2.5 && near.z < 2.5 && me.y < d.mid.y + 1.0 {
+                push(c, d, flat(to).normalize_or_zero() * fall * 0.6, false, &mut sim.events);
+            }
+        }
+    }
     let mut pushed = vec![false; defs.len()];
     for (from, to) in lines {
         let dir = (to - from).normalize_or_zero();

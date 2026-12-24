@@ -1,0 +1,9 @@
+# Drives around the King with a drum on it. Break all of them and it gets quiet.
+name = "Drum cart"
+model = "drum_cart"
+mind = "sit"
+boss = true
+health = 640.0
+width = 2.1
+height = 2.3
+weight = 9.0

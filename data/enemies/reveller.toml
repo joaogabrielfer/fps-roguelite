@@ -12,6 +12,14 @@ stop_at = 1.3
 climb = 3.7
 lead = 0.8              # runs to where you're going, not to where you are
 
+# What some of them wear from the second act on, and then from the third one on too.
+[[dress]]
+name = "Pot"            # on the head. The first hit only knocks it off
+pot = true
+[[dress]]
+name = "Long nails"
+reach = 0.9
+
 [attack]
 kind = "claw"
 range = 2.1

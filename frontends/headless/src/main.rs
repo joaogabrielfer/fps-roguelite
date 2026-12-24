@@ -22,6 +22,7 @@ headless serve [--socket FILE]   keep games running for many agents at once
 headless call JSON...            send lines to a running `serve` and print the answers
 headless fuzz [--games N] [--seconds S] [--seed N] [--map ID]
 headless runs [--weapon ID] [--skill perfect|good|new|human] [--games N] [--seed N] [--ram] [--slam]
+              [--long 0|1|2] [--with STEP,STEP] [--ash]     how long the night is, handicaps, and whether it goes on after the King
                                  a bot plays whole runs, to check the balance.
                                  --record FILE keeps the first one, to watch in the game
 headless replay FILE... [--story]  play recordings and check them. --story lists what happened
@@ -43,10 +44,17 @@ fn main() -> ExitCode {
     let seed = flag("--seed").and_then(|v| v.parse().ok()).unwrap_or(1);
     let map = flag("--map").unwrap_or("grey_room".into());
     let weapon = flag("--weapon").unwrap_or("whip".into());
+    let night = sim::night::Night {
+        long: flag("--long").and_then(|v| v.parse().ok()).unwrap_or(0),
+        with: flag("--with").map(|w| w.split(',').map(String::from).collect()).unwrap_or_default(),
+        seed: None,
+    };
     let record = flag("--record").map(PathBuf::from);
     let skill = flag("--skill").unwrap_or("good".into());
     let rams = args.iter().any(|a| a == "--ram");
     args.retain(|a| a != "--ram");
+    let stays = args.iter().any(|a| a == "--ash");
+    args.retain(|a| a != "--ash");
     let slams = args.iter().any(|a| a == "--slam");
     args.retain(|a| a != "--slam");
     let story = args.iter().any(|a| a == "--story");
@@ -63,7 +71,7 @@ fn main() -> ExitCode {
         Some("call") => call(&socket, &rest),
         Some("fuzz") => run_fuzz(&root, &map, games, seconds, seed),
         Some("runs") => sim::Data::load(&root)
-            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 20.0, seed, &skill, &root.join("reports"), record.as_deref(), rams, slams))
+            .and_then(|d| bot::runs(Arc::new(d), &weapon, games, 75.0, seed, &skill, &root.join("reports"), record.as_deref(), rams, slams, &night, stays))
             .map(|v| {
                 println!("{}", serde_json::to_string_pretty(&v).unwrap());
                 v["faults"] == 0

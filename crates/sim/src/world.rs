@@ -254,6 +254,8 @@ pub enum Event {
     Kneel,
     /// The candle went out, and burns on for a moment.
     Stub,
+    /// The Cork is out, and the blood on the ground gave you this much health.
+    Uncorked { by: f32 },
     /// You found what you wrote to yourself.
     Letter { card: Card },
     /// You burn the candle on purpose, or stopped after so many seconds.

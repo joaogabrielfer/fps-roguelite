@@ -358,7 +358,7 @@ fn a_kick_sends_a_ball_of_fire_back() {
     let look = s.player.look();
     let j = put(&mut s, "dummy", (eye + look * 7.0).with_y(0.0));
     let id = s.enemies[j].id;
-    s.balls.push(sim::enemy::Ball { at: eye + look * 3.2, vel: -look * 8.0, damage: 20.0, burst: 2.0, age: 0.0, yours: false });
+    s.balls.push(sim::enemy::Ball { at: eye + look * 3.2, vel: -look * 8.0, damage: 20.0, burst: 2.0, age: 0.0, yours: false, home: None, wax: false });
     let mut all = vec![];
     for _ in 0..HZ {
         s.step(&Input { yaw: s.player.yaw, buttons: Input::SECOND, ..Default::default() }, &[]);
@@ -406,13 +406,13 @@ fn a_latecomer_that_misses_you_runs_into_the_others() {
 #[test]
 fn enemies_find_their_way_up_to_you() {
     for (map, room, at) in [
-        ("the roof of the bandstand", 0, Vec3::new(0.0, 6.45, 0.0)),
-        ("the upper floor", 1, Vec3::new(20.0, 6.45, 12.0)),
-        ("behind the stage", 0, Vec3::new(9.0, 0.05, 0.0)),
+        ("the roof of the bandstand", "bandstand", Vec3::new(0.0, 6.45, 0.0)),
+        ("the upper floor", "clothesline_yard", Vec3::new(20.0, 6.45, 12.0)),
+        ("behind the stage", "bandstand", Vec3::new(9.0, 0.05, 0.0)),
     ] {
         let mut s = Sim::new(data(), "grey_room", 3).unwrap();
         s.step(&Input::default(), &[Command::Run("whip".into())]);
-        s.step(&Input::default(), &[Command::Room(room)]);
+        s.step(&Input::default(), &[Command::Visit(room.into())]);
         s.player.pos = at;
         let mut close = f32::MAX;
         for _ in 0..14 * HZ {
@@ -430,7 +430,7 @@ fn enemies_find_their_way_up_to_you() {
 fn an_awning_throws_you_to_the_upper_floor() {
     let mut s = Sim::new(data(), "grey_room", 3).unwrap();
     s.step(&Input::default(), &[Command::Run("whip".into())]);
-    s.step(&Input::default(), &[Command::Room(1)]);
+    s.step(&Input::default(), &[Command::Visit("clothesline_yard".into())]);
     s.player.pos = Vec3::new(6.0, 3.0, -8.0);
     let mut top = 0.0f32;
     let mut sprung = false;

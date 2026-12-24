@@ -13,6 +13,13 @@ accel = 30.0
 stop_at = 13.0
 climb = 3.7
 
+[[dress]]
+name = "Two torches"
+balls = 1
+[[dress]]
+name = "Three torches"
+balls = 2
+
 [attack]
 kind = "spit"
 from = 3.0
