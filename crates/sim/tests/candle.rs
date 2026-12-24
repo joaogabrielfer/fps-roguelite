@@ -3,7 +3,6 @@
 use sim::candle::{Flare, top};
 use sim::data::DoorKind;
 use sim::enemy::Enemy;
-use sim::gifts::Thing;
 use sim::run::{Phase, Run};
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
 use std::path::Path;

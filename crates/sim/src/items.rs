@@ -145,6 +145,7 @@ pub fn fill(data: &Data, r: &Run, id: &str) -> Option<f32> {
         "firecracker_string" | "drowned_rosary" => Some(part(r.quirks.kills % (much(data, id, 0) as u32).max(1))),
         "marching_drum" => Some(part(r.quirks.drum)),
         "lead_sash" => Some(r.quirks.sash),
+        "snuffer" => Some(1.0 - (r.flame.rest / (much(data, id, 0) + much(data, id, 1)).max(0.1)).clamp(0.0, 1.0)),
         _ => None,
     }
 }
@@ -165,6 +166,9 @@ pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
         "church_key" => if q.knock { "Ready for your first hit" } else { "Used in this room" }.into(),
         "candle_stub" => if q.stubbed { "Used in this room" } else { "Still here if your candle goes out" }.into(),
         "spare_spring" => if q.spring { "Wound up" } else { "Winding up" }.into(),
+        "snuffer" if r.flame.out > 0.0 => "Your candle is out. Nobody sees you".into(),
+        "snuffer" if r.flame.rest > 0.0 => format!("Again in {:.0} seconds", r.flame.rest.ceil()),
+        "snuffer" => "Ready. Tap the button for burning".into(),
         "lead_sash" => format!("+{:.0}% damage right now", much(data, id, 0) * q.sash * 100.0),
         "letter_to_yourself" if q.found_letter => "You found it".into(),
         "letter_to_yourself" if q.letter.is_some() => "It lies in this room".into(),

@@ -666,6 +666,14 @@ def pic_drink():
     return woodcut(things.drink(), 0, 14, lines=30, seed=51)
 
 
+def pic_item_snuffer():
+    """The small prints of items that count something, next to the masks. Few lines, because they are tiny."""
+    from cuts import lathe, limb, tube, curve
+    m = lathe([(-0.36, 0.36), (-0.36, 0.43), (-0.26, 0.42), (-0.22, 0.35), (0.05, 0.24), (0.26, 0.12), (0.32, 0.13), (0.38, 0.11), (0.44, 0.001)], 10, "gold")
+    m = m + tube(curve([(0.30, -0.14, 0), (0.46, -0.06, 0), (0.50, 0.12, 0), (0.58, 0.28, 0)], 4), 0.055, 7, "gold") + limb([(0.57, 0.26, 0), (0.70, 0.52, 0), (0.80, 0.72, 0)], [0.085, 0.075, 0.095], "wood", 7, 1)
+    return woodcut(m, 0, 4, lines=17, n=256, seed=54, chips=0, fill=0.96)
+
+
 def pic_stitch():
     return woodcut(things.stitch(), 0, 6, lines=26, seed=52, chips=0)
 

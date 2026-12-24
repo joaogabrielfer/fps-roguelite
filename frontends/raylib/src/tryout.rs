@@ -358,13 +358,20 @@ impl Table {
                 }
             }
             Shelf::Items => {
-                let across = 6;
-                let (w, tall) = (sw / across as f32, q(67.0));
+                use sim::data::ItemKind::*;
+                let across = 8;
+                let groups = [(Item, "Items", "An item"), (Relic, "Relics", "A relic"), (Single, "One of a kind", "One of a kind"), (Gear, "Gear", "Gear")].map(|(kind, name, what)| {
+                    let all: Vec<&Entry> = have.iter().filter(|e| matches!(&e.card.what, Thing::Item(id) if sim.data.items.get(id).is_some_and(|d| d.kind == kind))).collect();
+                    (name, what, all)
+                });
+                let rows: usize = groups.iter().map(|g| g.2.len().div_ceil(across)).sum();
+                // As large as fits.
+                let room = shelf[1] + shelf[3] - sy - q(4.0) - q(20.0) * groups.len() as f32;
+                let (w, tall) = (sw / across as f32, (room / rows.max(1) as f32 - q(4.0)).min(q(67.0)));
                 let mut y = sy - q(4.0);
-                for (rank, name) in ["Items", "Relics", "One of a kind"].iter().enumerate() {
+                for (name, what, all) in &groups {
                     write(name, sx + q(2.0), y, q(16.0), Face::Title, QUIET);
                     y += q(20.0);
-                    let all: Vec<&Entry> = have.iter().filter(|e| matches!(e.card.what, Thing::Item(_)) && e.card.rank == rank).collect();
                     for (i, e) in all.iter().enumerate() {
                         let b = [sx + (i % across) as f32 * w + q(2.0), y + (i / across) as f32 * (tall + q(4.0)), w - q(4.0), tall];
                         let (hot, hit) = spot(b);
@@ -377,7 +384,7 @@ impl Table {
                         }
                         mid(&e.words.name, b[0] + b[2] * 0.5, b[1] + tall - q(16.0), q(13.0), Face::Title, if on { LIT } else { PAPER }, b[2] - q(6.0));
                         if hot {
-                            tell(&e.words.name, ["An item", "A relic", "One of a kind"][rank], &e.words.text, if on { "Take it off" } else { "Put it on" });
+                            tell(&e.words.name, what, &e.words.text, if on { "Take it off" } else { "Put it on" });
                         }
                         if hit {
                             out.push(toggle(e, on));

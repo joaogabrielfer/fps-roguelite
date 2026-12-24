@@ -23,6 +23,8 @@ pub enum Thing {
     /// Room for one more mask.
     Hook,
     Drink,
+    /// A taller candle for the rest of the run, the same as behind a door with wax.
+    Candles,
 }
 
 /// Something to choose. `rank` is 0 for Worn, 1 for Fine, 2 for Royal.
@@ -651,6 +653,7 @@ pub fn give(sim: &mut Sim, what: &Thing) {
         }
         Thing::Hook => r.hooks += 1,
         Thing::Drink => r.heal(data.run.teeth.drink_heals),
+        Thing::Candles => taller(r, &data),
     }
     r.weigh(&data);
 }
@@ -872,6 +875,9 @@ pub fn stock(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     if r.hooks < t.hooks {
         out.push(Card { what: Thing::Hook, rank: 2, price: t.hook });
+    }
+    if r.flame.taller + 0.01 < data.run.doors.wax_most {
+        out.push(Card { what: Thing::Candles, rank: 0, price: t.candles });
     }
     while out.len() + 1 > shop.things.max(1) {
         out.remove(sim.rng.next_u32() as usize % out.len());
@@ -1133,6 +1139,7 @@ pub fn everything(sim: &Sim) -> Vec<Entry> {
     }
     add(Thing::Hook, 2);
     add(Thing::Drink, 0);
+    add(Thing::Candles, 0);
     all.into_iter().map(|card| Entry { words: words(data, r, &card), have: have(r, &card), card }).collect()
 }
 
@@ -1146,6 +1153,7 @@ pub fn have(r: &Run, c: &Card) -> u32 {
         Thing::Item(id) => r.item(id) as u32,
         Thing::Hook => r.hooks as u32,
         Thing::Drink => 0,
+        Thing::Candles => (r.flame.taller > 0.01) as u32,
     }
 }
 
@@ -1158,7 +1166,7 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
         Thing::Stitch { mask, name } => data.masks.get(mask).is_some_and(|m| m.stitch.contains_key(name)),
         Thing::Part(id) => data.parts.get(&sim.arms.weapon).is_some_and(|p| p.contains_key(id)),
         Thing::Item(id) => data.items.contains_key(id),
-        Thing::Hook | Thing::Drink => true,
+        Thing::Hook | Thing::Drink | Thing::Candles => true,
     };
     if !there {
         return;
@@ -1202,7 +1210,7 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
             }
             give(sim, what);
         }
-        Thing::Item(_) | Thing::Hook | Thing::Drink => give(sim, what),
+        Thing::Item(_) | Thing::Hook | Thing::Drink | Thing::Candles => give(sim, what),
     }
     if let Some(r) = &mut sim.run {
         if matches!(what, Thing::Stat(_)) {
@@ -1236,6 +1244,11 @@ pub fn take_back(sim: &mut Sim, what: &Thing) {
         }
         Thing::Hook => r.hooks = r.hooks.saturating_sub(1).max(r.masks.len()).max(data.run.masks.hooks),
         Thing::Drink => {}
+        Thing::Candles => {
+            r.most_wax -= r.flame.taller;
+            r.flame.taller = 0.0;
+            r.wax = r.wax.min(r.most_wax);
+        }
     }
     r.weigh(&data);
     r.body(&data);
@@ -1364,6 +1377,11 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
             }
         }
         Thing::Hook => out.push(line("Your belt", format!("{} of {} hooks have a mask", run.masks.len(), run.hooks))),
+        Thing::Candles => {
+            let d = &data.run.doors;
+            let to = (run.flame.taller + d.wax_more).min(d.wax_most.max(run.flame.taller));
+            out.push(Detail { head: "Your candle".into(), text: format!("{:.0}% to {:.0}% of a normal one, and full", 100.0 * (1.0 + run.flame.taller), 100.0 * (1.0 + to)), good: Some(true) });
+        }
         Thing::Drink => {
             let to = (run.health + data.run.teeth.drink_heals).min(run.most_health);
             out.push(Detail { head: "Health".into(), text: format!("{:.0} to {:.0}, of {:.0}", run.health.ceil(), to, run.most_health), good: Some(true) });
@@ -1441,6 +1459,14 @@ pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
             much: format!("+{:.0}", data.run.teeth.drink_heals),
             text: "health".into(),
             more: "You drink it right here".into(),
+            rank: "Item",
+        },
+        Thing::Candles => Words {
+            art: "candles".into(),
+            name: "Pound of Wax".into(),
+            much: format!("+{:.0}%", data.run.doors.wax_more * 100.0),
+            text: "taller candle until the end of the run".into(),
+            more: "Lit right away".into(),
             rank: "Item",
         },
     }

@@ -495,6 +495,7 @@ pub struct TeethDef {
     pub hooks: usize,
     pub drink: u32,
     pub drink_heals: f32,
+    pub candles: u32,
     /// Everything costs this much more for every fight you had.
     #[serde(default)]
     pub dearer: f32,

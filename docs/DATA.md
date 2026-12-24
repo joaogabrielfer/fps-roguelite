@@ -46,13 +46,24 @@ One rule for everyone who is thrown by the whip, rammed or knocked over: `[crash
 
 ## Items
 
-`items.toml` has everything you carry for a whole run. `kind` says where it comes from and what its card is made of: `item` (paper, among the level-ups and at the stall), `relic` (tin, behind a door) or `single` (one of a kind, a name on black iron, behind a double or red door). `much` are the numbers it works with. How often each kind comes is in `run.toml`.
+`items.toml` has everything you carry for a whole run. `kind` says where it comes from and what its card is made of: `item` (paper, among the level-ups and at the stall), `relic` (tin, behind a door) `single` (one of a kind, a name on black iron, behind a double or red door) or `gear` (how you move. Only in the grey room until the Fitting is there). `much` are the numbers it works with. How often each kind comes is in `run.toml`.
 
 - `second` brings a second attack, by its name in `[others]` of the weapon's file. A part can do the same with `second` in `parts/*.toml`. `weapon`, `loads` and `fighting` say who gets it at all.
 - What an item does is code, by its name, in `crates/sim/src/items.rs`. One that counts something says how far it is in `fill()`, and is then shown next to your masks. Those need a small print, `art/item_ID.png`.
-- The thing on the card is `models/fine_ID.mask` and the picture behind it `art/ID.png`. The six parts that bring a second attack have their shapes in `tools/models/seconds.py`.
-- To look at one: `scripts/pic.sh OUT.png --run whip --give item/rooster`. `--see NAME:SECONDS` shows an effect that long after it began: kneel, stomp, drum, stub, letter, shared. `--see near:1 --act second:0.9 --hold` puts somebody in front of you and holds the second attack.
+- The thing on the card is `models/cut_ID.cut`, from `tools/models/cuts.py`. The print next to it is made from the same model by the game. The six parts that bring a second attack have their shapes in `tools/models/seconds.py`.
+- To look at one: `scripts/pic.sh OUT.png --run whip --give item/rooster`. `--see NAME:SECONDS` shows an effect that long after it began: kneel, stomp, drum, stub, letter, shared, offering. `--see near:1 --act second:0.9 --hold` puts somebody in front of you and holds the second attack.
 - The Letter to Yourself is kept from one run to the next in `save/grave.json`.
+
+## The candle
+
+The rules are in `crates/sim/src/candle.rs`, what you see of it in `frontends/raylib/src/view/blaze.rs`.
+
+- `soft_cap` in `movement.toml` is the top speed with a full candle. With an empty one it's your running speed, and in between it follows the candle.
+- `[burn]` in `run.toml` is burning it on purpose: how much faster you run and pick up speed, how much faster it goes down, and where it stops by itself. Also the fire that lies on the ground, and what you only see with good light (`offers`).
+- `[neighbour]`: they go at `leave`, `leave_more` higher each time they came in this run, up to `leave_most`. After that only leaving the room helps. `faster_again` is what they get faster by.
+- `[doors]` has `wax` (how often), `wax_more` (how much taller) and `wax_most` (the most in one run). `candles` under `[teeth]` is what the same costs at the stall. A taller candle only lasts longer, it isn't faster.
+- The view gets wider with `burn_view` in `feel.toml`, and the band plays `burn_speed` times as fast, in `sound.toml`.
+- To look at it: `--act burn:0.9 --hold --ahead --over`, with `--back` to look behind you. `--act burn+gear:0.4` presses both. `--wax 0` calls the Neighbour.
 
 ## Acts, doors and the stall
 

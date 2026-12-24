@@ -105,7 +105,7 @@ fn nobody_stays_out_of_reach_in_a_real_fight() {
             // Somebody you can get to dies, so that more come.
             let one = s.enemies.iter().find(|e| t % 40 == 0 && e.alive() && nav.easy(e.pos)).map(|e| e.id);
             if let Some(id) = one {
-                s.hurt(id, sim::world::Hurt { damage: 500.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false, crash: false });
+                s.hurt(id, sim::world::Hurt { damage: 500.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false, crash: false, burn: false });
             }
             for e in &s.enemies {
                 let n: &mut u32 = up.entry(e.id).or_default();

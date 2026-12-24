@@ -4,7 +4,7 @@
     blender -b --python tools/models/cuts.py -- drum    only these
 
 Items are painted wood, relics carved wood and old iron, and what is one of a kind is black iron, gold and things that
-were alive. -z is the front. Each hangs from the last point its function gives. Writes data/models/cut_NAME.cut:
+were alive. Gear is iron and rope. -z is the front. Each hangs from the last point its function gives. Writes data/models/cut_NAME.cut:
 "CUT1", the number of triangles, how large one step is, where it hangs, its lowest point, and then for every triangle
 its corners, which edges are sharp, what it's painted with, and how much sky each corner sees. The colours are in
 frontends/raylib/src/shaders/cut.fs, in the same order as here.
@@ -771,6 +771,222 @@ def rewound():
     return m + loop((0, 0.77, 0), 0.055, "gold"), (0, 0.885, 0)
 
 
+# ---------- for the candle ----------
+
+def fire(at, h, r=0.075, rot=None):
+    """A flame in two pieces: ochre around, wax inside. It stands on `at`."""
+    m = hull([v(math.cos(a) * q, y * h, math.sin(a) * q) for y, q in ((0, r * 0.4), (0.22, r), (0.48, r * 0.8)) for a in np.arange(6) / 6 * TAU] + [v(r * 0.3, h, 0)], "ochre")
+    m = m + hull([v(math.cos(a) * q, y * h, math.sin(a) * q - r * 0.45) for y, q in ((0.05, r * 0.25), (0.22, r * 0.68), (0.36, r * 0.5)) for a in np.arange(5) / 5 * TAU] + [v(r * 0.15, h * 0.64, -r * 0.5)], "wax")
+    return m.moved(at, rot)
+
+
+def bellows():
+    """For the kitchen. Painted boards, and red leather between them."""
+    out = [(0.0, 0.46), (0.20, 0.40), (0.31, 0.22), (0.31, 0.04), (0.20, -0.18), (0.075, -0.34), (-0.075, -0.34), (-0.20, -0.18), (-0.31, 0.04), (-0.31, 0.22), (-0.20, 0.40)]
+    m = Mesh()
+    for s in (-1, 1):
+        b = slab(out, 0, 0.055, "teal" if s < 0 else "blue", 0.018) + slab([(-0.055, 0.42), (0.055, 0.42), (0.065, 0.66), (-0.065, 0.66)], 0, 0.055, "ochre", 0.016)
+        m = m + b.moved((0, 0, s * 0.155), turn(x=s * 11))
+    # The leather, in three folds that get smaller to the nozzle.
+    ring = lambda k, z: [v(x * k, 0.04 + (y - 0.04) * k, z * (0.30 + 0.70 * (y + 0.34) / 0.80)) for x, y in out]
+    for a, b, c in ((-0.150, -0.055, "red"), (-0.055, 0.055, "dred"), (0.055, 0.150, "red")):
+        m = m + hull(ring(0.86, a) + ring(1.0, (a + b) / 2) + ring(0.86, b), c)
+    # A flower on the front, and nails along its edge.
+    f = Mesh()
+    for i in range(8):
+        a = i / 8 * TAU
+        f = f + hull([v(math.cos(a) * 0.045, math.sin(a) * 0.045, 0), v(math.cos(a - .30) * 0.12, math.sin(a - .30) * 0.12, -0.006), v(math.cos(a + .30) * 0.12, math.sin(a + .30) * 0.12, -0.006), v(math.cos(a) * 0.175, math.sin(a) * 0.175, 0), v(math.cos(a) * 0.10, math.sin(a) * 0.10, -0.035)], "cream" if i % 2 else "red")
+    f = f + disc(0.055, -0.02, 0.05, "ochre", 8, 0.014)
+    for x, y in ((0.0, 0.40), (0.17, 0.345), (0.26, 0.19), (0.26, 0.05), (0.165, -0.14), (-0.17, 0.345), (-0.26, 0.19), (-0.26, 0.05), (-0.165, -0.14)):
+        f = f + nail((x, y, 0.0), "gold", None, 0.026)
+    m = m + f.moved((0, 0.12, -0.190), turn(x=-11))
+    m = m + limb([(0, -0.30, 0), (0, -0.40, 0)], [0.105, 0.085], "wood", 8, 0.9) + limb([(0, -0.39, 0), (0, -0.72, 0)], [0.052, 0.030], "iron", 7, 1) + limb([(0, -0.70, 0), (0, -0.745, 0)], [0.044, 0.044], "gold", 7, 1)
+    # What it's for.
+    m = m + fire((0.0, -0.80, 0.0), 0.17, 0.045, turn(z=180))
+    return m.moved((0, 0, 0), turn(y=24, z=7)) + wires(((-0.05, 0.62, -0.14), (-0.10, 0.62, 0.14)), (-0.08, 0.80, 0), "rope", 0.018), (-0.08, 0.91, 0)
+
+
+def candles():
+    """A pound of them, from the candle maker, tied up to take home."""
+    m = Mesh()
+    r = random.Random(12)
+    for i, (x, z, h) in enumerate(((0.0, -0.16, 0.44), (-0.17, -0.08, 0.30), (0.17, -0.08, 0.36), (-0.12, 0.11, 0.50), (0.12, 0.11, 0.42), (0.0, 0.0, 0.56))):
+        c = limb([(0, -0.50, 0), (0, 0.0, 0), (0, h, 0)], [0.100, 0.096, 0.082], ["cream", "wax"][i % 2], 7, 1, i * 0.4) + limb([(0, h - 0.01, 0), (0, h + 0.03, 0)], [0.080, 0.030], "wax", 7, 1, i * 0.4)
+        c = c + limb([(0, h, 0), (0.01, h + 0.07, 0), (0.035, h + 0.11, 0)], [0.013, 0.012, 0.009], "ink", 4, 1)
+        for k in range(2):
+            a, l = r.uniform(-2.8, -0.3), r.uniform(0.08, 0.24)
+            c = c + limb([(math.cos(a) * 0.078, h - 0.01, math.sin(a) * 0.078), (math.cos(a) * 0.095, h - l * 0.6, math.sin(a) * 0.095), (math.cos(a) * 0.098, h - l, math.sin(a) * 0.098)], [0.024, 0.021, 0.030], "wax", 5)
+        m = m + c.moved((x, 0, z), turn(z=-x * 16, x=z * 16))
+    # Red paper around them, and string over that.
+    ring = lambda q, y: [v(math.cos(a) * 0.285 * q, y, math.sin(a) * 0.265 * q) for a in np.arange(9) / 9 * TAU + 0.35]
+    m = m + hull(ring(0.98, -0.34) + ring(1.0, -0.05), "red") + hull(ring(1.02, -0.30) + ring(1.03, -0.26), "ochre") + hull(ring(1.03, -0.13) + ring(1.04, -0.09), "ochre")
+    m = m + tube([v(math.cos(a) * 0.300, -0.195 + 0.010 * math.sin(a * 3), math.sin(a) * 0.280) for a in np.linspace(0, TAU, 15)], 0.022, 5, "rope", caps=False)
+    for s in (-1, 1):
+        m = m + tube(curve([(0, -0.195, -0.29), (s * 0.09, -0.13, -0.33), (s * 0.14, -0.19, -0.33), (s * 0.06, -0.23, -0.31), (0, -0.195, -0.29)], 3), 0.017, 5, "rope") + tube([(0, -0.195, -0.29), (s * 0.05, -0.32, -0.32), (s * 0.06, -0.42, -0.31)], 0.016, 5, "rope")
+    return m + wires(((-0.29, -0.15, 0), (0.29, -0.15, 0)), (0, 0.80, 0), "rope", 0.018), (0, 0.91, 0)
+
+
+def second_wick():
+    """Lit at both ends. It doesn't last, and it's worth it."""
+    n = 9
+    m = Mesh()
+    cols = ["cream", "red", "cream", "teal", "cream", "red", "cream"]
+    for i, c in enumerate(cols):
+        x0, x1 = -0.42 + i * 0.12, -0.30 + i * 0.12
+        r = 0.105 if c == "cream" else 0.112
+        m = m + limb([(x0, 0, 0), (x1, 0, 0)], [r, r], c, n, 1, 0.2)
+    for s in (-1, 1):
+        m = m + limb([(s * 0.40, 0, 0), (s * 0.46, 0.0, 0)], [0.105, 0.075], "wax", n, 1, 0.2)
+        m = m + limb([(s * 0.44, 0, 0), (s * 0.52, 0.02, 0), (s * 0.55, 0.06, 0)], [0.020, 0.018, 0.014], "ink", 5, 1)
+        m = m + fire((s * 0.555, 0.03, 0), 0.36, 0.085, turn(z=-s * 16))
+        # The ends drip.
+        for x, l, z in ((0.43, 0.20, -0.05), (0.36, 0.33, -0.07), (0.28, 0.15, -0.08), (0.39, 0.13, 0.07)):
+            m = m + limb([(s * x, -0.05, z), (s * x, -0.07 - l * 0.6, z * 1.1), (s * x, -0.08 - l, z * 1.1)], [0.036, 0.030, 0.042], "wax", 5)
+    for x in (-0.15, 0.15):
+        for d in (-0.02, 0.02):
+            m = m + tube([v(x + d, math.cos(a) * 0.125, math.sin(a) * 0.125) for a in np.linspace(0, TAU, 11)], 0.018, 5, "rope", caps=False)
+    m = m.moved((0, -0.12, 0), turn(z=-8, y=-12))
+    return m + wires(((-0.15, 0.03, 0), (0.15, -0.01, 0)), (0, 0.46, 0), "rope", 0.018), (0, 0.57, 0)
+
+
+def snuffer():
+    """A little hat for a flame, on a long handle."""
+    n = 9
+    m = lathe([(-0.18, 0.225), (-0.18, 0.265), (-0.12, 0.262), (-0.10, 0.225), (0.05, 0.165), (0.17, 0.090), (0.22, 0.060), (0.24, 0.080), (0.29, 0.080), (0.34, 0.040), (0.37, 0.001)], n, ["gold", "gold", "gold", "ochre", "ochre", "ochre", "gold", "red", "red", "gold"]) + lathe([(-0.18, 0.226), (0.0, 0.15), (0.14, 0.001)], n, "ink")
+    m = m.moved((-0.20, -0.33, 0))
+    # The arm from the hat up to the wood.
+    m = m + tube(curve([(-0.045, -0.20, 0), (0.06, -0.17, 0), (0.11, -0.08, 0), (0.10, 0.04, 0)], 4), 0.026, 6, "gold")
+    h = Mesh()
+    for i, (y0, y1, r0, r1, c) in enumerate(((0.0, 0.05, 0.060, 0.060, "gold"), (0.05, 0.20, 0.044, 0.056, "red"), (0.20, 0.24, 0.062, 0.062, "cream"), (0.24, 0.42, 0.056, 0.048, "teal"), (0.42, 0.46, 0.058, 0.058, "cream"), (0.46, 0.60, 0.046, 0.054, "red"), (0.60, 0.67, 0.066, 0.040, "ochre"))):
+        h = h + limb([(0, y0, 0), (0, y1, 0)], [r0, r1], c, 7, 1)
+    m = m + h.moved((0.10, 0.02, 0), turn(z=5))
+    # Smoke, and the candle it was too late for.
+    for i in range(3):
+        a = 0.9 + i * 2.1
+        q = curve([(-0.20 + math.cos(a) * 0.15, -0.51, math.sin(a) * 0.15), (-0.20 + math.cos(a) * 0.29, -0.43, math.sin(a) * 0.27), (-0.20 + math.cos(a) * 0.25, -0.25 + 0.05 * i, math.sin(a) * 0.24), (-0.20 + math.cos(a) * 0.32, -0.10 + 0.09 * i, math.sin(a) * 0.26)], 4)
+        m = m + tube(q, [0.036 * (1 - j / len(q)) + 0.005 for j in range(len(q))], 5, "stain")
+    m = m + lathe([(-0.86, 0.001), (-0.86, 0.095), (-0.60, 0.090), (-0.585, 0.05), (-0.60, 0.001)], 8, "wax").moved((-0.20, 0, 0)) + limb([(-0.20, -0.61, 0), (-0.19, -0.52, 0)], [0.016, 0.012], "ink", 5, 1)
+    for a, l in ((-1.9, 0.12), (-1.0, 0.19), (-2.7, 0.08)):
+        m = m + limb([(-0.20 + math.cos(a) * 0.085, -0.60, math.sin(a) * 0.085), (-0.20 + math.cos(a) * 0.10, -0.62 - l, math.sin(a) * 0.10)], [0.030, 0.034], "wax", 5)
+    return m + loop((0.042, 0.67, 0)), (0.042, 0.78, 0)
+
+
+def black_wick():
+    """An iron stand with a wick on it as long as a street. It was never made to go out."""
+    m = Mesh()
+    # Wound up, six times around a piece of wood.
+    m = m + lathe([(-0.40, 0.001), (-0.40, 0.30), (-0.35, 0.33), (-0.32, 0.30), (-0.32, 0.07)], 10, ["black", "iron", "iron", "iron"]) + limb([(0, -0.34, 0), (0, 0.10, 0)], [0.080, 0.070], "dark", 7, 1)
+    pts = [v(math.cos(t) * (0.21 - 0.010 * t / TAU), -0.275 + t / TAU * 0.070, math.sin(t) * (0.21 - 0.010 * t / TAU)) for t in np.linspace(0, TAU * 4.6, 52)]
+    m = m + tube(pts, 0.046, 6, "ink")
+    e = pts[-1]
+    up = curve([e, e + v(-0.02, 0.10, -0.05), v(-0.03, 0.28, -0.07), v(0.0, 0.42, -0.01), v(0.02, 0.50, 0.0)], 4)
+    m = m + tube(up, [0.046] * (len(up) - 4) + [0.042, 0.036, 0.030, 0.020], 6, "ink")
+    # A claw of iron holds its end up, and it still glows.
+    for a in (0.6, 2.7, 4.8):
+        m = m + limb([(math.cos(a) * 0.29, -0.34, math.sin(a) * 0.29), (math.cos(a) * 0.31, 0.05, math.sin(a) * 0.31), (math.cos(a) * 0.16, 0.31, math.sin(a) * 0.16), (math.cos(a) * 0.055, 0.40, math.sin(a) * 0.055)], [0.028, 0.026, 0.024, 0.016], "iron", 5, 1)
+        m = m + limb([(math.cos(a) * 0.27, -0.36, math.sin(a) * 0.27), (math.cos(a) * 0.35, -0.46, math.sin(a) * 0.35), (math.cos(a) * 0.38, -0.56, math.sin(a) * 0.38)], [0.050, 0.038, 0.018], "rust", 5, 1)
+    m = m + hull([v(0.02 + math.cos(a) * r, 0.50 + y, math.sin(a) * r) for y, r in ((-0.03, 0.020), (0.015, 0.038), (0.045, 0.022)) for a in np.arange(6) / 6 * TAU], "red") + hull([v(0.02 + math.cos(a) * r, 0.52 + y, math.sin(a) * r - 0.012) for y, r in ((-0.01, 0.018), (0.03, 0.022)) for a in np.arange(5) / 5 * TAU], "ochre")
+    m = m + tube([v(math.cos(a) * 0.305, 0.02, math.sin(a) * 0.305) for a in np.linspace(0, TAU, 14)], 0.020, 5, "rust", caps=False)
+    m = m + ribbon([(0.10, 0.0, -0.31), (0.13, -0.14, -0.36), (0.08, -0.29, -0.38), (0.13, -0.44, -0.37)], 0.065, "red") + ribbon([(0.07, 0.0, -0.31), (0.03, -0.12, -0.36), (0.05, -0.25, -0.37)], 0.055, "dred")
+    top = v(0.0, 0.80, 0)
+    for a in (0.6, 2.7, 4.8):
+        m = m + tube([v(math.cos(a) * 0.305, 0.03, math.sin(a) * 0.305), v(math.cos(a) * 0.20, 0.48, math.sin(a) * 0.20), top], 0.012, 5, "iron")
+    return m + loop((0, 0.79, 0)), (0, 0.90, 0)
+
+
+# ---------- gear: iron and rope ----------
+
+def greased_soles():
+    """Two iron soles, and more tallow than anybody needs."""
+    out = [(-0.045, 0.40), (0.05, 0.42), (0.135, 0.34), (0.165, 0.20), (0.135, 0.02), (0.095, -0.12), (0.115, -0.30), (0.085, -0.42), (-0.005, -0.46), (-0.085, -0.42), (-0.105, -0.30), (-0.075, -0.12), (-0.115, 0.04), (-0.135, 0.20), (-0.115, 0.33)]
+    def sole(flip, drips):
+        p = [(x * flip, y) for x, y in out]
+        toe, heel = [q for q in p if q[1] > -0.13], [q for q in p if q[1] < -0.11]
+        s = slab(toe, 0, 0.075, "iron", 0.018) + slab(heel, -0.012, 0.115, "iron", 0.018)
+        for x, y in ((0.02, 0.34), (0.105, 0.20), (-0.085, 0.20), (0.07, 0.03), (-0.06, 0.03)):
+            s = s + nail((x * flip, y, -0.037), "rust", None, 0.022)
+        for x, y in ((0.06, -0.34), (-0.055, -0.34), (0.0, -0.23)):
+            s = s + nail((x * flip, y, -0.068), "rust", None, 0.022)
+        # Tallow: a thick layer, and what runs down from it.
+        s = s + hull([v((0.02 + math.cos(a) * r * 0.110) * flip, 0.17 + math.sin(a) * r * 0.13, z) for a in np.arange(8) / 8 * TAU + 0.2 for r, z in ((1.0, -0.036), (0.62, -0.072))], "wax")
+        for x, y, l, w in drips:
+            s = s + limb([(x * flip, y, -0.050), (x * flip, y - l * 0.6, -0.055), (x * flip, y - l, -0.062)], [w, w * 0.75, w * 1.15], "wax", 5)
+        # Rope to tie them on.
+        for y, w in ((0.27, 0.160), (-0.20, 0.125)):
+            s = s + tube([v(math.cos(a) * w + 0.015 * flip, y + 0.02 * math.sin(a * 2), 0.055 + math.sin(a) * 0.105) for a in np.linspace(0, TAU, 12)], 0.022, 5, "rope", caps=False)
+        return s
+    a = sole(1, ((0.00, 0.10, 0.26, 0.034), (0.075, 0.12, 0.40, 0.030), (-0.055, 0.10, 0.17, 0.028), (0.03, -0.36, 0.26, 0.030)))
+    b = sole(-1, ((0.02, 0.10, 0.34, 0.034), (-0.06, 0.12, 0.24, 0.028), (0.08, 0.12, 0.15, 0.028), (-0.02, -0.38, 0.17, 0.030)))
+    m = a.moved((-0.19, -0.13, -0.03), turn(z=10, y=-14)) + b.moved((0.20, -0.18, 0.04), turn(z=-9, y=12))
+    return m + wires(((-0.25, 0.25, 0.10), (0.26, 0.20, 0.14)), (0, 0.60, 0.04), "rope", 0.024), (0, 0.71, 0.04)
+
+
+def false_step():
+    """The iron foot a shoemaker works on. The other one is only wax, and stays where you were."""
+    def foot(mat, sole):
+        f = hull([v(x, y, z * w) for z in (-1, 1) for x, y, w in ((-0.42, -0.15, 0.055), (-0.36, -0.15, 0.10), (-0.12, -0.15, 0.115), (-0.40, -0.08, 0.055), (-0.24, 0.00, 0.075), (0.02, 0.12, 0.070), (0.03, -0.13, 0.075))], mat)
+        f = f + hull([v(x, y, z * w) for z in (-1, 1) for x, y, w in ((-0.02, 0.12, 0.070), (-0.02, -0.13, 0.075), (0.18, -0.15, 0.085), (0.26, -0.13, 0.060), (0.27, 0.02, 0.055), (0.20, 0.17, 0.070), (0.05, 0.19, 0.070))], mat)
+        f = f + limb([(0.115, 0.13, 0), (0.115, 0.30, 0), (0.12, 0.36, 0)], [0.110, 0.100, 0.115], mat, 8, 0.72, 0.39)
+        return f + slab([(-0.43, -0.19), (0.27, -0.19), (0.27, -0.15), (-0.43, -0.15)], 0, 0.15, sole, 0.012)
+    m = foot("iron", "rust")
+    for y in (0.24, 0.30):
+        m = m + tube([v(0.115 + math.cos(a) * 0.112, y + 0.012 * math.sin(a * 2), math.sin(a) * 0.085) for a in np.linspace(0, TAU, 12)], 0.022, 5, "rope", caps=False)
+    w = foot("wax", "wax")
+    for x, l, z in ((-0.30, 0.10, -0.08), (-0.10, 0.17, -0.10), (0.10, 0.09, -0.08), (0.22, 0.15, -0.05)):
+        w = w + limb([(x, -0.14, z), (x, -0.20 - l, z)], [0.030, 0.034], "wax", 5)
+    for x, y, h in ((-0.24, 0.0, 0.17), (0.0, 0.13, 0.14), (0.12, 0.35, 0.26)):
+        w = w + fire((x, y, 0), h, h * 0.24)
+    m = m.moved((-0.12, 0.02, -0.10), turn(z=-10, y=10)) + w.moved((0.16, -0.46, 0.13), turn(z=-4, y=10), 0.92)
+    a, b = turn(z=-10, y=10) @ v(0.115, 0.36, 0) + v(-0.12, 0.02, -0.10), turn(z=-4, y=10) @ v(0.02, 0.12, 0) + v(0.16, -0.46, 0.13)
+    m = m + tube(curve([v(0.10, 0.12, -0.16), v(0.32, 0.10, -0.06), v(0.42, -0.10, 0.06), b + v(0.24, -0.02, -0.02)], 4), 0.020, 5, "rope")
+    return m + tube([a + v(0, -0.03, 0), v(a[0], 0.62, a[2])], 0.022, 5, "rope") + loop((a[0], 0.60, a[2])), (a[0], 0.72, a[2])
+
+
+def coffin_springs():
+    """Two lids and what's between them doesn't want to stay down."""
+    lid = [(-0.13, 0.46), (0.13, 0.46), (0.25, 0.20), (0.13, -0.46), (-0.13, -0.46), (-0.25, 0.20)]
+    flat_ = lambda y, t, mat, k=1.0, cut=0.02: slab([(x * k, z * k) for x, z in lid], 0, t, mat, cut).moved((0, y, 0), turn(y=90) @ turn(x=90))
+    m = flat_(0.34, 0.075, "dark") + flat_(0.385, 0.035, "iron", 0.80, 0.010) + flat_(-0.40, 0.085, "iron")
+    # A cross on the lid, and nails around the edge.
+    for x, z in ((0.40, 0.0), (0.18, 0.21), (-0.10, 0.17), (-0.40, 0.09), (0.40, -0.09), (0.18, -0.21), (-0.10, -0.17), (-0.40, -0.09)):
+        m = m + nail((x, 0.375, z), "rust", turn(x=90), 0.024)
+    for x, r in ((0.23, 0.120), (-0.23, 0.100)):
+        pts = [v(x + math.cos(t) * r, -0.355 + t / (TAU * 5) * 0.66, math.sin(t) * r) for t in np.linspace(0, TAU * 5, 51)]
+        m = m + tube(pts, 0.030, 6, "iron")
+    # Rope for your foot, and a knot at each side.
+    m = m + tube(curve([(-0.02, 0.36, -0.24), (-0.03, 0.52, -0.17), (-0.03, 0.57, 0.0), (-0.03, 0.52, 0.17), (-0.02, 0.36, 0.24)], 4), 0.034, 6, "rope") + tube(curve([(0.10, 0.36, -0.24), (0.09, 0.52, -0.17), (0.09, 0.57, 0.0), (0.09, 0.52, 0.17), (0.10, 0.36, 0.24)], 4), 0.034, 6, "rope")
+    for z in (-0.25, 0.25):
+        m = m + block((0.04, 0.345, z), (0.20, 0.09, 0.07), "rope", bevel=0.022)
+    for i in range(3):
+        m = m + limb([(0.0 + i * 0.045, 0.32, -0.27), (-0.03 + i * 0.07, 0.18 - 0.04 * (i % 2), -0.30)], [0.020, 0.010], "rope", 4)
+    m = m.moved((0, -0.06, 0), turn(x=-20, y=22, z=5))
+    at = turn(x=-20, y=22, z=5) @ v(0.03, 0.57, 0) + v(0, -0.06, 0)
+    return m + tube([at, at + v(0, 0.14, 0)], 0.020, 5, "rope") + loop(at + v(0, 0.12, 0)), tuple(at + v(0, 0.24, 0))
+
+
+def comet_tail():
+    """A star of iron, and what it drags behind it."""
+    s = Mesh()
+    for i in range(8):
+        a, l = i / 8 * TAU + 0.2, 0.30 if i % 2 == 0 else 0.20
+        o, w = v(math.cos(a), math.sin(a), 0), v(-math.sin(a), math.cos(a), 0)
+        s = s + hull([o * 0.06 + w * 0.062, o * 0.06 - w * 0.062, o * 0.05 + v(0, 0, 0.07), o * 0.05 - v(0, 0, 0.09), o * l], "iron" if i % 2 == 0 else "rust")
+    s = s + disc(0.080, -0.075, 0.07, "gold", 8, 0.022) + disc(0.045, -0.115, 0.03, "red", 7, 0.010)
+    m = s.moved((-0.16, 0.24, -0.06), None, 1.45)
+    # Three ropes that burn at their ends, and rags between them.
+    for i, (ex, ey, bow, c) in enumerate(((0.44, -0.40, 0.16, "rope"), (0.26, -0.60, 0.05, "rope"), (0.02, -0.68, -0.10, "rope"))):
+        p = curve([(-0.13 + 0.02 * i, 0.20, 0.0), (0.02 + ex * 0.25 + bow * 0.5, 0.02 + ey * 0.12, 0.03 * (i - 1)), (ex * 0.72 + bow * 0.5, ey * 0.55, 0.03), (ex, ey, 0.0)], 5)
+        k = len(p)
+        m = m + tube(p, [0.052 - 0.020 * j / k for j in range(k)], 6, c)
+        for j in (3, 8):
+            m = m + tube([p[j], p[j] + (p[j + 1] - p[j]) * 0.6], 0.060, 6, "iron")
+        d = p[-1] - p[-2]
+        m = m + limb([p[-1] - d * 0.4, p[-1] + d * 0.25], [0.040, 0.026], "ink", 5, 1) + fire(p[-1], 0.24, 0.062, turn(z=math.degrees(math.atan2(d[1], d[0])) - 90))
+    for i, (ex, ey) in enumerate(((0.36, -0.26), (0.18, -0.42), (-0.12, -0.42))):
+        m = m + ribbon(curve([(-0.13, 0.18, -0.06), (0.04 + ex * 0.3, 0.0, -0.09), (ex * 0.8, ey * 0.7, -0.05), (ex, ey, -0.08)], 2), 0.085, ["red", "ochre", "dred"][i], (0.6, 0.6, 0))
+    return m + loop((-0.15, 0.62, -0.06)) + tube([(-0.15, 0.42, -0.06), (-0.15, 0.64, -0.06)], 0.020, 5, "iron"), (-0.15, 0.74, -0.06)
+
+
 # ---------- what they hang from ----------
 
 def steel():
@@ -836,11 +1052,14 @@ ALL = {
     "censer": censer, "yo_yo": yo_yo, "drink": drink, "hook": hook,
     "lead_sash": lead_sash, "good_hand": hand, "wedding_rings": wedding_rings, "letter_to_yourself": letter_to_yourself, "drowned_rosary": drowned_rosary,
     "third_arm": third_arm, "understudy": understudy, "cut_strings": strings, "stage_fright": stage_fright, "rewound": rewound,
+    "candles": candles, "bellows": bellows, "second_wick": second_wick, "snuffer": snuffer, "black_wick": black_wick,
+    "greased_soles": greased_soles, "false_step": false_step, "coffin_springs": coffin_springs, "comet_tail": comet_tail,
     "steel": steel, "ribbon": ribbon_loop, "gold": gold,
     # For later: they need exits that close, and somebody who still wants them.
     "crown_of_teeth": crown,
 }
-only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for name, f in ALL.items():
-    if not only or name in only or f.__name__ in only:
-        pack(name, *f())
+if __name__ == "__main__":
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for name, f in ALL.items():
+        if not only or name in only or f.__name__ in only:
+            pack(name, *f())

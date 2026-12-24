@@ -141,6 +141,7 @@ pub fn id_of(what: &Thing) -> String {
         Thing::Stitch { mask, name } => format!("{mask}/{name}"),
         Thing::Hook => "hook".into(),
         Thing::Drink => "drink".into(),
+        Thing::Candles => "candles".into(),
     }
 }
 fn all_things(sim: &Sim) -> Vec<(String, Card, String)> {
@@ -157,10 +158,12 @@ fn all_things(sim: &Sim) -> Vec<(String, Card, String)> {
                 Thing::Item(_) => match e.words.rank {
                     "Relic" => "relic",
                     "Item" => "item",
+                    "Gear" => "gear",
                     _ => "one of a kind",
                 },
                 Thing::Hook => "room for a mask",
                 Thing::Drink => "health",
+                Thing::Candles => "candle",
             };
             let does = match &e.card.what {
                 // Without the amount, that depends on the rarity.

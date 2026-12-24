@@ -463,7 +463,7 @@ fn when_everyone_is_dead_the_way_out_opens_and_you_keep_your_speed() {
         let pick = !the(&s).cards.is_empty();
         s.step(&Input::default(), if pick { &[Command::Pick(0)] } else { &[] });
         if let Some(id) = first {
-            s.hurt(id, sim::world::Hurt { damage: 5.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false, crash: false });
+            s.hurt(id, sim::world::Hurt { damage: 5.0, push: Vec3::ZERO, sweet: false, crit: false, knock: false, crash: false, burn: false });
         }
         cleared |= s.events.contains(&Event::Cleared);
         if cleared {

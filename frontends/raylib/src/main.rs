@@ -176,6 +176,7 @@ fn cards_named(list: &str) -> Result<Vec<Card>, String> {
             ["stitch", mask, name] => Thing::Stitch { mask: mask.into(), name: name.into() },
             ["hook"] => Thing::Hook,
             ["drink"] => Thing::Drink,
+            ["candles"] => Thing::Candles,
             _ => Thing::Stat(serde_json::from_value(stat.into()).map_err(|_| format!("no card \"{stat}\""))?),
         };
         Ok(Card { what, rank: rank.parse().unwrap_or(0).min(2), price: 0 })

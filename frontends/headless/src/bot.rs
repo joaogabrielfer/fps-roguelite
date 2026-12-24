@@ -46,7 +46,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         let good = |c: &sim::run::Card| {
             c.rank * 3
                 + match &c.what {
-                    Thing::Stat(Stat::Damage | Stat::Rate | Stat::Wax) | Thing::Mask(_) | Thing::Hook | Thing::Item(_) => 2,
+                    Thing::Stat(Stat::Damage | Stat::Rate | Stat::Wax) | Thing::Mask(_) | Thing::Hook | Thing::Candles | Thing::Item(_) => 2,
                     Thing::Stat(Stat::Health | Stat::Reach | Stat::Capacity | Stat::Handling | Stat::CritChance) => 1,
                     Thing::Drink if run.health < run.most_health * 0.6 => 9,
                     _ => 0,

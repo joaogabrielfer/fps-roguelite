@@ -228,13 +228,20 @@ fn taking(card: &Card, sim: &Sim) -> Vec<(&'static str, f32, f32)> {
         Thing::Stitch { .. } => vec![("take_stitch", 1.0, 1.0)],
         Thing::Hook => vec![("take_hook", 1.0, 1.0)],
         Thing::Drink => vec![("take_drink", 1.0, 1.0)],
+        Thing::Candles => vec![("wax", 1.0, 1.0)],
         Thing::Item(ref i) => vec![(["take_item", "take_relic", "take_single"][sort(sim, i)], 1.0, 1.0)],
     }
 }
 
 /// 0 for an item, 1 for a relic, 2 for what is one of a kind.
+/// How much of an event it is when you get it: 0 to 2.
 fn sort(sim: &Sim, id: &str) -> usize {
-    sim.data.items.get(id).map_or(0, |d| d.kind as usize)
+    use sim::data::ItemKind::*;
+    sim.data.items.get(id).map_or(0, |d| match d.kind {
+        Item => 0,
+        Relic | Gear => 1,
+        Single => 2,
+    })
 }
 
 /// A place on the weapon that lies there, and what is on it.
@@ -692,7 +699,7 @@ impl Deck {
         if let (Thing::Stat(_), Some(c)) = (&card.what, self.style.levels.get(&say.art)) {
             return self.print_level(print, &say, look, [c[0], c[1], self.style.inks.gold], q);
         }
-        if matches!(card.what, Thing::Item(_) | Thing::Hook | Thing::Drink) && fine.cuts.shape(&say.art).is_some() {
+        if matches!(card.what, Thing::Item(_) | Thing::Hook | Thing::Drink | Thing::Candles) && fine.cuts.shape(&say.art).is_some() {
             return if say.rank == "One of a kind" { self.print_name(print, &say, q) } else { self.print_item(sim, print, fine, &say, q) };
         }
         let mask = matches!(card.what, Thing::Mask(_) | Thing::Stitch { .. });
@@ -1354,7 +1361,7 @@ impl Deck {
         let floor = hud.h * if table { 0.115 } else { 0.108 };
         let room = hud.px(200.0 * H / W);
         // An item's card lies on its side, so it takes more of the string.
-        let slots: Vec<f32> = self.cards.iter().map(|c| if matches!(c.what, Thing::Item(_) | Thing::Hook | Thing::Drink) { items::ROOM } else { 1.0 }).collect();
+        let slots: Vec<f32> = self.cards.iter().map(|c| if matches!(c.what, Thing::Item(_) | Thing::Hook | Thing::Drink | Thing::Candles) { items::ROOM } else { 1.0 }).collect();
         let many: f32 = slots.iter().sum();
         let k = if bench {
             (deep * 0.655 / room).min(hud.w * 0.92 / (many * hud.px(200.0)))

@@ -50,6 +50,7 @@ stitch = 50
 hook = 80               # room for one more mask,
 hooks = 3               # up to this many
 drink = 20
+candles = 40            # a taller candle, as much as behind a door with wax
 dearer = 0.12           # everything costs this much more for every fight you had
 drink_heals = 40.0
 

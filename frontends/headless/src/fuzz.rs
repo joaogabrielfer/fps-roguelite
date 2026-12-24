@@ -103,7 +103,7 @@ fn any_gift(g: &Game, r: &mut Rng) -> sim::gifts::Thing {
     use sim::gifts::Thing;
     let d = &g.sim.data;
     let run = g.sim.run.as_ref();
-    let mut all = vec![Thing::Hook, Thing::Drink];
+    let mut all = vec![Thing::Hook, Thing::Drink, Thing::Candles];
     all.extend(d.masks.keys().map(|m| Thing::Mask(m.clone())));
     all.extend(d.items.keys().map(|i| Thing::Item(i.clone())));
     all.extend(run.iter().filter_map(|r| d.parts.get(&r.weapon)).flat_map(|p| p.keys()).map(|p| Thing::Part(p.clone())));

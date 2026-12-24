@@ -45,7 +45,7 @@ A step without `do` holds buttons for a while, exactly like hands:
 {"until": "falling", "hold": ["jump"]}
 ```
 
-`x` and `z` are the stick (right and forward), angles are degrees, `turn` is relative. `until` can be `ground`, `air`, `falling`, `stopped` or `ready`.
+The buttons are `jump`, `slide`, `attack`, `second`, `reload`, `gear`, `gear2` and `burn`. `x` and `z` are the stick (right and forward), angles are degrees, `turn` is relative. `until` can be `ground`, `air`, `falling`, `stopped` or `ready`.
 
 Ready-made steps press the same buttons for you:
 

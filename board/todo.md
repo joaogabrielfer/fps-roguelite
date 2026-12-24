@@ -71,7 +71,7 @@ In the order João agreed to build them:
 - [x] **Relics and one-of-a-kind items**: relics on a tin card, one of a kind only a name on black iron `[i-up2] [i-tin] [i-iron]`
 - [~] **One-of-a-kind items stronger**, and only once in 15 to 20 runs. A relic in one of 1.5 runs `[r-often]`. How often is a first guess and has to be counted in real runs. How they get stronger is still a question
 - [x] **Models that don't look generated**: cut in flat planes, painted by hand `[m-look] [m-more]`
-- [~] **Relics that help in the run**: Lead Sash, The Good Hand, Wedding Rings, Letter to Yourself, Drowned Rosary are in. Black Wick comes with the candle (step 3), The Thirteenth Chair with the full nights (step 5) `[r-*]`
+- [~] **Relics that help in the run**: Lead Sash, The Good Hand, Wedding Rings, Letter to Yourself, Drowned Rosary are in. Black Wick came with the candle (step 3), The Thirteenth Chair with the full nights (step 5) `[r-*]`
 - [x] **Parts that bring second attacks**: Flail Grip, Fisherman's Reel, Wrecking Ball, Coat Hook, Both Feet, Stomp
 - [x] **Items for any second attack**: Left Glove, Loose Button, Spare Spring, Dancing Shoe, Rope Belt `[b-*]`
 - [ ] **Second attacks for facão, gauntlets and hammer**, once those weapons are built `[a-*]`
@@ -89,15 +89,28 @@ Proposals by Claude in here, for João to say yes or no to:
 
 Not checked yet: how all the new sounds sound (nobody listened), the drum in time with the real band, Rum Cake in motion, the letter from one run to the next, and the item cards with a controller.
 
-**3. The candle**
+**3. The candle.** Built, waiting to be played
 
-- [ ] **The candle is speed**: 36 full to start with, running speed when empty `[x-fast]`
-- [ ] **The Neighbour**: leaves at 15%, more each time they come back, up to 45%, then only when you leave the room. Out of the closest door, faster each time, no burning until they're gone `[c-ten] [c-hard]`
-- [ ] **Burn it on purpose** with F, or Y. The flame wraps your arms like strings, a trail, wax flying off, sparks at your feet, lots of dripping. "the fov should get bigger, not smaller". Wax drops burn on the ground, the band plays faster `[c-fire] [c-also]`
-- [ ] **Gear for it**: Greased Soles, False Step, Coffin Springs, and one new piece `[g-*]`. Costumes and wildcards can block it `[c-block]`
-- [ ] **Things you only see with enough light**, and **wax as a reward** behind a door
-- [ ] **Bellows, Second Wick, Snuffer** as items. Snuffer: the Neighbour doesn't come in its 3 seconds
-- [ ] **Two ways to play with the candle**: one that swings up and down, one that saves up
+- [x] **The candle is speed**: 36 full to start with, running speed when empty `[x-fast]`
+- [x] **The Neighbour**: leaves at 15%, more each time they come back, up to 45%, then only when you leave the room. Out of the closest door, faster each time, no burning until they're gone `[c-ten] [c-hard]`. A bright ring on the lantern shows how full it has to be
+- [x] **Burn it on purpose** with F, or Y. Strings of flame around your arms, a trail, wax flying off, sparks, dripping. The view gets wider. Wax drops burn on the ground, the band plays faster `[c-fire] [c-also]`. Explained once, in the second room
+- [~] **Gear for it**: Greased Soles, False Step, Coffin Springs and Comet Tail are in, in the grey room (table, Items). In runs they come with the Fitting (step 6), and so does what blocks them `[g-*] [c-block]`
+- [x] **Things you only see with enough light**, and **wax as a reward** behind a door and at the stall
+- [x] **Bellows, Second Wick, Snuffer** as items, **Black Wick** as a relic
+- [~] **Two ways to play with the candle**: one that swings up and down (Bellows, Snuffer, wax doors), one that saves up (Second Wick, Black Wick). Only through these items so far
+
+Proposals by Claude in here, for João to say yes or no to:
+
+- The Snuffer uses the same button: a tap puts the candle out, holding it burns
+- Burning takes four times what a full street takes, no matter how many are around you
+- You can still burn it after a room is empty, on the way to the door, but not where it's calm
+- The Neighbour's visits are counted over the whole run. When they pull at your mask and come again, that's still the same visit
+- A door with wax makes the candle 25% taller, up to 75% in one run. It lasts longer and isn't faster. The stall has the same for 40 teeth, called Pound of Wax
+- What you only see with good light: a plate somebody left for the dead, with 9 teeth. Up to 2 in a room, from three quarters of a candle on
+- Comet Tail also lets you steer 10% better in the air
+- On a controller Y burns now, so changing weapons in the grey room moved to pressing the right stick
+
+Not checked yet: how it all sounds (nobody listened), the band getting faster, the wider view in motion, the controller, and burning in the grey room.
 
 **4. The revolver**
 
