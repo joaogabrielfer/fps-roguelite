@@ -225,7 +225,15 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - **Proposals:** the notes are about 4 dB weaker against the rest than in the clip. The end of a phrase is not there after a boss, because the song has its own end then. Wind, steps, the party far away and the bell moved from Feel to the new page
 - [x] **Hear a sound when you turn it on in the menu** (message 125). João: "also make it show the sfx when i turn it on on the menu". Turning on any row of the Sound page plays a few seconds of it: a pretend fight with the band, or for small things only the sound itself. Turning it off or leaving the page stops it. Waiting for João's marks:
   - **Proposals:** the page says which enemy or which thing you hear, if there are several. "More takes" plays only the new ones there. The older rows (wind, steps, party, bell) do it too
-- [~] **Sonnet agents play the game** (message 127), and João gets a summary of what they say
+- [x] **Sonnet agents play the game** (message 127), and João gets a summary of what they say. Four of them on 2026-12-24: somebody new with the whip, speed with the revolver, builds with the shotgun, and somebody who breaks things. They played as text with simple scripts and mostly stood still, so how early they died says little. **Nothing of this is fixed, João chooses:**
+  - `[t-stuck]` Checked: a Big Head stops for good at a pillar of the Club when you stand right behind it (`map` the_club, you at -13.1, 3.4). A bot's fight there went on for 51 minutes (`runs --weapon whip --skill human --games 1 --seed 3 --long 2 --safe`)
+  - `[t-revolver]` Checked with 120 bot nights each: room 4 is reached by 105 with the whip, 59 with the shotgun, 32 with the revolver. The Stand takes the revolver 170 seconds, the others 42 and 47. The bot was fitted to João's shotgun, not to the revolver
+  - `[t-widow]` Checked in the text: Widow Maker says "Whoever it touches dies". Agreed was "any normal enemy". A tester's Gentleman lost 180 of 2000
+  - `[t-cards]` Two testers: most cards of a level-up are small numbers and don't feel like a choice. Not measured
+  - `[t-teeth]` Two testers: nothing says what gold teeth are for before the first shop, and there's little money when it comes. Not measured
+  - `[t-drink]` One tester: a drink that heals can be bought with full health and does nothing
+  - `[t-words]` One tester: some texts don't say who or what they mean: Rum Cake, Wedding Rings, "Second attack: you fly at each other"
+  - Turned out wrong: doors without names (they have a sign and a line on the screen), a wrong curse at a door, Fan the Hammer weaker than plain shots (it kills a bit more at 4, 10 and 20 metres)
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.
