@@ -255,6 +255,9 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - Every run João plays is kept in `save/recordings/`, on this computer only. Checked with the real game: a run plays back to exactly the same end
     - Bots start with any parts, masks and items. Wrong names are an error. A warning when nobody gets anywhere: it finds the old door mistake by itself
     - `rows` turns recordings into tables. Nothing is trained yet
+    - Collected on 2026-12-24: 1380 nights of bots, 211 hours, 1.4 GB, in `save/recordings/bots`. No faults
+    - `[t-quay]` The warning found a place at the Fish Quay where a Latecomer hangs at an edge (around 27.9, 0, 5.7) and never comes, so the room doesn't end. Five nights with the same spot, for example `runs --weapon whip --skill human --seed 10002 --games 1`. Not fixed, João hasn't been asked
+    - `[t-long]` Three nights of the shotgun bot didn't end within 75 minutes, without a warning. Not looked at
     - Bots were lost in a few fights with nobody but them to blame, as far as I saw: next to a Big Head at the Bandstand, with a Big Mouth on the Three Terraces, one each at the Fish Quay, the Club and the Church Roof. Not looked at closely
   - Measured with bots, 60 nights each. With perfect hands, Merry-Go-Round and Needle's Eye bring all 60 revolvers to room 8 and 11 win the night. Without them 44 and 2. Shotgun without parts 31 and 4, whip without parts 59 and 22. So the revolver with its parts passes the shotgun but not the whip yet
 - **Message 131**
