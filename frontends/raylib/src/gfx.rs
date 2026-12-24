@@ -278,6 +278,15 @@ impl Mesh {
         unsafe { ffi::UploadMesh(&mut raw, false) };
         Mesh { raw }
     }
+    /// Every triangle with corners of its own. `out` has four numbers for each corner and `kind` two.
+    pub fn loose(pos: &[f32], normal: &[f32], out: &[f32], kind: &[f32]) -> Mesh {
+        let mut raw: ffi::Mesh = unsafe { std::mem::zeroed() };
+        raw.vertexCount = pos.len() as i32 / 3;
+        raw.triangleCount = raw.vertexCount / 3;
+        (raw.vertices, raw.normals, raw.tangents, raw.texcoords) = (copy(pos), copy(normal), copy(out), copy(kind));
+        unsafe { ffi::UploadMesh(&mut raw, false) };
+        Mesh { raw }
+    }
 }
 
 impl Drop for Mesh {
@@ -311,6 +320,10 @@ impl Program {
             // FLOAT, VEC2, VEC3 and VEC4 are 0 to 3.
             ffi::SetShaderValue(self.raw, loc, v.as_ptr() as *const _, v.len() as i32 - 1);
         }
+    }
+    pub fn set_matrix(&self, name: &'static str, m: Mat4) {
+        let loc = *self.places.borrow_mut().entry(name).or_insert_with(|| unsafe { ffi::GetShaderLocation(self.raw, text(name).as_ptr()) });
+        unsafe { ffi::SetShaderValueMatrix(self.raw, loc, matrix(m)) };
     }
     /// A list with four numbers in each place.
     pub fn set_list(&self, name: &'static str, v: &[f32]) {

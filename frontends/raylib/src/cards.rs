@@ -1,6 +1,8 @@
 //! The level-up: cards that fall onto a string face down, turn around, and lean towards the mouse.
 //! Every card is printed once, in layers. The layers stand at different depths, so they move against each other.
 
+mod items;
+
 use crate::controls::Controls;
 use crate::feel::Feel;
 use crate::fine::{Fine, Held, Laid};
@@ -167,6 +169,7 @@ pub struct Printed {
     solid: Option<String>,
     area: [f32; 4],
     form: Form,
+    swing: items::Swing,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Form {
@@ -178,6 +181,10 @@ enum Form {
     Patch,
     /// It hangs there itself, and `paper` is its tag.
     Bare,
+    /// An item: a card on its side, and the thing on a chain. `scene` is its back.
+    Sideways,
+    /// One of a kind: the thing on a chain, and only its name.
+    Name,
 }
 
 /// Where a card is and how it leans.
@@ -311,6 +318,9 @@ pub fn drop_target(t: ffi::RenderTexture2D) {
 impl Printed {
     /// Draws the real thing on it again, turned the way the card is, and a little more.
     fn hold(&mut self, fine: &Fine, p: &Pose, time: f32, lift: f32) {
+        if matches!(self.form, Form::Sideways | Form::Name) {
+            return self.dangle(fine, p, time, lift);
+        }
         let Some(name) = &self.solid else { return };
         let idle = (time * 0.8).sin() * 0.10 * (1.0 - lift * 0.6);
         let turn = if self.form == Form::Bare { p.turn * 1.4 + idle } else if p.turn.abs() < 1.2 { p.turn * 1.9 + idle } else { p.turn };
@@ -672,6 +682,9 @@ impl Deck {
         if let (Thing::Stat(_), Some(c)) = (&card.what, self.style.levels.get(&say.art)) {
             return self.print_level(print, &say, look, [c[0], c[1], self.style.inks.gold], q);
         }
+        if matches!(card.what, Thing::Item(_) | Thing::Hook | Thing::Drink) && fine.cuts.shape(&say.art).is_some() {
+            return if say.rank == "One of a kind" { self.print_name(print, &say, q) } else { self.print_item(sim, print, fine, &say, q) };
+        }
         let mask = matches!(card.what, Thing::Mask(_) | Thing::Stitch { .. });
         let solid = (if mask { self.picks.masks } else { self.picks.parts } && fine.has(&say.art)).then(|| say.art.clone());
         if solid.is_some() && !mask {
@@ -748,7 +761,7 @@ impl Deck {
             }
             middle(print, name, 856.0, 50.0, Face::Title, PAPER, q);
         });
-        Printed { paper, scene, figure, behind, look, shine: [card.rank.min(2), 1][(look > 2) as usize], level: false, solid, area, form: Form::Card }
+        Printed { paper, scene, figure, behind, look, shine: [card.rank.min(2), 1][(look > 2) as usize], level: false, solid, area, form: Form::Card, swing: Default::default() }
     }
     /// A mask in its carved frame, with the print behind it.
     fn print_altar(&self, print: &Print, say: &gifts::Words, mask: &str, q: f32) -> Printed {
@@ -769,7 +782,7 @@ impl Deck {
             words(print, say, q, [599.0, 62.0, 15.0], [PAPER, INK, BLOOD], None);
             middle(print, say.rank, 856.0, 42.0, Face::Title, [226, 176, 92], q);
         });
-        Printed { paper, scene, figure, behind, look: 3, shine: 0, level: false, solid: Some(mask.into()), area: HUNG, form: Form::Altar }
+        Printed { paper, scene, figure, behind, look: 3, shine: 0, level: false, solid: Some(mask.into()), area: HUNG, form: Form::Altar, swing: Default::default() }
     }
     /// A stitch on its cloth. What it does is embroidered in the hoop, and below is the mask it's for.
     #[allow(clippy::too_many_arguments)]
@@ -822,7 +835,7 @@ impl Deck {
         });
         drop_target(card.paper);
         drop_target(card.figure);
-        Printed { paper, scene: card.scene, figure: face, behind: self.style.behind("stitch"), look: 4, shine: 0, level: false, solid: live.then(|| mask.into()), area: BADGE, form: Form::Patch }
+        Printed { paper, scene: card.scene, figure: face, behind: self.style.behind("stitch"), look: 4, shine: 0, level: false, solid: live.then(|| mask.into()), area: BADGE, form: Form::Patch, swing: Default::default() }
     }
     /// A square picture, straight onto whatever is being printed.
     fn sheet_flat(&self, t: &ffi::RenderTexture2D, x: f32, y: f32, side: f32) {
@@ -1054,11 +1067,11 @@ impl Deck {
             self.plate(print, say.rank, rank, 850.0, q);
         });
         let still = Behind { scene: String::new(), colors: [paper; 2], turn: 0.0, wave: 0.0 };
-        Printed { paper: front, scene, figure, behind: still, look: rank, shine: rank, level: true, solid: None, area: FIGURE, form: Form::Card }
+        Printed { paper: front, scene, figure, behind: still, look: rank, shine: rank, level: true, solid: None, area: FIGURE, form: Form::Card, swing: Default::default() }
     }
     fn blank(&self) -> Printed {
         let none = || printed(4.0, 4.0, || {});
-        Printed { paper: none(), scene: none(), figure: none(), behind: self.style.behind(""), look: 0, shine: 0, level: false, solid: None, area: FIGURE, form: Form::Card }
+        Printed { paper: none(), scene: none(), figure: none(), behind: self.style.behind(""), look: 0, shine: 0, level: false, solid: None, area: FIGURE, form: Form::Card, swing: Default::default() }
     }
 
     /// One layer, as a grid so that it can lean.
@@ -1096,7 +1109,7 @@ impl Deck {
         s.set("rank", &[card.shine as f32]);
         s.set("time", &[self.time + seed]);
         s.set("tilt", &[p.turn.sin(), p.lean.sin()]);
-        s.set("metal", &if card.level { self.style.inks.gold } else { self.style.ranks[card.look].metal }.map(|c| c as f32 / 255.0));
+        s.set("metal", &if card.level { self.style.inks.gold } else { self.style.ranks[card.look.min(4)].metal }.map(|c| c as f32 / 255.0));
         s.set("level", &[card.level as u8 as f32]);
         s.set("turn", &[card.behind.turn]);
         s.set("wave", &[card.behind.wave]);
@@ -1130,6 +1143,28 @@ impl Deck {
             self.pass(3.0, card, p, 0.0, seed, || self.sheet(&card.figure, card.area, 0.0, &down(&still, 1.6 + lift * 2.0), false, rgba(INK, 0.5 * alpha)));
             self.pass(4.0, card, p, flash, seed, || self.part(&card.paper, tag, from / H, 0.0, &flat, false, white));
             self.pass(4.0, card, p, flash, seed, || self.sheet(&card.figure, card.area, -20.0, &still, false, white));
+            unsafe {
+                ffi::EndBlendMode();
+                ffi::rlDrawRenderBatchActive();
+                ffi::rlEnableBackfaceCulling();
+            }
+            return;
+        }
+        if card.form == Form::Name {
+            let flat = Pose { turn: if p.turn.abs() < 1.0 { p.turn * 0.5 } else { 0.0 }, lean: p.lean * 0.5, ..*p };
+            let down = Pose { x: flat.x + 8.0 * p.size, y: flat.y + 12.0 * p.size, ..flat };
+            self.pass(3.0, card, p, 0.0, seed, || self.sheet(&card.paper, card.area, 0.0, &down, false, rgba(INK, 0.5 * alpha)));
+            self.pass(4.0, card, p, flash, seed, || self.sheet(&card.paper, card.area, 0.0, &flat, false, white));
+            self.draw_charm(card, p, lift, flash, alpha, seed);
+        }
+        if card.form == Form::Sideways {
+            let under = Pose { x: p.x + far * 0.7, y: p.y + far, ..*p };
+            self.pass(3.0, card, p, 0.0, seed, || self.sheet(&card.paper, card.area, 0.0, &under, false, rgba(INK, (0.55 - lift * 0.15) * alpha)));
+            let away = p.turn.cos() < 0.0;
+            self.pass(4.0, card, p, flash, seed, || self.sheet(if away { &card.scene } else { &card.paper }, card.area, 0.0, p, away, white));
+            self.draw_charm(card, p, lift, flash, alpha, seed);
+        }
+        if matches!(card.form, Form::Sideways | Form::Name) {
             unsafe {
                 ffi::EndBlendMode();
                 ffi::rlDrawRenderBatchActive();
@@ -1302,21 +1337,26 @@ impl Deck {
         let (n, age) = (self.cards.len(), self.age);
         let bench = self.bench.is_some();
         // Things that aren't cards lie on something: parts on your leather, everything else on the planks of a stall.
-        let table = !bench && (self.ask == Ask::Stall || self.picks.parts && self.cards.iter().any(|c| matches!(c.what, Thing::Part(_) | Thing::Hook | Thing::Drink)));
+        let table = !bench && (self.ask == Ask::Stall || self.picks.parts && self.cards.iter().any(|c| matches!(c.what, Thing::Part(_))));
         let lies = bench || table;
         // It goes from one side of the screen to the other.
         let deep = (hud.w * 1.6 / 3.6).min(hud.h * if table { 0.735 } else { 0.77 });
         let floor = hud.h * if table { 0.115 } else { 0.108 };
         let room = hud.px(200.0 * H / W);
+        // An item's card lies on its side, so it takes more of the string.
+        let slots: Vec<f32> = self.cards.iter().map(|c| if matches!(c.what, Thing::Item(_) | Thing::Hook | Thing::Drink) { items::ROOM } else { 1.0 }).collect();
+        let many: f32 = slots.iter().sum();
         let k = if bench {
-            (deep * 0.655 / room).min(hud.w * 0.92 / (n as f32 * hud.px(200.0)))
+            (deep * 0.655 / room).min(hud.w * 0.92 / (many * hud.px(200.0)))
         } else if table {
-            (deep * 0.715 / room).min(hud.w * 0.94 / (n as f32 * hud.px(210.0)))
+            (deep * 0.715 / room).min(hud.w * 0.94 / (many * hud.px(210.0)))
         } else {
-            (hud.w / (hud.px(222.0) * n as f32 + hud.px(24.0))).min(1.0)
+            (hud.w / (hud.px(200.0) * many + hud.px(22.0) * n as f32 + hud.px(24.0))).min(1.0)
         };
+        // Something rare is alone, so it can be larger.
+        let k = if self.ask == Ask::Found && !lies { k * if n == 1 { 1.24 } else { 1.0 } } else { k };
         let (wide, high) = (hud.px(200.0) * k, room * k);
-        let gap = if lies { ((hud.w * 0.92 - n as f32 * wide) / n as f32).clamp(0.0, hud.px(if bench { 64.0 } else { 40.0 })) } else { hud.px(20.0) * k };
+        let gap = if lies { ((hud.w * 0.92 - many * wide) / n as f32).clamp(0.0, hud.px(if bench { 64.0 } else { 40.0 })) } else { hud.px(20.0) * k };
         let line = if bench {
             floor + deep * 0.035
         } else if table {
@@ -1377,8 +1417,8 @@ impl Deck {
         } else {
             hud.string(&sag);
         }
-        let x0 = hud.w * 0.5 - (wide * n as f32 + gap * (n - 1) as f32) * 0.5;
-        let middle = |i: usize| x0 + i as f32 * (wide + gap) + wide * 0.5;
+        let x0 = hud.w * 0.5 - (wide * many + gap * (n - 1) as f32) * 0.5;
+        let middle = |i: usize| x0 + i as f32 * gap + (slots[..i].iter().sum::<f32>() + slots[i] * 0.5) * wide;
         // Arrows only point at a card. Taking it is another button.
         let step = c.nudge.0 + unsafe { ffi::IsKeyPressed(262) as i32 - ffi::IsKeyPressed(263) as i32 };
         if step != 0 && age > READY * 0.5 {
@@ -1393,7 +1433,7 @@ impl Deck {
             self.last = mouse;
         }
         let points = self.at.is_some();
-        let over = self.at.or((0..n).filter(|_| !c.on_pad).find(|&i| age > READY && (mouse.0 - middle(i)).abs() < wide * 0.5 && mouse.1 > line - hud.px(16.0) && mouse.1 < line + high));
+        let over = self.at.or((0..n).filter(|_| !c.on_pad).find(|&i| age > READY && (mouse.0 - middle(i)).abs() < wide * slots[i] * 0.5 && mouse.1 > line - hud.px(16.0) && mouse.1 < line + high));
         if over != self.over {
             if over.is_some() {
                 self.sounds.push(("hover", 1.0, NOTES[over.unwrap_or(0).min(4)]));
@@ -1434,7 +1474,7 @@ impl Deck {
                 Pose {
                     x: middle(i) - swing.sin() * down,
                     // Up a little, so it never covers its key.
-                    y: top + hud.px(2.0) - fall + swing.cos() * down - self.lift[i] * high * 0.085,
+                    y: top + hud.px(2.0) - fall + swing.cos() * down - if matches!(self.printed.get(i), Some(c) if c.form == Form::Name) { 0.0 } else { self.lift[i] * high * 0.085 },
                     size,
                     turn: l.0 + (1.0 - f) * std::f32::consts::PI,
                     lean: l.1,
@@ -1459,8 +1499,12 @@ impl Deck {
             }
             self.draw_card(card, &p, self.lift[i], 0.0, seen, i as f32 * 1.7);
             if !lies {
-                let (x, y) = p.at(W * 0.5, 10.0, -10.0);
-                hud.pin(x, y, k);
+                let sideways = card.form == Form::Sideways;
+                for x in if sideways { &[-2.0, 642.0][..] } else { &[W * 0.5] } {
+                    let (x, y) = p.at(*x, 10.0, -10.0);
+                    // Where the string is, not where the card would like to be.
+                    hud.pin(x, if sideways { y.min(sag(x) + hud.px(5.0)).max(sag(x) - hud.px(1.0) - self.lift[i] * high * 0.1) } else { y }, k);
+                }
             }
             // The key for it. On the stall next to what it costs, on the edge of the cloth.
             let a = ((age - READY) * 6.0).clamp(0.0, 1.0);

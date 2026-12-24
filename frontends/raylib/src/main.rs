@@ -9,6 +9,7 @@ mod cards;
 mod console;
 mod controls;
 mod crowd;
+mod cut;
 mod doors;
 mod feel;
 mod files;
@@ -81,7 +82,7 @@ For tests, without showing a window:
   --laid whip/a,b         the weapon as it lies in a menu, with these parts. The last one glows if there's a + in front
   --size 1280x720   --feel EFFECT=OPTION
   --tip                   with the explanation of the candle on top
-  --cards damage:2,luck:0 with these level-up cards, 0 to 2 for Worn to Royal
+  --cards damage:2,item/rooster   with these to choose from. 0 to 2 for Worn to Royal. With --stall they cost something
   --give mask/eel,part/x  after getting these, and with --teeth 60
   --wax 0.25              with this much of the candle left
   --mouse X,Y             where the mouse is
@@ -148,6 +149,7 @@ struct Args {
     row: Option<usize>,
     model: Option<String>,
     laid: Option<String>,
+    stall: bool,
     act: Option<(u8, f32)>,
     look_at: Option<String>,
     speed_test: Option<u32>,
@@ -233,6 +235,7 @@ fn args() -> Result<Args, String> {
             "--grew" => a.grew = v()?.split_once(':').and_then(|(m, l)| Some((m.into(), l.parse().ok()?))),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
             "--model" => a.model = Some(v()?),
+            "--stall" => a.stall = true,
             "--laid" => a.laid = Some(v()?),
             "--look-at" => a.look_at = Some(v()?),
             "--act" => {
@@ -1596,6 +1599,8 @@ fn shots(
             }
             if let Some(r) = sim.run.as_mut().filter(|_| !args.cards.is_empty()) {
                 r.cards = args.cards.clone();
+                r.cards.iter_mut().filter(|_| args.stall).for_each(|c| c.price = 35);
+                r.ask = if args.stall { sim::gifts::Ask::Stall } else if matches!(r.cards[..], [Card { what: Thing::Item(_), .. }]) { sim::gifts::Ask::Found } else { sim::gifts::Ask::LevelUp };
             }
             if let Some([x, y, z, yaw, pitch]) = args.from {
                 (sim.player.pos, sim.player.vel) = (sim::Vec3::new(x, y, z), sim::Vec3::ZERO);
@@ -1761,7 +1766,7 @@ fn shots(
         }
         if args.menu.is_none() {
             // What the mouse is on takes a moment to light up. This goes to the hidden window.
-            let (n, dt) = if args.take.is_some() || args.console.is_some() { (45, 1.0 / 60.0) } else { (2, 0.0) };
+            let (n, dt) = if args.take.is_some() || args.console.is_some() || args.stall { (45, 1.0 / 60.0) } else { (2, 0.0) };
             for _ in 0..n {
                 deck.draw(&hud, keys, args.mouse, sim, false, 1.0);
                 deck.update(sim, print, fine, size.1, dt);

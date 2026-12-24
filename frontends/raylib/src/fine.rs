@@ -2,6 +2,7 @@
 //! on its own little picture, which then hangs on a card, on a string or on the bench.
 //! tools/models/fine.py makes the models and works out the light on them.
 
+use crate::cut::Cuts;
 use crate::files::Files;
 use crate::gfx::{Mat4, Mesh, Program, matrix};
 use crate::mounted::{Mounts, On};
@@ -70,6 +71,8 @@ pub struct Fine {
     models: RefCell<HashMap<String, Option<Model>>>,
     mounts: Mounts,
     pub time: Cell<f32>,
+    /// Items.
+    pub cuts: Cuts,
 }
 
 const FOV: f32 = 22.0;
@@ -79,7 +82,7 @@ impl Fine {
         let program = Program::new(Some(include_str!("shaders/fine.vs")), include_str!("shaders/fine.fs"));
         let mut material = unsafe { ffi::LoadMaterialDefault() };
         material.shader = program.raw;
-        Fine { files: files.clone(), program, material, models: Default::default(), mounts: Mounts::load(raw).unwrap_or_default(), time: Cell::new(0.0) }
+        Fine { files: files.clone(), program, material, models: Default::default(), mounts: Mounts::load(raw).unwrap_or_default(), time: Cell::new(0.0), cuts: Cuts::new(files) }
     }
     /// Files changed on disk.
     pub fn reload(&mut self, files: &Files, raw: &Table) {
@@ -88,6 +91,7 @@ impl Fine {
             self.mounts = m;
         }
         self.models.borrow_mut().clear();
+        self.cuts.reload(files);
     }
     /// Whether there is one. Without it, its woodcut is used.
     pub fn has(&self, name: &str) -> bool {
@@ -271,8 +275,14 @@ impl Fine {
             let (mut fine, on) = (ffi::LoadRenderTexture(size.0 * 2, size.1 * 2), ffi::LoadRenderTexture(size.0, size.1));
             // One thing by its own name gets nothing behind it, to put it somewhere else.
             let alone = self.has(weapon);
-            if alone {
-                self.draw(&mut fine, weapon, Held { turn: 0.25, lean: 0.10, near: 0.86, ..Default::default() });
+            let item = weapon.strip_prefix("cut_").and_then(|n| Some((n, self.cuts.shape(n)?)));
+            if alone || item.is_some() {
+                if let Some((name, (long, wide))) = item {
+                    let size = (1.86 / long).min(0.95 / wide);
+                    self.cuts.draw(&mut fine, &[crate::cut::Hung { name, at: (0.0, 0.95), size, turn: 0.45, nod: -0.12, ..Default::default() }]);
+                } else {
+                    self.draw(&mut fine, weapon, Held { turn: 0.25, lean: 0.10, near: 0.86, ..Default::default() });
+                }
                 let mut img = ffi::LoadImageFromTexture(fine.texture);
                 ffi::ImageFlipVertical(&mut img);
                 ffi::ImageResize(&mut img, size.0, size.1);

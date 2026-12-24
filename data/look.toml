@@ -249,6 +249,11 @@ rose = "#97405e"
 damage = { scene = "rays", colors = ["#b23228", "#e88038"], turn = 5 }
 rate = { scene = "rings", colors = ["#5c3a78", "#d66e82"], wave = 0.5 }
 handling = { scene = "diamonds", colors = ["#38786a", "#e0b850"], turn = 2 }
+# Items: on its own, for any second attack, another second attack, and what's for your body.
+item = { scene = "rays", colors = ["#8c2822", "#c04a38"] }
+item_fighting = { scene = "rays", colors = ["#1f5a58", "#3f8a7c"] }
+item_second = { scene = "rays", colors = ["#9a5a1c", "#d89038"] }
+item_body = { scene = "rays", colors = ["#3a4a2c", "#6e7e46"] }
 crit_chance = { scene = "stars", colors = ["#22306a", "#f0c45a"], turn = 3 }
 crit_damage = { scene = "flames", colors = ["#6a1822", "#f0802c"], wave = 1 }
 reach = { scene = "spiral", colors = ["#c08a34", "#3f8480"], turn = 9 }
