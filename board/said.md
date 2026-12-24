@@ -1564,3 +1564,11 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 124. The sound ideas into the game, as switches, 2026-12-24
 
 > i like the clip, we just maybe could be a bit more subtle on this (just a bit, dont exaggerate). add all those to the game as toggles in the menu, with the ones you suggested as selected
+
+### 125. Hear the sounds from the menu, 2026-12-24
+
+> also make it show the sfx when i turn it on on the menu
+
+### 126. Wrap up for today, 2026-12-24
+
+> wrap it up for today. you will finish it tomorrow

@@ -60,6 +60,8 @@ pub struct Did {
     pub click: bool,
     pub mouse_moved: bool,
     pub wheel: f32,
+    /// What the example is playing right now, if it has several.
+    pub says: Option<String>,
     /// Seconds since the last frame.
     pub dt: f32,
 }
@@ -79,6 +81,8 @@ pub enum Ask {
     /// The night of the day.
     Daily,
     Practice,
+    /// Something in the list of effects was changed that you can hear.
+    Show(usize),
     /// How fast it runs here.
     Bench,
 }
@@ -411,6 +415,9 @@ impl Menu {
             let (name, now, mark) = if self.page.lab().is_some() {
                 if by != 0 {
                     feel.change(i, by);
+                    if self.page == Page::Sound {
+                        ask = Ask::Show(i);
+                    }
                 }
                 let e = &mut feel.list[i];
                 if let Some(v) = d.verdict.filter(|_| on) {
@@ -453,7 +460,7 @@ impl Menu {
             let e = &mut feel.list[list[self.row]];
             let y = foot + q(8.0);
             hud.block(left - q(16.0), y, right - left + q(32.0), q(3.0), INK, 0.8);
-            hud.lines(&e.about, left, y + q(14.0), right - left, INK);
+            hud.lines(d.says.as_ref().unwrap_or(&e.about), left, y + q(14.0), right - left, INK);
             // Three stamps to press.
             let y = y + q(100.0);
             let mut x = left;

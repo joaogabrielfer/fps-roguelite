@@ -6,10 +6,12 @@ use crate::files::Files;
 use raylib::ffi;
 use sim::Rng;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 use std::thread::JoinHandle;
 use toml::Table;
+
+mod show;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
@@ -227,6 +229,10 @@ const BREATH: i64 = 4;
 const HUSH: i64 = 8;
 /// What the game put there and the speakers haven't seen yet.
 static PUT: Mutex<Vec<Put>> = Mutex::new(vec![]);
+/// What an example of the menu still had to play should be forgotten.
+static WIPE: AtomicBool = AtomicBool::new(false);
+/// The names of that.
+const EXAMPLES: [&str; 6] = ["lead", "run", "land", "shout", "fill", "streak"];
 
 /// A number that the game writes and the speakers read.
 struct Dial(AtomicU32);
@@ -675,6 +681,7 @@ struct Mixed {
 }
 
 /// What the band should know, every frame.
+#[derive(Clone, Copy)]
 pub struct Scene {
     /// A name from data/sound.toml, like `menu` or `stall`. What each layer does then is written there.
     pub mood: &'static str,
@@ -724,6 +731,8 @@ pub struct Sounds {
     /// The instruments of [keys] in data/sound.toml.
     keys: BTreeMap<String, Arc<Keys>>,
     waiting: Vec<Waiting>,
+    /// What the menu plays when you turn something on.
+    show: Option<show::Show>,
     /// When the last bell was given to the speakers.
     rang: f64,
     /// The notes that go with each bar of what is playing, and for which part of the table that was worked out.
@@ -777,6 +786,10 @@ unsafe extern "C" fn limit(data: *mut std::ffi::c_void, frames: u32) {
     {
         // When the game is just writing something down, it's read the next time.
         if let Ok(mut put) = PUT.try_lock() {
+            if WIPE.swap(false, Ordering::Relaxed) {
+                put.retain(|x| !EXAMPLES.contains(&x.name));
+                p.waiting.retain(|w| !EXAMPLES.contains(&w.0.name));
+            }
             for x in put.drain(..) {
                 p.take(x);
             }
@@ -810,6 +823,7 @@ impl Sounds {
             ideas: Ideas::default(),
             keys: BTreeMap::new(),
             waiting: vec![],
+            show: None,
             rang: -1.0,
             bars: Arc::default(),
             bars_of: ("", 0),
@@ -985,6 +999,9 @@ impl Sounds {
         let n = if self.ideas.takes { s.takes.len() } else { s.own };
         if n < 2 {
             s.last = 0;
+        } else if self.show.is_some() && n > s.own {
+            // In the menu you hear the new ones, one after the other.
+            s.last = if s.last >= s.own && s.last + 1 < n { s.last + 1 } else { s.own };
         } else {
             s.last = (s.last + 1 + self.rng.next_u32() as usize % (n - 1)) % n;
         }
@@ -1243,6 +1260,7 @@ impl Sounds {
             }
             self.mood = scene.mood;
         }
+        let scene = &self.staged(scene);
         let get = |key: &str, or: f32| self.get("band", key, or);
         // Nothing cools down while you read cards.
         let (mut heat, mut flow) = (self.heat, self.flow);
@@ -1268,7 +1286,7 @@ impl Sounds {
         let bars = self.songs.get(song).and_then(|n| numbers(table?.get("song")?.get(n)?.get(scene.part)?)).filter(|b| b.len() == 2);
         ASKED.part.store(bars.map_or(0, |b| pages(b[0] as usize, b[1] as usize, scene.part == "end")), Ordering::Relaxed);
         // In the first rooms not everybody is there yet.
-        let few = table.and_then(|b| b.get("few")?.get(scene.part)?.as_table());
+        let few = table.filter(|_| self.show.is_none()).and_then(|b| b.get("few")?.get(scene.part)?.as_table());
         for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT) {
             let loud = rest.or(mood).and_then(|l| l.get(*name)).map_or(0.0, |v| match v.as_table() {
                 None => number(v).unwrap_or(0.0),
@@ -1338,6 +1356,7 @@ impl Sounds {
 
     /// Once a frame.
     pub fn update(&mut self) {
+        self.go_on();
         self.ring();
         if self.reading.as_ref().is_some_and(|r| r.is_finished())
             && let Some(Err(e)) = self.reading.take().map(|r| r.join().unwrap_or(Ok(())))

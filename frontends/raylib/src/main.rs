@@ -626,6 +626,9 @@ fn play() -> Result<(), String> {
             continue;
         }
         (snd.volume, snd.music, snd.effects, snd.ideas) = (set.volume, set.music, set.effects, sound::Ideas::of(&feel));
+        if !menu.open || menu.page != Page::Sound {
+            snd.hide();
+        }
         toast.2 += dt;
         effect_age += dt;
 
@@ -1195,7 +1198,8 @@ fn play() -> Result<(), String> {
                 view.rumble.1 = 0.0;
             }
         } else {
-            snd.hum("wind", 0.0, 1.0, dt);
+            let k = snd.gust();
+            snd.hum("wind", k * k.sqrt() * feel.get("wind", "volume"), 0.7 + k * 0.9, dt);
             snd.hum("scrape", 0.0, 1.0, dt);
             snd.hum("dread", 0.0, 1.0, dt);
         }
@@ -1281,7 +1285,8 @@ fn play() -> Result<(), String> {
         let mut quit = false;
         menu.in_run = sim.in_run() && sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
         if menu.open {
-            let mut done = Did { back, dt, ..did(&keys) };
+            let says = snd.shown().map(|s| format!("You hear: {}", example(&sim, s)));
+            let mut done = Did { back, dt, says, ..did(&keys) };
             if let Some(n) = preview.draw(&hud, &feel, done.mouse, done.click) {
                 if let Some(i) = which {
                     feel.pick(i, n);
@@ -1375,6 +1380,12 @@ fn play() -> Result<(), String> {
                     continue;
                 }
                 Ask::Quit => quit = true,
+                Ask::Show(i) => {
+                    snd.play("tick", 0.5, 1.0);
+                    snd.show(&feel.list, i);
+                    feel.keep(&mut set);
+                    set.save(&root);
+                }
                 Ask::Sound => {
                     snd.play("tick", 0.5, 1.0);
                     feel.keep(&mut set);
@@ -1604,6 +1615,18 @@ fn portraits(args: &Args, name: &str, files: &Files, pic: &view::Picture, g: &mu
         }
     }
     Ok(())
+}
+
+/// What an example on the Sound page is playing, for people.
+fn example(sim: &Sim, what: &str) -> String {
+    match what {
+        "reload" => "the reload".into(),
+        "heavy" => "the revolver".into(),
+        "cock" => "the hammer going back".into(),
+        "shell" => "a shell for the shotgun".into(),
+        "chamber" => "a round for the revolver".into(),
+        kind => sim.data.enemies.get(kind).map_or(kind, |e| &e.name).into(),
+    }
 }
 
 /// What the band should know about this moment.

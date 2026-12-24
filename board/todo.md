@@ -223,6 +223,10 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - On: `[sfx-tune]` kills in a row play the tune of the song, saxophone or trumpet. `[sfx-end]` the last kill of a room ends the phrase. `[sfx-key]` the bell follows the chord
   - Off: `[sfx-room]` shots push only guitars and brass aside. `[sfx-brass]` the brass shouts the chord every fifth kill. `[sfx-takes]` more takes for the reload, the revolver, a shell and the hammer. `[sfx-people]` a warning instrument for each of twelve kinds of enemy
   - **Proposals:** the notes are about 4 dB weaker against the rest than in the clip. The end of a phrase is not there after a boss, because the song has its own end then. Wind, steps, the party far away and the bell moved from Feel to the new page
+- [~] **Hear a sound when you turn it on in the menu** (message 125). João: "also make it show the sfx when i turn it on on the menu". Stopped on 2026-12-24 because João said so (126), to be finished the next day:
+  - Built on the branch `nights`, not on main yet: `frontends/raylib/src/sound/show.rs`. Turning on any of the eleven rows of the Sound page plays a few seconds of a fight that isn't there, with the band in front of the door. Turning it off or leaving the page stops it. For the warnings and the extra takes the page says which one you hear
+  - Checked: in a hidden game every row was turned on once, all of it ran, and the names came in order
+  - Still to do: listen to that recording by numbers (`~/.cache/fps-songs/menu_page_test.wav`, row n is turned on at 8 + 14 n seconds): is each example loud enough, are the guitars there for `song_room`, does the end of the phrase land. Turning one off in the middle. A picture of the page with a name on it. A line in `docs/DATA.md` and `board/handoff.md`. Then all tests, merge to main, build, push
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.
