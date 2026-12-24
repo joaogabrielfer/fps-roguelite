@@ -477,8 +477,67 @@ fn when_everyone_is_dead_the_way_out_opens_and_you_keep_your_speed() {
     s.player.pos = exit;
     s.player.vel = Vec3::new(-15.0, 0.0, 0.0);
     s.step(&Input { yaw: 1.57, z: 1.0, ..Default::default() }, &[]);
-    assert_eq!((the(&s).room, s.map.as_str()), (1, "clothesline_yard"));
-    assert!(s.player.speed() > 14.0 && s.player.vel.z < -14.0, "{}", s.player.vel);
+    assert_eq!(the(&s).room, 1);
+    assert!(s.map != "bandstand" && s.player.speed() > 14.0, "{} {}", s.map, s.player.vel);
+}
+
+/// The stand of the Judges falls a moment after its legs broke. When that was after the fight, the doors were shut again.
+#[test]
+fn the_ways_out_stay_open_when_the_stand_falls_after_the_fight() {
+    let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into())]);
+    s.step(&Input::default(), &[Command::Visit("the_stand".into())]);
+    assert_eq!(s.map, "the_stand");
+    let mut cleared = false;
+    for _ in 0..90 * HZ {
+        s.player.pos = Vec3::new(0.0, 0.0, 15.0);
+        s.run.as_mut().unwrap().health = 100.0;
+        let pick = !the(&s).cards.is_empty();
+        s.step(&Input::default(), if pick { &[Command::Pick(0)] } else { &[] });
+        // Everybody but the legs.
+        let who: Vec<u32> = s.enemies.iter().filter(|e| e.alive() && e.kind != "stand_leg").map(|e| e.id).collect();
+        for id in who {
+            s.hurt(id, sim::world::Hurt { damage: 9000.0, ..Default::default() });
+        }
+        cleared |= s.events.contains(&Event::Cleared);
+        if cleared {
+            break;
+        }
+    }
+    assert!(cleared);
+    let mut fell = false;
+    for _ in 0..4 * HZ {
+        s.step(&Input::default(), &[]);
+        fell |= s.events.iter().any(|e| matches!(e, Event::Collapsed { .. }));
+    }
+    assert!(fell && the(&s).phase == Phase::Clear);
+    // What they dropped has to be chosen first.
+    for _ in 0..20 {
+        if !the(&s).cards.is_empty() {
+            s.step(&Input::default(), &[Command::Pick(0)]);
+        }
+    }
+    let room = the(&s).room;
+    s.player.pos = Vec3::new(18.0, 0.05, 3.0);
+    for _ in 0..3 * HZ {
+        s.step(&Input { yaw: -std::f32::consts::FRAC_PI_2, z: 1.0, ..Default::default() }, &[]);
+        if the(&s).room != room {
+            return;
+        }
+    }
+    panic!("no way out, still at {}", s.player.pos);
+}
+
+/// A card without its picture is an empty frame.
+#[test]
+fn everything_on_a_card_has_its_picture() {
+    let d = data();
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"));
+    let mut missing: Vec<String> = d.masks.values().flat_map(|m| m.stitch.keys()).map(|s| format!("art/real/sewn_{s}.png")).collect();
+    missing.extend(d.masks.keys().chain(d.parts.values().flat_map(|p| p.keys())).map(|s| format!("art/{s}.png")));
+    missing.extend(d.items.keys().map(|s| format!("models/cut_{s}.cut")));
+    missing.retain(|f| !root.join(f).exists());
+    assert!(missing.is_empty(), "{missing:?}");
 }
 
 #[test]

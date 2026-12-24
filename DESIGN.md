@@ -323,13 +323,13 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - **Shotgun in:** Kickback, Reverse Choke, Long Tom, Both Barrels, Loose Screw, Widow Maker, Spur, Meat Grinder, Hair Trigger, Brass Horn, Nail Bag, Ejector Seat, Skid Plate. Maybe: Rubber Shot, Bruiser.
   - **For slow builds:** Ball and Chain (whip, handle, Royal: a third slower, and the whip drags an iron ball that sweeps wide and stops for nobody).
   - **Whip in** (handle 5, cord 6, tip 4; movement parts in handle and cord work together): Riding Crop, Spinning Top, Lamp Post, Drover's Cord, Three Tails, Skipping Rope, Tailwhip, Bell Cord, Wet Leather, Fish Hooks, Needle, Lasso, Faster Than Sound. Secret: The Endless Cord, Old Grudge. Maybe: Horse Breaker.
-  - **Revolver, to be tried:** six heavy exact shots, twice the damage to the head. While you slide there's no spread and no kick. Reloading takes a while, but shells you didn't fire stay in. Its first second attack is Fan the Hammer: the rest of the cylinder in under a second, for as long as you hold the button. Let go and it stops.
+  - **Revolver:** eight heavy exact shots, twice the damage to the head. While you slide there's no spread and no kick. Reloading takes a while, but shells you didn't fire stay in. Its first second attack is Fan the Hammer: the rest of the cylinder in a second, for as long as you hold the button. Let go and it stops. Every shot is wilder than the one before, so holding it all the time has a bad side.
     - Held Breath (item): hold to look closer, the mouse gets slower and time a third slower, for a second and a half, then it needs a while (it was five seconds, João wants less). Dead Eye is the better version
     - Glass Eye (grip, Fine): every shot you aim while in the air is critical
     - Sure Shot (item): hold for a quarter of a second, and the shot finds whoever is closest to where you look. No wait after it. Whatever would make a second attack ready sooner makes the quarter of a second shorter. It should feel like the second shot of the old revolver in CS:GO
     - High Noon (hammer, Royal), the better Sure Shot: in the air it picks one more person every third of a second, up to six. Land or let go, and all are hit at once
   - **Revolver in:**
-    - Cylinder: Seventh Chamber (one more shot, always critical), Lazy Susan (in the air a shell comes back every half second), Merry-Go-Round (holds twelve, can't be reloaded, kills put shells back)
+    - Cylinder: Ninth Chamber (one more shot, always critical. It was called Seventh Chamber when there were six shots), Lazy Susan (in the air a shell comes back every half second), Merry-Go-Round (holds twelve, can't be reloaded, kills put bullets back, and Fan the Hammer stays exact with it)
     - Barrel: Long Nose (harder the further away they are), Trick Shot (a miss bounces off the wall to somebody), Needle's Eye (goes through everyone in a line, stronger with each)
     - Hammer: Cold Thumb (hold to load up a shot, up to three times the damage), Dead Eye (half speed while you slide and aim, two seconds at most), Echo (every shot again half a second later, from where you were)
     - Grip: Twirl (hold reload in the air: you fall slower and it's loaded when you land), Hot Foot (shoot the ground and you go up), Dead Man's Hand (five kills without a miss, and the next shot kills anyone who isn't a boss)
@@ -347,7 +347,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
 - Every upgrade changes the physical model.
 - **A weapon part has to feel different and look different.** Not a pin strapped to the gun, not a slightly different stock, nothing that doesn't alter much. João is very strict about this. Which of the 42 parts pass is being judged on `board/parts.html`.
 - **Widow Maker makes no sense as it is:** almost everyone dies from one good shot of the shotgun anyway. It gets a new idea, still open.
-- **The revolver** shoots and reloads a bit faster than it did at first.
+- **The revolver is weaker than the others at first, on purpose, and has a higher ceiling.** With skill and good loot it is better than the shotgun and the whip. João's example: Merry-Go-Round with Fan the Hammer, and Needle's Eye if you like, makes it almost an automatic gun.
 - **Mutations** are late-game and must feel very strong, because they cost 3 pins and only come near the end: find the recipe page, bring ash to the run, collect the parts, and have the smith do it. The smith has different tents for the different jobs, see [The tents](#the-tents). One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
   - In: Event Horizon and Brood Mother (shotgun), Constellation and Tax Collector (facão), Right of Way and Carousel (whip), Puppeteer and Applause (gauntlets), Cathedral and Sinkhole (hammer), all at the full strength described in round 4. Also Power Grid, Everywhere. Maybe: Helicopter, Full House.
 
@@ -473,6 +473,7 @@ Playing makes something available, then money buys it. Gear: reach the first bos
 ## Enemies and bosses
 
 - **Most enemies are normal.** Each room has one or two special types at most.
+- **Fewer people in a room, and a few with much more health** (200 to 300), from the first rooms on. Then critical hits are worth something, and so is a weapon that is good against one person.
 - Each special type tests something about your movement and can be used to your advantage.
 
 ### Normal enemies
@@ -630,3 +631,4 @@ Two on the way, then the King.
 | 2026-12-24 | The clip of kills that play the song is liked, a bit more subtle. All seven ideas for the sounds come into the game as switches in the menu, with three on: the tune, the end of the phrase, the bell in the chord |
 | 2026-12-24 | Turning a sound on in the menu plays it there |
 | 2026-12-24 | Every weapon part has to feel different and look different, a thing strapped on isn't enough. João judges all 42 and may send some back. Widow Maker needs a new idea. The revolver shoots and reloads a bit faster |
+| 2026-12-24 | The revolver holds eight, is weaker at first and has a higher ceiling. Fan the Hammer gets wilder with every shot, unless you have the Merry-Go-Round. Fewer enemies, a few with 200 to 300 health from the first rooms on. The game opens in full screen. Recordings of the bots and of João's own runs are collected, for a small player that learns from them later |

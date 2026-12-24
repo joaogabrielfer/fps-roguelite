@@ -92,7 +92,7 @@ fn a_head_counts_twice() {
 fn shells_go_in_one_by_one_and_a_shot_stops_it() {
     let mut s = with(&[]);
     face(&mut s, Vec3::new(0.0, 30.0, -40.0));
-    for _ in 0..4 {
+    for _ in 0..6 {
         shoot(&mut s);
     }
     assert_eq!(s.arms.loaded, 2);
@@ -106,7 +106,7 @@ fn shells_go_in_one_by_one_and_a_shot_stops_it() {
     assert_eq!((s.arms.loaded, s.arms.reloading), (2, 0.0));
     go(&mut s, 0.02, Input::RELOAD);
     let e = go(&mut s, 1.6, 0);
-    assert!(e.contains(&Event::Reloaded) && s.arms.loaded == 6);
+    assert!(e.contains(&Event::Reloaded) && s.arms.loaded == 8);
 }
 
 #[test]
@@ -126,18 +126,51 @@ fn quick_shots_get_wilder_but_not_in_a_slide() {
 }
 
 #[test]
-fn fan_the_hammer_empties_it_in_under_a_second() {
+fn fan_the_hammer_empties_it_in_a_second() {
     let mut s = with(&[]);
     assert_eq!(s.second_name().unwrap(), "fan_the_hammer");
-    let e = go(&mut s, 0.95, Input::SECOND);
-    assert_eq!(count(&e, |e| matches!(e, Event::Line { .. })), 6);
-    assert_eq!(count(&e, |e| matches!(e, Event::Attack { second: true })), 6);
+    let e = go(&mut s, 1.1, Input::SECOND);
+    assert_eq!(count(&e, |e| matches!(e, Event::Line { .. })), 8);
+    assert_eq!(count(&e, |e| matches!(e, Event::Attack { second: true })), 8);
     // Only while you hold it.
     let mut s = with(&[]);
     let e = [go(&mut s, 0.2, Input::SECOND), go(&mut s, 0.6, 0)].concat();
     let shots = count(&e, |e| matches!(e, Event::Line { .. }));
-    assert!((1..=3).contains(&shots) && s.arms.loaded == 6 - shots as u32, "{shots} shots");
+    assert!((1..=3).contains(&shots) && s.arms.loaded == 8 - shots as u32, "{shots} shots");
     assert!(s.arms.six.fan.is_none());
+}
+
+/// How many of a whole cylinder hit somebody this far away.
+fn emptied_at(parts: &[Thing], ahead: f32) -> f32 {
+    let mut got = 0;
+    for turn in 0..30 {
+        let mut s = with(parts);
+        // Other luck every time.
+        (0..turn).for_each(|_| _ = s.rng.unit());
+        let id = put(&mut s, ahead, 0.0);
+        let e = s.enemy_mut(id).unwrap();
+        (e.health, e.thrown_least) = (9000.0, 0.0);
+        // Nobody moves, so only how exact it is counts.
+        let mut n = 0;
+        s.arms.loaded = 8;
+        while s.arms.loaded > 0 && n < 200 {
+            let there = s.player.pos + sim::look_dir(s.player.yaw, 0.0) * ahead;
+            let e = s.enemy_mut(id).unwrap();
+            (e.pos, e.vel, e.down) = (there, Vec3::ZERO, 0.0);
+            let chest = at(&s, id, 0.9);
+            face(&mut s, chest);
+            got += hits(&go(&mut s, 0.0084, Input::SECOND)).len();
+            n += 1;
+        }
+    }
+    got as f32 / 240.0
+}
+#[test]
+fn emptying_it_gets_wilder_and_the_merry_go_round_keeps_it_exact() {
+    let far: Vec<f32> = [4.0, 10.0, 20.0].iter().map(|d| emptied_at(&[], *d)).collect();
+    println!("fan the hammer at 4, 10 and 20 m: {far:?}");
+    assert!(far[0] > 0.75 && far[1] < 0.7 && far[2] < 0.35, "{far:?}");
+    assert!(emptied_at(&[part("merry_go_round")], 20.0) > 0.99);
 }
 
 #[test]
@@ -176,15 +209,15 @@ fn a_sure_shot_finds_whoever_is_closest_to_where_you_look() {
     assert!(hits(&e).is_empty() && s.arms.six.next == Some(near));
     let e = go(&mut s, 0.1, Input::SECOND);
     assert_eq!(hits(&e).iter().map(|h| h.0).collect::<Vec<_>>(), [near]);
-    assert!(far != near && s.arms.loaded == 5);
+    assert!(far != near && s.arms.loaded == 7);
     // No wait afterwards: the next one takes as long as the first.
     go(&mut s, 0.02, 0);
     let e = go(&mut s, 0.28, Input::SECOND);
-    assert!(hits(&e).len() == 1 && s.arms.loaded == 4);
+    assert!(hits(&e).len() == 1 && s.arms.loaded == 6);
     // Letting go early costs nothing.
     go(&mut s, 1.0, 0);
     let e = [go(&mut s, 0.15, Input::SECOND), go(&mut s, 0.3, 0)].concat();
-    assert!(hits(&e).is_empty() && s.arms.loaded == 4);
+    assert!(hits(&e).is_empty() && s.arms.loaded == 6);
     // What makes the wait shorter makes finding somebody shorter.
     let mut s = with(&[item("sure_shot"), item("spare_spring")]);
     put(&mut s, 12.0, 0.0);
@@ -205,13 +238,13 @@ fn high_noon_picks_more_in_the_air_and_hits_them_all_at_once() {
     let mut who: Vec<u32> = hits(&e).iter().map(|h| h.0).collect();
     who.dedup();
     assert!(who.len() == 3 && who.iter().all(|w| all.contains(w)), "{who:?}");
-    assert_eq!(s.arms.loaded, 3);
+    assert_eq!(s.arms.loaded, 5);
 }
 
 #[test]
 fn what_the_cylinder_does() {
     let mut s = with(&[part("seventh_chamber")]);
-    assert_eq!(s.weapon().unwrap().magazine, 7);
+    assert_eq!(s.weapon().unwrap().magazine, 9);
     s.arms.loaded = 1;
     let id = put(&mut s, 8.0, 0.0);
     let chest = at(&s, id, 0.9);
@@ -290,7 +323,7 @@ fn what_the_hammer_does() {
     face(&mut s, chest);
     let first = [go(&mut s, 0.02, Input::ATTACK), go(&mut s, 0.4, 0)].concat();
     let again = go(&mut s, 0.3, 0);
-    assert!(hits(&first).len() == 1 && hits(&again).len() == 1 && s.arms.loaded == 5);
+    assert!(hits(&first).len() == 1 && hits(&again).len() == 1 && s.arms.loaded == 7);
     assert_eq!(hits(&go(&mut s, 1.0, 0)).len(), 0, "an echo has no echo");
 }
 
@@ -300,7 +333,7 @@ fn what_the_grip_does() {
     s.arms.loaded = 1;
     up(&mut s, 2.0);
     let e = go(&mut s, 1.6, Input::RELOAD);
-    assert!(s.player.on_ground && s.arms.loaded == 6 && e.contains(&Event::Reloaded), "{}", s.arms.loaded);
+    assert!(s.player.on_ground && s.arms.loaded == 8 && e.contains(&Event::Reloaded), "{}", s.arms.loaded);
 
     let mut s = with(&[part("hot_foot")]);
     let floor = s.player.pos + sim::look_dir(s.player.yaw, 0.0) * 1.0;

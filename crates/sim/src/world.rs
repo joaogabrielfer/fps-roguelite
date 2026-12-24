@@ -430,6 +430,9 @@ impl Sim {
         }
         self.bag.retain(|a| data.weapons.contains_key(&a.weapon));
         self.solid = solid;
+        if self.run.as_ref().is_some_and(|r| r.phase == run::Phase::Clear) {
+            gifts::open(self);
+        }
         self.data = data;
         self.fit();
         run::refresh(self);

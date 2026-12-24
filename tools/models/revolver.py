@@ -12,6 +12,8 @@ from shapes import *
 
 TAU = math.tau
 CHAMBERS = 0.036    # from the middle of the cylinder to the middle of a chamber
+HOLES = 8           # chambers, and how far out they sit so eight fit. The barrel stays where it is
+WIDE = 0.0400
 AXIS = 0.030        # how high the cylinder is, and how high the barrel
 BORE = AXIS + CHAMBERS
 
@@ -63,7 +65,7 @@ def block_below(fine):
     return sculpt([(box((0, 0.032, -0.182), (0.0185, 0.036, 0.024), 0.010), "steel", 0), (box((0, -0.012, -0.190), (0.0150, 0.044, 0.030), 0.010), "steel", 0.012)], n(fine, 0.0065, 0.0026), n(fine, 90, 900), smooth=45)
 
 
-def cylinder(fine, chambers=6, mat="steel", r=0.0570, z0=-0.032, z1=-0.148):
+def cylinder(fine, chambers=HOLES, mat="steel", r=0.0570, z0=-0.032, z1=-0.148):
     """It has a long flat cut between every two chambers, and it can turn."""
     m = Mesh()
     k = chambers * n(fine, 4, 16)
@@ -82,10 +84,10 @@ def cylinder(fine, chambers=6, mat="steel", r=0.0570, z0=-0.032, z1=-0.148):
     for z, s in ((z0, 1), (z1, -1)):
         m = m + turned([(z, r - 0.004), (z + s * 0.0005, r - 0.012), (z + s * 0.001, 0.0)], n(fine, 18, 60), mat, (0, AXIS, 0))
     for i in range(chambers):
-        c = around(i / chambers * TAU, CHAMBERS) + v(0, AXIS, 0)
+        c = around(i / chambers * TAU, WIDE) + v(0, AXIS, 0)
         # The back of a shell, and a dark hole in front.
-        m = m + turned([(z0 + 0.0005, 0.0145), (z0 + 0.0045, 0.0145), (z0 + 0.0050, 0.0125), (z0 + 0.0050, 0.0055), (z0 + 0.0030, 0.0050), (z0 + 0.0030, 0.0)], n(fine, 8, 28), ["brass"] * 3 + ["steel2"] * 2, tuple(c))
-        m = m + turned([(z1 - 0.0008, 0.0), (z1 - 0.0016, 0.0125), (z1 - 0.0004, 0.0135)], n(fine, 7, 26), "ink", tuple(c))
+        m = m + turned([(z0 + 0.0005, 0.0136), (z0 + 0.0045, 0.0136), (z0 + 0.0050, 0.0118), (z0 + 0.0050, 0.0055), (z0 + 0.0030, 0.0050), (z0 + 0.0030, 0.0)], n(fine, 8, 28), ["brass"] * 3 + ["steel2"] * 2, tuple(c))
+        m = m + turned([(z1 - 0.0008, 0.0), (z1 - 0.0016, 0.0118), (z1 - 0.0004, 0.0128)], n(fine, 7, 26), "ink", tuple(c))
     m = m + turned([(z0 - 0.010, r - 0.0012), (z0 - 0.012, r + 0.0016), (z0 - 0.019, r + 0.0016), (z0 - 0.021, r - 0.0012)], n(fine, 18, 72), "brass", (0, AXIS, 0))
     if fine:
         # A person dancing on every side, seen as a few cuts.
@@ -221,19 +223,19 @@ def loaded(fine, count, r, mats, z=0.060, many=26):
 
 
 def seventh_chamber(fine):
-    """Seven shells in an open cage. One of them is gold."""
+    """Nine shells in an open cage. One of them is gold."""
     k = n(fine, 14, 56)
     m = Mesh()
     for z in (0.050, -0.050):
         m = m + drum([(z + 0.008, 0.0), (z + 0.008, 0.050), (z + 0.004, 0.0585), (z - 0.004, 0.0585), (z - 0.008, 0.050), (z - 0.008, 0.0)], k, "brass")
     m = m + drum([(0.048, 0.022), (-0.048, 0.022)], n(fine, 8, 30), "steel2")
-    for i in range(7):
-        a = i / 7 * TAU
-        c = around(a, 0.0440)
-        gold = i == 6
-        m = m + turned([(0.044, 0.0165), (-0.018, 0.0165), (-0.036, 0.0105), (-0.044, 0.0)], n(fine, 8, 28), "trimmed" if gold else "red", tuple(c), 60) + turned([(0.046, 0.0175), (0.030, 0.0175), (0.028, 0.0165)], n(fine, 8, 28), "steel" if gold else "brass", tuple(c))
-        m = m + tube([around(a + TAU / 14, 0.0525, 0.050), around(a + TAU / 14, 0.0525, -0.050)], 0.0042, n(fine, 5, 14), "steel2")
-    return m + loaded(fine, 7, 0.036, ["brass"], 0.058)
+    for i in range(9):
+        a = i / 9 * TAU
+        c = around(a, 0.0455)
+        gold = i == 8
+        m = m + turned([(0.044, 0.0138), (-0.018, 0.0138), (-0.036, 0.0090), (-0.044, 0.0)], n(fine, 8, 28), "trimmed" if gold else "red", tuple(c), 60) + turned([(0.046, 0.0148), (0.030, 0.0148), (0.028, 0.0138)], n(fine, 8, 28), "steel" if gold else "brass", tuple(c))
+        m = m + tube([around(a + TAU / 18, 0.0535, 0.050), around(a + TAU / 18, 0.0535, -0.050)], 0.0034, n(fine, 5, 14), "steel2")
+    return m + loaded(fine, 9, WIDE, ["brass"], 0.058)
 
 
 def lazy_susan(fine):
@@ -242,14 +244,14 @@ def lazy_susan(fine):
     m = drum([(0.052, 0.0), (0.052, 0.046), (-0.052, 0.046), (-0.052, 0.0)], k, "wood")
     for z, r in ((0.046, 0.0610), (-0.046, 0.0610)):
         m = m + drum([(z + 0.009, 0.044), (z + 0.009, r - 0.003), (z + 0.006, r), (z - 0.006, r), (z - 0.009, r - 0.003), (z - 0.009, 0.044)], k, "wood") + drum([(z + 0.0035, r - 0.001), (z + 0.003, r + 0.0022), (z - 0.003, r + 0.0022), (z - 0.0035, r - 0.001)], k, "brass")
-    for i in range(6):
-        a = (i + 0.5) / 6 * TAU
+    for i in range(HOLES):
+        a = (i + 0.5) / HOLES * TAU
         c = around(a, 0.0500)
         # Small cups between the two plates, a shell in each.
         mat = ["white", "ribbon"][i % 2]
-        m = m + turned([(0.034, 0.0135), (0.032, 0.0155), (-0.004, 0.0130), (-0.008, 0.0100)], n(fine, 8, 28), mat, tuple(c), 60) + turned([(-0.006, 0.0095), (-0.026, 0.0095), (-0.034, 0.0050), (-0.036, 0.0)], n(fine, 7, 24), "brass", tuple(c), 60)
-        m = m + knob(tuple(around(a + TAU / 12, 0.0625, 0.046)), 0.0062, "white", fine)
-    return m + loaded(fine, 6, CHAMBERS, ["brass"], 0.058)
+        m = m + turned([(0.034, 0.0135), (0.032, 0.0155), (-0.004, 0.0130), (-0.008, 0.0100)], n(fine, 8, 20), mat, tuple(c), 60) + turned([(-0.006, 0.0095), (-0.026, 0.0095), (-0.034, 0.0050), (-0.036, 0.0)], n(fine, 7, 18), "brass", tuple(c), 60)
+        m = m + knob(tuple(around(a + TAU / 2 / HOLES, 0.0625, 0.046)), 0.0062, "white", fine)
+    return m + loaded(fine, HOLES, WIDE, ["brass"], 0.058, 16)
 
 
 def merry_go_round(fine):

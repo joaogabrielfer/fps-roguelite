@@ -1,6 +1,7 @@
 name = "Revolver"
 model = "revolver"
-magazine = 6
+magazine = 8
+shell = "bullet"        # the word for it in every text that says shell
 reload = 0.32           # to open it. Then every missing shell takes `by_one`, and the ones you didn't fire stay in
 by_one = 0.16           # shooting stops it, with whatever is in there by then
 draw = 0.25
@@ -25,9 +26,10 @@ push = 7.0
 lift = 1.5
 recoil = 0.0
 
-# The rest of the cylinder in under a second, for as long as you hold the button.
+# The rest of the cylinder in about a second, for as long as you hold the button. The first two or three go where you
+# look, and every one after that is wilder. The Merry-Go-Round keeps all of them exact.
 [second]
-text = "Hold it, and the rest of the cylinder goes in under a second. It isn't very exact"
+text = "Hold it, and the rest of the cylinder goes in a second. Every shot is wilder than the one before"
 shape = "line"
 pellets = 1
 damage = 28.0
@@ -36,7 +38,8 @@ range = 45.0
 thickness = 0.14
 cost = 1
 cooldown = 0.35
-spread = 5.0
+spread = 4.5
+bloom = 3.6             # and it calms down like the shots above
 every = 0.12            # seconds between two shots
 push = 6.0
 lift = 1.5

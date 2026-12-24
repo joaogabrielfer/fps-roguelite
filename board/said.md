@@ -1584,3 +1584,28 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 129. Better ways to test the game, 2026-12-24
 
 > also, lets see how can we improve our testing frameworks. maybe using some smaller model that responds to the game real time? see how primegen did it on his and lets try to improve our method here. you can also see where we can improve on the headless game itself. i already have some ML projects that involve some training things, could it be worth it here?
+
+### 130. Revolver, enemies with more health, stuck after the boss, and data for the small player, 2026-12-24
+
+> [Image: three cards "Something for your belt", all three for The Penitent (Vigil, Heavy Tread, Procession). The round frames are empty, there is no stitched picture in them]
+> fixes:
+>
+> - appearing "more shells" to revolver
+> - i think now there is no bad part of just using the snd attack non stop. make it have some more spread (with maybe some gear that negates it and almost turns the revolver into an automatic gun)
+> - i still feel like it is weaker than the rest. but that could be intentional and we make it weaker as a base, but higher cealing that the others (more skill + good loot = better than shotgun and whip). but i think we can increase the barrel to 8 shots.
+> - dead eye aim is weird
+> - i also think a general good thing for the game could be a bit more diversity on enemies - specially regarding health and their quantity. we could have a bit less enemies in general in the room, but have a few that have more health (like 200/300) on intial rooms. beacuse, i benefit almost from nothing doing a crit chance run here. and i also feel like this could buff the revolver indireclty, since it is strong against single enemies. 
+> - bugged stitches 
+> - i cant enter a room after the first boss (feels like im stuck)
+>
+>
+> and for the ML thing:
+> yes, lets improve the headless, and be collecting a lot of data from those runs and mine. 
+>
+> i did not read the report yet and i will do it later. dont do anything i didnt ask you to
+
+### 131. An example of a revolver that is weak now and strong later, and full screen, 2026-12-24
+
+> one example for this "not good now, but big potential" for the revolver is having merry-go-round + using fan the hammer (and optionally that one that lets you pierce), making you revolver into essencially an auto gun
+>
+> also make the game open in full screen

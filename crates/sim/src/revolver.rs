@@ -19,6 +19,8 @@ const THUMB: f32 = 0.9;
 const LOADED_UP: f32 = 2.0;
 /// Kills without a miss for Dead Man's Hand.
 pub const HAND: u32 = 5;
+/// How many degrees wilder emptying the whole cylinder can get.
+const WILDEST: f32 = 16.0;
 /// How early you can press for a shot that finds somebody.
 const EARLY: f32 = 0.4;
 /// From this part of the height on it's the head. They wear big ones.
@@ -359,6 +361,7 @@ pub(crate) fn ready(sim: &mut Sim, def: &Attack, second: bool) -> Attack {
         return d;
     }
     let steady = def.steady && sim.player.sliding;
+    let merry = part(sim, "merry_go_round");
     let a = &mut sim.arms;
     a.six.last = a.loaded == 0;
     if !second {
@@ -367,6 +370,9 @@ pub(crate) fn ready(sim: &mut Sim, def: &Attack, second: bool) -> Attack {
         a.six.bloom = if steady { 0.0 } else { (a.six.bloom + def.bloom).min(def.bloom * 3.0) };
     } else if def.every > 0.0 {
         a.six.fan.get_or_insert(def.every);
+        // The heavy drum keeps it down: every shot goes where you look.
+        d.spread = if merry { 0.0 } else { d.spread + a.six.bloom };
+        a.six.bloom = if merry { 0.0 } else { (a.six.bloom + def.bloom).min(WILDEST) };
     }
     d
 }

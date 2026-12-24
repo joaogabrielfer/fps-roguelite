@@ -106,6 +106,10 @@ pub(super) fn step(sim: &mut Sim, d: &JudgesDef, b: &mut Judges, fight: bool) {
         {
             b.fallen = Some(0.0);
             sim.solid = Arc::new(solid);
+            // It can also fall after the last of them died, and then the ways out are open already.
+            if !fight {
+                crate::gifts::open(sim);
+            }
             on_top(sim, d.down_at, d.down_size);
             walk_again(sim);
             sim.events.push(Event::Collapsed { at: d.down_at });

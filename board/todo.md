@@ -242,6 +242,19 @@ João: "i want more diversity and better musics and sound". And after six clips:
   1. Headless first: `runs --with` takes parts and masks too and complains about what it doesn't know, so builds can be compared. A warning when a room takes far too long or somebody stands still. `new` takes the length of the night and the handicaps, and recordings remember `safe`
   2. A small trained player: it learns from João's own recordings first, then by playing many thousands of rooms in the headless game. Trained in PyTorch, played in Rust. It's for reflexes: aiming, moving, finding places where one gets stuck, comparing weapons and parts
   3. A language model only for slow things: choosing cards and doors, reading texts, saying what's confusing. It gets the real screen as a picture between rooms, and the trained player does the fighting
+- **Message 130, in João's order.** "dont do anything i didnt ask you to"
+  - [x] **"appearing "more shells" to revolver"**: the revolver's texts say bullets now, in all cards, parts and numbers (`shell` in its file). Ask: is the word what was wrong, or should the card not come at all?
+  - [x] **The second attack without a bad part.** "make it have some more spread (with maybe some gear that negates it and almost turns the revolver into an automatic gun)". Every shot in a row is wilder. Of a whole cylinder 94% hit at 4 m, 56% at 10 m, 21% at 20 m. Message 131 says what negates it: the Merry-Go-Round. With it all of them go where you look
+  - [x] **Weaker as a base, higher ceiling, and 8 shots.** Model, crosshair and reload have eight. Seventh Chamber has nine now, so its name is Ninth Chamber (**proposal**)
+  - [x] **"dead eye aim is weird"**: the crosshair sat on the rim of the ring, and the ring swung with the hammer. Now you look through its middle and it holds still
+  - [x] **Fewer enemies, a few with 200 to 300 health in the first rooms.** Big Heads with 230 health come in the first three rooms, three or four in each, and about a fifth fewer people. A Big Head counts as four kills for the candle, health and level-ups (**proposal**, or fewer people would mean fewer level-ups)
+    - Doesn't fit together: DESIGN says "each room has one or two special types at most", the first rooms have three now (Latecomer, Fire-Eater, Big Head). Ask
+  - [x] **"bugged stitches"**: the three of the Penitent never had a picture. A test looks for missing pictures now
+  - [x] **"i cant enter a room after the first boss"**: when the judges died before their stand fell, the fall shut the doors again. A test plays it
+  - [~] **Better headless, and collecting data** from the bots' runs and João's own
+- **Message 131**
+  - [x] An example of "not good now, but big potential": Merry-Go-Round, Fan the Hammer, and maybe Needle's Eye, "making you revolver into essencially an auto gun"
+  - [x] **The game opens in full screen.** F11 leaves it
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

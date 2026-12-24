@@ -17,16 +17,16 @@ exit = [
 ]
 [[room.wave]]
 when = 0
-who = { reveller = 11 }
+who = { reveller = 9 }
 [[room.wave]]
 when = 5
-who = { reveller = 8, latecomer = 3 }
+who = { reveller = 5, latecomer = 3, big_head = 1 }
 [[room.wave]]
-when = 6
-who = { reveller = 8, latecomer = 3, fire_eater = 1 }
+when = 5
+who = { reveller = 6, latecomer = 3, fire_eater = 1 }
 [[room.wave]]
-when = 6
-who = { reveller = 7, latecomer = 6, fire_eater = 2 }
+when = 5
+who = { reveller = 5, latecomer = 3, fire_eater = 2, big_head = 2 }
 
 # --- Ground and edges ---
 [[box]]

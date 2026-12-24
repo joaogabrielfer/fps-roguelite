@@ -206,6 +206,9 @@ pub struct Weapon {
     /// Shells go in one by one, each this long, after `reload` seconds to open it. 0 loads everything at the end of `reload`.
     #[serde(default)]
     pub by_one: f32,
+    /// What goes into it, for texts that talk about shells. Nothing means shells.
+    #[serde(default)]
+    pub shell: String,
     /// Seconds before it can be used after taking it out.
     #[serde(default)]
     pub draw: f32,
@@ -382,6 +385,9 @@ pub struct Enemy {
     pub stop_at: f32,
     /// 1 is a normal person. Twice as heavy moves half as far.
     pub weight: f32,
+    /// How many kills it counts as, for your candle, your health and the next level-up. 0 is the same as 1.
+    #[serde(default)]
+    pub worth: u32,
     /// Seconds until it stands up again. 0 means it stays dead.
     #[serde(default)]
     pub respawn: f32,

@@ -17,19 +17,19 @@ rooms = ["long_stairs", "church_roof", "three_terraces"]
 until = 11.75
 boss = ["the_flood"]
 after = "cemetery_hill"
-people = 1.05
+people = 0.88
 tougher = 1.2
 harder = 1.1
-others = { big_head = 0.07 }
+others = { big_head = 0.09 }
 [[act]]
 name = "The Avenue"
 rooms = ["float_shed", "the_stands", "the_club"]
 until = 20.0
 boss = ["kings_avenue"]
-people = 1.1
+people = 0.92
 tougher = 1.45
 harder = 1.2
-others = { big_head = 0.06, huddle = 0.09 }
+others = { big_head = 0.08, huddle = 0.09 }
 
 # What is behind the doors, and how often. A door says what it has.
 [doors]

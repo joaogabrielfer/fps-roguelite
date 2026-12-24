@@ -324,8 +324,11 @@ impl<'a> Hud<'a> {
     fn six(&self, sim: &Sim, view: &View, w: &sim::data::Weapon, c: Rgb) {
         let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
         let (a, six) = (&sim.arms, &sim.arms.six);
-        let steady = w.attack.steady && sim.player.sliding || six.aiming;
-        let wide = if steady { 0.0 } else { w.attack.spread + six.bloom };
+        // While the whole cylinder goes it's about those shots. A slide doesn't help them, the Merry-Go-Round does.
+        let fan = if six.fan.is_some() { w.second.as_ref() } else { None };
+        let exact = sim.run.as_ref().is_some_and(|r| r.part("merry_go_round"));
+        let steady = if fan.is_some() { exact } else { w.attack.steady && sim.player.sliding || six.aiming };
+        let wide = if steady { 0.0 } else { fan.unwrap_or(&w.attack).spread + six.bloom };
         let r = ((wide * 0.5).to_radians().tan() / view.half_view.max(0.1) * self.h * 0.5).max(11.0 * u);
         let busy = a.reloading > 0.0 || a.loaded == 0;
         let n = w.magazine.max(1);

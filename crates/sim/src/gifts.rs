@@ -430,10 +430,17 @@ pub fn take_teeth(sim: &mut Sim, n: u32) {
     grow(sim, "teeth", n as f32);
 }
 
+/// Opens the ways out. Also whenever a room is put together again after they were open.
+pub(crate) fn open(sim: &mut Sim) {
+    if sim.solid.brushes.iter().any(crate::map::is_door) {
+        std::sync::Arc::make_mut(&mut sim.solid).brushes.retain(|b| !crate::map::is_door(b));
+    }
+}
+
 /// What the ways out offer, once everyone is dead.
 pub fn doors(sim: &mut Sim) {
     let data = sim.data.clone();
-    std::sync::Arc::make_mut(&mut sim.solid).brushes.retain(|b| !crate::map::is_door(b));
+    open(sim);
     let d = &data.run.doors;
     let exits = data.maps[&sim.map].room.as_ref().map_or(0, |r| r.exit.len());
     let Some(r) = &mut sim.run else { return };
@@ -1098,7 +1105,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     add(attack, "Critical chance", r.crit_chance(data) * 100.0, "%");
     add(attack, "Critical damage", r.crit_damage(data) * 100.0, "%");
     if gear.magazine > 0 {
-        add(attack, "Shells", gear.magazine as f32, "");
+        add(attack, if gear.shell.is_empty() { "Shells" } else { "Bullets" }, gear.magazine as f32, "");
         if !r.part("merry_go_round") {
             add(attack, "Reload time", gear.whole_reload(), " s");
         }
@@ -1412,7 +1419,7 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
                     ("Spread", x.spread, y.spread, false),
                     ("Pushes them", x.push, y.push, true),
                     ("Pushes you", x.recoil, y.recoil, true),
-                    ("Shells", a.magazine as f32, b.magazine as f32, true),
+                    (if a.shell.is_empty() { "Shells" } else { "Bullets" }, a.magazine as f32, b.magazine as f32, true),
                     ("Seconds to reload", a.whole_reload(), if parts.iter().any(|p| p == "merry_go_round") { a.whole_reload() } else { b.whole_reload() }, false),
                 ] {
                     if (from - to).abs() > 0.004 * from.abs().max(0.1) {
@@ -1464,6 +1471,17 @@ const RANKS: [&str; 3] = ["Worn", "Fine", "Royal"];
 
 /// A card in words.
 pub fn words(data: &Data, run: &Run, c: &Card) -> Words {
+    let mut w = plain_words(data, run, c);
+    // Not every weapon is loaded with shells.
+    let shell = &run.gear.shell;
+    if !shell.is_empty() {
+        for t in [&mut w.text, &mut w.more] {
+            *t = t.replace("shell", shell);
+        }
+    }
+    w
+}
+fn plain_words(data: &Data, run: &Run, c: &Card) -> Words {
     match &c.what {
         Thing::Stat(s) => {
             let d = &data.run.cards[s];

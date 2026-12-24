@@ -32,6 +32,8 @@ pub(super) struct Six {
     goal: f32,
     pub cock: f32,
     cocked: bool,
+    /// It has a ring to look through.
+    ring: bool,
     /// How far it's open.
     pub open: f32,
     /// How much it is held for emptying it at once.
@@ -58,6 +60,9 @@ pub(super) struct Six {
     /// The next line comes from here and isn't one of yours.
     other: Option<(Vec3, Kind)>,
 }
+
+/// How high it is held to look through the middle of the ring.
+const RING: f32 = -0.128;
 
 impl View {
     /// Moves it along. `dt` is real time.
@@ -91,6 +96,9 @@ impl View {
             (_, Some(k)) => 1.0 + 0.45 * k + if k >= 1.0 { 0.05 * (self.time * 40.0).sin() } else { 0.0 },
             _ => ready as u8 as f32,
         };
+        // You look through the ring on this one, so it stays down and still for as long as you do.
+        s.ring = sim.run.as_ref().is_some_and(|r| r.part("dead_eye"));
+        let to = if s.ring && a.six.aiming { 0.0 } else { to };
         s.cock = if to < s.cock { ease(s.cock, to, 60.0, dt) } else { ease(s.cock, to, if a.six.pick.is_some() { 40.0 } else { 24.0 }, dt) };
         s.roll = ease(s.roll, s.goal, if fanning { 34.0 } else { 17.0 }, dt);
         if (s.goal - s.roll).abs() < 0.001 && s.goal > TAU * 8.0 {
@@ -261,8 +269,9 @@ impl View {
         }
         // Along the barrel.
         let c = s.closer;
-        *at = at.lerp(Vec3::new(0.0, -0.138 + 0.4 * self.weapon_kick * 0.1, -0.56), c);
-        *turn *= 1.0 - 0.75 * c;
+        let high = if s.ring { RING } else { -0.138 };
+        *at = at.lerp(Vec3::new(0.0, high + 0.4 * self.weapon_kick * 0.1, -0.56), c);
+        *turn *= 1.0 - if s.ring { 0.96 } else { 0.75 } * c;
     }
 
     /// The shells: empty ones fall out when it opens, and new ones come up from your belt one after the other.
@@ -278,8 +287,8 @@ impl View {
                 round(l, tail + way * 0.046, tail + way * 0.066, 0.0112 * unit, 0.0040 * unit, hex("#77757f"), Paint::Plain);
             }
         };
-        // The one with twelve is wider.
-        let (r, back) = if w.magazine > 8 { (0.050, 0.0665) } else { (0.036, 0.0615) };
+        // The Merry-Go-Round is wider.
+        let (r, back) = if sim.run.as_ref().is_some_and(|r| r.part("merry_go_round")) { (0.050, 0.0665) } else { (0.0400, 0.0615) };
         let chamber = |i: u32| {
             let t = i as f32 / w.magazine.max(1) as f32 * TAU;
             mid + Vec3::new(t.sin() * r, t.cos() * r, back)
@@ -289,7 +298,7 @@ impl View {
             let out = place.transform_vector3(Vec3::Z).normalize_or(Vec3::Z) * unit;
             for i in a.loaded..w.magazine {
                 let at = place.transform_point3(chamber(i));
-                round(l, at - out * 0.010, at + out * 0.0050, 0.0150 * unit, 0.0150 * unit, [14, 9, 14], Paint::Plain);
+                round(l, at - out * 0.010, at + out * 0.0050, 0.0130 * unit, 0.0130 * unit, [14, 9, 14], Paint::Plain);
             }
         }
         if s.fell < 0.60 && a.reloading > 0.0 {

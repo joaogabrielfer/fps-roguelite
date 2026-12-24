@@ -467,6 +467,8 @@ fn play() -> Result<(), String> {
             if w > 0 && args.size.is_none() {
                 ffi::SetWindowSize(w * 4 / 5, h * 4 / 5);
                 ffi::SetWindowPosition(w / 10, h / 10);
+                // Full screen from the start. The key for it leaves it, and then it has the size above.
+                ffi::ToggleBorderlessWindowed();
             }
         }
     }

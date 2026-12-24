@@ -2,11 +2,11 @@
 # What they do is in crates/sim/src/revolver.rs.
 
 [seventh_chamber]
-name = "Seventh Chamber"
+name = "Ninth Chamber"
 place = "Cylinder"
 rank = 0
 text = "One more shot. The last one in there is always critical"
-weapon = { magazine = 7 }
+weapon = { magazine = 9 }
 [lazy_susan]
 name = "Lazy Susan"
 place = "Cylinder"
@@ -16,7 +16,7 @@ text = "In the air a shell comes back every half second"
 name = "Merry-Go-Round"
 place = "Cylinder"
 rank = 2
-text = "Holds twelve and can't be reloaded. Every kill puts two back"
+text = "Holds twelve and can't be reloaded. Every kill puts two back. Fan the Hammer is exact"
 weapon = { magazine = 12 }
 [long_nose]
 name = "Long Nose"

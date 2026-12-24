@@ -767,7 +767,8 @@ pub fn step(sim: &mut Sim) {
             // The leg of a stand is nobody.
             Event::Kill { enemy, .. } if sim.enemies.iter().any(|e| e.id == *enemy && data.enemies[&e.kind].thing()) => {}
             Event::Kill { crash, at, enemy, .. } => {
-                kills.push((*crash, sim.enemies.iter().any(|e| e.id == *enemy && e.second)));
+                let e = sim.enemies.iter().find(|e| e.id == *enemy);
+                kills.push((*crash, e.is_some_and(|e| e.second), e.map_or(1, |e| data.enemies[&e.kind].worth.max(1))));
                 places.push(*at);
                 who.push((*enemy, *at));
             }
@@ -781,19 +782,20 @@ pub fn step(sim: &mut Sim) {
     let vigil = walks && r.stitched("vigil");
     let high = r.stitched("high_flame") && !sim.player.on_ground;
     let glove = if r.item("left_glove") { crate::items::much(&data, "left_glove", 0) } else { 1.0 };
-    for (crash, second) in kills {
+    for (crash, second, worth) in kills {
+        let many = worth as f32;
         r.kills += 1;
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
         let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
-        r.wax = (r.wax + d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
+        r.wax = (r.wax + many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
         if r.curse != Some(Curse::DryMouth) {
-            r.heal(d.body.kill);
+            r.heal(many * d.body.kill);
         }
-        r.got += !r.practice as u32;
+        r.got += if r.practice { 0 } else { worth };
         if r.got >= r.need {
-            r.got = 0;
+            r.got -= r.need;
             r.level += 1;
             r.need += d.level.more;
             r.owed += 1;
