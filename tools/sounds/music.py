@@ -92,6 +92,11 @@ elif SONG == "chase":
     ROLE = [*range(48, 56), *range(0, 16), *range(16, 32), *range(32, 40), *range(56, 64), *range(64, 68), *range(16, 24), *range(68, 80), None]
 WHOLE = len(ROLE) * 16 * STEP
 SHIFT = 0
+# dB for bars as they are played, measured with everybody playing: `tools/sounds/even.py`.
+EVEN = {}
+if SONG == "stomp":
+    # The machine is a little under the others: its deep drums make it feel louder than it measures.
+    EVEN = {(0, 8): 2.5, (8, 16): -1.1, (16, 24): -1.3, (24, 40): -0.2, (40, 48): 1.6, (48, 56): -0.2, (56, 64): 0.9, (64, 72): -0.6, (72, 80): -0.4, (80, 83): 1.5}
 
 
 def bars(only=None):
@@ -623,7 +628,7 @@ def bass():
         synth = amp(shape(level(synth, -18), (60, -10), (110, 0), (3000, 0), (6000, -10)), 2.0, 0.2)
     mono = level(clean, -20) + level(dirt, -27) + level(shape(sub, (25, -10), (40, 0), (90, 0), (160, -20)), -27)
     if GRIND:
-        mono = mono + level(synth, -28)
+        mono = mono + level(synth, -25.5)
     return level(shape(mono, (35, 0), (75, 2.5), (110, 1), (170, -2), (300, -2), (800, -1), (2000, 0)), -20.5)
 
 
@@ -1220,10 +1225,10 @@ def heat():
     if GRIND:
         wires = shape(wires, (90, -20), (250, -2), (900, 0), (4000, -2), (9000, -10))
         wires = wires + level(around(wires, "echo", 1.4, 3200, 0, 0.32), lufs(wires) - 7)
-        out = out + level(wires, -30)
+        out = out + level(wires, -27.5)
         rust = amp(level(rust, -16), 5.0, 0.2) + 1.2 * amp(level(voice, -16), 7.0, 0.2)
         rust = shape(rust, (120, -24), (280, -3), (600, 0), (1500, 1), (2800, -4), (5000, -14), (9000, -34))
-        out = out + level(rust + level(around(rust, "shed", 0.5, 2600, 0, 0.01), lufs(rust) - 9), -30)
+        out = out + level(rust + level(around(rust, "shed", 0.5, 2600, 0, 0.01), lufs(rust) - 9), -27)
     out = shape(out, (70, 0), (180, -3), (400, -2), (1300, -2), (2600, 0.5), (9000, 1.5))
     return level(press(out, -20, 2, 30), -21)
 
@@ -1479,6 +1484,13 @@ def main():
             for bar in (r for r, b in enumerate(ROLE) if b in (15, 47)):
                 i, j, n = int((bar * 16 + 6) * STEP), int((bar * 16 + 11.7) * STEP), int(0.03 * R)
                 a[:, i:j] *= np.concatenate([np.linspace(1, 0.02, n), np.full(j - i - 2 * n, 0.02), np.linspace(0.02, 1, n)])
+        if EVEN and layer in (drums, bass, guitars, heat):
+            # Every part of the song is as loud as the others. What makes one bigger is who plays, not the volume.
+            x = np.zeros(len(ROLE))
+            for (i, j), db in EVEN.items():
+                x[i:j] = db
+            w = np.hanning(int(0.12 * R))
+            a = a * np.convolve(np.pad(np.repeat(10 ** (x / 20), 16 * STEP), len(w), "edge"), w / w.sum(), "same")[len(w):-len(w)]
         if LAST is not None:
             # On the last chord the far ones stop too, and it rings out into the empty bar.
             end = ROLE.index(LAST) * 16 * STEP

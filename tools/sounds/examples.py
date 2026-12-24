@@ -82,14 +82,13 @@ def bigger():
 def heavy():
     """The heavy song from the first note to the last."""
     n=stem("stomp","pulse").shape[1]; o=np.zeros((2,n))
-    G=dict(pulse=[(0,.7),(8,.7),(48,.8),(56,.6),(83,.6)],street=[(0,1),(7,.9),(8,.25),(47,.25),(48.2,1),(55,1),(56,.2),(83,.2)],
-      drums=[(0,.9),(7.9,.9),(8,1),(16,.9),(23.9,.9),(24,1),(40,.95),(47.9,1),(48.1,.6),(54,.7),(55.9,1),(56,.95),(64,.9),(71.9,1.05),(72,1.1),(83,1.1)],
-      bass=[(0,.8),(8,1),(16,.85),(24,.95),(40,.95),(48,.7),(55,.8),(56,.9),(71.9,1),(72,1.05),(83,1.05)],
-      guitars=[(0,.8),(8,1),(15.9,1),(16,.85),(23.9,.85),(24,.9),(39.9,.95),(40,.75),(47.9,.8),(48,.7),(55.9,.8),(56,.8),(64,.75),(71.9,.95),(72,1),(83,1.05)],
-      heat=[(0,1),(8,1),(72,1.1),(83,1.1)],
+    # Everybody as loud as they are in the game. The parts are already even, see EVEN in music.py.
+    G=dict(pulse=[(0,.7),(83,.7)],street=[(0,.9),(7,.8),(8,.25),(83,.25)],drums=[(0,1),(83,1)],bass=[(0,1),(83,1)],guitars=[(0,1),(83,1)],heat=[(0,1),(83,1)],
       flow=[(0,0),(31,0),(32,.35),(39.5,.35),(40,0),(71.5,0),(72,.6),(80,.6),(80.5,.3),(83,.3)],near=[(0,0),(48,0),(50,.4),(55.5,.6),(56,0),(68,0),(71.6,.8),(72,0),(83,0)])
     for l,p in G.items(): o+=stem("stomp",l)*curve(n,*p)
     print({s:round(x*BAR/R,1) for s,x in dict(haze=0,riff=8,tune=16,wide=24,seven=40,street=48,tune2=56,duel=64,top=72,end=80).items()})
+    parts=dict(haze=(0,8),machine=(8,16),tune=(16,24),wide=(24,40),seven=(40,48),street=(48,56),again=(56,64),two=(64,72),top=(72,80),end=(80,82))
+    print({k:round(lufs(of(o,a,b))-lufs(o),1) for k,(a,b) in parts.items()})
     out("12_heavy_whole",o,-15)
 if "10" in WANT: whole()
 if "12" in WANT: heavy()

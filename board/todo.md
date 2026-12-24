@@ -215,9 +215,18 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - [~] **The first half of the heavy song, something different** (message 121): "it is still odd ... lets try something different on that part. you can go weirder if you would like. maybe even get some synths if you can make it work, but make it subtle-ish". Built, and João had nothing to say against it in message 122, but also didn't say it's good. **Proposals:** a new dark riff in D minor that lands on the beat, a new tune for the saxophones that climbs, a synth inside the bass and one running far behind. The first tune is only heard once now, after the street drums
 - [~] **Parts of the heavy one dirtier, heavier drums** (message 121). **Proposal:** the new first half, the two saxophones and the last wide part, with a crushed second kit, bigger drums and a piece of iron
 - [~] **The street drums of the heavy one, 1:23 to 1:35, are "a bit weird"** (message 122): "lets add some more synths (almost in disguise in the dirt) there". Built, waiting for João: the machine from the beginning goes on under the drums, a synth opens and shuts in the dirt, another one follows the theremin an octave lower. Two bars where the guitars held a D against an E flat are mended
+- [~] **The synths are a bit too hidden, and the first part of the heavy song is louder than the rest** (message 123): "make sure they are on equal levels". Done, waiting for João: all synths 2.5 to 3 dB louder. Every part is as loud as the others, the beginning a little less (`tools/sounds/even.py` measures it)
 - [x] The fast song: "i think the fast one is good now" (message 121)
 - [x] The weak part of the fast song: something like an acoustic guitar repeats too much (message 120). It plays a third as often now, changes its figure, and a saxophone has the street drums
 - [ ] More diversity in general, also in the sounds. Ask first what João wants to hear differently
+- [~] **Sound effects, and how they work together with the music** (message 123): "where can we improve? how can we improve even more to make the sound effects interact with the music?" Asked back with a clip, `tools/sounds/idea_kills.py`. Nothing of it is in the game. **Proposals:**
+  - `[sfx-tune]` Kills in a row play the tune of the song, on the instrument that leads it: saxophone in the heavy one, trumpet in the fast one
+  - `[sfx-end]` The last kill of a room: the band holds its breath, runs up and lands together, then the drums are gone
+  - `[sfx-room]` A shot pushes aside only what is in its way, like the guitars, instead of the whole band
+  - `[sfx-brass]` Every fifth kill the brass plays the chord of that bar
+  - `[sfx-key]` The bell of a kill has fixed notes of D minor, and most of the heavy song is in D major. It should follow the chord
+  - `[sfx-takes]` More recordings of what you hear all the time: the reload has one, the revolver three
+  - `[sfx-people]` Each kind of enemy warns you with its own instrument, at once and never on the beat, because you have to react to it
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

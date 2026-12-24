@@ -622,3 +622,4 @@ Two on the way, then the King.
 | 2026-12-24 | The fast song is good as a whole, also its guitar solo, but the acoustic guitar repeats too much. The heavy song becomes a whole song too, with more saxophones and solos of them, and it may be weirder, like the music of Hades 2. Its first half stays, but masked, because it still sounds a bit odd |
 | 2026-12-24 | The fast song is good now. The rest of the heavy one is liked very much, but its first half gets something different instead of a mask: weirder is fine, synths too if they stay subtle. Some parts of it dirtier, with heavier drums |
 | 2026-12-24 | The street drums in the middle of the heavy song sound a bit weird. They get more synths, almost in disguise in the dirt |
+| 2026-12-24 | The synths of the heavy song may be heard a bit more, and all parts of it have to be equally loud. Next are the sound effects, and João wants them to work together with the music even more |

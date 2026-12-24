@@ -1556,3 +1556,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 122. Synths in the street drums of the heavy song, 2026-12-24
 
 > i just find it a bit weird from 1:23 section to about 1:35, lets add some more synths (almost in disguise in the dirt) there
+
+### 123. Synths less hidden, even loudness, and what to do with the sound effects, 2026-12-24
+
+> synths seem a bit to hidden and the first part of the heavy song feels a bit louder compared to the rest, make sure they are on equal levels. what can we work on sound effects? where can we improve? how can we improve even more to make the sound effects interact with the music?
