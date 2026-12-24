@@ -2,10 +2,11 @@
 
     python3 -I tools/sounds/music.py DIR          # everything, about two minutes
     python3 -I tools/sounds/music.py DIR drums    # one layer
-    SONG=maracatu python3 -I tools/sounds/music.py DIR    # the other song: only the layers that are different in it
+    SONG=maracatu python3 -I tools/sounds/music.py DIR    # another song: only the layers that are different in it
+    SONG=frevo python3 -I tools/sounds/music.py DIR       # and one more
 
-The other song has the same length, speed and chords, so everything you earn stays in tune with it. Its drums, its riff
-and its tune are its own.
+The other songs have the same length, speed and chords, so everything you earn stays in tune with them. Their drums,
+riffs and tunes are their own. The game doesn't play them yet, so move their files out of data/sounds.
 
 DIR comes from fetch.sh. The layers go to data/sounds, and data/sound.toml says when each one is heard.
 
@@ -234,10 +235,48 @@ def maracatu():
     return level(amp(out / 0.9, 1.15, 0.05), -19.5)
 
 
+def frevo():
+    """A street band that runs: a snare that never lets go, a big drum on every second beat, a pandeiro, and a kit under it."""
+    kick = Drum("rusty/Samples/kick_24/kick", [("kick", 0), ("oh", -6)])
+    surdo = Drum("rusty/Samples/tom_22/mallet", [("cl", 0), ("oh", -4)], long=0.5, tune=1.173)
+    caixa = Drum("frankensnare/Samples/14p_basic", [("top", 0), ("oh", -4), ("btm", -6)], tune=1.122)
+    crack = Drum("rusty/Samples/snare_14/rimshot", [("top", 0), ("btm", -9), ("oh", -1)])
+    tamb = Drum("vcsl/Idiophones/Struck Idiophones/Tambourine 1", [("", 0)], r"Hit", long=0.22)
+    crash = Drum("rusty/Samples/crash_17/cr", [("oh", 0)], long=1.8)
+    china = Drum("rusty/Samples/china_18/cn", [("oh", 0)], long=0.9)
+    low, street, high, metal = silence(), silence(), silence(), silence()
+    h, hc = Hands("frevo", 0, 1.8), Hands("caixa3", 1, 2.2, 1.0, 1.3)
+    roll = ["8338 3383 8338 3838", "8338 3383 8383 8388", "8338 3383 8338 3838", "8338 3388 8888 8888"]
+    for bar in range(BARS):
+        q, rest = bar % 4, bar in BREAK
+        beat(low, surdo, h, bar, [".... 9... .... 9...", ".... 9... ..7. 9..."][bar % 2] if not rest else ".... .... .... 9...", 0)
+        if not rest or bar >= 36:
+            beat(low, kick, h, bar, "9... 7... 9... 7...", -2)
+        beat(street, caixa, hc, bar, roll[q] if bar != 39 else "6677 7788 8888 9999", -4 if not rest else -8, -0.12)
+        beat(metal, tamb, hc, bar, "7485 7485 7485 7487", -6, 0.5)
+        if bar in B1:
+            beat(high, crack, h, bar, ".... 9... .... 9..9", -2)
+        # The whole band stops on the same three strokes, at the end of every eighth bar.
+        if bar % 8 == 7:
+            for s in (8, 11, 14):
+                put(high, crack.hit(9), h.at(bar, s), 0)
+                put(metal, china.hit(8), h.at(bar, s), -7, 0.4)
+        if bar in (0, 8, 16, 24, 40):
+            put(metal, crash.hit(9), h.at(bar, 0), -2, -0.45)
+    low = shape(low, (30, -8), (50, 1), (85, 3), (140, 0), (320, -5), (3000, -4), (9000, -12))
+    street = shape(street, (90, -18), (220, -2), (700, 0), (1800, 1.5), (3500, -2), (7000, 1), (14000, -4))
+    high = shape(high, (70, -12), (200, 1), (500, -2), (1500, 0), (8000, 1), (16000, -4))
+    metal = shape(metal, (200, -24), (700, -8), (2000, -4), (6000, 0), (14000, -3))
+    dry = level(low, -21) + level(street, -23.0) + level(high, -26.0) + level(metal, -32.0)
+    out = dry + level(around(street + high, "yard", 0.4, 5200, 0, 0.008), -31)
+    out = out + level(amp(press(out, -30, 6, 12), 2.4), -28)
+    return level(amp(shape(out, (40, 0), (110, 1), (180, -2), (500, -1), (12000, 1)) / 0.9, 1.15, 0.05), -19.5)
+
+
 def drums():
     """The kit, with a street snare rolling behind it."""
     if SONG:
-        return maracatu()
+        return {"maracatu": maracatu, "frevo": frevo}[SONG]()
     kick = Drum("rusty/Samples/kick_24/kick", [("kick", 0), ("oh", -7), ("sn", -16)])
     snare = Drum("rusty/Samples/snare_14/center", [("top", 0), ("btm", -9), ("oh", -1)])
     crack = Drum("rusty/Samples/snare_14/rimshot", [("top", 0), ("btm", -9), ("oh", -1)])
@@ -320,7 +359,13 @@ RIFF = [
 PUSH = [(0, 0, 2.6, "o"), (3, 0, 1, "m"), (4, 0, 1, "m"), (6, 0, 1.7, "o"), (8, 0, 1, "m"), (9, 0, 1, "m"), (11, 0, 2.4, "o"), (14, 0, 1.8, "o")]
 OPEN = [(0, 0, 5.8, "o"), (6, 0, 5.8, "o"), (12, 0, 2.0, "o"), (14, 0, 1.9, "o")]
 
-if SONG:
+if SONG == "frevo":
+    # Chords between the beats, short, and a run into the next bar.
+    chop = lambda *k: [(0, 0, 1.6, "o"), (2, 0, 1, "m")] + [(s, n, 1.5, "o") for s, n in zip((4, 6, 10, 12, 14), k)] + [(8, 0, 1, "m")]
+    RIFF = [sorted(chop(*k)) for k in ((0, 3, 3, 0, -2), (0, 3, 5, 3, 0), (0, 3, 3, 0, -2), (7, 5, 3, 1, 0))]
+    PUSH = sorted(chop(0, 0, 0, 0, 0))
+    OPEN = [(0, 0, 1.8, "o"), (3, 0, 2.6, "o"), (6, 0, 1.8, "o"), (8, 0, 1.8, "o"), (11, 0, 2.6, "o"), (14, 0, 1.8, "o")]
+elif SONG:
     # Every bar steps like the big drums do, and answers itself at the end.
     walk = lambda *k: [(s, n, l, "o") for (s, l), n in zip(((0, 2.7), (3, 2.7), (6, 3.6), (10, 1.8), (12, 1.8), (14, 1.8)), k)]
     RIFF = [walk(0, 0, -2, 0, 3, 0), walk(0, 0, 5, 3, 0, -2), walk(0, 0, -2, 0, 3, 5), walk(0, 0, 7, 5, 3, 1)]
@@ -481,7 +526,31 @@ LONG = [
     [(0, 73, 3), (3, 76, 3), (6, 79, 2), (8, 81, 8)],
 ]
 
-if SONG:
+if SONG == "frevo":
+    # Fast, and full of jokes: the trumpets ask, everybody runs down the stairs to answer.
+    TUNE = [
+        [(0, 74, 1), (1, 73, 1), (2, 74, 1), (3, 76, 1), (4, 77, 2), (6, 74, 2), (8, 69, 3), (11, 69, 1), (12, 74, 2), (14, 77, 2)],
+        [(0, 77, 1), (1, 76, 1), (2, 77, 1), (3, 79, 1), (4, 81, 2), (6, 77, 2), (8, 74, 3), (11, 74, 1), (12, 77, 2), (14, 81, 2)],
+        [(0, 82, 1), (1, 81, 1), (2, 79, 1), (3, 77, 1), (4, 76, 1), (5, 77, 1), (6, 79, 1), (7, 76, 1), (8, 77, 1), (9, 76, 1), (10, 74, 1), (11, 73, 1), (12, 74, 2), (14, 69, 2)],
+        [(0, 74, 2), (3, 74, 1), (4, 77, 2), (7, 77, 1), (8, 81, 3), (12, 74, 3)],
+    ]
+
+    def asks(bar):
+        tones = CHORDS[PLAN[bar]][1]
+        up = [k for k in range(69, 84) if k % 12 in tones]
+        return [(s, up[min(i, len(up) - 1)], l) for s, i, l in ((0, 2, 2), (2, 1, 1), (3, 2, 2), (5, 3, 1), (6, 3, 2), (8, 2, 2), (10, 1, 1), (11, 2, 1), (12, 3, 3))]
+
+    def runs(bar):
+        tones = CHORDS[PLAN[bar]][1]
+        steps = [k for k in range(62, 84) if k % 12 in ((2, 4, 5, 7, 9, 10, 1) if PLAN[bar] == "A" else (2, 3, 5, 7, 9, 10, 0) if PLAN[bar] == "Eb" else (2, 4, 5, 7, 9, 10, 0))]
+        top = max(i for i, k in enumerate(steps) if k % 12 in tones)
+        line = [(s, steps[top - s], 1) for s in range(8)]
+        end = [k for k in range(66, 80) if k % 12 in tones]
+        return line + [(8, end[0], 2), (11, end[1], 1), (12, end[min(2, len(end) - 1)], 3)]
+
+    LONG = [(asks if b % 2 == 0 else runs)(b) for b in B1]
+    HOME = {b: (asks if b % 2 == 0 else runs)(b) for b in (12, 13, 14, 15, 44, 45, 46, 47)}
+elif SONG:
     # Longer notes that lean on each other: one sings, everybody answers.
     TUNE = [
         [(0, 74, 3), (3, 72, 3), (6, 74, 2), (8, 77, 4), (12, 74, 3)],

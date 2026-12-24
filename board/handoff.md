@@ -50,4 +50,4 @@ The looks page, answered: https://claude.ai/artifact/WopZMY6d3ENSfKXMhigVuk (mad
 - **Models of bosses:** `tools/models/bosses.py`. **Maps:** `tools/maps/make.py`.
 - **More for pictures:** `--menu tonight`, `--visit MAP`, `--meet DIST`, `--from X,Y,Z,YAW,PITCH`, `--clock MINUTES`, `--long 2 --with fuller`, `--first 'console;lines'`, `--act attack:0.3`, `--cards item/ID,part/ID,mask/ID`.
 - **How strong a build is:** `target/release/headless runs --games 24 --weapon whip --skill human` lets a bot play whole nights. `--skill perfect` is the upper end. `headless fuzz` looks for people stuck in walls.
-- **Music:** `tools/sounds/music.py` writes the band from notes, `SONG=maracatu` a second song. The recordings come from `tools/sounds/fetch.sh`.
+- **Music:** `tools/sounds/music.py` writes the band from notes, `SONG=maracatu` and `SONG=frevo` two more, not in the game yet. `tools/sounds/examples.py` makes clips for João to hear (three songs, one song in five places, the same sounds in five places, a night in a minute), sent 24 December and not answered yet. The recordings come from `tools/sounds/fetch.sh`.

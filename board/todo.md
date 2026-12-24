@@ -201,13 +201,13 @@ Not checked yet: how all the new sounds sound (nobody listened), bosses and smal
 
 João: "work on the sound and songs later. i want more diversity and better musics and sound (all being very reactive with the ambients)". And: "send some examles here for me to hear".
 
-- [~] **Examples to hear first**, before anything of it goes into the game
+- [~] **Examples to hear first**, before anything of it goes into the game. Six clips sent on 24 December: the song of now, a maracatu, a frevo, one song in five places, the same sounds in five places, a night in a minute. Waiting for João's answer
 - [ ] **More songs**, so that a night doesn't sound the same from beginning to end
 - [ ] **Better music**: tunes you remember, players who sound like people
 - [ ] **Better and more different sounds** for what you do and what happens
 - [ ] **Everything reacts to where you are**: every place has its own air, echo and noises, and the band sounds different in a shed, on a roof or between houses. Also to the weather, the time of the night, the crowd, the candle and the boss
 
-A start: `SONG=maracatu python3 -I tools/sounds/music.py DIR` makes a second song with the same length, speed and chords. It isn't in the game yet.
+A start: `SONG=maracatu` or `SONG=frevo python3 -I tools/sounds/music.py DIR` makes another song with the same length, speed and chords. It isn't in the game yet.
 
 **8. Things to wear, last**: see step 5.
 
