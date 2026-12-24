@@ -9,11 +9,11 @@ It's always our band: two tired guitars, a kit, a bass, brass and a viola. The s
 The songs have the same speed, and D as home. Their lengths, chords, riffs, drums and tunes are their own, so each one
 needs its own `plan` in data/sound.toml, or what you earn is out of tune.
 
-    stomp   heavy and half as fast, in a dirty major. The riff pushes a sixteenth after the beat, like big drums do
+    stomp   heavy and half as fast, in a dirty major. The riff pushes a sixteenth after the beat, like big drums do. The
+            saxophones lead: a solo in seven, and later two of them against each other
     chase   fast, in sevens over a straight snare. Trumpets ask, saxophones answer, and once only the drums go on
 
-`chase` is a whole song of more than two minutes: beginning, riff, tune, chorus, street drums, guitar solo, climb, a
-bigger chorus and an end. The game plays the ones in `songs` in data/sound.toml, in pieces.
+Both are whole songs of more than two minutes, from a beginning to an end: see ROLE. The game plays the ones in `songs` in data/sound.toml, in pieces.
 
 DIR comes from fetch.sh. The layers go to data/sounds, and data/sound.toml says when each one is heard.
 
@@ -42,19 +42,22 @@ BARS = 48
 CHORDS = {
     "Dm": (38, (2, 5, 9)), "Bb": (34, (10, 2, 5)), "C": (36, (0, 4, 7)), "Gm": (31, (7, 10, 2)),
     "Eb": (39, (3, 7, 10)), "A": (33, (9, 1, 4)), "F": (41, (5, 9, 0)),
-    "D": (38, (2, 6, 9)), "G": (31, (7, 11, 2)), "Em": (40, (4, 7, 11)), "Bm": (35, (11, 2, 6)),
+    "D": (38, (2, 6, 9)), "G": (31, (7, 11, 2)), "Em": (40, (4, 7, 11)), "Bm": (35, (11, 2, 6)), "B": (35, (11, 3, 6)),
 }
 PLAN = ("Dm Dm Dm Dm Bb Bb C C Dm Dm Dm Dm Gm Gm Eb A "
         "Bb C Dm Dm Bb C F A Gm A Dm Bb Eb Eb A A "
         "Dm Dm Eb Dm Dm Dm Eb A "
         "Dm Dm Dm Dm Bb C Gm A").split()
 if SONG == "stomp":
-    # Major with a low seventh, the scale of the dry country here (mixolydian).
-    PLAN = ("D D D D C C D D D D D D G G C D "
+    # Major with a low seventh, the scale of the dry country here (mixolydian). The bass walks down under it, because on
+    # one chord alone it sounded odd. The new parts lean on chords that don't belong: B flat, E flat, a B that is major.
+    PLAN = ("D D C D G G C D D D C D G G C D "
             "G G D D C C G D Em Em Bm Bm C C A A "
             "D D Eb D D D Eb A "
-            "D D D D G C A A "
+            "D D C D G C A A "
             "G D").split()
+    PLAN = dict(enumerate(PLAN)) | dict(zip(range(100, 108), "D D Bb Bb C C D D".split()))
+    PLAN |= dict(zip(range(110, 118), "Em Em Bb Bb Em Em Eb D".split())) | dict(zip(range(120, 128), "Bm Bm G G Em Em C B".split()))
 elif SONG == "chase":
     # The middle falls from chord to chord in fifths and never seems to land.
     PLAN = ("Dm Dm Dm Dm F F Gm A Dm Dm Dm Dm Bb Gm Eb A "
@@ -71,10 +74,13 @@ A1, B1, BREAK, A2 = range(0, 16), range(16, 32), range(32, 40), range(40, 48)
 # More parts that a finished song has. The bars above are what is written, ROLE is the order they are played in, and an
 # empty bar at the end lets the last chord ring. data/sound.toml says which of them are heard where in a night.
 INTRO, SOLO, BUILD, TOP, STABS, LAST = (), (), (), (), None, None
+HAZE, SEVEN, DUEL = (), (), ()
 ROLE = list(range(BARS))
 if SONG == "stomp":
     STABS, LAST = 48, 49
-    ROLE += [48, 49, None]
+    HAZE, SEVEN, DUEL = range(100, 108), range(110, 118), range(120, 128)
+    #        out of the haze   riff and tune  wide part        sax in seven      street drums    tune again      two saxes         wide, the top   the end
+    ROLE = [*range(100, 108), *range(0, 16), *range(16, 32), *range(110, 118), *range(32, 40), *range(40, 48), *range(120, 128), *range(24, 32), 48, 49, None]
 elif SONG == "chase":
     INTRO, SOLO, BUILD, TOP, STABS, LAST = range(48, 56), range(56, 64), range(64, 68), range(68, 76), 78, 79
     B1 = [*B1, *TOP]
@@ -257,7 +263,7 @@ GROOVE = {
     "stomp": dict(
         # Half as fast. Every push comes a sixteenth after the beat, the way the big drums of a maracatu drag (arrasto).
         kick=["9... .8.. .9.. .8..", "9... .8.. .9.. .8..", "9... .8.. .9.. .8..", "9..8 .8.. .9.8 .9.8"],
-        crack=".... .... 9... ....", ghost=["...2 ..2. .... ..2.", "..2. ...3 .... .2.3"], hat="", open="8... 7... 8... 7...",
+        crack=".... .... 9... ....", ghost=["...2 ..2. .... ..2.", "..2. ...3 .... .2.3"], hat="..5. ..5. ..5. ..5.", open="8... 7... 8... 7...",
         big=["9... 58.. 59.. 58..", "9... 58.. 59.. 58.."],
         kick_b=["9... .8.. 8... .7..", "9... .8.. 8..7 .8.."], crack_b=".... 9... .... 9...", open_b="8... 7... 8... 7...", hat_b="..5. ..5. ..5. ..5.",
         caixa=["8232 3823 2823 3823"] * 3 + ["8232 3823 2883 3888"]),
@@ -292,6 +298,44 @@ def drums():
 
     for bar in bars():
         q = bar % 4
+        if bar in HAZE:
+            k = bar - 100
+            beat(low, slow, h, bar, "8... .6.. .7.. .6..", -3)
+            if k >= 4:
+                beat(low, kick, h, bar, "9... .7.. .8.. .7..", -1)
+                beat(high, crack, h, bar, ".... .... 8... ...." if k < 7 else ".... 7... 8.8. 8889", -3)
+                beat(metal, hat, h, bar, "8.5. 7.5. 8.5. 7.5.", -10 + k, 0.35)
+            if k == 0:
+                put(metal, crash.hit(5), h.at(bar, 0), -8, 0.3)
+            continue
+        if bar in SEVEN:
+            # Seven eighths, nine times and a bit, over a street that still walks in four. They meet again after eight bars.
+            for s in range(16):
+                at = (bar - 110) * 16 + s
+                c = at % 14 if at < 112 else at - 112
+                if at < 112 or c < 8:
+                    if c in (0, 5, 8):
+                        put(low, kick.hit(9), h.at(bar, s), 0)
+                    if c in (4, 11):
+                        put(high, crack.hit(9), h.at(bar, s), -1)
+                    if c % 2 == 0:
+                        put(metal, loose.hit(8 if c == 0 else 6), h.at(bar, s), -8 if c else -5, 0.35)
+                else:
+                    put(high, toms[(c - 8) // 3].hit(8), h.at(bar, s), -1, ((c - 8) // 3 - 1) * -0.5)
+            if bar in (110, 114):
+                put(metal, crash.hit(9), h.at(bar, 0), 0, -0.45)
+            continue
+        if bar in DUEL:
+            # Two feet on the big drum, faster the longer they argue.
+            k = bar - 120
+            beat(low, kick, h, bar, "9... .8.. .9.. .8.." if k < 4 else "9.88 9.88 9.88 9.88" if k < 6 else "9888 9888 9888 9888", 0 if k < 4 else -2)
+            beat(low, slow, h, bar, g["big"][0], -5)
+            beat(high, crack, h, bar, ".... .... 9... ...." if k < 4 else ".... 9... .... 9..." if k < 7 else "9... 9... 9.9. 9999", 0)
+            beat(metal, loose, h, bar, "8... 7... 8... 7...", -5, 0.35)
+            beat(street, caixa, hc, bar, g["caixa"][q], -8 + k, -0.12)
+            if k in (0, 4):
+                put(metal, crash.hit(9), h.at(bar, 0), 0, -0.45)
+            continue
         if bar in INTRO:
             # Hats first, then the kick, then the roll.
             k = bar - 48
@@ -358,8 +402,9 @@ def drums():
             beat(metal, loose, h, bar, g["open_b"], -7, 0.35)
             beat(metal, hat, h, bar, g["hat_b"], -9, 0.35)
         else:
-            beat(low, kick, h, bar, g["kick"][q])
-            beat(high, crack, h, bar, g["crack"] if not fill else ".... 9... 8... ....", -1)
+            plain = SONG == "stomp" and bar >= 8
+            beat(low, kick, h, bar, g["kick_b"][bar % 2] if plain else g["kick"][q])
+            beat(high, crack, h, bar, g["crack_b" if plain else "crack"] if not fill else ".... 9... 8... ....", -1)
             beat(high, snare, h, bar, g["ghost"][bar % 2], -3)
             beat(metal, hat, h, bar, g["hat"], -7, 0.35)
             beat(metal, loose, h, bar, g["open"], -6, 0.35)
@@ -434,6 +479,15 @@ def riff(bar):
         return [(0, 38, 15.5, "o")]
     if bar == STABS:
         return [(0, 31, 3.4, "o"), (5, 36, 2.6, "o"), (9, 33, 2.6, "o"), (13, 33, 2.4, "o")] if SONG == "stomp" else [(s, k, 1.8, "o") for s, k in ((0, 34), (3, 34), (6, 36), (9, 36), (12, 33), (14, 33))]
+    if bar in HAZE:
+        return [] if bar < 104 else [(s, root, 1, "m") for s in (0, 4, 5, 8, 9, 12, 13)]
+    if bar in SEVEN:
+        # The chord changes with the bar and the figure doesn't care where the bar is.
+        figure = {0: (0, 2.7, "o"), 3: (0, 1, "m"), 4: (0, 1, "m"), 5: (0, 1.8, "o"), 7: (-2 if root == 40 else 0, 1.8, "o"), 9: (0, 1, "m"), 10: (0, 3.4, "o")}
+        first = (bar - 110) * 16
+        return [(s, root + figure[c][0], *figure[c][1:]) for s in range(16) for c in [(first + s) % 14 if first + s < 112 else first + s - 112] if c in figure]
+    if bar in DUEL:
+        return [(s, root, l, w) for s, _, l, w in PUSH]
     if bar in INTRO[:4]:
         # Only the hand on the strings: you know the rhythm before you know the notes.
         return [(s, 38, 1, "m") for s, _, _, _ in RIFF[bar % 4]]
@@ -462,6 +516,8 @@ def bass():
             after = CHORDS[then(bar)][0]
             line = [(0, root, 2, 9), (3, root, 1, 7), (4, root, 2, 8), (6, root + 12, 1.5, 7), (8, root, 2, 8), (11, root, 1, 7), (12, root + 7, 1.8, 8), (14, after + (1 if after < root else -1 if after > root else 12), 1.8, 7)]
             line = [(s, k if k > 30 else k + 12, l, v) for s, k, l, v in line]
+        elif bar in HAZE:
+            line = [(s, CHORDS[PLAN[bar]][0], 2, v) for s, v in ((0, 8), (5, 6), (9, 7), (13, 6))]
         elif bar in INTRO[:4]:
             line = [(0, 38, 14, 7)] if bar % 2 == 0 else []
         else:
@@ -495,7 +551,7 @@ def guitars():
         for bar in bars():
             for s, k, l, w in riff(bar):
                 k = k if k >= 38 else k + 12
-                if (bar in BREAK or bar in INTRO[:4]) and side == 1:
+                if (bar in BREAK or bar in INTRO[:4] or bar in HAZE) and side == 1:
                     continue
                 voices = [(k, 0), (k + 7, -2), (k + 12, -3)] if w == "o" else [(k, 0), (k + 7, -6)]
                 at = h.at(bar, s)
@@ -520,12 +576,18 @@ def guitars():
     steel = Player("shinyguitar/Samples/acoustic", r"^[a-g]b?\d_vl4_", 0)
     stick = Player("vcsl/Chordophones/Composite Chordophones/Strumstick/Finger", r"rr1", 0)
     h = Hands("viola", 0, 2.6, 0.7, 1.2)
-    walk = [0, 2, 1, 3, 2, 1, 4, 2, 3, 1, 2, 0, 3, 2, 4, 1]
+    walks = [[0, 2, 1, 3, 2, 1, 4, 2, 3, 1, 2, 0, 3, 2, 4, 1]]
+    if SONG:
+        # It used to run through every chorus in the same way, and João got tired of it. Now it runs for two bars, strums
+        # for two, and lets the others play for four.
+        walks += [[4, None, None, 3, None, None, 2, None, 4, None, None, 3, None, None, 1, 2], [0, None, 1, None, 2, None, 3, None, 4, None, 3, None, 2, None, 1, None]]
     for bar in bars([*B1, *BREAK]):
         tones = CHORDS[PLAN[bar]][1]
         ladder = [k for k in range(50, 80) if k % 12 in tones][:5]
-        for s, i in enumerate(walk):
-            if bar in BREAK and s % 8 in (1, 5, 7):
+        if SONG and (bar % 8 >= 4 or SHIFT > 40):
+            continue
+        for s, i in enumerate(walks[(1 if bar % 4 >= 2 else 0) if bar in B1 else 2] if SONG else walks[0]):
+            if i is None or not SONG and bar in BREAK and s % 8 in (1, 5, 7):
                 continue
             k = ladder[i]
             hard = 9 if s in (0, 3, 6, 10, 12) else 5
@@ -533,10 +595,15 @@ def guitars():
             long = (3.2 if hard == 9 else 1.8) * STEP / R
             put(v, steel.note(k, long, 0.08), at, h.db(hard), -0.15)
             put(v, stick.note(k + 12 + 0.06, long, 0.08), at + 0.006 * R, h.db(hard) - 7, 0.2)
-    # The end of the riff in the break: the viola says the first half of the tune, alone.
-    for bar in bars([*BREAK, *INTRO[:4]]):
-        # And it's the first one there when the song begins.
-        for s, k, l in TUNE[bar % 4] if bar in INTRO else [TUNE[0], TUNE[1], [], [], TUNE[0], TUNE[3], [], []][bar - 32]:
+    # In the break the viola says the first half of the tune, alone. And in one song it's the first one there: it asks,
+    # leaves a hole, asks lower, and answers itself.
+    alone = {b: l for b, l in zip(BREAK, [TUNE[0], TUNE[1], [], [], TUNE[0], TUNE[3], [], []])}
+    if SONG == "chase":
+        alone = {48: TUNE[0], 49: [(0, 77, 1), (1, 81, 9)], 50: [(0, 69, 1), (1, 70, 1), (2, 74, 1), (3, 77, 4), (8, 76, 3), (11, 74, 3), (14, 70, 2)], 51: [(0, 69, 3), (3, 73, 3), (6, 76, 3), (9, 81, 6)], 33: [(8, 74, 1), (9, 76, 1), (10, 77, 1), (11, 81, 5)]}
+    elif SONG:
+        alone = {}
+    for bar in bars(list(alone)):
+        for s, k, l in alone[bar]:
             for d, db, side in ((0, 0, -0.1), (12.05, -8, 0.15)):
                 put(v, steel.note(k + d, (l + 1) * STEP / R, 0.12), h.at(bar, s) + (d > 0) * 0.008 * R, h.db(9) + db + 3, side)
     v = shape(v, (90, -20), (200, -3), (500, -1), (1500, 1), (3000, -1), (6000, 0), (12000, -5))
@@ -545,7 +612,7 @@ def guitars():
     v = v + level(around(v, "arcade", 0.9, 4200, 0, 0.02), -31)
     # In A only the guitars play, so the two are weighed by section.
     wide = level(wide, -20)
-    out = wide * bars_at(((*A1, *A2), 0), (B1, -2.5), (BREAK, -6), (INTRO, -2), (SOLO, -1.5), (BUILD, -2)) + v * 10 ** (-5.5 / 20)
+    out = wide * bars_at(((*A1, *A2), -2 if SONG == "stomp" else 0), (HAZE, -5), (SEVEN, -5), (DUEL, -4.5), (B1, -2.5), (BREAK, -6), (INTRO, -2), (SOLO, -1.5), (BUILD, -2)) + v * 10 ** (-5.5 / 20)
     return level(shape(out, (90, -1), (170, -3), (320, -3), (900, -2), (2000, 1), (6000, 2)), -21.5)
 
 
@@ -615,7 +682,7 @@ if SONG == "stomp":
         [(0, 81, 3), (3, 79, 3), (6, 76, 3), (9, 73, 7)],
         [(0, 73, 3), (3, 76, 3), (6, 79, 3), (9, 81, 7)],
     ]
-    HOME = {12: [(0, 71, 4), (5, 74, 3), (9, 79, 7)], 13: [(0, 77, 4), (5, 74, 3), (9, 71, 3), (13, 74, 3)], 14: [(0, 76, 4), (5, 79, 3), (9, 76, 3), (13, 72, 3)], 15: [(0, 74, 4), (5, 78, 3), (9, 81, 7)],
+    HOME = {12: [(0, 71, 4), (5, 74, 3), (9, 79, 7)], 13: [(0, 79, 4), (5, 76, 3), (9, 74, 3), (13, 71, 3)], 14: [(0, 76, 4), (5, 79, 3), (9, 76, 3), (13, 72, 3)], 15: [(0, 74, 4), (5, 78, 3), (9, 81, 7)],
             44: [(0, 71, 4), (5, 74, 3), (9, 79, 7)], 45: [(0, 79, 4), (5, 76, 3), (9, 72, 7)], 46: [(0, 73, 4), (5, 76, 3), (9, 81, 7)], 47: [(0, 79, 3), (3, 76, 3), (6, 73, 3), (9, 76, 3), (13, 73, 3)]}
 elif SONG == "chase":
     # Three steps up and a scream, again and again, every seven sixteenths and a little higher.
@@ -724,6 +791,129 @@ elif SONG == "chase":
     ANSWERS = [[(4, 1), (11, 1)], [(2, 1), (9, 1)], [(4, 1), (11, 1)], [(2, 1), (9, 1), (12, 1), (14, 1)], [(4, 1), (11, 1)], [(2, 1), (9, 1)], [(4, 1), (11, 1)], [(0, 1), (3, 1), (6, 1), (8, 1), (10, 1), (12, 3)]]
 
 
+def saxes():
+    """The saxophones when they are in front: the tune, the solos, and one that isn't alone although only one plays. Each
+    note can come with others beside it, all moving together, like a voice in a broken machine. And a thing that sings
+    without anybody touching it."""
+    horn = Player("bearsax/Samples", r"_vl4_rr", 12)
+    front, back, ghost = silence(), silence(), silence()
+    h = [Hands("horn%d" % i, 4, 5.0, 0.8, 1.0) for i in range(3)]
+
+    def play(bar, s, k, l, db=0.0, side=0.0, who=0, others=(), out=None, scoop=0.9):
+        """It slides up into every note, long ones start to shake, and the very long ones grow."""
+        for n, (up, less) in enumerate(((0, 0), *others)):
+            a = horn.note(k + up + 0.06 * n, l * STEP / R + 0.02, 0.05)
+            t = np.arange(len(a)) / R
+            half = -scoop * np.exp(-t * 30) + 0.32 * np.sin(TAU * 5.4 * t) * np.clip((t - 0.2) * 3, 0, 1)
+            a = np.interp(np.cumsum(2 ** (half / 12)), np.arange(len(a)), a)
+            if l >= 5:
+                a = a * (0.75 + 0.5 * np.linspace(0, 1, len(a)) ** 1.5)
+            put(front if out is None else out, ends(a, 0.002, 0.02), h[who].at(bar, s) + n * 0.004 * R, db - less + float(h[who].r.normal(0, 0.7)), side + (0.25 * n if side <= 0 else -0.25 * n))
+
+    def phrase(first, notes, **how):
+        """Notes counted in sixteenths from the first bar of a part."""
+        for bar in bars([first + i for i in range(8)]):
+            for at, k, l in notes:
+                if at // 16 == bar - first:
+                    db = how.get("db", 0) + (how["grow"] * at / 128 if "grow" in how else 0)
+                    play(bar, at % 16, k, l, db, how.get("side", 0), how.get("who", 0), how["others"](at) if "others" in how else ())
+
+    def theremin(first, points, db=0.0):
+        """One sine that glides from note to note and shakes when it stays. (sixteenth, key, length)"""
+        for bar in bars([first]):
+            if first == 24 and SHIFT < 40:
+                continue
+            n = 128 * STEP
+            key, gain = np.zeros(n), np.zeros(n)
+            for at, k, l in points:
+                key[at * STEP:] = k
+                gain[at * STEP:(at + l) * STEP] = 1
+            ease = np.hanning(int(0.16 * R))
+            pad = len(ease)
+            smooth = lambda x, w: np.convolve(np.pad(x, w, "edge"), np.hanning(w) / np.hanning(w).sum(), "same")[w:-w]
+            key, gain = smooth(key, pad), smooth(gain, pad)
+            t = np.arange(n) / R
+            key = key + 0.28 * np.sin(TAU * 5.8 * t) * (0.6 + 0.4 * np.sin(TAU * 0.31 * t))
+            p = np.cumsum(440 * 2 ** ((key - 69) / 12)) / R * TAU
+            a = (np.sin(p) + 0.22 * np.sin(2 * p) + 0.08 * np.sin(3 * p)) * gain
+            put(ghost, a, h[2].at(bar, 0), db - 12, 0.0)
+
+    if SONG == "stomp":
+        # Out of the haze.
+        haze = [(0, 81, 12), (12, 78, 8), (20, 79, 4), (24, 74, 8), (32, 77, 12), (44, 74, 8), (52, 70, 10), (64, 76, 12), (76, 79, 8), (84, 72, 10), (96, 78, 10), (106, 81, 6), (112, 86, 14)]
+        theremin(100, haze)
+        machine = lambda at: ((-5, 3), (-12, 4)) if at < 64 else ((7, 3), (-5, 4), (-12, 4))
+        phrase(100, [(22, 62, 2), (24, 66, 1), (25, 67, 1), (26, 69, 5), (54, 65, 2), (56, 70, 6), (86, 64, 2), (88, 67, 1), (89, 69, 1), (90, 72, 5), (118, 69, 1), (119, 72, 1), (120, 74, 8)], db=-3, side=-0.3, others=machine)
+
+        # The tune: two of them close together, and a third one an octave up when it comes back.
+        for bar in bars([*A1, *A2, *B1]):
+            for s, k, l in tune(bar):
+                low, big_ = k - 12, SHIFT > 40
+                if bar in B1:
+                    play(bar, s, low, l, -4 if not big_ else 0, 0.3)
+                    if big_:
+                        play(bar, s, under(low, bar), l, -2, -0.35, 1)
+                    continue
+                play(bar, s, low, l, 1, -0.25)
+                play(bar, s, under(low, bar), l, -2, 0.35, 1)
+                if bar in A2 and l > 2:
+                    play(bar, s, k, l, -5, 0.1, 2)
+        # What they say in the holes.
+        for bar in bars([23, 7, 3]):
+            fill = {23: [(2, 62, 1), (3, 64, 1), (4, 66, 1), (5, 69, 3), (8, 72, 1), (9, 71, 1), (10, 69, 1), (11, 66, 1), (12, 74, 4)],
+                    3: [(9, 69, 1), (10, 72, 1), (11, 74, 4)], 7: [(6, 66, 1), (7, 69, 1), (8, 72, 2), (10, 74, 1), (11, 76, 1), (12, 78, 4)]}[bar]
+            for s, k, l in fill:
+                play(bar, s, k, l, 0, 0.2)
+
+        # In seven: it starts cool, stumbles over B flat, begins to scream, and two more voices come out of it.
+        phrase(110, [
+            (0, 64, 3), (3, 67, 1), (4, 69, 2), (6, 70, 1), (7, 71, 5),
+            (14, 74, 2), (16, 73, 1), (17, 71, 1), (18, 69, 1), (19, 70, 1), (20, 67, 3), (24, 64, 3),
+            (28, 64, 1), (29, 65, 1), (30, 67, 1), (31, 69, 1), (32, 70, 4), (36, 74, 2), (38, 76, 4),
+            (42, 77, 3), (45, 76, 1), (46, 74, 1), (47, 72, 1), (48, 70, 1), (49, 69, 1), (50, 70, 2), (52, 65, 4),
+            (56, 67, 1), (57, 69, 1), (58, 70, 1), (59, 67, 1), (60, 69, 1), (61, 70, 1), (62, 72, 2), (64, 71, 6),
+            (70, 76, 2), (72, 76, 1), (73, 76, 1), (75, 74, 1), (76, 76, 3), (80, 71, 1), (81, 74, 1), (82, 76, 2),
+            (84, 79, 4), (88, 78, 1), (89, 76, 1), (90, 74, 1), (91, 73, 1), (92, 71, 1), (93, 69, 1), (94, 67, 1), (95, 66, 1),
+            (96, 70, 2), (98, 67, 1), (99, 65, 1), (100, 67, 1), (101, 69, 1), (102, 70, 1), (103, 72, 1), (104, 74, 1), (105, 75, 1), (106, 77, 1), (107, 79, 4),
+            (112, 78, 6), (118, 76, 2), (120, 74, 2), (122, 72, 2), (124, 69, 4),
+        ], db=3, side=-0.1, others=lambda at: () if at < 28 else ((-5, 5),) if at < 64 else ((-5, 4), (7, 6), (-12, 4)))
+
+        # Between the street drums, nobody touches it.
+        theremin(32, [(0, 74, 20), (20, 78, 12), (32, 79, 10), (42, 75, 6), (48, 74, 16), (64, 81, 16), (80, 78, 16), (96, 82, 10), (106, 79, 6), (112, 76, 8), (120, 73, 8)], 1)
+        phrase(32, [(56, 62, 1), (57, 63, 1), (58, 62, 6), (88, 62, 1), (89, 63, 1), (90, 66, 1), (91, 69, 5), (116, 64, 2), (118, 67, 2), (120, 69, 2), (122, 73, 5)], db=-2, side=0.4, others=lambda at: ((-12, 2),))
+
+        # Two of them, one on each side. The low one growls, the high one laughs, then they stop listening to each other.
+        phrase(120, [
+            (0, 59, 2), (3, 59, 1), (5, 62, 2), (7, 64, 1), (8, 66, 6),
+            (32, 55, 2), (35, 55, 1), (37, 59, 2), (39, 62, 1), (40, 67, 6),
+            *((64 + i, (64, 67, 71)[i % 3], 1) for i in range(15)), (80, 64, 3), (83, 62, 3), (86, 59, 2), (88, 64, 7),
+            *((96 + 2 * i, k, 2) for i, k in enumerate((72, 71, 69, 67, 66, 64, 62, 60))), (112, 63, 8), (120, 59, 8),
+        ], db=3, side=-0.6, grow=1.5, others=lambda at: ((-12, 5),))
+        phrase(120, [
+            (16, 74, 1), (17, 73, 1), (18, 71, 1), (19, 69, 1), (20, 71, 3), (24, 78, 7),
+            (48, 79, 1), (49, 78, 1), (50, 76, 1), (51, 74, 1), (52, 73, 1), (53, 74, 1), (54, 71, 2), (56, 74, 2), (58, 79, 5),
+            (72, 76, 2), (74, 79, 5), *((80 + i, (76, 74, 71)[i % 3], 1) for i in range(15)),
+            *((96 + 2 * i, k, 2) for i, k in enumerate((67, 69, 71, 72, 74, 76, 78, 79))),
+            *((112 + i, (75, 76)[i % 2], 1) for i in range(8)), (120, 71, 1), (121, 73, 1), (122, 75, 1), (123, 76, 1), (124, 78, 1), (125, 79, 1), (126, 81, 1), (127, 83, 1),
+        ], db=3, side=0.6, who=1, grow=1.5, others=lambda at: () if at < 64 else ((-5, 5),))
+        # On top of the last wide part.
+        theremin(24, [(0, 83, 9), (9, 79, 4), (13, 81, 3), (16, 83, 5), (21, 79, 4), (25, 76, 7), (32, 78, 9), (41, 81, 4), (45, 83, 3), (48, 83, 5), (53, 78, 4), (57, 74, 7), (64, 84, 9), (73, 83, 4), (77, 79, 3), (80, 76, 5), (85, 79, 4), (89, 84, 7), (96, 81, 6), (102, 76, 8), (112, 81, 14)], -3)
+        for bar in bars([LAST]):
+            for k, side in ((62, -0.5), (66, 0.5), (74, 0.0)):
+                play(bar, 0, k, 13, 0, side, others=((-5, 4),))
+    else:
+        # In the street drums of the fast song a saxophone talks to itself, where the viola used to repeat the tune.
+        phrase(32, [(2, 57, 2), (4, 62, 1), (5, 64, 1), (6, 65, 8), (34, 63, 2), (36, 65, 1), (37, 67, 1), (38, 70, 3), (41, 69, 1), (42, 67, 1), (43, 65, 4), (64, 69, 1), (66, 69, 1), (67, 65, 1), (69, 62, 1), (70, 65, 2), (72, 74, 7),
+                    (82, 72, 1), (83, 70, 1), (84, 69, 1), (85, 67, 1), (86, 65, 1), (87, 64, 1), (88, 62, 6), (98, 63, 1), (99, 67, 1), (100, 70, 1), (101, 74, 1), (102, 75, 6), (112, 73, 3), (115, 76, 3), (118, 79, 2), (120, 81, 7)], db=0, side=0.15)
+
+    front = amp(shape(front * 0.5, (80, -14), (180, -1), (600, 0), (1300, 2.5), (3000, 1), (7000, -8)), 2.2, 0.2)
+    front = front * bars_at((SEVEN, 4), (DUEL, 4))  # in the solos nobody stands in front of them
+    front = front + level(around(front, "tiles", 1.3, 3400, 0, 0.03), lufs(front) - 10)
+    ghost = ghost + 0.9 * around(ghost, "far", 2.4, 3000, 0, 0.05)
+    out = level(front, -23.0 if SONG == "stomp" else -31.0)
+    return out + (level(ghost, -31.0) if SONG == "stomp" else 0)
+
+
 def heat():
     """The brass, a lead guitar that sings with it, and hand percussion. For when the street is full."""
     stac = Player("vsco/Brass/Trumpet/stac", r"_v3_", 12)
@@ -780,6 +970,14 @@ def heat():
         if bar in INTRO[4:]:
             for i, k in ((2, 50), (3, 57)):
                 blow(i, bar, 0, under(k + 3, bar, 1), 15, 4 + bar - 52, (0.3, -0.3)[i - 2])
+        if bar in HAZE[4:]:
+            for i, k in ((2, 50), (3, 57)):
+                blow(i, bar, 0, under(k + 3, bar, 1), 15, 3 + bar - 104, (0.3, -0.3)[i - 2])
+        if bar in DUEL[4:]:
+            # The others start shouting too.
+            for s in (0, 5, 9, 13):
+                for i, k in enumerate([k for k in range(76, 58, -1) if k % 12 in CHORDS[PLAN[bar]][1]][:4]):
+                    blow(i, bar, s, k, 2, 4 + bar - 124, (-0.4, 0.4, 0.15, -0.15)[i])
         if bar in (STABS, LAST):
             for s, root, l, _ in riff(bar):
                 chord(bar, s, min(l, 14), root)
@@ -795,13 +993,18 @@ def heat():
                     put(reeds, sax.note(t, l * STEP / R, 0.04), who[i].at(bar, s), who[i].db(hard) + 3, side)
                 continue
             if SONG == "stomp":
-                # The trombones sing it low with the guitar. The trumpets only bark into the long notes.
-                blow(2, bar, s, k - 12, l, 9, 0.15)
-                blow(3, bar, s, under(k - 12, bar, 4), l, 8, -0.2)
+                # The saxophones sing it (see `saxes`), the guitar and the trombones stand behind them.
+                wide_ = bar in B1
+                blow(2, bar, s, k - 12, l, 9 if wide_ else 6, 0.15)
+                if wide_:
+                    blow(3, bar, s, under(k - 12, bar, 4), l, 8, -0.2)
                 for n in (4, 6) if l >= 9 else ():
                     blow(0, bar, s + n, k, 1, 7, -0.45)
                     blow(1, bar, s + n, under(k, bar), 1, 7, 0.45)
-                sing(bar, s, k, l)
+                if SHIFT > 40 and wide_ and l > 2:
+                    blow(0, bar, s, k, l, 8, -0.35)
+                    blow(1, bar, s, under(k, bar), l, 7, 0.4)
+                sing(bar, s, k, l, 0 if wide_ else -7)
                 continue
             blow(0, bar, s, k, l, hard, -0.35)
             blow(1, bar, s, under(k, bar), l, hard - 1, 0.4)
@@ -869,6 +1072,8 @@ def heat():
 
     wind = level(brass, -21.5) + level(reeds, -25.5)
     out = wind + level(around(wind, "square", 0.8, 4200, 0, 0.016), -30) + level(lead, -22.5 if SONG == "stomp" else -24.5) + level(p, -27)
+    if SONG:
+        out = out + saxes()
     out = shape(out, (70, 0), (180, -3), (400, -2), (1300, -2), (2600, 0.5), (9000, 1.5))
     return level(press(out, -20, 2, 30), -21)
 

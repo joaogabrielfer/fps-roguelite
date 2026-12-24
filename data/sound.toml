@@ -508,21 +508,26 @@ D = [0, 2, 4, 7, 10]
 G = [0, 2, 5, 7, 9]
 Em = [0, 2, 5, 7, 9]
 Bm = [0, 2, 4, 7, 9]
+B = [1, 4, 7, 9, 11]
 A7 = [-1, 2, 5, 7, 9]
 
 # How far a song goes. The first number is the bar it starts from, the second the first one it doesn't play any more. It
 # goes round in there, and at the end only once. small, middle and big are a third of an act each.
-[band.song.stomp]        # heavy and half as fast
-small = [0, 8]           # the riff
-middle = [0, 16]         # and the tune
-big = [0, 32]            # and the wide part
-boss = [8, 48]           # and the street drums, all of it
-end = [48, 51]
+[band.song.stomp]        # heavy and half as fast, the saxophones lead. A whole song too
+small = [0, 16]          # out of the haze and the riff
+middle = [8, 24]         # the riff and the tune
+big = [8, 40]            # and the wide part
+boss = [24, 80]          # wide part, solo in seven, street drums, tune, two saxophones, and the wide part at its biggest
+end = [80, 83]
 plan = """
-D D D D C C D D D D D D G G C D
+D D Bb Bb C C D D
+D D C D G G C D D D C D G G C D
 G G D D C C G D Em Em Bm Bm C C A7 A7
+Em Em Bb Bb Em Em Eb D
 D D Eb D D D Eb A7
-D D D D G C A7 A7
+D D C D G C A7 A7
+Bm Bm G G Em Em C B
+Em Em Bm Bm C C A7 A7
 G D D"""
 [band.song.chase]        # fast, in sevens. A whole song of more than two minutes
 small = [0, 16]          # the beginning and the riff

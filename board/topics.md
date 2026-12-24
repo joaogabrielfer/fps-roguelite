@@ -2,7 +2,7 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 119.
+Up to message 120.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Up to message 119.
 | Enemies | 2, 3, 4, 9, 11, 14, 16, 19, 20, 28, 55, 66, 96, 99, 106 | Enemies and bosses | Built for three acts, with three bosses and four small ones |
 | The picture, dirt, fonts | 5, 9, 11, 14, 15, 26, 28, 38, 66, 99, 106, 108, 109 | World and look | Built. New item models to do |
 | Inventory, menus, numbers on screen | 2, 3, 11, 15, 34, 36, 48, 52, 63, 64, 74, 79, 80, 82, 85, 87, 90, 96, 99, 106, 109 | Scope, World and look | Set, to be built |
-| Music and sound | 11, 14, 28, 35, 40, 66, 96, 99, 113, 114, 115, 116, 117, 118, 119 | World and look | Built. Two new songs are in, intensity comes in small rounds |
+| Music and sound | 11, 14, 28, 35, 40, 66, 96, 99, 113, 114, 115, 116, 117, 118, 119, 120 | World and look | Built. Two whole songs are in, intensity comes in small rounds |
 | Hub, workshop | 3, 4, 9, 11, 34, 36, 96, 109 | Between runs | To build with the Fitting |
 | Story, theme, name | 2, 3, 4, 5, 6, 8, 9, 11, 96 | World and look | Set. The name is open |
 | Speed of the game on computers | 1, 3, 4, 9, 11, 13, 14, 66, 67, 68, 69, 72, 85, 95, 99 | Technology | board/speed.md |

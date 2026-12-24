@@ -207,8 +207,12 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - [x] Both are in the game. **Proposal:** they take turns, two rooms each (`song_rooms`). The song from before isn't played any more, its files are still there
 - [x] **Intensity like in Hades, first part:** drums in every fight, and after it they stop and one of five parts of the band goes on, never the same twice in a row. Which five is a proposal
 - [x] **Intensity, second part** (message 119): a song starts small in the first rooms of an act and gets bigger, the boss has all of it, and when the boss is down the last chords come once and then it's quiet until you go on. **Proposals:** a third of the act each, by time. Which bars belong to which
-- [~] **One full song of two minutes for showcase:** `chase` is one now, 2:18. Sent, waiting for what João thinks of its parts
-- [ ] The heavy song is still 48 bars and an end. Make it a whole song too, if João likes the first one
+- [x] **One full song of two minutes for showcase:** `chase`, 2:18. João: "i like the whole song", and likes the guitar solo
+- [~] **The heavy song as a whole song too** (message 120), 2:22. Built, sent, waiting for João:
+  - [x] More saxophones and more solos of them: they sing the tune now, a solo, answers in the holes, two against each other
+  - [x] Weirder in general, "think of the hades 2 ost". **Proposals:** a solo in seven while the street walks in four, a theremin, saxophones with voices moving beside them
+  - [x] The first half was still "a bit too odd", keep it but mask it. **Proposal:** same tune, but the bass moves under it, the beat is plain, and two saxophones sing it in front of the guitars
+- [x] The weak part of the fast song: something like an acoustic guitar repeats too much (message 120). It plays a third as often now, changes its figure, and a saxophone has the street drums
 - [ ] More diversity in general, also in the sounds. Ask first what João wants to hear differently
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 

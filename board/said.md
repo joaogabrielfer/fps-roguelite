@@ -1544,3 +1544,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 119. Songs that grow, and one full song, 2026-12-24
 
 > yes, build the second part, songs get bigger towards the boss. also lets have more real state of songs. i want at least one "full" 2-min one. in reality we would combine parts of it, but i want one big one for showcase
+
+### 120. The heavy song too, with saxophones and weirder, 2026-12-24
+
+> make the heavy song a full one too. i like the whole song. a weak part i would say is that it repeats too much one part that seems to be on a acustic guitar. the solo i like it. on the next one have more saxophones, more solos of it and you can be more weird in general. think of the hades 2 ost. the first half is still a bit too odd, maybe you can keep it but try to mask it off somehow

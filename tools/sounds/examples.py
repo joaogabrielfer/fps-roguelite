@@ -1,6 +1,6 @@
 """Clips for João to hear before anything is in the game: three songs, one song in five places, the same sounds in
-five places, a night in a minute, and how the two new songs grow (7 and 8), what goes on after a fight (9), a whole song (10), and one
-that grows towards the boss (11). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
+five places, a night in a minute, and how the two new songs grow (7 and 8), what goes on after a fight (9), the two whole songs (10 fast, 12 heavy), and
+one that grows towards the boss (11). Reads the layers saved with STEMS=dir (see music.py) and writes mp3 files to
 ~/.cache/fps-songs/examples. ONLY="4 5" makes just those.
 """
 import sys, os, subprocess
@@ -42,11 +42,11 @@ def out(name,a,want=-16):
     print(name,"%.1fs"%(a.shape[1]/R),"lufs %.1f top %.2f"%(lufs(a),np.abs(a).max())," ".join("%.0f"%x for x in e),flush=True)
 FIGHT=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=1,heat=1,flow=.5,near=.4)
 def fight(song,g=FIGHT): return sum(stem(song,l)*v for l,v in g.items())
-WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8 9 10 11").split()
+WANT=sys.argv and os.environ.get("ONLY","1 2 3 4 5 6 7 8 9 10 11 12").split()
 def of(x,a,b): return x[:,int(a*BAR):int(b*BAR)]
 
 def grow(song,name):
-    a,b=(12,34) if song=="chase" else (4,26);  # chase has a beginning first
+    a,b=12,34  # both have a beginning first
     n=(b-a)*BAR; o=np.zeros((2,n))
     # calm, then people come, then hot, then everything
     G=dict(pulse=[(0,1),(2,.7),(22,.7)],street=[(0,1),(1.8,1),(2,.3),(22,.3)],
@@ -58,7 +58,7 @@ def grow(song,name):
 def fights():
     """Two fights and what stays after them, with the numbers of [[band.rest]] and a new song for the second one."""
     f=dict(pulse=.7,street=.3,drums=1,bass=1,guitars=.8,heat=1,flow=.3)
-    parts=[("stomp",f,8,4),("stomp",dict(pulse=.8,street=.5,bass=.9),12,3),("chase",f,8,4),("chase",dict(pulse=.8,street=.3,heat=.55),12,4),("chase",f,16,4),("chase",dict(pulse=.8,street=.3,flow=.8),20,3)]
+    parts=[("stomp",f,16,4),("stomp",dict(pulse=.8,street=.5,bass=.9),20,3),("chase",f,8,4),("chase",dict(pulse=.8,street=.3,heat=.55),12,4),("chase",f,16,4),("chase",dict(pulse=.8,street=.3,flow=.8),20,3)]
     o=np.concatenate([of(fight(s,g),a,a+n) for s,g,a,n in parts],1); x=0; at=[]
     for k,(s,g,a,n) in enumerate(parts):
         at.append(round(x*BAR/R,1)); add(o,snd("cleared") if k%2 else snd("door") if k==2 else o[:,:1]*0,x*BAR/R,-6); x+=n
@@ -79,7 +79,20 @@ def bigger():
     parts=[(dict(base,heat=.35,guitars=.85),4,12),(dict(base,heat=.75),16,22),(base,24,30),(dict(base,flow=.6),56,68),(base,78,81)]
     print([round(sum(b-a for _,a,b in parts[:i])*BAR/R,1) for i in range(len(parts))])
     out("11_towards_the_boss",np.concatenate([of(fight("chase",g),a,b) for g,a,b in parts],1),-15)
+def heavy():
+    """The heavy song from the first note to the last."""
+    n=stem("stomp","pulse").shape[1]; o=np.zeros((2,n))
+    G=dict(pulse=[(0,.7),(8,.7),(48,.8),(56,.6),(83,.6)],street=[(0,1),(7,.9),(8,.25),(47,.25),(48.2,1),(55,1),(56,.2),(83,.2)],
+      drums=[(0,.9),(7.9,.9),(8,1),(16,.9),(23.9,.9),(24,1),(40,.95),(47.9,1),(48.1,.6),(54,.7),(55.9,1),(56,.95),(64,.9),(71.9,1.05),(72,1.1),(83,1.1)],
+      bass=[(0,.8),(8,1),(16,.85),(24,.95),(40,.95),(48,.7),(55,.8),(56,.9),(71.9,1),(72,1.05),(83,1.05)],
+      guitars=[(0,.8),(8,1),(15.9,.95),(16,.7),(23.9,.75),(24,.9),(39.9,.95),(40,.75),(47.9,.8),(48,.7),(55.9,.8),(56,.8),(64,.75),(71.9,.95),(72,1),(83,1.05)],
+      heat=[(0,1),(8,1),(72,1.1),(83,1.1)],
+      flow=[(0,0),(31,0),(32,.35),(39.5,.35),(40,0),(71.5,0),(72,.6),(80,.6),(80.5,.3),(83,.3)],near=[(0,0),(48,0),(50,.4),(55.5,.6),(56,0),(68,0),(71.6,.8),(72,0),(83,0)])
+    for l,p in G.items(): o+=stem("stomp",l)*curve(n,*p)
+    print({s:round(x*BAR/R,1) for s,x in dict(haze=0,riff=8,tune=16,wide=24,seven=40,street=48,tune2=56,duel=64,top=72,end=80).items()})
+    out("12_heavy_whole",o,-15)
 if "10" in WANT: whole()
+if "12" in WANT: heavy()
 if "11" in WANT: bigger()
 if "7" in WANT: grow("stomp","7_stomp")
 if "8" in WANT: grow("chase","8_chase")
