@@ -221,3 +221,31 @@ fn nobody_stops_at_a_post() {
     }
     assert!(bad.is_empty(), "{} of them\n{}", bad.len(), bad.join("\n"));
 }
+
+/// Whoever falls into the water comes back where they came from. If that isn't ground, they fall forever and the room never ends.
+#[test]
+fn everybody_comes_out_on_solid_ground() {
+    let d = data();
+    for map in fights(&d) {
+        // The row stands across the way to you, so it depends on where you are.
+        let spots = d.maps[&map].room.as_ref().unwrap().door.clone();
+        for (i, you) in spots.iter().flat_map(|a| spots.iter().map(move |b| a.lerp(*b, 0.35))).step_by(3).enumerate() {
+            let mut s = Sim::new(d.clone(), "grey_room", i as u64).unwrap();
+            s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit(map.clone())]);
+            for t in 0..7 * HZ {
+                // So that all waves come.
+                if t % HZ == 0 {
+                    s.enemies.clear();
+                }
+                s.player.pos = you + Vec3::Y * 0.02;
+                s.player.vel = Vec3::ZERO;
+                let run = s.run.as_mut().unwrap();
+                (run.health, run.wax) = (100.0, 1.0);
+                s.step(&Input::default(), &[Command::Pick(0)]);
+                for e in s.enemies.iter().filter(|e| e.crowd) {
+                    assert!(s.solid.ray(e.home + Vec3::Y * 0.5, Vec3::NEG_Y, 1.2).1.is_some(), "{map}: a {} comes out in the air at {}", e.kind, e.home);
+                }
+            }
+        }
+    }
+}

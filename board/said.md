@@ -1686,3 +1686,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 >
 >
 > do the fix and spawn another thread here on t3 code that handles the jepa thing
+
+### 134. Bloodshot for a teaser, and how Anomaly does the voice, 2026-12-25
+
+> have a look into bloodshot, anomaly's editing software. see if it would work for us to create a teaser for the game, while still in our aesthetic. and, try to search how does anomaly does the voice on the video

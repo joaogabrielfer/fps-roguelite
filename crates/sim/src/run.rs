@@ -923,7 +923,9 @@ fn come_out(sim: &mut Sim) {
     for k in 0..n {
         let off = (k as f32 - (n - 1) as f32 * 0.5) * (def.width + 0.35);
         let mut at = door + side * off + Vec3::Y * 0.05;
-        if sim.solid.inside(at + Vec3::Y * half.y, half).is_some() {
+        // Beside the door there can be a wall, or the edge of the quay. Whoever falls in comes back here, so it has to be ground.
+        let ground = sim.solid.ray(at + Vec3::Y * 0.5, Vec3::NEG_Y, 1.2).1.is_some();
+        if !ground || sim.solid.inside(at + Vec3::Y * half.y, half).is_some() {
             at = door + Vec3::Y * 0.05;
         }
         at.y = at.y.max(floor + 0.05);

@@ -256,7 +256,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - Bots start with any parts, masks and items. Wrong names are an error. A warning when nobody gets anywhere: it finds the old door mistake by itself
     - `rows` turns recordings into tables. Nothing is trained yet
     - Collected on 2026-12-24: 1380 nights of bots, 211 hours, 1.4 GB, in `save/recordings/bots`. No faults
-    - `[t-quay]` The warning found a place at the Fish Quay where a Latecomer hangs at an edge (around 27.9, 0, 5.7) and never comes, so the room doesn't end. Five nights with the same spot, for example `runs --weapon whip --skill human --seed 10002 --games 1`. Not fixed, João hasn't been asked
+    - `[t-quay]` The warning found a place at the Fish Quay where a Latecomer hangs at an edge (around 27.9, 0, 5.7) and never comes, so the room doesn't end. Five nights with the same spot, for example `runs --weapon whip --skill human --seed 10002 --games 1`. Fixed, see message 133
     - `[t-long]` Three nights of the shotgun bot didn't end within 75 minutes, without a warning. Not looked at
     - Bots were lost in a few fights with nobody but them to blame, as far as I saw: next to a Big Head at the Bandstand, with a Big Mouth on the Three Terraces, one each at the Fish Quay, the Club and the Church Roof. Not looked at closely
   - Measured with bots, 60 nights each. With perfect hands, Merry-Go-Round and Needle's Eye bring all 60 revolvers to room 8 and 11 win the night. Without them 44 and 2. Shotgun without parts 31 and 4, whip without parts 59 and 22. So the revolver with its parts passes the shotgun but not the whip yet
@@ -269,8 +269,8 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - 80 nights each with the "good" bot, won: no parts 11, Merry-Go-Round 28 (was 6), with Needle's Eye 24 (was 3), with Echo too 40, whip without parts 36. With the "human" bot parts hardly help: 1 of 80. So it is skill and loot together
   - [x] **Could a JEPA be good here, with more kinds of data, maybe a hybrid?** Only asked. Answered with a **proposal** in the chat: one encoder that learns from everybody's recordings what happens next, and a small head on it that learns João's hands from João's runs. Pictures later, only to check what can be read on the screen. Message 133: João said yes, in its own thread
 - **Message 133, the parts report.** The page is `board/parts.html`. João agrees with the line (looks different = another piece or shape you see without searching, feels different = you do something new) and that every redone part **replaces its piece and changes the outline of the weapon**. Built in small rounds, João's "first" comes first
-  - [~] **The fix**: the Latecomer that hangs at the edge of the Fish Quay (`[t-quay]`)
-  - [~] **The JEPA in its own thread.** The first small version, as answered in the chat after message 132
+  - [x] **The fix**: the Latecomer that hangs at the edge of the Fish Quay (`[t-quay]`). They come out in rows, and one of the row was put down half a metre off the quay: into the water, back to the same spot, for ever. Everybody comes out on ground now, a test looks at every door of every map
+  - [x] **The JEPA in its own thread** (T3 Code, "Small player that learns from recordings (JEPA)", branch `t3/jepa-player`). The first small version, as answered in the chat after message 132
   - [~] **Short Goodbye in place of the Widow Maker, "this one first"**. Later: Room for One More, Black Stitches. The Hearse: no
   - Redo the look:
     - [ ] Reverse Choke: "just feels a bit weird, like a sausage on top of the weapon"
@@ -301,6 +301,9 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - [ ] Ninth Chamber (Seventh Chamber on the page): "have some sfx on that last shot"
   - Kept as they are: Kickback, Long Tom, Merry-Go-Round, Trick Shot, Needle's Eye, Ball and Chain, Three Tails, Riding Crop, Spinning Top, Faster Than Sound, Skipping Rope, Drover's Cord
   - [ ] **Idle animations**: "we could improve on the idle animations for guns too (like when we are not shooting), alongside those cool reload animation"
+- **Message 134**
+  - [~] **A look at Bloodshot, Anomaly's editing software**: "see if it would work for us to create a teaser for the game, while still in our aesthetic"
+  - [~] "try to search how does anomaly does the voice on the video"
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.
