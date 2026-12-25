@@ -267,7 +267,40 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [x] More bullets never come up for the revolver. [x] Three special types in a room are fine
   - [x] **The revolver's parts a bit stronger**, "you can try other combinations". Merry-Go-Round: a hit on the head puts its bullet back, and empty it gets one every 0.6 s (was 1.2). Ninth Chamber: the last shot is half again as hard. Needle's Eye: 50% more for each one it went through (was 35). Long Nose: from 4 m, 7% a metre (was 6 m, 5%). Trick Shot: the bounce is half again as hard. Echo was good already. Not measured, the bot can't use them: Lazy Susan, Cold Thumb, Dead Eye, High Noon, Twirl, Hot Foot, Glass Eye
     - 80 nights each with the "good" bot, won: no parts 11, Merry-Go-Round 28 (was 6), with Needle's Eye 24 (was 3), with Echo too 40, whip without parts 36. With the "human" bot parts hardly help: 1 of 80. So it is skill and loot together
-  - [ ] **Could a JEPA be good here, with more kinds of data, maybe a hybrid?** Only asked. Answered with a **proposal** in the chat: one encoder that learns from everybody's recordings what happens next, and a small head on it that learns João's hands from João's runs. Pictures later, only to check what can be read on the screen. Nothing built, waiting for João
+  - [x] **Could a JEPA be good here, with more kinds of data, maybe a hybrid?** Only asked. Answered with a **proposal** in the chat: one encoder that learns from everybody's recordings what happens next, and a small head on it that learns João's hands from João's runs. Pictures later, only to check what can be read on the screen. Message 133: João said yes, in its own thread
+- **Message 133, the parts report.** The page is `board/parts.html`. João agrees with the line (looks different = another piece or shape you see without searching, feels different = you do something new) and that every redone part **replaces its piece and changes the outline of the weapon**. Built in small rounds, João's "first" comes first
+  - [~] **The fix**: the Latecomer that hangs at the edge of the Fish Quay (`[t-quay]`)
+  - [~] **The JEPA in its own thread.** The first small version, as answered in the chat after message 132
+  - [~] **Short Goodbye in place of the Widow Maker, "this one first"**. Later: Room for One More, Black Stitches. The Hearse: no
+  - Redo the look:
+    - [ ] Reverse Choke: "just feels a bit weird, like a sausage on top of the weapon"
+    - [ ] Ejector Seat: "what is that chair donig there? i feel like we also dont *need* to see on the viewmodel. the spring stock idea is nice already"
+    - [ ] Coat Hook, Both Feet, Stomp
+    - [ ] Hair Trigger: "i like the mechanic of this one"
+    - [ ] Lazy Susan: "you can improve on this one"
+    - [ ] Cold Thumb: "i like the idea, just feels a bit out of sync with the design"
+    - [ ] Dead Eye, Echo, High Noon, Twirl, Hot Foot
+    - [ ] Dead Man's Hand: "same thing as before. see where we can improve this concept". Before = crits are almost useless
+    - [ ] Flail Grip
+    - [ ] Wrecking Ball: "it could be something related to grabbing the enemy itself"
+  - Redo what it does:
+    - [ ] Both Barrels: "shoot 2 pellets side by side, with some convergence. then, change the crosshair to reflect it, almost like 2 circle that meet on the center (a bit like a venn diagram)"
+    - [ ] Bell Cord: "also having audio queue here"
+    - [ ] Tailwhip
+    - [ ] Fish Hooks: "maybe we could join this concept with the wrecking ball? i think could be good so we dont have 2 "heavy metal ball" parts on the whip"
+    - [ ] Needle: "we could double strong part damage instead"
+  - Redo both:
+    - [ ] Loose Screw
+    - [ ] Glass Eye: "this comes back to that thing that crits are almost useless here"
+  - Kept, with a wish:
+    - [ ] Brass Horn: "maybe this one could have a slightly different shooting sound? lets also tinker with that where it fits"
+    - [ ] Fisherman's Reel: "just improve a bit the reel integration on the weapon"
+    - [ ] Long Nose: "we could have the indicator in the audio instead, something subtle but noticeble"
+    - [ ] Spur: "we could have it spin also and some sfx"
+    - [ ] Skid Plate: "we can improve on this one, but i like it"
+    - [ ] Ninth Chamber (Seventh Chamber on the page): "have some sfx on that last shot"
+  - Kept as they are: Kickback, Long Tom, Merry-Go-Round, Trick Shot, Needle's Eye, Ball and Chain, Three Tails, Riding Crop, Spinning Top, Faster Than Sound, Skipping Rope, Drover's Cord
+  - [ ] **Idle animations**: "we could improve on the idle animations for guns too (like when we are not shooting), alongside those cool reload animation"
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

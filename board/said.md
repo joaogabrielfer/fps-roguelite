@@ -1618,3 +1618,71 @@ Every message about the game, in João's own words, from the first one on. Nothi
 >
 >
 > on aonther note, could a model using the JEPA architecure be good here? specially adding more multimodal data for the headless game and train on it. maybe some hybrid approach?
+
+### 133. The parts report, the fix at the Fish Quay, and a thread for the JEPA, 2026-12-25
+
+> PARTS REPORT
+>
+> How I judged
+> - [l-line] What counts: That's the line
+> - [l-where] What I noticed: Yes
+>
+> Looks and feels different
+> - [s-kickback] Kickback: Keep it
+> - [s-reverse-choke] Reverse Choke: Redo the look. just feels a bit weird, like a sausage on top of the weapon. 
+> - [s-brass-horn] Brass Horn: Keep it. maybe this one could have a slightly different shooting sound? lets also tinker with that where it fits
+> - [s-long-tom] Long Tom: Keep it
+> - [r-merry-go-round] Merry-Go-Round: Keep it
+> - [r-trick-shot] Trick Shot: Keep it
+> - [r-needles-eye] Needle's Eye: Keep it
+> - [w-ball-and-chain] Ball and Chain: Keep it
+> - [w-three-tails] Three Tails: Keep it
+>
+> Feels different, looks strapped on
+> - [s-ejector-seat] Ejector Seat: Redo the look. what is that chair donig there? i feel like we also dont *need* to see on the viewmodel. the spring stock idea is nice already
+> - [s-coat-hook] Coat Hook: Redo the look
+> - [s-both-feet] Both Feet: Redo the look
+> - [s-stomp] Stomp: Redo the look
+> - [r-lazy-susan] Lazy Susan: Redo the look. you can improve on this one
+> - [r-cold-thumb] Cold Thumb: Redo the look. i like the idea, just feels a bit out of sync with the design
+> - [r-dead-eye] Dead Eye: Redo the look
+> - [r-echo] Echo: Redo the look
+> - [r-high-noon] High Noon: Redo the look
+> - [r-twirl] Twirl: Redo the look
+> - [r-hot-foot] Hot Foot: Redo the look
+> - [w-riding-crop] Riding Crop: Keep it
+> - [w-spinning-top] Spinning Top: Keep it
+> - [w-flail-grip] Flail Grip: Redo the look
+> - [w-fishermans-reel] Fisherman's Reel: Keep it. just improve a bit the reel integration on the weapon
+> - [w-wrecking-ball] Wrecking Ball: Redo the look. it could be something related to grabbing the enemy itself.
+> - [w-faster-than-sound] Faster Than Sound: Keep it
+>
+> Looks different, plays the same
+> - [s-both-barrels] Both Barrels: Redo what it does. we could change it to shoot 2 pellets side by side, with some convergence. then, change the crosshair to reflect it, almost like 2 circle that meet on the center (a bit like a venn diagram)
+> - [r-long-nose] Long Nose: Keep it. we could have the indicator in the audio instead, something subtle but noticeble
+> - [w-skipping-rope] Skipping Rope: Keep it
+> - [w-bell-cord] Bell Cord: Redo what it does. also having audio queue here
+> - [w-tailwhip] Tailwhip: Redo what it does
+>
+> Neither
+> - [s-widow-maker] Widow Maker: Redo the look, Redo what it does
+> - [s-loose-screw] Loose Screw: Redo the look, Redo what it does
+> - [s-hair-trigger] Hair Trigger: Redo the look. i like the mechanic of this one
+> - [s-spur] Spur: Keep it. also think this one is nice. we could have it spin also and some sfx
+> - [s-skid-plate] Skid Plate: Keep it. we can improve on this one, but i like it 
+> - [r-seventh-chamber] Seventh Chamber: Keep it. have some sfx on that last shot
+> - [r-glass-eye] Glass Eye: Redo the look, Redo what it does. this comes back to that thing that crits are almost useless here
+> - [r-dead-mans-hand] Dead Man's Hand: Redo the look. same thing as before. see where we can improve this concept
+> - [w-drovers-cord] Drover's Cord: Keep it
+> - [w-fish-hooks] Fish Hooks: Redo what it does. maybe we could join this concept with the wrecking ball? i think could be good so we dont have 2 "heavy metal ball" parts on the whip
+> - [w-needle] Needle: Redo what it does. we could double strong part damage instead
+>
+> In place of the Widow Maker
+> - [m-hearse] The Hearse: No
+> - [m-room] Room for One More: Good, later
+> - [m-short] Short Goodbye: This one first
+> - [m-stitch] Black Stitches: Good, later
+> - [m-pick] My pick: we could improve on the idle animations for guns too (like when we are not shooting), alongside those cool reload animation
+>
+>
+> do the fix and spawn another thread here on t3 code that handles the jepa thing
