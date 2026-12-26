@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teaser, second design round</title>
+<meta name="claude:search" content="Second design round for the teaser of a dark carnival first-person roguelite: words with low-poly blood that slam onto the gameplay, masks on a workshop wall, a revolver turning in front of its name, and sounds to listen to. You mark answers and copy a report. A storyboard, sound board or feedback page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Londrina+Solid:wght@400;900&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and seams, as on the pages before. The titles use the calendar's letters, because they are up for a decision here.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Londrina Solid", "Impact", sans-serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.3rem, 6vw, 4rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { padding: 44px 0 34px; }
+header .wrap { display: grid; gap: 16px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 76px; }
+.head { display: grid; gap: 10px; margin-bottom: 26px; }
+.q { padding: 28px 0; border-top: 1px solid var(--seam); display: grid; gap: 14px; }
+.head + .q { border-top: 0; padding-top: 0; }
+.q > div:first-child { display: grid; gap: 7px; }
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button, .all button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover, .all button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; } footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; } .main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 300px; } #out.open { display: block; }
+.scene { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 30px; padding: 34px 0; border-top: 1px solid var(--seam); align-items: start; }
+.head + .scene { border-top: 0; padding-top: 0; }
+.scene .say { display: grid; gap: 12px; }
+.three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.three img:first-child { grid-column: 1 / -1; }
+.when { color: var(--candle); font-weight: 700; font-variant-numeric: tabular-nums; }
+.scene dl { display: grid; grid-template-columns: 3.6em minmax(0, 1fr); gap: 7px 10px; margin: 0; }
+.scene dt { font-weight: 700; } .scene dd { margin: 0; }
+.turn { display: grid; gap: 14px; max-width: 900px; margin-bottom: 34px; }
+.turn .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.turn input { flex: 1 1 260px; accent-color: var(--candle); height: 32px; }
+.turn output { font-size: 1.1rem; min-height: 1.6em; }
+.turn output b { color: var(--candle); font-variant-numeric: tabular-nums; }
+.play { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 16px; min-height: 38px; } .play:hover { border-color: var(--paper); }
+.feel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px 36px; margin-bottom: 34px; }
+.feel ul { margin: 8px 0 0; padding-left: 1.1em; display: grid; gap: 5px; }
+.film { display: grid; gap: 12px; max-width: 960px; margin-bottom: 34px; }
+.film video { width: 100%; display: block; background: #000; }
+.stage { position: relative; background: #000; } .stage img { aspect-ratio: 16 / 9; object-fit: cover; }
+.stage span { position: absolute; left: 4%; bottom: 6%; font: 400 clamp(1.1rem, 2.6vw, 1.7rem)/1 var(--title); color: var(--paper); text-shadow: 0 2px 6px #000; }
+.pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 6px; }
+.q.wide { gap: 16px; }
+.hear { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 30px 36px; }
+.hear > div { display: grid; gap: 10px; align-content: start; }
+.play { background: var(--candle); color: var(--print); border-color: var(--candle); font-weight: 700; justify-self: start; } .play:hover { background: var(--paper); }
+.list { display: grid; gap: 0; margin: 0 0 26px; max-width: 900px; }
+.list div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 4px 18px; padding: 13px 0; border-top: 1px solid var(--seam); }
+.list dt { color: var(--candle); font-weight: 700; font-variant-numeric: tabular-nums; } .list dd { margin: 0; }
+@media (max-width: 560px) { .list div { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { .scene { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Words that bleed, masks on the wall</h1>
+  <p>Second round for the teaser. Still no film, only designs, and this time with sounds. Turn your speakers on.</p>
+  <p class="soft">From your report: all six scenes stay, the start speeds up, the turn ends with a shot, the gun plays the drums, no long sentences. Everything you see and hear here is a proposal. I can't listen to sounds myself, so please judge them.</p>
+</div></header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#text">The word</a><a href="#masks">The masks</a><a href="#turns">The two turns</a><a href="#sounds">Sounds</a><a href="#order">The film now</a><a href="#end">Anything else</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<script>
+const KEY = "carnival-teaser-3"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : v == null ? 0 : e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const now = id => st[id] || {}, on = (id, v) => [].concat(now(id).v || []).includes(v), has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+const LIST = [], PAINT = {}; let SEC = "";
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} const n = LIST.filter(l => has(st[l[1]])).length; document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet"; }
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+function choices(id, opts, multi) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = PAINT[id] = () => [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i])));
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "Cut it"].includes(v) ? "bad" : "", onclick: () => {
+    if (!multi) set(id, { v: on(id, v) ? "" : v });
+    
+    paint(); } }, v));
+  paint(); return box;
+}
+function note(id, name) { const t = $("textarea", { id: "n-" + id, rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || ""; t.oninput = () => set(id, { n: t.value }); return t; }
+function q(id, name, html, opts, multi) { LIST.push([SEC, id, name]); return $("div", { class: "q" }, $("div", {}, $("h3", {}, name), html && $("p", { html })), opts && choices(id, opts, multi), note(id, name)); }
+const main = document.getElementById("main");
+function section(id, title, lead, make) { SEC = title; main.append($("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...make())); }
+
+
+const P = "looks/teaser/", TURN = [0, 0.429, 0.857, 1.286, 1.714, 2.143, 2.571, 2.786, 3.0, 3.214, 3.429, 3.643], REV = [0, 0.429, 0.857, 1.286, 1.714, 1.929, 2.143, 2.357];
+const pic = (n, alt) => $("img", { src: `${P}${n}.webp`, alt, width: 960, height: 540 });
+const KCC = ["Keep it", "Change it", "Cut it"];
+let playing = null;
+function sound(file, name) {
+  const a = $("audio", { src: `${P}${file}.mp3`, preload: "auto" }), b = $("button", { type: "button", class: "play", onclick: () => { if (playing && playing !== a) playing.pause(); playing = a; a.currentTime = 0; a.play().catch(() => {}); } }, "Play " + name);
+  return [b, a];
+}
+// Pictures that change on the beat of a sound. times[i] is when picture i comes.
+function player(file, names, prefix, labels, times, alt) {
+  const imgs = names.map((n, i) => pic(prefix + n, `${alt}. ${labels[i] || "No parts"}`)), tag = $("span", { "aria-hidden": "true" }), box = $("div", { class: "stage" }), a = $("audio", { src: `${P}${file}.mp3`, preload: "auto" });
+  let at = -1; const show = i => { if (i === at) return; at = i; box.replaceChildren(imgs[i], tag); tag.textContent = labels[i]; };
+  const step = () => { let i = 0; while (i + 1 < imgs.length && times[i + 1] <= a.currentTime + .02) i++; show(i); if (!a.paused && !a.ended) requestAnimationFrame(step); };
+  show(imgs.length - 1);
+  return $("div", { class: "film" }, box, $("button", { type: "button", class: "play", onclick: () => { if (playing && playing !== a) playing.pause(); playing = a; a.currentTime = 0; show(0); a.play().then(() => requestAnimationFrame(step)).catch(() => {}); } }, "Play it with sound"), a);
+}
+function look(id, name, html, pics, opts) { const e = q(id, name, html, opts); e.classList.add("wide"); e.insertBefore($("div", { class: "pics" }, pics.map(p => pic(...p))), e.children[1]); return e; }
+function hear(id, file, name, html) { LIST.push([SEC, id, name]); return $("div", {}, $("div", {}, $("h3", {}, name), $("p", { html })), ...sound(file, "it"), choices(id, ["Good", "Change it", "No"]), note(id, name)); }
+
+section("text", "The word that slams", "The name of a part hits the screen in the same moment the part does its thing. The letters are chiselled like the game's models, and the blood is the game's blood: same reds, same shards.", () => [
+  $("div", { class: "film" }, $("video", { src: P + "text-slam.mp4", controls: "", playsinline: "", loop: "", preload: "auto", poster: P + "text-slam.webp", "aria-label": "Kickback slams onto the gameplay and blood runs down the letters" }), $("p", { class: "soft" }, "Under three seconds, over a clip of the first teaser. The word lands on the shot, the picture shakes, time slows down, blood runs.")),
+  look("x-bone", "Bone letters, blood on top", "The one in the video. The easiest to read. My pick for the gameplay.", [["text-slam", "Kickback in the moment it lands, with shards flying"], ["text-run", "Kickback a second later, blood runs down"]], KCC),
+  look("x-blood", "All blood", "The whole word is made of blood. It looks meaner, but it's harder to read on a dark street. I'd use it once, for one word.", [["text-blood", "Short Goodbye made of blood"]], KCC),
+  look("x-street", "In the street", "The word falls into the street itself, as big as a house front. Enemies walk in front of it and you can run past it. It's the most special one and the most work.", [["text-street", "Dance standing in the street behind a Reveller"]], KCC),
+  q("x-words", "Which words", "You said the sentences looked like AI. So no sentences. Names of parts and enemies are real things of the game: Kickback, Brass Horn, Short Goodbye, The King. Single words like Dance would be a second kind.", ["Only names", "Names and single words"]),
+]);
+
+section("masks", "The masks", "No text on them, and not only a mask on black.", () => [
+  look("m-wall", "The wall in the workshop", "The calendar and the masks are in the same scene now. It starts close, on the calendar. With each torn page the camera jumps back, and there are more masks around it. First they look away. When the pages fly, all of them look at you. Then the street. It is the wall of your workshop, so it belongs to the game. My pick.", [["wall-0", "Close on the calendar"], ["wall-1", "Four masks around the calendar"], ["wall-2", "The whole wall, all masks look at you"]], KCC),
+  look("m-street", "In the street, between the shots", "In the fast part before the King, a mask gets half a beat after each kill, very close, with the street behind it. Both can be in the film.", [["mask-street-0", "The Fallen's mask in front of the street"], ["mask-street-1", "The Butcher's mask in front of the street"], ["mask-street-2", "The Cheat's mask in front of the street"]], KCC),
+]);
+
+section("turns", "The two turns", "You chose only the shotgun for the turn, and wrote that there can be another one with another weapon. I read it as: one weapon for each turn, and two turns. The pictures still jump, in the film the camera moves smoothly.", () => [
+  player("s-turn", ["020","030","040","050","060","070","080","090","100","110","120","130"], "turn-", ["", "Long Tom", "Kickback", "Ejector Seat", "Both Barrels", "Brass Horn", "Long Tom", "Short Goodbye", "Kickback", "Spur", "", "Brass Horn"], TURN, "The shotgun turning"),
+  q("t-shotgun", "The shotgun", "The band is quiet, only a low drum. The parts slamming in are the rhythm. At first the old part is knocked off, then clean cuts. The name of the part is small and always in the same corner. At the end it's cocked, looks at you and fires. The flash fills the screen, and the next scene comes out of it.", KCC),
+  player("s-revolver", [0,1,2,3,4,5,6,7], "rev-", ["","","","","","","",""], REV, "The revolver in front of its name"),
+  q("t-revolver", "The revolver", "Shorter and louder than the first turn, with the band. Each new part also changes the letters and the colours of the name. All of them are fonts that come with the game. The last one bleeds, and then it empties the cylinder. The name sits higher than in the first teaser, so the gun covers less of it.", KCC),
+]);
+
+section("sounds", "Sounds", "Mostly made from the game's own sounds. The wind and the paper are new.", () => [$("div", { class: "hear" },
+  hear("z-pan", "s-pan", "Turning your head fast", "Your example. You turn to the right, the picture smears, and wind goes from one ear to the other."),
+  hear("z-slam", "s-slam", "A word lands", "It rushes in, hits like a hammer, splashes, and then it drips."),
+  hear("z-calendar", "s-calendar", "The calendar speeds up", "The whole first scene, seven seconds. Paper and drums, slow at first, then faster and faster, until the wind takes you into the street."),
+  hear("z-barrel", "s-barrel", "A new barrel", "The old one is knocked away past your ear, the new one is heavy iron."),
+  hear("z-horn", "s-horn", "The Brass Horn goes on", "Brass, with a short honk."),
+  hear("z-spring", "s-spring", "The Ejector Seat goes on", "The spring groans."),
+)]);
+
+section("order", "The film now", "About 36 seconds. Next to each scene is how the camera moves and what that sounds like, because that's what you meant with more sound.", () => [
+  $("dl", { class: "list" }, [
+    ["0:00 to 0:07", "<b>The wall.</b> Calendar and masks. The camera jumps back with every page, faster and faster. Each jump is a drum and torn paper."],
+    ["0:07 to 0:12", "<b>The street.</b> You turn your head fast to the right: smeared picture, wind. You slide: stone scrapes under you. The shot, time stops, the camera swings around it, and the air hums low."],
+    ["0:12 to 0:18", "<b>The shotgun's turn.</b> It ends with the shot into the camera."],
+    ["0:18 to 0:25", "<b>The same second, other guns.</b> Each gun's name slams on its shot. Between them a page is torn and the picture is pulled backwards, with the sound running backwards too."],
+    ["0:25 to 0:28", "<b>The revolver's turn.</b> Six shots at the end, one for each cut into the next scene."],
+    ["0:28 to 0:33", "<b>The King.</b> Dance, fire, masks between the shots. Then the camera flies up along his float, and the wind stops when he looks at you."],
+    ["0:33 to 0:36", "<b>Out.</b> Black before the shot. The candle, a breath, smoke, a match, and it starts over."],
+  ].map(([a, b]) => $("div", {}, $("dt", {}, a), $("dd", { html: b })))),
+  q("o-order", "Order and moves", "The King getting closer was a maybe, so it isn't in here. I'd only try it if it costs nothing.", ["Good, build it", "Another round first"]),
+]);
+section("end", "Anything else", "", () => [q("e-round3", "Something I didn't ask", "", null)]);
+keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function report() {
+  const out = ["TEASER REPORT 2"]; let last = "";
+  for (const [s, id, name] of LIST) if (has(st[id])) { if (s !== last) out.push("", s), last = s; out.push(`- [${id}] ${name}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); }
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>

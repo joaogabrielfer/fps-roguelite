@@ -324,12 +324,21 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - **Message 137**: [x] "since this is a game, should have gameplay too, but very well integrated in the trailer"
   - The gameplay is the real game, played by bots
 - **Message 139, after the first teaser**: "in general, i liked a lot the vibe of the trailer"
-  - [~] "dont rebuild it yet. give me more ideas and lets work a bit on the screenplay before it". The screenplay is a page, `board/teaser.html`, waiting for João's report. **Nothing of the film is made before that**
+  - [x] "dont rebuild it yet. give me more ideas and lets work a bit on the screenplay before it". The screenplay is a page, `board/teaser.html`, answered in message 140
   - [ ] No voice: "i didnt like the voices". ("no audio" is read as no voice, music and sounds stay. Said so on the page)
   - [ ] Less text, and "less AI looking text (it was not very good)", "just hard to read the text sometimes". Asked on the page: the sentences or the letters
   - [ ] **The part showcase as a turn**: the weapon is seen at 20 degrees, the camera goes around it, at 30 a part changes, at 40 again, "mixing and matching parts to show the flexibility of the system". The numbers don't have to be exact
   - [ ] "some nice sfx that plays when the part changes, make it so we *feel* it"
   - Seen while drawing it: Both Barrels' pipes stick out of the Brass Horn when you look at it from the front. The first teaser had up to five parts on one gun, the rule is three
+- **Message 140, the teaser report**: "lets do another design round". The designs are a page, `board/teaser-2.html`, waiting for João's report. **The film isn't built before that**
+  - [~] All six scenes stay. The calendar has to "accelerate towards the end too, to give some dynamism"
+  - [~] A second turn, "maybe with another weapon, and could just display the name of the weapon in the background - maybe with somechanging fonts and colors". Drawn with the revolver
+  - [~] In the turn a part is first knocked off, later it's clean cuts. "it could end this scene with the gun shooting as a transition to the next one". One weapon in a turn
+  - [~] The gun plays the drum break. The King gets closer: maybe. No: losing once, three doors, one single turn, a second film of 10 seconds
+  - [~] Text: only the calendar and small part names. The **sentences** looked like AI
+  - [~] "text to the screen like it was slammed on it, maybe during the gameplay", reusing some of the big background text, which was "underwhelming". "more stylized text, maybe with some low-poly (in the game style) blood dripping from it", and a sound when it comes
+  - [~] A place for the masks, without text, "but still not just mask and dark background"
+  - [~] More sounds that belong to a movement. João's example, "no need to do it": turning to the right with motion blur and a woosh of wind
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

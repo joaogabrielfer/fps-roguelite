@@ -17,6 +17,9 @@ They work in `~/.cache/fps-teaser`, because the pictures between take many gigab
 | `mus.py`, `sound.py` | The music, the sounds and the voice. `sound.py am_onyx af_nicole` makes one mix without voice and one for each voice |
 | `join.sh` | Puts pictures and sound together into the three films |
 | `storyboard_turn.py`, `storyboard.py` | The sketches for the second screenplay, `board/teaser.html`. The first writes the shots for `scene.py`, the second makes the pictures |
+| `letters.py`, `slam.py` | Words as chiselled low-poly letters with blood, and the Blender scene in which they slam down and bleed |
+| `wall.py` | The workshop wall with the calendar and the masks |
+| `round2.py`, `sfx2.py` | Pictures, the short clip and the sounds of `board/teaser-2.html` |
 | `watch.py`, `hear.py` | Check the film: sheets of pictures, and speech recognition over the voice |
 
 The recorded runs only play right with the rules they were made with. After the rules change, record new ones and pick new moments.

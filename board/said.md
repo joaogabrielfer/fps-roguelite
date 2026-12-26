@@ -1713,3 +1713,40 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > in general, i liked a lot the vibe of the trailer, its nice, just hard to read the text sometimes. we maybe dont need that much text.
 >
 > dont rebuild it yet. give me more ideas and lets work a bit on the screenplay before it
+
+### 140. The teaser report, and another design round, 2026-12-26
+
+> and what i meant by interating more sfx is: you can add parts like (this is just an example, no need to do it) the player does a pan to the right, it has some motion blur, make it pretty nice, and there is some wind woosh sfx
+>
+> TEASER REPORT
+>
+> Screenplay
+> - [s-calendar] Tuesday: Keep it. make it accelerate towards the end too, to give some dynamism
+> - [s-freeze] The street: Keep it
+> - [s-turn] The turn: Keep it. you can have another one of this, maybe with another weapon, and could just display the name of the weapon in the background - maybe with somechanging fonts and colors to add to the aesthetic
+> - [s-same] The same second, other guns: Keep it
+> - [s-king] The King: Keep it
+> - [s-out] Out: Keep it
+>
+> The turn
+> - [c-swap] How a part changes: First knocked off, then clean cuts. it could end this scene with the gun shooting as a transition to the next one
+> - [c-weapon] Which weapons: Only the shotgun
+>
+> More ideas
+> - [i-band] The gun plays the drum break: Put it in
+> - [i-closer] The King gets closer: Maybe
+> - [i-lose] You lose once: No
+> - [i-doors] Three knocks, three doors: No
+> - [i-take] One single turn: No
+> - [i-short] A second film of 10 seconds: No
+>
+> Words
+> - [w-ai] What looked like AI?: The sentences
+> - [w-much] How much text now?: Calendar and small part names
+>
+> Anything else
+> - [e-more] Something I didn't ask: you can add some text to the screen like it was slammed on it, maybe during the gameplay. i actually liked the background text on the first turn, just found it  to be underwhelming, but we can reuse some aspects of it. lets also try to make a more stylized text, maybe with some low-poly (in the game style) blood dripping from it. also have some sfx when the text comes.
+>
+> i also liked the masks part, try to see a place it would fit. just the text wasnt that nice because it was split on 2 parts. i would like one without text but still not just mask and dark background
+>
+> lets do another design round
