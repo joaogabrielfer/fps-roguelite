@@ -323,6 +323,13 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - **Message 136**: [x] "dont need to exacly replicate anomaly's style, just be as good as it"
 - **Message 137**: [x] "since this is a game, should have gameplay too, but very well integrated in the trailer"
   - The gameplay is the real game, played by bots
+- **Message 139, after the first teaser**: "in general, i liked a lot the vibe of the trailer"
+  - [~] "dont rebuild it yet. give me more ideas and lets work a bit on the screenplay before it". The screenplay is a page, `board/teaser.html`, waiting for João's report. **Nothing of the film is made before that**
+  - [ ] No voice: "i didnt like the voices". ("no audio" is read as no voice, music and sounds stay. Said so on the page)
+  - [ ] Less text, and "less AI looking text (it was not very good)", "just hard to read the text sometimes". Asked on the page: the sentences or the letters
+  - [ ] **The part showcase as a turn**: the weapon is seen at 20 degrees, the camera goes around it, at 30 a part changes, at 40 again, "mixing and matching parts to show the flexibility of the system". The numbers don't have to be exact
+  - [ ] "some nice sfx that plays when the part changes, make it so we *feel* it"
+  - Seen while drawing it: Both Barrels' pipes stick out of the Brass Horn when you look at it from the front. The first teaser had up to five parts on one gun, the rule is three
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

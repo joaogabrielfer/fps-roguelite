@@ -1706,3 +1706,10 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 138. In the JEPA thread: what are you waiting for, 2026-12-25
 
 > what are you waiting?
+### 139. The first teaser, and a screenplay before the next, 2026-12-26
+
+> i didnt like the voices. we can have a different version with no audio, less text, less AI looking text (it was not very good) and other few changes:
+> on the part showcase, i liked it, but had another thing in mind. think of we start seeing the weapon at 20 degrees, the camera starts rotating around it and, when hit 30 degress, the part on the weapon changes, then again at 40 and so on, mixing and matching parts to show the flexibility of the system. dont need to be those exact values. also have some nice sfx that plays when the part changes, make it so we *feel* it.
+> in general, i liked a lot the vibe of the trailer, its nice, just hard to read the text sometimes. we maybe dont need that much text.
+>
+> dont rebuild it yet. give me more ideas and lets work a bit on the screenplay before it

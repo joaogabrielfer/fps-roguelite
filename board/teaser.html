@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teaser screenplay</title>
+<meta name="claude:search" content="A screenplay for the second teaser of a dark carnival first-person roguelite: six scenes with a picture each, a shotgun you can turn to see its parts change every ten degrees, more ideas, and a few questions. You mark answers and copy a report. A storyboard, shot list or feedback page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Londrina+Solid:wght@400;900&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and seams, as on the pages before. The titles use the calendar's letters, because they are up for a decision here.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Londrina Solid", "Impact", sans-serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.3rem, 6vw, 4rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { padding: 44px 0 34px; }
+header .wrap { display: grid; gap: 16px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 76px; }
+.head { display: grid; gap: 10px; margin-bottom: 26px; }
+.q { padding: 28px 0; border-top: 1px solid var(--seam); display: grid; gap: 14px; }
+.head + .q { border-top: 0; padding-top: 0; }
+.q > div:first-child { display: grid; gap: 7px; }
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button, .all button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover, .all button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; } footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; } .main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 300px; } #out.open { display: block; }
+.scene { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px 30px; padding: 34px 0; border-top: 1px solid var(--seam); align-items: start; }
+.head + .scene { border-top: 0; padding-top: 0; }
+.scene .say { display: grid; gap: 12px; }
+.three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.three img:first-child { grid-column: 1 / -1; }
+.when { color: var(--candle); font-weight: 700; font-variant-numeric: tabular-nums; }
+.scene dl { display: grid; grid-template-columns: 3.6em minmax(0, 1fr); gap: 7px 10px; margin: 0; }
+.scene dt { font-weight: 700; } .scene dd { margin: 0; }
+.turn { display: grid; gap: 14px; max-width: 900px; margin-bottom: 34px; }
+.turn .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.turn input { flex: 1 1 260px; accent-color: var(--candle); height: 32px; }
+.turn output { font-size: 1.1rem; min-height: 1.6em; }
+.turn output b { color: var(--candle); font-variant-numeric: tabular-nums; }
+.play { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 16px; min-height: 38px; } .play:hover { border-color: var(--paper); }
+.feel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px 36px; margin-bottom: 34px; }
+.feel ul { margin: 8px 0 0; padding-left: 1.1em; display: grid; gap: 5px; }
+@media (max-width: 800px) { .scene { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Second teaser, on paper first</h1>
+  <p>About 34 seconds, on the same song. No voice. One word in the whole film: Tuesday, printed on a calendar. The candle, the frozen shots and the colours stay, because you liked the vibe.</p>
+  <p class="soft">What you asked for: no voice, less text, a turn in which the parts change, and sounds you feel. Everything else here is my proposal. I read "no audio" as no voice, so music and sounds stay. The pictures are quick sketches or come from the first teaser.</p>
+</div></header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#play">Screenplay</a><a href="#turn">The turn</a><a href="#ideas">More ideas</a><a href="#words">Words</a><a href="#end">Anything else</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<script>
+const KEY = "carnival-teaser-2"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : v == null ? 0 : e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const now = id => st[id] || {}, on = (id, v) => [].concat(now(id).v || []).includes(v), has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+const LIST = [], PAINT = {}; let SEC = "";
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} const n = LIST.filter(l => has(st[l[1]])).length; document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet"; }
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+function choices(id, opts, multi) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = PAINT[id] = () => [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i])));
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "Cut it"].includes(v) ? "bad" : "", onclick: () => {
+    if (!multi) set(id, { v: on(id, v) ? "" : v });
+    
+    paint(); } }, v));
+  paint(); return box;
+}
+function note(id, name) { const t = $("textarea", { id: "n-" + id, rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || ""; t.oninput = () => set(id, { n: t.value }); return t; }
+function q(id, name, html, opts, multi) { LIST.push([SEC, id, name]); return $("div", { class: "q" }, $("div", {}, $("h3", {}, name), html && $("p", { html })), opts && choices(id, opts, multi), note(id, name)); }
+const main = document.getElementById("main");
+function section(id, title, lead, make) { SEC = title; main.append($("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...make())); }
+
+
+const pic = (n, alt) => $("img", { src: `looks/teaser/${n}.webp`, alt, width: 960, height: 540 });
+function scene(id, name, when, pics, see, hear) {
+  LIST.push([SEC, id, name]);
+  return $("div", { class: "scene" }, pics.length > 1 ? $("div", { class: "three" }, pics.map(p => pic(...p))) : pic(...pics[0]),
+    $("div", { class: "say" }, $("div", {}, $("span", { class: "when" }, when), $("h3", {}, name)),
+      $("dl", {}, $("dt", {}, "See"), $("dd", {}, see), $("dt", {}, "Hear"), $("dd", {}, hear)),
+      choices(id, ["Keep it", "Change it", "Cut it"]), note(id, name)));
+}
+
+section("play", "Screenplay", "Six scenes. Every cut is on the beat, like in the first one.", () => [
+  scene("s-calendar", "Tuesday", "0:00 to 0:07", [["calendar", "A calendar page that says February 17, Tuesday, by candlelight"]],
+    "Dark. A match lights the candle. On the wall hangs a calendar, the kind you tear a page off every day. A page is torn off. Under it: the same Tuesday. Again, and again, faster and faster. Between the pages the masks look at you for a blink, like in the first teaser.",
+    "The match. Paper tearing. Each page is one drum hit, so the tearing becomes the rhythm."),
+  scene("s-freeze", "The street", "0:07 to 0:12", [["freeze", "A frozen shot in the street, seen from the side"]],
+    "The last page is torn off and the street is behind it. You run, jump and shoot. The shot lands, time stops, and the camera swings around it. In the first teaser this happened three times. Here once, and longer. The camera keeps swinging until it reaches the gun.",
+    "The whole band comes in. When time stops, the sound is pulled down low, and the drums go on."),
+  scene("s-turn", "The turn", "0:12 to 0:19", [["turn-070", "The shotgun with Both Barrels, Brass Horn and Ejector Seat"]],
+    "The street goes dark and only the gun is left. The camera is still going around it, and every few degrees a part changes. No names, nothing in front of it, nothing behind it. It ends with the barrel looking straight at you. It fires.",
+    "Your part. The details are below."),
+  scene("s-same", "The same second, other guns", "0:19 to 0:26", [["same-1", "A Reveller in the street, in front of Short Goodbye"], ["same-2", "A Reveller in the street, in front of the Brass Horn"], ["same-3", "The street in front of the whip"]],
+    "One enemy jumps at you. You shoot. A page is torn off, and it is the same second again: same street, same enemy, same jump. But you hold another gun, and it ends in another way. Kickback throws you over the roofs. Brass Horn sweeps the street. Short Goodbye leaves nobody. Then the revolver, then the whip. It tells the story of the game without a word: the day repeats, and you come back different. (These three pictures are from different streets. In the film it would be one.)",
+    "The same scream each time, cut off by another weapon. Tearing paper in between."),
+  scene("s-king", "The King", "0:26 to 0:31", [["king", "The King on his float in front of the moon"]],
+    "The fastest part. The crowd dances, things burn, bodies fly, one picture for each beat. Then the King on his float in front of the moon. You run at him, jump, and raise the gun.",
+    "The song at its loudest. Your steps, the jump, the gun being cocked."),
+  scene("s-out", "Out", "0:31 to 0:34", [["out", "The candle has gone out and smokes in the dark"]],
+    "Black, right before the shot. Only the candle. Somebody blows it out. Smoke. Then a match, and we are at the first picture again. On Twitter a video starts over by itself, so the film never ends, like the Tuesday. When the game has a name, it goes here.",
+    "The shot, far away. A breath. One drum. The match."),
+]);
+
+const STEP = [["No parts", ""], ["Long Tom", "goes on"], ["Kickback", "goes on"], ["Ejector Seat", "goes on"], ["Both Barrels", "in place of Long Tom"], ["Brass Horn", "in place of Kickback"], ["Long Tom", "in place of Both Barrels"], ["Short Goodbye", "in place of Ejector Seat"], ["Kickback", "in place of Brass Horn"], ["Spur", "goes on, Long Tom comes off"], ["Kickback", "comes off"], ["Brass Horn", "goes on, and it looks at you"]];
+section("turn", "The turn", "Your idea, as I understand it. It starts at 20 degrees, and every 10 degrees one thing on the gun changes. Move the slider. These are 12 still pictures, in the film the camera moves smoothly.", () => {
+  const all = STEP.map((s, i) => pic("turn-" + String((i + 2) * 10).padStart(3, "0"), `The shotgun at ${(i + 2) * 10} degrees. ${s.join(" ")}`));
+  const box = $("div", {}), out = $("output", { for: "deg" }), r = $("input", { type: "range", id: "deg", min: 20, max: 130, step: 10, value: 70, "aria-label": "Degrees" });
+  let run = 0;
+  const show = () => { const i = r.value / 10 - 2; box.replaceChildren(all[i]); out.innerHTML = `<b>${r.value}°</b> ${STEP[i].join(" ")}`; };
+  r.oninput = () => { clearTimeout(run); show(); };
+  const go = $("button", { type: "button", class: "play", onclick: () => { clearTimeout(run); r.value = 20; show(); const next = () => { if (+r.value >= 130) return; r.value = +r.value + 10; show(); run = setTimeout(next, r.value < 80 ? 429 : 214); }; run = setTimeout(next, 429); } }, "Play it on the beat");
+  show();
+  return [$("div", { class: "turn" }, box, $("div", { class: "bar" }, r, go), out),
+    $("div", { class: "feel" },
+      $("div", {}, $("h3", {}, "How you feel a change"), $("ul", { html: "<li>The old part is knocked off and flies past the camera.</li><li>The new one slams in. The gun jerks from the blow, and the camera with it.</li><li>For two pictures everything stands still, with sparks and a flash on the metal.</li><li>Then the turn goes on.</li>" })),
+      $("div", {}, $("h3", {}, "What you hear"), $("ul", { html: "<li>Barrel: heavy iron, deep.</li><li>Muzzle: a ring of brass. The horn gives a short honk.</li><li>Stock: a knock on wood. The spring twangs.</li><li>Underside: a ratchet, and the spur spins.</li><li>At the end: the gun is cocked, a very short silence, the shot.</li>" })),
+      $("div", {}, $("h3", {}, "How fast"), $("p", {}, "First one change on each beat, then two. About 16 changes in seven seconds. Never more than 3 parts on the gun, because that is the rule of the game. The first teaser broke it. With 3 parts at most, the 14 parts of today already make 300 different shotguns."))),
+    q("c-swap", "How a part changes", "Knocking it off feels heavier, but takes longer. My pick: knocked off while it is slow, clean cuts when it gets fast.", ["Knocked off, the new one slams in", "Clean cuts", "First knocked off, then clean cuts"]),
+    q("c-weapon", "Which weapons", "One weapon shows the mixing best, because you can compare. My pick: only the shotgun. The others get their turn in the scene after it.", ["Only the shotgun", "Shotgun, revolver and whip in one turn"]),
+  ];
+});
+
+const YN = ["Put it in", "Maybe", "No"];
+section("ideas", "More ideas", "Not in the screenplay above. Each can go in, or take the place of a scene.", () => [
+  q("i-band", "The gun plays the drum break", "In the turn the band goes quiet, and only a low drum stays. The parts slamming in are the rhythm: iron, brass, wood, spring. When the gun fires, the whole band comes back. I'd put this one in.", YN),
+  q("i-closer", "The King gets closer", "In every street scene the King's float is somewhere in the back, each time a bit closer. Nobody points at it. At the end he is right in front of you. It comes from your story, and people who watch twice will see it.", YN),
+  q("i-lose", "You lose once", "In the middle of the film they get you. The candle goes out, it's dark, a page is torn off: Tuesday. You stand up with another gun and go on. It says roguelite without the word.", YN),
+  q("i-doors", "Three knocks, three doors", "You knock on a door, once on each beat. It opens to the Fish Quay. The next to the Church Roof. The next to the Club. The first teaser showed few places, this shows more of them.", YN),
+  q("i-take", "One single turn", "The camera turns the same way in the whole film, from the candle to the King, and every cut goes on with the same turn. It looks like one shot. The hardest to make, and the most special if it works.", YN),
+  q("i-short", "A second film of 10 seconds", "Only the turn and the shot, made so that it starts over without a seam. Easy to post, and it comes almost for free once the turn is done.", YN),
+]);
+
+section("words", "Words", "The first teaser had about ten lines of text, and a name on every part. That was a lot, and the big letters were behind the guns.", () => [
+  q("w-ai", "What looked like AI?", "If I know which one it was, I won't do it again.", ["The sentences", "The letters", "Both"]),
+  q("w-much", "How much text now?", "My pick is only the calendar. It's a thing in the room, so nobody has to stop and read. The letters on it are the font Londrina, made after hand-painted signs in São Paulo. It already comes with the game.", ["Only the calendar", "Calendar and small part names", "No words at all"]),
+]);
+section("end", "Anything else", "", () => [q("e-more", "Something I didn't ask", "", null)]);
+keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function report() {
+  const out = ["TEASER REPORT"]; let last = "";
+  for (const [s, id, name] of LIST) if (has(st[id])) { if (s !== last) out.push("", s), last = s; out.push(`- [${id}] ${name}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); }
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>

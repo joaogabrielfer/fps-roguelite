@@ -638,3 +638,4 @@ Two on the way, then the King.
 | 2026-12-24 | More bullets never come up for the revolver. Three special types in a room are fine. The revolver's parts get a bit stronger, so with them it may beat the whip, which João doesn't find particularly strong |
 | 2026-12-25 | João judged all 42 parts. Short Goodbye comes first, in place of the Widow Maker. About twenty others get a new look or a new effect, twelve stay as they are. Idle animations for the guns. A small trained player with a JEPA part gets its first version, in a thread of its own |
 | 2026-12-25 | The game gets a short teaser with its own style, not a copy of Anomaly's. It shows weapons changing parts while the camera turns around them, and gameplay as part of the film. A voice has to be free |
+| 2026-12-26 | The teaser has no voice and less text. Its weapon part is one turn of the camera in which the parts keep changing, with sounds you feel. First a screenplay, then the film |

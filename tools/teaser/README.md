@@ -16,6 +16,7 @@ They work in `~/.cache/fps-teaser`, because the pictures between take many gigab
 | `edit.py` | The cut list, in beats. `edit.py all` makes the whole film, `edit.py still 45` one picture |
 | `mus.py`, `sound.py` | The music, the sounds and the voice. `sound.py am_onyx af_nicole` makes one mix without voice and one for each voice |
 | `join.sh` | Puts pictures and sound together into the three films |
+| `storyboard_turn.py`, `storyboard.py` | The sketches for the second screenplay, `board/teaser.html`. The first writes the shots for `scene.py`, the second makes the pictures |
 | `watch.py`, `hear.py` | Check the film: sheets of pictures, and speech recognition over the voice |
 
 The recorded runs only play right with the rules they were made with. After the rules change, record new ones and pick new moments.
