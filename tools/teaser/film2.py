@@ -33,7 +33,10 @@ def slide(img,px):
     r=np.pad(img,((0,0),(px//2,px//2),(0,0)),'edge'); c=np.cumsum(np.vstack([np.zeros((1,HH,3)),r.transpose(1,0,2)]),0); return ((c[px:px+W]-c[:W])/px).transpose(1,0,2).astype(np.float32)
 def flash(img,k,col=(1,.86,.6)): return 1-(1-np.clip(img,0,1))*(1-np.array(col,np.float32)*k) if k>0 else img
 def shake(img,k,n):
-    d=16*np.exp(-n*.2)*k; return np.roll(np.roll(img,int(d*np.sin(n*2.1)),0),int(d*np.cos(n*2.9)),1) if d>=1 else img
+    """Knocked about, without the edges coming in."""
+    d=16*np.exp(-n*.2)*k
+    if d<1: return img
+    s=1+2.2*d/HH; return near(img,s,.5+d*np.sin(n*2.1)/HH,.5+d*np.cos(n*2.9)/W)
 def named(img,folder,k,last=99,dark=.45):
     """A word that slams: picture k of it. It lands on 6."""
     if k<0: return img
@@ -57,7 +60,7 @@ def label(text):
 def corner(img,text,k):
     """The part's name, always in the same place."""
     if not text: return img
-    a=label(text); h,w=a.shape; x,y=118,HH-206+int(26*max(0,1-k/3)**2); s=min(1,(k+1)/2)
+    a=label(text); h,w=a.shape; x,y=74,HH-150+int(26*max(0,1-k/3)**2); s=min(1,(k+1)/2)
     for dx,dy,col,q in ((5,6,INK,.85),(0,0,BONE,1)): img[y+dy:y+dy+h,x+dx:x+dx+w]=img[y+dy:y+dy+h,x+dx:x+dx+w]*(1-a[...,None]*q*s)+col*a[...,None]*q*s
     return img
 # ---------- the scenes: each gives picture i of n ----------
@@ -104,6 +107,7 @@ def take(name,hits,word,start,last,fwd,zoom=(1.10,.56,.5),speed=1.0,back_to=0,fo
         img=at(min(i*speed,fwd-1))
         for h in hits:
             if 0<=i-h<4: img=flash(img,(.42,.18,.08,.03)[i-h]); img=near(img,1+.05*(1-(i-h)/4)**2)
+        if back_to: img=flash(img,.95*math.exp(-i*.33),(1,.93,.72))
         return named(img,folder+word,i-start,last) if word else img
     def make(i,n):
         t=i-(n-12)

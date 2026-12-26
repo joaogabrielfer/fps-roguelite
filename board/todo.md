@@ -345,6 +345,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [~] A new barrel "looks too similar to the other ones" (its sound). Now barrels are pipes that slide on and ring, Both Barrels rings twice, and Short Goodbye pops
   - [x] Words that slam: weapon and part names, and single words like Dance. In bone with blood, or all blood
   - Cut: the word that stands in the street, and the masks between the shots. The masks are only on the workshop wall
+  - [ ] **Where the film stopped (26 December 2026), João said to finish it the next day.** All 3D pieces are rendered in `~/.cache/fps-teaser/two/`. Left to do: (1) make the word "Short Goodbye" again as bone with blood on top, like the others, it is all red now and hard to read: a new `short.npz` with `letters.py`, and `all` taken out of `c_short` in `two/w.json`; (2) the flame of the match at the end is grey: draw it with `flame()` in `match()` of `film2.py`; (3) `film2.py all`, `mix2.py`, join them, look at the finished film; (4) copy it to `save/teaser-2.mp4`, merge to main, push, show João
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.
