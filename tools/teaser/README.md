@@ -38,7 +38,7 @@ The voice is Kokoro-82M (Apache 2.0), run with kokoro-onnx (MIT). Both are free 
 | `wallfilm.py` | The workshop wall: pages fly off, the camera jumps back, the masks turn to you. Also the match at the end |
 | `turnfilm.py` | A weapon turns while its parts change. They are knocked off, or it's a clean cut |
 | `peel.py`, `peeled.py` | A picture that is a page and is torn off |
-| `letters.py`, `slam.py` | The words |
+| `letters.py`, `slam.py` | The words. Their list for `slam.py` is `words2.json` |
 | `film2.py` | `sheet 16 28 .5 OUT.jpg` shows pictures, `all` makes the film, `all 40 44` only a piece of it |
 | `mix2.py` | The band, the game and the sounds |
 

@@ -56,11 +56,11 @@ def star(img,x,y,size,k=1.0,seed=1,points=13):
     g=np.exp(-(d/(size*1.1))**2)[...,None]*np.array([1,.55,.2],np.float32)*.7*k; img=1-(1-np.clip(img,0,1))*(1-np.clip(g,0,1)); return img*(1-m[...,None]*k)+col*m[...,None]*k
 @lru_cache(16)
 def label(text):
-    f=ImageFont.truetype(os.path.expanduser('~/.cache/fps-nights/data/fonts/LondrinaSolid.ttf'),86); l,t,r,b=f.getbbox(text); im=Image.new('L',(r-l+20,130),0); ImageDraw.Draw(im).text((10,10),text,font=f,fill=255); return np.asarray(im,np.float32)/255
+    f=ImageFont.truetype(os.path.expanduser('~/.cache/fps-nights/data/fonts/LondrinaSolid.ttf'),64); l,t,r,b=f.getbbox(text); im=Image.new('L',(r-l+20,130),0); ImageDraw.Draw(im).text((10,10),text,font=f,fill=255); return np.asarray(im,np.float32)/255
 def corner(img,text,k):
     """The part's name, always in the same place."""
     if not text: return img
-    a=label(text); h,w=a.shape; x,y=74,HH-150+int(26*max(0,1-k/3)**2); s=min(1,(k+1)/2)
+    a=label(text)[:96]; h,w=a.shape; x,y=W-64-w,HH-132+int(26*max(0,1-k/3)**2); s=min(1,(k+1)/2)
     for dx,dy,col,q in ((5,6,INK,.85),(0,0,BONE,1)): img[y+dy:y+dy+h,x+dx:x+dx+w]=img[y+dy:y+dy+h,x+dx:x+dx+w]*(1-a[...,None]*q*s)+col*a[...,None]*q*s
     return img
 # ---------- the scenes: each gives picture i of n ----------
@@ -154,7 +154,18 @@ def candle(i,n):
     img=np.array([.020,.012,.030],np.float32)+(np.exp(-(r/.42)**1.5)*(.8+.4*w)*hot)[...,None]*np.array([.17,.060,.018],np.float32)*(.7+.6*PAPER[...,None])
     img=over(img,H+f'rend/out_{k:04d}.png'); img=flame(img,q,(fr(80)+j)/60); img=smoke(img,q,j,hot); return bloom(img,.45,.55,18)*min(1,(i+1)/7)*min(1,max(0,(n-i)/9))
 def match(i,n):
-    f=90-n+i; s=min(1,max(0,(f-34)/16)); return lit(load(f'two/wall/match_{f:04d}.png')[...,:3].copy(),2.45,s*s*(3-2*s),(f-90)/60)
+    """The match comes in from below. Its flame is drawn like the candle's: the white one of the 3D scene goes."""
+    f=90-n+i; s=min(1,max(0,(f-34)/16)); src=load(f'two/wall/match_{f:04d}.png')[...,:3].copy(); far=2.45; d=far-.30; z=50/36/d; px=int((.5+.46*z)*W); q=(f-90)/60
+    white=src.min(-1)>.93; m=white&(YY>.76*HH)&(XX>px+(45 if f>=34 else -400)) if f<66 else np.zeros_like(white)
+    if m.sum()>60:
+        ys,xs=np.nonzero(m); tip=ys.min(); x=xs[ys<tip+12].mean(); k=np.clip(gaussian_filter(m.astype(np.float32),8)*8,0,1)[...,None]; src=src*(1-k)+np.roll(src,int(.08*W),1)*k
+    # The candle's flame while it's still too low for lit() to find it.
+    young=30<=f<48 and src[int(.945*HH)-2:int(.945*HH)+3,px-2:px+3].min()<=.93
+    if young: c=white&(YY>.76*HH)&(np.abs(XX-px)<=46); k=np.clip(gaussian_filter(c.astype(np.float32),8)*8,0,1)[...,None]; src=src*(1-k)+np.roll(src,int(.05*W),1)*k
+    h=s*s*(3-2*s); img=lit(src,far,h,q)
+    if young: img=flame(img,[px/W,1.016,.57,h,.5,0],q,.55)
+    if m.sum()>60: w=.5+.3*math.sin(q*13); img=bloom(flame(img,[x/W,(tip+300)/HH,.56,1,w,.08*math.sin(q*7)],q*1.3,.9).astype(np.float32),.25,.7,16)
+    return img
 G=dict(kick=take('n_kick',(51,),'kick',49,65,92,back_to=26,folder='slam/c_'),horn=take('n_horn',(25,),'horn',23,61,66),short=take('n_short',(25,),'short',23,61,66),whip=take('n_whip',(16,),'tails',18,61,78,speed=1.15))
 def after(prev,make):
     """The first pictures still have the torn page of the last gun over them."""
