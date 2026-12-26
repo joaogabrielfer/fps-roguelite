@@ -340,7 +340,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [~] A place for the masks, without text, "but still not just mask and dark background"
   - [~] More sounds that belong to a movement. João's example, "no need to do it": turning to the right with motion blur and a woosh of wind
 - **Message 141, the second teaser report**: "Good, build it"
-  - [~] The second film: 36 seconds, no voice, no sentences. Built on 26 December, waiting for João. It's `save/teaser-2.mp4` on João's computer. How it's made: `tools/teaser/README.md`
+  - [~] The second film: 36 seconds, no voice, no sentences. Not finished yet, see the last point here. It will be `save/teaser-2.mp4` on João's computer. How it's made: `tools/teaser/README.md`
   - [~] "the paper sound is bad. you can get samples online". Now real recordings of pages, all public domain (list in `tools/teaser/README.md`)
   - [~] A new barrel "looks too similar to the other ones" (its sound). Now barrels are pipes that slide on and ring, Both Barrels rings twice, and Short Goodbye pops
   - [x] Words that slam: weapon and part names, and single words like Dance. In bone with blood, or all blood
