@@ -1702,3 +1702,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 137. Gameplay in the teaser, 2026-12-25
 
 > and since this is a game, should have gameplay too, but very well integrated in the trailer
+
+### 138. In the JEPA thread: what are you waiting for, 2026-12-25
+
+> what are you waiting?
