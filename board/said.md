@@ -1690,3 +1690,15 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 134. Bloodshot for a teaser, and how Anomaly does the voice, 2026-12-25
 
 > have a look into bloodshot, anomaly's editing software. see if it would work for us to create a teaser for the game, while still in our aesthetic. and, try to search how does anomaly does the voice on the video
+
+### 135. The teaser, now, 2026-12-25
+
+> lets do the teaser now. the one part you sent dont look that good. try to be creative with it. anomaly creates very high quality videos, you can see on their twitter. doesnt need to be that long, just showcase a bit of the game and its features. you can try it with and without voice, just has to be free. the teaser could have parts like showing the weapon being customized (can be a 3d model of it), while the camera rotates around it, with it in the center, as we have jump cuts that change the parts, with nice sfx.
+
+### 136. Not a copy of Anomaly, 2026-12-25
+
+> dont need to exacly replicate anomaly's style, just be as good as it
+
+### 137. Gameplay in the teaser, 2026-12-25
+
+> and since this is a game, should have gameplay too, but very well integrated in the trailer

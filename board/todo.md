@@ -309,6 +309,18 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - Not yet for us. It's version 0.1.1, films are written as code, and on Linux its 3D runs on the processor and titles, particles and sound didn't run here. Our own way works today: the game plays a recorded run and saves every frame, FFmpeg adds title and music. **Proposal**: film everything in the game, cut it ourselves, look at Bloodshot again later. No teaser is made yet, João only asked for the look
   - [x] "try to search how does anomaly does the voice on the video"
     - Nobody says it anywhere. A comment in Bloodshot's own code gives "Fish Audio voice clips" as its example, so probably that one. A guess, not a fact. Check its terms before using it for the game
+- **Message 135, the teaser**: "lets do the teaser now"
+  - [x] Creative, and of high quality, like Anomaly's videos on their Twitter. The little test "dont look that good"
+    - Made on 25 December, waiting for João. 39 seconds, on the beat of the chase song. It's in `save/teaser-voice.mp4`, `save/teaser-no-voice.mp4` and `save/teaser-whisper.mp4` on João's computer, not in the repository. How it's made: `tools/teaser/README.md`
+    - The words in it are proposals, also the last line "Make it Wednesday."
+    - Checked picture by picture and with speech recognition. Nobody has listened to it or watched it moving yet
+  - [x] "doesnt need to be that long, just showcase a bit of the game and its features"
+  - [x] "parts like showing the weapon being customized (can be a 3d model of it), while the camera rotates around it, with it in the center, as we have jump cuts that change the parts, with nice sfx"
+  - [x] Try it with and without voice. The voice "just has to be free"
+    - Kokoro, free, runs on João's computer. A deep voice and a whispering one
+- **Message 136**: [x] "dont need to exacly replicate anomaly's style, just be as good as it"
+- **Message 137**: [x] "since this is a game, should have gameplay too, but very well integrated in the trailer"
+  - The gameplay is the real game, played by bots
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

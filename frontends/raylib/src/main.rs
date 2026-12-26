@@ -78,6 +78,8 @@ game                      play
   --root DIR              the folder with data/ and mods/
 For tests, without showing a window:
   --shot SECONDS:FILE     save a picture at that moment (can be repeated)
+  --film LIST:OUT         many pictures without anything written on them, as OUT.rgb, and the sound as OUT.f32. LIST has
+                          a line for each: SECONDS, or SECONDS X Y Z YAW PITCH TILT FOV LIGHT FOG YOU
   --model NAME            look at one model instead, or at person_0 to person_2.
                           Then SECONDS is how far it's turned, in degrees, and --room its colours
   --laid whip/a,b         the weapon as it lies in a menu, with these parts. The last one glows if there's a + in front
@@ -127,6 +129,8 @@ struct Args {
     open: bool,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
+    /// Many pictures in a row, without anything written on them, and where they and the sound go.
+    film: Option<(Vec<Frame>, String)>,
     tip: Option<String>,
     cards: Vec<Card>,
     give: Vec<Card>,
@@ -215,6 +219,14 @@ fn args() -> Result<Args, String> {
                 let s = v()?;
                 let (t, f) = s.split_once(':').ok_or("--shot wants SECONDS:FILE")?;
                 a.shots.push((t.parse().map_err(|_| "--shot wants SECONDS:FILE")?, f.into()));
+            }
+            "--film" => {
+                let s = v()?;
+                let (list, out) = s.split_once(':').ok_or("--film wants LIST:OUT")?;
+                let text = std::fs::read_to_string(list).map_err(|e| format!("{list}: {e}"))?;
+                let frames = text.lines().filter(|l| !l.trim().is_empty()).map(|l| Frame::read(l).ok_or(format!("--film can't read \"{l}\""))).collect::<Result<Vec<_>, _>>()?;
+                a.shots = frames.iter().map(|f| (f.when, String::new())).collect();
+                a.film = Some((frames, out.into()));
             }
             "--size" => {
                 let s = v()?;
@@ -485,7 +497,7 @@ fn play() -> Result<(), String> {
     }
     deck.pick(Picks::of(&feel));
     deck.reload(&data.raw);
-    let mut snd = Sounds::new(!test, &files, &data.raw);
+    let mut snd = Sounds::new(!test || args.film.is_some(), &files, &data.raw);
     let mut view = View::new(&sim, &mut g, &files)?;
 
     if test {
@@ -1760,6 +1772,25 @@ fn see(sim: &mut Sim, what: &str) {
     sim.events.push(e);
 }
 
+/// One picture of a film: the second, and where it's seen from if not from your eyes.
+struct Frame {
+    when: f32,
+    lens: Option<view::Lens>,
+}
+
+impl Frame {
+    /// SECONDS, or SECONDS X Y Z YAW PITCH TILT FOV LIGHT FOG YOU, in metres and degrees. YOU is 1 to be in the picture.
+    fn read(line: &str) -> Option<Frame> {
+        let n: Vec<f32> = line.split_whitespace().map(|w| w.parse().ok()).collect::<Option<_>>()?;
+        let lens = match n[..] {
+            [_] => None,
+            [_, x, y, z, yaw, pitch, tilt, fov, light, fog, you] => Some(view::Lens { at: sim::Vec3::new(x, y, z), yaw: yaw.to_radians(), pitch: pitch.to_radians(), tilt: tilt.to_radians(), fov, light, fog, you: you > 0.0 }),
+            _ => return None,
+        };
+        Some(Frame { when: n[0], lens })
+    }
+}
+
 /// Plays without a window at a steady 60 pictures a second and saves some of them.
 #[allow(clippy::too_many_arguments)]
 fn shots(
@@ -1798,9 +1829,21 @@ fn shots(
     let mut laps = Laps { run: Ghost::default(), best: None };
     let mut tick = 0;
     let mut hands = Input { yaw: sim.player.yaw, ..Default::default() };
+    let mut film = match &args.film {
+        Some((frames, out)) => {
+            snd.film = Some(vec![]);
+            Some((frames.iter(), std::fs::File::create(format!("{out}.rgb")).map_err(|e| format!("{out}.rgb: {e}"))?))
+        }
+        None => None,
+    };
+    // A film can be slower than the game, so it goes tick by tick.
+    let steps = if film.is_some() { 1 } else { 2 };
+    let mut before = hands;
     for (when, file) in list {
         while (tick as f32) * DT < when {
-            for _ in 0..2 {
+            snd.at = tick as f32 * DT;
+            before = hands;
+            for _ in 0..steps {
                 let mut cmds = std::mem::take(&mut todo);
                 if let Some((i, c)) = inputs.get(tick) {
                     hands = *i;
@@ -1897,14 +1940,14 @@ fn shots(
                 r.wax = w;
             }
             print.letters(feel);
-            deck.update(sim, print, fine, size.1, 1.0 / 60.0);
-            meter.add(1.0 / 60.0);
+            deck.update(sim, print, fine, size.1, steps as f32 * DT);
+            meter.add(steps as f32 * DT);
             if let Some(name) = args.weather.as_ref().filter(|_| sim.run.is_some()) {
                 let mut w = weather::Weather::default();
                 w.set(sim, name)?;
                 feel.sky = w.now;
             }
-            view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, 1.0 / 60.0);
+            view.animate(sim, feel, hands.yaw, hands.pitch, hands.x, steps as f32 * DT);
         }
         if let Some(name) = &args.weather {
             let mut w = weather::Weather::default();
@@ -1915,6 +1958,30 @@ fn shots(
             }
         }
         view.follow(sim, g);
+        if let Some((frames, out)) = &mut film {
+            use std::io::Write;
+            let k = (1.0 - (tick as f32 * DT - when) / DT).clamp(0.0, 1.0);
+            let look = (before.yaw + sim::angle_diff(hands.yaw, before.yaw) * k, before.pitch + (hands.pitch - before.pitch) * k);
+            view.draw(g, sim, feel, set, look, k, None, size, frames.next().and_then(|f| f.lens.as_ref()));
+            let finish = view.finish(sim, feel);
+            g.finish(&finish);
+            unsafe {
+                ffi::BeginTextureMode(target);
+                ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
+                g.show(size, &finish);
+                ffi::EndTextureMode();
+                let mut img = ffi::LoadImageFromTexture(target.texture);
+                ffi::ImageFlipVertical(&mut img);
+                ffi::ImageFormat(&mut img, 4);
+                let ok = out.write_all(std::slice::from_raw_parts(img.data as *const u8, (img.width * img.height * 3) as usize));
+                ffi::UnloadImage(img);
+                ok.map_err(|e| e.to_string())?;
+            }
+            // Where everybody is, to know where to put the camera.
+            let who: Vec<String> = sim.enemies.iter().filter(|e| e.alive()).map(|e| format!("{:.2},{:.2},{:.2}", e.pos.x, e.pos.y, e.pos.z)).collect();
+            println!("at {when:.4} me {:.3} {:.3} {:.3} {:.2} {:.2} who {}", sim.player.pos.x, sim.player.pos.y, sim.player.pos.z, hands.yaw.to_degrees(), hands.pitch.to_degrees(), who.join(" "));
+            continue;
+        }
         if let Some(at) = &args.bag {
             let mut bag = Bag::default();
             bag.show(sim, false);
@@ -2052,6 +2119,11 @@ fn shots(
             gfx::save_png(img, Path::new(&file))?;
         }
         println!("{file}: {:.2} s, player at {:.1}, {:.1} m/s", sim.seconds(), sim.player.pos, sim.player.speed());
+    }
+    if let Some((_, out)) = &args.film {
+        // Left and right as plain numbers, from the first second of the game on.
+        let all: Vec<u8> = snd.end_film().iter().flatten().flat_map(|s| s.to_le_bytes()).collect();
+        std::fs::write(format!("{out}.f32"), all).map_err(|e| e.to_string())?;
     }
     Ok(())
 }

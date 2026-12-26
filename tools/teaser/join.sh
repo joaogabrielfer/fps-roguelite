@@ -1,0 +1,2 @@
+cd ~/.cache/fps-teaser; for a in "plain teaser-no-voice" "voice_am_onyx teaser-voice" "voice_af_nicole teaser-whisper"; do set -- $a
+ffmpeg -v error -y -i silent.mp4 -i $1.wav -map 0:v -map 1:a -c:v libx264 -preset slow -crf 21 -maxrate 18M -bufsize 30M -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 256k -movflags +faststart -shortest $2.mp4; done; ls -la teaser*.mp4
