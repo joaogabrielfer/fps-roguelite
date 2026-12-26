@@ -1750,3 +1750,32 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > i also liked the masks part, try to see a place it would fit. just the text wasnt that nice because it was split on 2 parts. i would like one without text but still not just mask and dark background
 >
 > lets do another design round
+
+### 141. The second teaser report: build it, 2026-12-26
+
+> TEASER REPORT 2
+>
+> The word that slams
+> - [x-bone] Bone letters, blood on top: Keep it
+> - [x-blood] All blood: Keep it
+> - [x-street] In the street: Cut it
+> - [x-words] Which words: Names and single words
+>
+> The masks
+> - [m-wall] The wall in the workshop: Keep it
+> - [m-street] In the street, between the shots: Cut it
+>
+> The two turns
+> - [t-shotgun] The shotgun: Keep it
+> - [t-revolver] The revolver: Keep it
+>
+> Sounds
+> - [z-pan] Turning your head fast: Good
+> - [z-slam] A word lands: Good
+> - [z-calendar] The calendar speeds up: Change it. the paper sound is bad. you can get samples online
+> - [z-barrel] A new barrel: Change it. looks too similar to the other ones
+> - [z-horn] The Brass Horn goes on: Good
+> - [z-spring] The Ejector Seat goes on: Good
+>
+> The film now
+> - [o-order] Order and moves: Good, build it

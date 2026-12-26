@@ -330,7 +330,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [ ] **The part showcase as a turn**: the weapon is seen at 20 degrees, the camera goes around it, at 30 a part changes, at 40 again, "mixing and matching parts to show the flexibility of the system". The numbers don't have to be exact
   - [ ] "some nice sfx that plays when the part changes, make it so we *feel* it"
   - Seen while drawing it: Both Barrels' pipes stick out of the Brass Horn when you look at it from the front. The first teaser had up to five parts on one gun, the rule is three
-- **Message 140, the teaser report**: "lets do another design round". The designs are a page, `board/teaser-2.html`, waiting for João's report. **The film isn't built before that**
+- **Message 140, the teaser report**: "lets do another design round". The designs are a page, `board/teaser-2.html`, answered in message 141
   - [~] All six scenes stay. The calendar has to "accelerate towards the end too, to give some dynamism"
   - [~] A second turn, "maybe with another weapon, and could just display the name of the weapon in the background - maybe with somechanging fonts and colors". Drawn with the revolver
   - [~] In the turn a part is first knocked off, later it's clean cuts. "it could end this scene with the gun shooting as a transition to the next one". One weapon in a turn
@@ -339,6 +339,12 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [~] "text to the screen like it was slammed on it, maybe during the gameplay", reusing some of the big background text, which was "underwhelming". "more stylized text, maybe with some low-poly (in the game style) blood dripping from it", and a sound when it comes
   - [~] A place for the masks, without text, "but still not just mask and dark background"
   - [~] More sounds that belong to a movement. João's example, "no need to do it": turning to the right with motion blur and a woosh of wind
+- **Message 141, the second teaser report**: "Good, build it"
+  - [~] The second film: 36 seconds, no voice, no sentences. Built on 26 December, waiting for João. It's `save/teaser-2.mp4` on João's computer. How it's made: `tools/teaser/README.md`
+  - [~] "the paper sound is bad. you can get samples online". Now real recordings of pages, all public domain (list in `tools/teaser/README.md`)
+  - [~] A new barrel "looks too similar to the other ones" (its sound). Now barrels are pipes that slide on and ring, Both Barrels rings twice, and Short Goodbye pops
+  - [x] Words that slam: weapon and part names, and single words like Dance. In bone with blood, or all blood
+  - Cut: the word that stands in the street, and the masks between the shots. The masks are only on the workshop wall
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

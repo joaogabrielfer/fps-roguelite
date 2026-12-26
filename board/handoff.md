@@ -35,7 +35,7 @@ Read `CLAUDE.md` first, then this and `todo.md`. Nothing is half finished or unc
 - Yellow like a candle helps you, red hurts you. Plain words. Dirty, but nothing jiggles or overlaps.
 - Few things on screen, but never less than you need to decide.
 
-The teaser's second design round, waiting for João's report: https://claude.ai/artifact/JspDyCEWG4zwL8dPTf5LzV (made from `board/teaser-2.html` and its pictures, sounds and clip in `board/looks/teaser/`, published with the same paths. Same rule about the ids).
+The teaser's second design round, answered: https://claude.ai/artifact/JspDyCEWG4zwL8dPTf5LzV (made from `board/teaser-2.html` and its pictures, sounds and clip in `board/looks/teaser/`, published with the same paths. Same rule about the ids).
 
 The teaser screenplay, answered: https://claude.ai/artifact/2zQws5WbGnkyheGdbprFcA (made from `board/teaser.html` and `board/looks/teaser/`, published with the same paths. Its pictures come from `tools/teaser/storyboard.py` and `storyboard_turn.py`. Same rule about the ids).
 
