@@ -138,8 +138,10 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     // With this one the second attack is exact, and much faster.
     let auto = run.part("merry_go_round") && run.gear.second.as_ref().is_some_and(|a| a.every > 0.0 && a.finds <= 0.0);
     let reach = run.gear.attack.range;
+    // Nothing loads this one but a kick.
+    let kicks = run.gear.magazine > 0 && !run.gear.reloads() && s.arms.loaded == 0 && run.gear.second.is_some() && !run.part("merry_go_round");
     // Where this weapon works best.
-    let want = if run.gear.attack.head > 1.0 { 11.0 } else if gun { 5.0 } else { reach * 0.88 };
+    let want = if kicks { 1.6 } else if run.gear.attack.head > 1.0 { 11.0 } else if gun { 5.0 } else { reach * 0.88 };
     b.turn_in = b.turn_in.saturating_sub(1);
     if b.turn_in == 0 {
         b.side = -b.side;
@@ -178,7 +180,11 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             if !hidden {
                 b.think -= DT;
             }
-            fire = b.think <= 0.0 && !hidden && far < if gun { 11.0 } else { reach + wide * 0.5 } && miss < 0.05;
+            fire = b.think <= 0.0 && !hidden && far < if kicks { 3.0 } else if gun { reach.min(11.0) } else { reach + wide * 0.5 } && miss < if kicks { 0.4 } else { 0.05 };
+            if kicks {
+                // A new press each time.
+                (grab, fire) = (fire && s.tick % 10 < 5, false);
+            }
         }
         None => {
             if let Some(n) = next.or(goal) {

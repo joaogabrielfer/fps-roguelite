@@ -271,7 +271,10 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - **Message 133, the parts report.** The page is `board/parts.html`. João agrees with the line (looks different = another piece or shape you see without searching, feels different = you do something new) and that every redone part **replaces its piece and changes the outline of the weapon**. Built in small rounds, João's "first" comes first
   - [x] **The fix**: the Latecomer that hangs at the edge of the Fish Quay (`[t-quay]`). They come out in rows, and one of the row was put down half a metre off the quay: into the water, back to the same spot, for ever. Everybody comes out on ground now, a test looks at every door of every map
   - [x] **The JEPA in its own thread** (T3 Code, "Small player that learns from recordings (JEPA)", branch `t3/jepa-player`). The first small version, as answered in the chat after message 132
-  - [~] **Short Goodbye in place of the Widow Maker, "this one first"**. Later: Room for One More, Black Stitches. The Hearse: no
+  - [x] **Short Goodbye in place of the Widow Maker, "this one first"**. Later: Room for One More, Black Stitches. The Hearse: no
+    - Built: sawn stump, a pot-wide barrel, one shell that goes through everybody close by and throws you back. Empty, the gun hangs open. A kick that hits loads it and it snaps shut. Every room starts loaded. With it no card about reloading and no Capacity comes up. All other shotgun parts still fit on it
+    - 80 nights each, shotgun, seed 500, won: "good" bot no parts 3, Short Goodbye 23, with Spur 17, with Kickback 5. "human" bot 0 with and without, and it gets less far with it. So it pays off if you can kick well
+    - Not checked: how it feels and sounds. With Both Barrels and Kickback together the pipes stick out through the feathers
   - Redo the look:
     - [ ] Reverse Choke: "just feels a bit weird, like a sausage on top of the weapon"
     - [ ] Ejector Seat: "what is that chair donig there? i feel like we also dont *need* to see on the viewmodel. the spring stock idea is nice already"
@@ -302,8 +305,10 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - Kept as they are: Kickback, Long Tom, Merry-Go-Round, Trick Shot, Needle's Eye, Ball and Chain, Three Tails, Riding Crop, Spinning Top, Faster Than Sound, Skipping Rope, Drover's Cord
   - [ ] **Idle animations**: "we could improve on the idle animations for guns too (like when we are not shooting), alongside those cool reload animation"
 - **Message 134**
-  - [~] **A look at Bloodshot, Anomaly's editing software**: "see if it would work for us to create a teaser for the game, while still in our aesthetic"
-  - [~] "try to search how does anomaly does the voice on the video"
+  - [x] **A look at Bloodshot, Anomaly's editing software**: "see if it would work for us to create a teaser for the game, while still in our aesthetic"
+    - Not yet for us. It's version 0.1.1, films are written as code, and on Linux its 3D runs on the processor and titles, particles and sound didn't run here. Our own way works today: the game plays a recorded run and saves every frame, FFmpeg adds title and music. **Proposal**: film everything in the game, cut it ourselves, look at Bloodshot again later. No teaser is made yet, João only asked for the look
+  - [x] "try to search how does anomaly does the voice on the video"
+    - Nobody says it anywhere. A comment in Bloodshot's own code gives "Fish Audio voice clips" as its example, so probably that one. A guess, not a fact. Check its terms before using it for the game
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

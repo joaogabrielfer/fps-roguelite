@@ -33,6 +33,11 @@ pub struct Piece {
     pub roll: f32,
     #[serde(default)]
     pub jump: f32,
+    /// It swings along with what sits in this place, not with its own.
+    pub with: Option<String>,
+    /// Only there while something is loaded.
+    #[serde(default)]
+    pub loaded: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -249,7 +254,11 @@ impl Weapon {
         let ends: Vec<Vec3> = std::iter::once(Vec3::ZERO).chain(self.worn(ids).flat_map(|(_, p)| p.ends.iter().map(|e| Vec3::from(*e)))).collect();
         let mut out = vec![];
         for (id, p) in self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)) {
-            let (place, big) = self.place(ids, &p.place, laid);
+            let (mut place, big) = self.place(ids, &p.place, laid);
+            // Another part can also push just this one.
+            for m in self.worn(ids).filter_map(|(_, other)| other.moves.get(id)) {
+                place += Vec3::from(if laid { m.laid } else { m.hand });
+            }
             for piece in if laid { &p.laid } else { &p.hand } {
                 for end in ends.iter().take(if laid && p.place == "Tip" { ends.len() } else { 1 }) {
                     out.push(On { part: id, piece, at: place + *end + Vec3::from(piece.at) * big, turn: turned(piece.turn), size: piece.size * big });

@@ -437,6 +437,10 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.nav = Arc::new(nav);
     r.field = Arc::default();
     r.boss = None;
+    if crate::weapon::short(sim) {
+        // Nobody starts a fight without the one shell they have.
+        sim.arms.loaded = 1;
+    }
     sim.events.push(Event::Room { number });
     boss::enter(sim);
     crate::small::enter(sim);

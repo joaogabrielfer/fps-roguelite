@@ -758,7 +758,7 @@ def print_mask(name):
 
 def print_part(f):
     # Long thin things look best from the side, and need fewer lines.
-    yaw, pitch = {"both_barrels": (14, 10), "brass_horn": (0, 6), "spinning_top": (0, 14), "ejector_seat": (28, 14), "spur": (0, 14), "skid_plate": (22, 26), "widow_maker": (0, 10), "loose_screw": (0, 6)}.get(f.__name__, (0, 4))
+    yaw, pitch = {"both_barrels": (14, 10), "brass_horn": (0, 6), "spinning_top": (0, 14), "ejector_seat": (28, 14), "spur": (0, 14), "skid_plate": (22, 26), "short_goodbye": (10, 8), "loose_screw": (0, 6)}.get(f.__name__, (0, 4))
     m = f()
     # Cards look at things from the other side than the models do.
     return woodcut(m, yaw, pitch, lines=32, seed=60 + len(f.__name__), chips=150, fill=0.90)

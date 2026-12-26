@@ -533,23 +533,42 @@ def hair_trigger():
     return m
 
 
-def widow_maker():
-    m = tube([(0, -0.62, 0), (0, -0.56, 0)], 0.34, 30, "brass") + tube([(0, -0.56, 0), (0, -0.22, 0)], 0.30, 30, "brass") + tube([(0, -0.22, 0), (0, 0.46, 0), (0, 0.52, 0)], [0.305, 0.305, 0.25], 30, "cloth2") + tube([(0, 0.52, 0), (0, 0.525, 0)], 0.17, 24, "ink")
-    # A cross for whoever it's meant for, and a wreath.
-    m = m + block((0, 0.12, -0.305), (0.07, 0.44, 0.03), "white", None, 0.01) + block((0, 0.19, -0.305), (0.26, 0.07, 0.03), "white", None, 0.01)
-    for i in range(15):
-        a = i / 15 * TAU
-        c, s = math.cos(a), math.sin(a)
-        p = v(c * 0.40, -0.30 + s * 0.10, -0.30 - 0.14 * (s < 0) * -s + 0.02)
-        q = v(c * 0.35, -0.36, s * 0.35)
-        m = m + feather(q, (c * 0.6 + 0.5 * s, 0.5, 0), 0.20, 0.045, "trim" if i % 2 else "bone", 0.02) if s < 0.2 else m
-    for x in (-0.28, 0.0, 0.28):
-        z = -math.sqrt(max(0.36 ** 2 - x * x, 0.01)) - 0.02
-        for k in range(6):
-            b = k / 6 * TAU
-            m = m + sculpt([(ball((x + math.cos(b) * 0.045, -0.36 + math.sin(b) * 0.045, z), (0.034, 0.034, 0.02)), "red", 0)], 0.010, 50)
-        m = m + sculpt([(ball((x, -0.36, z - 0.015), 0.024), "white", 0)], 0.008, 40)
-    return m.moved((0, 0, 0), turn(z=-9))
+def short_goodbye():
+    """The whole gun, because that is what changes: a pot for a barrel, a stump for a stock."""
+    X = lambda rings, mat, n=34: tube([(x, 0.12, 0) for x, _ in rings], [q for _, q in rings], n, mat, smooth=40)
+    m = X([(0.16, 0.27), (0.10, 0.31), (-0.20, 0.33), (-0.46, 0.38), (-0.58, 0.43)], "steel") + X([(0.10, 0.34), (0.00, 0.345)], "brass") + X([(-0.58, 0.46), (-0.60, 0.485), (-0.68, 0.49), (-0.70, 0.47)], "brass") + X([(-0.700, 0.40), (-0.704, 0.395)], "ink")
+    for i in range(9):
+        a = -1.2 + i / 8 * 2.4
+        for x, q in ((0.05, 0.345), (-0.64, 0.49)):
+            m = m + pip((x, 0.12 + math.sin(a) * q, -math.cos(a) * q), 0.026, "steel2")
+    ear = [(-0.24 - 0.17 * math.cos(t), 0.14, -0.33 - 0.15 * math.sin(t)) for t in np.linspace(0, math.pi, 16)]
+    m = m + tube(ear, 0.034, 10, "steel2") + pip((-0.66, 0.64, 0), (0.035, 0.055, 0.03), "tooth")
+    m = m + sculpt([(box((0.30, 0.06, 0), (0.19, 0.20, 0.17), 0.05), "steel", 0), (box((0.36, -0.14, 0), (0.15, 0.06, 0.09), 0.03), "steel", 0.03)], 0.014, 900)
+    m = m + block((0.30, 0.05, -0.18), (0.28, 0.22, 0.03), "brass", None, 0.012)
+    m = m + tube(curve([(0.36, 0.22, -0.08), (0.44, 0.38, -0.08), (0.42, 0.50, -0.08), (0.32, 0.53, -0.08)], 6), [0.05] * 7 + [0.036] * 6 + [0.024] * 6, 9, "steel2")
+    m = m + tube(curve([(0.18, -0.16, 0), (0.16, -0.36, 0), (0.32, -0.42, 0), (0.46, -0.32, 0), (0.48, -0.18, 0)], 6), 0.022, 8, "brass")
+    m = m + tube(curve([(0.30, -0.16, 0), (0.27, -0.26, 0), (0.31, -0.33, 0)], 5), 0.020, 7, "steel2")
+    p = curve([(0.44, 0.08, 0), (0.62, 0.00, 0), (0.80, -0.14, 0), (0.92, -0.27, 0)], 6)
+    m = m + tube(p, 0.155, 24, "wood", flat=1.1)
+    end, d = p[-1], (p[-1] - p[-2]) / np.linalg.norm(p[-1] - p[-2])
+    m = m + tube([end - d * 0.005, end + d * 0.015], [0.158, 0.146], 24, "bone", flat=1.1)
+    for i in range(12):
+        a = i / 12 * TAU
+        side = v(-d[1], d[0], 0) * math.cos(a) * 0.12 + v(0, 0, math.sin(a) * 0.12)
+        m = m + tube([end + side, end + side * 1.05 + d * (0.05 + 0.06 * ((i * 7) % 5) / 4)], [0.030, 0.003], 5, "bone")
+    for k, mat in ((6, "red"), (8, "trim"), (10, "red")):
+        d2 = (p[k + 1] - p[k]) / np.linalg.norm(p[k + 1] - p[k])
+        m = m + tube([p[k] + v(-d2[1], d2[0], 0) * math.cos(a) * 0.170 + v(0, 0, math.sin(a) * 0.170) for a in np.linspace(0, TAU, 25)], 0.022, 7, mat, caps=False)
+    # The handkerchief.
+    o = v(-0.24, 0.13, -0.49)
+    m = m + sculpt([(ball(o, (0.065, 0.055, 0.05)), "white", 0)], 0.012, 160)
+    for i, (dx, l) in enumerate(((-0.22, 0.52), (0.10, 0.44), (-0.04, 0.60))):
+        q = [o + v(dx * t + 0.03 * math.sin(t * 6 + i), -l * t, -0.02 * i - 0.03 * math.sin(t * 4)) for t in np.linspace(0, 1, 9)]
+        for k in range(8):
+            f, g = 0.035 + 0.075 * k / 8, 0.035 + 0.075 * (k + 1) / 8
+            w, h = v(1, 0.12, 0), v(0, 0, 0.010)
+            m = m + hull([x + y for x in (q[k] - w * f, q[k] + w * f, q[k + 1] - w * g, q[k + 1] + w * g) for y in (h, -h)], "white", 60)
+    return m.moved((-0.06, 0.0, 0), turn(z=-6))
 
 
 def ejector_seat():
@@ -838,7 +857,7 @@ ITEMS = [firecracker_string, paper_umbrella, marching_drum, church_key, rooster,
 
 
 PARTS = [riding_crop, spinning_top, drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip, fish_hooks, needle, faster_than_sound,
-         kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, spur, skid_plate]
+         kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, short_goodbye, ejector_seat, spur, skid_plate]
 
 
 # ---------- your weapons, lying on the bench ----------

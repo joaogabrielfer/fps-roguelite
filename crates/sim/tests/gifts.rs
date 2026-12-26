@@ -209,9 +209,9 @@ fn a_fourth_part_asks_what_comes_off() {
     assert_eq!(the(&s).ask, Ask::Smith);
     s.step(&Input::default(), &[Command::Leave]);
     assert!(the(&s).cards.is_empty());
-    give(&mut s, Thing::Part("widow_maker".into()));
+    give(&mut s, Thing::Part("short_goodbye".into()));
     wait(&mut s, 0.05);
-    assert!(!the(&s).part("widow_maker") && the(&s).sack.contains(&"widow_maker".to_string()));
+    assert!(!the(&s).part("short_goodbye") && the(&s).sack.contains(&"short_goodbye".to_string()));
 }
 
 #[test]
@@ -659,4 +659,57 @@ fn a_worse_number_says_so() {
     let (now, change, good) = number(&s, "Body", "Health");
     assert!(now.ends_with(" of 50"), "{now}");
     assert_eq!((change.as_str(), good), ("-50", Some(false)));
+}
+
+/// Short Goodbye: one shell, no reloading, and a kick that hits puts it in.
+#[test]
+fn short_goodbye_is_loaded_by_a_kick() {
+    let mut s = shop("shotgun");
+    give(&mut s, Thing::Part("short_goodbye".into()));
+    wait(&mut s, 0.1);
+    assert!(the(&s).part("short_goodbye"));
+    assert_eq!((the(&s).gear.magazine, s.arms.loaded), (1, 1));
+    sim::run::empty(&mut s);
+    s.enemies.clear();
+    let press = |s: &mut Sim, buttons: u8, seconds: f32| {
+        s.step(&Input { buttons, yaw: s.player.yaw, ..Default::default() }, &[]);
+        let still = Input { yaw: s.player.yaw, ..Default::default() };
+        (0..(seconds * sim::HZ as f32) as u32).for_each(|_| s.step(&still, &[]));
+    };
+    let from = s.player.pos;
+    let look = sim::look_dir(s.player.yaw, 0.0);
+    press(&mut s, Input::ATTACK, 0.3);
+    assert_eq!(s.arms.loaded, 0);
+    assert!((s.player.pos - from).dot(look) < -1.0, "it throws you back, also from the ground");
+    // Waiting, the reload button and a kick into the air do nothing.
+    press(&mut s, Input::RELOAD, 1.5);
+    press(&mut s, Input::SECOND, 1.0);
+    assert_eq!((s.arms.loaded, s.arms.reloading), (0, 0.0));
+    // Somebody in front of the boot does.
+    let put = |s: &mut Sim, id: u32, kind: &str, far: f32| {
+        let e = sim::enemy::Enemy::new(id, kind, &s.data.enemies[kind], s.player.pos + look * far, 0.0);
+        s.enemies.push(e);
+    };
+    put(&mut s, 9001, "big_head", 1.6);
+    press(&mut s, Input::SECOND, 0.3);
+    assert_eq!(s.arms.loaded, 1);
+    // Two in a row, and the shot goes through both.
+    s.enemies.clear();
+    put(&mut s, 9002, "reveller", 2.5);
+    put(&mut s, 9003, "reveller", 4.5);
+    press(&mut s, Input::ATTACK, 0.2);
+    assert!(s.enemies.iter().filter(|e| e.id > 9000).all(|e| !e.alive()));
+}
+
+/// A shot can't cost more shells than fit into the gun.
+#[test]
+fn both_barrels_still_shoots_with_one_shell() {
+    let mut s = shop("shotgun");
+    give(&mut s, Thing::Part("both_barrels".into()));
+    wait(&mut s, 0.1);
+    give(&mut s, Thing::Part("short_goodbye".into()));
+    wait(&mut s, 0.1);
+    assert!(the(&s).part("short_goodbye") && the(&s).part("both_barrels"));
+    s.step(&Input { buttons: Input::ATTACK, yaw: s.player.yaw, ..Default::default() }, &[]);
+    assert_eq!(s.arms.loaded, 0);
 }

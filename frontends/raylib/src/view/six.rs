@@ -36,6 +36,8 @@ pub(super) struct Six {
     ring: bool,
     /// How far it's open.
     pub open: f32,
+    /// The same for a gun that breaks in the middle and stays like that until a kick loads it.
+    pub broke: f32,
     /// How much it is held for emptying it at once.
     pub fans: f32,
     /// Twirling on your finger, in turns.
@@ -237,7 +239,7 @@ impl View {
     }
 
     pub(super) fn loosely(&self) -> Loosely {
-        Loosely { open: self.six.open, roll: self.six.roll, cock: self.six.cock }
+        Loosely { open: self.six.open, broke: self.six.broke, roll: self.six.roll, cock: self.six.cock }
     }
 
     /// How it is held right now, on top of what every weapon does.
@@ -378,13 +380,14 @@ fn round(l: &mut Loose, a: Vec3, b: Vec3, ra: f32, rb: f32, c: Rgb, paint: Paint
 /// Pieces of the weapon that aren't where they were made: the open cylinder, how far it turned, and the hammer.
 pub(super) struct Loosely {
     pub open: f32,
+    pub broke: f32,
     pub roll: f32,
     pub cock: f32,
 }
 impl Loosely {
     /// Closed, with the hammer down.
     pub fn rest() -> Loosely {
-        Loosely { open: 0.0, roll: 0.0, cock: 0.0 }
+        Loosely { open: 0.0, broke: 0.0, roll: 0.0, cock: 0.0 }
     }
     /// Moves one piece, or everything that sits in one place.
     pub fn moves(&self, w: &Weapon, name: &str, place: bool) -> Mat4 {
@@ -393,7 +396,7 @@ impl Loosely {
         let mut m = Mat4::IDENTITY;
         if has(&bare.opens) {
             let at = Vec3::from(bare.opens.at);
-            m *= around(at, Mat4::from_rotation_z(self.open * 1.75));
+            m *= around(at, Mat4::from_rotation_z(self.open * 1.75) * Mat4::from_rotation_x(self.broke * -0.62));
         }
         if has(&bare.cocks) {
             let at = Vec3::from(bare.cocks.at);

@@ -197,10 +197,10 @@ impl View {
             }
         }
         for on in wear.on(w.parts, false) {
-            if wear.bare.cord && wear.parts[on.part].place == "Tip" {
+            if wear.bare.cord && wear.parts[on.part].place == "Tip" || on.piece.loaded && sim.arms.loaded == 0 {
                 continue;
             }
-            let moves = w.loosely.moves(wear, &wear.parts[on.part].place, true);
+            let moves = w.loosely.moves(wear, on.piece.with.as_ref().unwrap_or(&wear.parts[on.part].place), true);
             for (_, m) in self.kit.models.get(&on.piece.file).into_iter().flatten() {
                 set.push((m, w.to_world * moves * self.sits(&on, w.reload, sim)));
             }
@@ -431,8 +431,13 @@ impl View {
                 at += Vec3::new(-0.12, 0.05, -0.3) * q;
                 turn.y += q * 1.0;
             }
+            let broke = self.six.broke;
             if six {
                 // It has its own way of all that.
+            } else if broke > 0.001 {
+                // Hangs open: up in front of you and leaning in, so you see that nothing's in there.
+                at += Vec3::new(-0.045, 0.030, 0.010) * broke;
+                turn += Vec3::new(0.16, 0.16, 0.24) * broke;
             } else if a.reloading > 0.0 && def.reload > 0.0 {
                 reload = (1.0 - a.reloading / def.reload).clamp(0.001, 1.0);
                 let dip = (reload * PI).sin().powf(0.6);

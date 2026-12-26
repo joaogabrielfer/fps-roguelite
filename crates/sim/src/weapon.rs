@@ -144,7 +144,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             }
             sim.events.push(Event::Reloaded);
         }
-    } else if w.magazine > 0
+    } else if w.reloads()
         && !twirls
         && !sealed
         && a.windup.is_none()
@@ -211,7 +211,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         }
         // Something that needs no shells can be done while the other hand loads.
         let busy = a.reloading > 0.0 && (def.cost > 0 || !second);
-        if busy || a.want[second as usize] > grace || (w.magazine > 0 && a.loaded < def.cost) {
+        if busy || a.want[second as usize] > grace || (w.magazine > 0 && a.loaded < def.cost.min(w.magazine)) {
             continue;
         }
         a.want[second as usize] = 9.0;
@@ -315,7 +315,18 @@ pub(crate) fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     blow(sim, data, def, second);
     if sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. } | Event::Caught { .. })) {
         crate::items::landed(sim);
+        if second && short(sim) && sim.arms.loaded == 0 {
+            // The only way a shell gets in. And the shot may follow at once.
+            sim.arms.loaded = 1;
+            sim.arms.cooldown = sim.arms.cooldown.min(0.16);
+            sim.events.push(Event::Loaded);
+        }
     }
+}
+
+/// The sawn-off one with a single shell.
+pub(crate) fn short(sim: &Sim) -> bool {
+    sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("short_goodbye"))
 }
 
 fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
@@ -440,7 +451,12 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     if def.shape == Shape::Ring {
         ring(sim, data, def);
     }
-    if def.recoil > 0.0 && !sim.player.on_ground {
+    if def.recoil > 0.0 && !second && short(sim) && sim.player.on_ground {
+        // It also takes you off your feet.
+        let back = crate::player::flat(-look).normalize_or_zero();
+        sim.player.push(back * def.recoil * 0.7 + Vec3::Y * 4.5, def.recoil_cap);
+        sim.player.on_ground = false;
+    } else if def.recoil > 0.0 && !sim.player.on_ground {
         sim.player.push(-look * def.recoil, def.recoil_cap);
     }
 }
@@ -498,7 +514,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
     let hurt: Vec<u32> = hits.iter().map(|h| h.0).collect();
     let part = |id: &str| !second && sim.run.as_ref().is_some_and(|r| r.part(id));
-    let (hooks, widow, choke, bell) = (part("fish_hooks"), part("widow_maker"), part("reverse_choke"), part("bell_cord"));
+    let (hooks, choke, bell) = (part("fish_hooks"), part("reverse_choke"), part("bell_cord"));
     if let Some(r) = sim.run.as_mut().filter(|_| bell) {
         r.row = if hurt.is_empty() { 0 } else { r.row + 1 };
         r.since_row = 0.0;
@@ -517,11 +533,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
             r.sure_crit = true;
         }
         let (damage, crit) = crate::run::worth(sim, id, damage);
-        let mut damage = crate::revolver::hand(sim, data, id, damage);
-        if widow && let Some(e) = sim.enemy(id) {
-            // It breaks whoever can be broken.
-            damage = if data.enemies[&e.kind].lasts() { damage * 2.0 } else { damage.max(e.health) };
-        }
+        let damage = crate::revolver::hand(sim, data, id, damage);
         if hooks && let Some(e) = sim.enemy_mut(id) {
             e.hooked = Some((0.55, damage * 0.45));
         }

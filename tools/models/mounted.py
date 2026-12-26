@@ -195,26 +195,6 @@ def hair_trigger():
 
 # ---------- shotgun: stock. From where it leaves the body ----------
 
-def coffin():
-    """Where the stock was. Its lid is on the side, so you see what it is."""
-    o = [(0.000, 0.030), (0.000, -0.038), (0.250, -0.175), (0.385, -0.170), (0.385, -0.050), (0.250, 0.004)]
-    m = Mesh()
-    for w, grow, mat in ((0.036, 1.0, "veil"), (0.042, 0.93, "leather"), (0.046, 0.84, "veil")):
-        c = np.mean(o, axis=0)
-        pts = []
-        for z, y in o:
-            z, y = c[0] + (z - c[0]) * grow, c[1] + (y - c[1]) * grow
-            pts += [v(-w, y, z), v(w, y, z)]
-        m = m + hull(pts, mat, 25)
-    for d in (-1, 1):
-        q = lambda z, y: v(d * 0.047, -0.094 + y - (z - 0.25) * 0.33, z)
-        t = turn(x=18)
-        m = m + block(q(0.245, 0), (0.008, 0.020, 0.200), "white", t, 0.003) + block(q(0.285, 0), (0.0085, 0.092, 0.020), "white", t, 0.003)
-        for z, y in o:
-            m = m + knob((d * 0.040, y * 0.96 - 0.002, 0.012 + z * 0.94), 0.0085, "brass")
-    return m
-
-
 def rose(at, r, out, mat="red"):
     out = v(*out)
     a = np.cross(out, v(0.2, 1, 0.1))
@@ -229,25 +209,62 @@ def rose(at, r, out, mat="red"):
     return m
 
 
-def widow_maker():
-    m = coffin()
-    if FINE:
-        for i, (z, y) in enumerate(((0.052, 0.004), (0.082, -0.020), (0.110, 0.000), (0.088, 0.022))):
-            m = m + rose((0.040, y - 0.012, z), 0.021, (1, 0, 0), ["red", "red", "white", "red"][i])
-        return m
-    # The one shell, as large as it deserves, where you always see it. Its brass end looks at you.
-    c = v(-0.098, 0.036, -0.120)
-    m = m + ahead([(0.100, 0.0), (0.099, 0.012), (0.094, 0.013), (0.093, 0.046), (0.080, 0.047), (0.078, 0.041), (0.040, 0.041), (0.039, 0.038), (-0.090, 0.038), (-0.100, 0.028), (-0.101, 0.0)], 12, ["red", "brass", "brass", "brass", "brass", "brass", "veil", "veil", "veil", "ink"], c, 35)
-    for a in (90, 180):
-        t = math.radians(a)
-        q = c + v(math.cos(t), math.sin(t), 0) * 0.0385
-        m = m + block(q + v(0, 0, -0.030), (0.006, 0.012, 0.092), "white", turn(z=a), 0.001) + block(q + v(0, 0, -0.008), (0.006, 0.044, 0.013), "white", turn(z=a), 0.001)
-    for z in (0.020, -0.070):
-        m = m + ring(c + v(0, 0, z), 0.0415, 0.0055, 10, "brass", 4)
-        m = m + block((-0.055, 0.030, -0.120 + z), (0.030, 0.014, 0.012), "brass", bevel=0.002)
-    for i, (x, y) in enumerate(((-0.030, 0.034), (0.004, 0.046), (-0.044, 0.002))):
-        m = m + rose(c + v(x, y, -0.088), 0.024, (-0.3, 0.6, 0.6), "red" if i != 1 else "white")
+def short_goodbye():
+    """What is left of the stock: sawn off right behind your hand, badly, and tied up with rags."""
+    p = curve([(0, 0.018, -0.006), (0, 0.004, 0.040), (0, -0.018, 0.090), (0, -0.036, 0.124)], 5)
+    n = len(p)
+    m = tube(p, [0.043 - 0.006 * math.sin(i / (n - 1) * math.pi) + 0.003 * i / (n - 1) for i in range(n)], many(10, 36), "wood", flat=1.12)
+    end, d = p[-1], (p[-1] - p[-2]) / np.linalg.norm(p[-1] - p[-2])
+    # The cut, pale and rough, with splinters.
+    m = m + tube([end - d * 0.002, end + d * 0.004], [0.0425, 0.040], many(10, 36), "bone", flat=1.12)
+    r = random.Random(5)
+    for i in range(many(6, 14)):
+        a = i / many(6, 14) * TAU + r.uniform(-0.2, 0.2)
+        o = end + v(math.cos(a) * 0.034, math.sin(a) * 0.037, 0)
+        w = v(-math.sin(a), math.cos(a), 0) * 0.007
+        m = m + hull([o - w, o + w, o - w - d * 0.006, o + w - d * 0.006, o + d * r.uniform(0.012, 0.030) + v(math.cos(a), math.sin(a), 0) * 0.003], "bone" if i % 2 else "wood", 25)
+    for i, z in enumerate((0.18, 0.30, 0.40)):
+        c = p[int(z * (n - 1) * 1.6)]
+        m = m + tube([c + v(math.cos(a) * 0.0435, math.sin(a) * 0.0485, math.sin(a) * 0.010 * (-1) ** i) for a in np.arange(many(13, 41)) / many(12, 40) * TAU], 0.0052, many(5, 10), ["red", "trim", "red"][i], caps=False)
     return m
+
+
+def short_pot():
+    """One barrel, as short and wide as a pot, with the ears a pot has. Swings open with the barrels."""
+    n, c = many(16, 64), v(0, 0.036, 0)
+    m = ahead([(-0.150, 0.046), (-0.150, 0.060), (-0.156, 0.068), (-0.190, 0.071), (-0.191, 0.079), (-0.216, 0.079), (-0.217, 0.072), (-0.290, 0.074), (-0.360, 0.083), (-0.395, 0.092), (-0.396, 0.101), (-0.424, 0.106), (-0.432, 0.103), (-0.432, 0.084), (-0.380, 0.074), (-0.200, 0.066), (-0.199, 0.0)],
+              n, ["brass", "steel", "steel", "steel", "brass", "brass", "brass", "steel", "steel", "steel", "brass", "brass", "brass", "brass", "ink", "ink"], c, 40)
+    # The hole at the back.
+    m = m + ahead([(-0.1520, 0.0), (-0.1515, 0.0465)], many(12, 40), "ink", c, 40)
+    for i in range(many(8, 12)):
+        a = (i + 0.5) / many(8, 12) * TAU
+        for z, q in ((-0.2035, 0.080), (-0.410, 0.104)):
+            m = m + knob(c + v(math.cos(a) * q, math.sin(a) * q, z), 0.0062, "steel2")
+    for s in (-1, 1):
+        # The ears.
+        e = [c + v(s * (0.074 + 0.040 * math.sin(t)), 0.006, -0.305 - 0.040 * math.cos(t)) for t in np.linspace(0.0, math.pi, many(7, 22))]
+        m = m + tube(e, 0.0085, many(6, 14), "steel2")
+        for z in (-0.265, -0.345):
+            m = m + block(c + v(s * 0.077, 0.006, z), (0.014, 0.030, 0.022), "brass", bevel=0.003)
+    # A tooth to aim with.
+    m = m + knob(c + v(0, 0.114, -0.412), (0.007, 0.015, 0.011), "tooth")
+    # Somebody waves goodbye: a handkerchief on the ear you see.
+    s = side()
+    o = c + v(s * 0.114, 0.004, -0.305)
+    m = m + knob(o + v(0, -0.004, 0), (0.017, 0.015, 0.018), "white")
+    for i, (dx, dz, l) in enumerate(((0.030, 0.034, 0.125), (0.018, -0.026, 0.100), (0.050, 0.004, 0.080))):
+        q = [o + v(s * dx * t + s * 0.010 * math.sin(t * 5 + i), -l * t, dz * t) for t in np.linspace(0, 1, many(4, 9))]
+        w = v(0.004, 0.0, 1.0)
+        for k in range(len(q) - 1):
+            f, g = 0.010 + 0.026 * k / (len(q) - 1), 0.010 + 0.026 * (k + 1) / (len(q) - 1)
+            h = v(0.0022, 0, 0)
+            m = m + hull([x + y for x in (q[k] - w * f, q[k] + w * f, q[k + 1] - w * g, q[k + 1] + w * g) for y in (h, -h)], "white", 60)
+    return m
+
+
+def short_shell():
+    """As large as a can. You see its end when the gun is open."""
+    return ahead([(-0.1480, 0.0), (-0.1480, 0.012), (-0.1500, 0.013), (-0.1500, 0.036), (-0.1470, 0.037), (-0.1470, 0.045), (-0.156, 0.0455)], many(12, 40), ["steel2", "brass", "brass", "red", "brass", "brass"], v(0, 0.036, 0), 40)
 
 
 def seat(c, s, back=1):
@@ -590,7 +607,7 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
-HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, widow_maker, ejector_seat, ejector_chair, spur, spur_wheel, skid_plate,
+HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, short_goodbye, short_pot, short_shell, ejector_seat, ejector_chair, spur, spur_wheel, skid_plate,
                                        riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, ball_and_chain, coat_hook, both_feet, stomp)}
 
 # The parts of the revolver have a file of their own, together with it.

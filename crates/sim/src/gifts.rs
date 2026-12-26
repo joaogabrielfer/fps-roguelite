@@ -612,7 +612,7 @@ fn some_parts(sim: &mut Sim, n: usize) -> Vec<Card> {
 
 /// Every mask and stitch that could be offered.
 fn mask_cards(data: &Data, r: &Run) -> Vec<Card> {
-    let loads = r.gear.magazine > 0;
+    let loads = r.gear.reloads();
     let mut out = vec![];
     if r.masks.len() < r.hooks {
         for id in data.masks.iter().filter(|(id, m)| (loads || !m.magazine) && r.mask(id).is_none()).map(|m| m.0) {

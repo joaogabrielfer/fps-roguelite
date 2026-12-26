@@ -448,6 +448,10 @@ pub struct View {
     pub rumble: (f32, f32),
 }
 
+/// The sawn-off one that only a kick loads.
+fn short_gun(sim: &Sim) -> bool {
+    sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("short_goodbye"))
+}
 fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
 }
@@ -736,9 +740,10 @@ impl View {
                     } else {
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: false, side: 0.0 });
                         if lines == 1 {
-                            snd.play("shot", 1.0, 1.0);
-                            self.weapon_kick = feel.get("recoil", "weapon");
-                            self.kick += feel.get("recoil", "view");
+                            let big = short_gun(sim);
+                            snd.play("shot", if big { 1.3 } else { 1.0 }, if big { 0.68 } else { 1.0 });
+                            self.weapon_kick = feel.get("recoil", "weapon") * if big { 1.7 } else { 1.0 };
+                            self.kick += feel.get("recoil", "view") * if big { 1.8 } else { 1.0 };
                             self.shake = self.shake.max(0.7);
                             self.rumble = (0.8, 0.12);
                         }
@@ -754,6 +759,10 @@ impl View {
                 Event::Attack { second: true } if sim.weapon().and_then(|w| w.second.as_ref()).is_some_and(|s| s.fuse > 0.0) => snd.play("rocket", 1.0, 1.0),
                 Event::Attack { second: true } => snd.play("swing", 1.2, 0.85),
                 Event::Caught { .. } => snd.play("caught", 1.0, 1.0),
+                Event::Loaded if short_gun(sim) => {
+                    snd.play("shell", 1.0, 0.75);
+                    snd.play("shut", 1.0, 0.72);
+                }
                 Event::Loaded => snd.play("shell", 0.8, 1.0),
                 Event::Lit { .. } => snd.play("fuse", 0.9, 1.0),
                 Event::Returned { at } => {
@@ -1436,6 +1445,8 @@ impl View {
         self.sway.0 = ease((self.sway.0 - dy).clamp(-0.22, 0.22), 0.0, follow, dt);
         self.sway.1 = ease((self.sway.1 - dp).clamp(-0.16, 0.16), 0.0, follow, dt);
         self.weapon_kick = ease(self.weapon_kick, 0.0, 8.0, dt);
+        let hangs = short_gun(sim) && sim.arms.loaded == 0 && sim.arms.since_attack > 0.16;
+        self.six.broke = ease(self.six.broke, hangs as u8 as f32, if hangs { 13.0 } else { 34.0 }, dt);
         self.weapon_slide = ease(self.weapon_slide, p.sliding as u8 as f32, 12.0, dt);
         self.last_yaw = yaw;
         self.last_pitch = pitch;

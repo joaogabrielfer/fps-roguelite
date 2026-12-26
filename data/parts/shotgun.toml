@@ -41,12 +41,15 @@ name = "Hair Trigger"
 place = "Trigger"
 rank = 0
 text = "Every shot in a row comes sooner than the last"
-[widow_maker]
-name = "Widow Maker"
+# reload = 0: you can't load it yourself. A kick does, see `strike` in weapon.rs.
+[short_goodbye]
+name = "Short Goodbye"
 place = "Stock"
 rank = 2
-text = "A single shell. Whoever it touches dies"
-weapon = { magazine = 1, reload = 0.75 }
+text = "One huge shell clears everything in front of you and throws you back. No reloading: a kick that hits loads it"
+times = { pellets = 2.8, spread = 3.4, range = 0.4, push = 2.2, lift = 1.6, recoil = 5.6, recoil_cap = 1.35, cooldown = 0.75, fade_from = 0.75 }
+set = { pierce = true }
+weapon = { magazine = 1, reload = 0.0 }
 [ejector_seat]
 name = "Ejector Seat"
 place = "Stock"

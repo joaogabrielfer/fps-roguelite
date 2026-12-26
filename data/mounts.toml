@@ -24,10 +24,11 @@
 #   laid = [...]    models for the menus, data/models/fine_FILE.mask
 #     file, and if you want: at = [x, y, z] from its place, turn = [x, y, z] in degrees, size.
 #     In the hand also: spin = turns a second around the way the weapon points (roll = around its own x instead),
-#     and jump = how far it leaps up when you reload.
+#     jump = how far it leaps up when you reload, with = the place it swings open with, loaded = only there while a shell is in.
 #   hides = [...]   pieces of the weapon it takes the place of: hand, handle, barrels, body, stock, pump, wood, cord or tip
 #                   a place with a capital letter hides whatever sits there
 #   moves = { Muzzle = { hand = [0, 0, -0.4], laid = [-0.4, 0, 0], size = 1.2 } }    pushes another place away, and makes what's there larger
+#                   the name of a part instead of a place pushes only that part
 #   holds = [...]   moves the whole weapon in your hand, so that something large stays out of the way
 #   cord = { ... }  how the cord of the whip looks in your hand:
 #     thick, colours (one after the other), thin = how thin it gets, loops and wide = how it's coiled, tails, spikes = a colour,
@@ -86,10 +87,14 @@ laid = [{ file = "on_loose_screw", at = [0.045, 0.045, -0.040], turn = [-42.0, 0
 hand = [{ file = "on_hair_trigger" }]
 laid = [{ file = "on_hair_trigger" }]
 
-[shotgun.widow_maker]
-hand = [{ file = "on_widow_maker" }]
-laid = [{ file = "on_widow_maker" }]
-hides = ["stock"]
+# The barrel is a pot. What sits on barrels moves in with it, and fits around it.
+[shotgun.short_goodbye]
+hand = [{ file = "on_short_goodbye" }, { file = "on_short_pot", with = "Barrel" }, { file = "on_short_shell", with = "Barrel", loaded = true }]
+laid = [{ file = "on_short_goodbye", at = [0.170, -0.035, 0.0] }, { file = "on_short_pot", at = [0.170, -0.035, 0.0] }, { file = "on_short_shell", at = [0.170, -0.035, 0.0] }]
+hides = ["stock", "barrels", "wood", "pump"]
+moves = { Muzzle = { hand = [0.0, -0.009, 0.400], laid = [0.400, -0.009, 0.0], size = 1.05 }, Stock = { laid = [-0.170, 0.035, 0.0] }, Barrel = { hand = [0.0, -0.010, 0.120], laid = [0.120, -0.010, 0.0], size = 0.92 }, long_tom = { hand = [0.0, 0.0, 0.270], laid = [0.270, 0.0, 0.0] }, both_barrels = { hand = [0.0, 0.012, -0.110], laid = [-0.110, 0.012, 0.0] }, Underside = { hand = [0.0, -0.028, 0.235], laid = [0.235, -0.028, 0.0] }, Candle = { hand = [0.0, 0.055, -0.060] } }
+grips = { left = { at = [0.0, 0.0, -0.200] } }
+holds = [0.02, -0.015, -0.07]
 
 [shotgun.ejector_seat]
 hand = [{ file = "on_ejector_seat" }, { file = "on_ejector_chair", at = [0.0, 0.125, -0.250], jump = 0.16 }]

@@ -201,6 +201,7 @@ pub struct Weapon {
     /// Shots before a reload. 0 means it never runs out.
     #[serde(default)]
     pub magazine: u32,
+    /// Seconds. 0 means you can't load it yourself.
     #[serde(default)]
     pub reload: f32,
     /// Shells go in one by one, each this long, after `reload` seconds to open it. 0 loads everything at the end of `reload`.
@@ -231,7 +232,12 @@ pub struct Weapon {
 impl Weapon {
     /// Whether a card does something for it, and may come.
     pub fn takes(&self, stat: Stat, card: &CardDef) -> bool {
-        (self.magazine > 0 || !card.magazine) && !self.never.contains(&stat)
+        // More shells do nothing for a gun that only ever holds one.
+        (self.reloads() || !card.magazine) && (self.magazine != 1 || stat != Stat::Capacity) && !self.never.contains(&stat)
+    }
+    /// It runs out, and you can load it by hand. With `reload = 0` something else has to put its shells in.
+    pub fn reloads(&self) -> bool {
+        self.magazine > 0 && self.reload > 0.0
     }
     /// Seconds from empty to full.
     pub fn whole_reload(&self) -> f32 {
