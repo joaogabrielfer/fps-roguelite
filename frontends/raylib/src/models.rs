@@ -1,6 +1,8 @@
 //! Maps and houses are built here from code. People, weapons and the candle come from data/models,
 //! which tools/models/build.py makes with Blender.
 
+mod den;
+
 use crate::crowd::{Corner, Many};
 use crate::files::Files;
 use crate::gfx::{Air, Mat4, Mesh, Paint, Rgb, Shape, hex, shade};
@@ -520,6 +522,7 @@ pub fn props(s: &mut Shape, list: &[PropDef], solid: &Solid) -> Glow {
                 candle(s, p.at, 1.6, 0.8);
                 g.lamp(p.at + Vec3::Y * 0.8, FLAME, 1.6, 6.0);
             }
+            _ if den::thing(s, &mut g, p, &mut r) => {}
             _ => s.block(p.at, p.size.max(Vec3::ONE), hex("#ff00ff"), Paint::Plain),
         }
     }

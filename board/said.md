@@ -1815,3 +1815,15 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 149. Mouse speed in Fortnite's scale, 2026-12-27
 
 > Also, make the sensibility be like Fortnite's one (in the sense of the scale, so I can port mine more easily)
+
+### 150. A much better menu, and what's left, 2026-12-27
+
+> Also start reworking the menu for a way better one. Won’t be the final one yet, but I want it to be better. How are we on the other tasks? What else is left?
+
+### 151. The gauntlets: an uppercut, combos and heavier hits, 2026-12-27
+
+> the lift now also looks like the hands turn into a kick for some reason. make it so look like an uppercut. also, on the gameplay side, have some sort of sequence of hits happen, not just the same animation. and make the animations better to feel  more impact. i also feel like we can make the hit a tiny bit "heavier", like slower speed and more damage (with a heavier feel). and also make the last hit on a sequence be a heavier one (like it can hit with both hands in a donwards motion on the enemies head). we can also mess with this combo idea on some parts. come up with some ideas. i want this weapon to also feel a bit like hades' gauntloets
+
+### 152. Big enemies fall when they're hit, 2026-12-27
+
+> and also why do the big enemies just fall when they are hit? this make them a bit too weak

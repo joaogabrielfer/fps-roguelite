@@ -25,6 +25,7 @@ use std::sync::mpsc::{Receiver, channel};
 use toml::{Table, Value};
 
 mod blaze;
+mod den;
 mod six;
 mod fists;
 mod hand;
@@ -330,6 +331,7 @@ const BELT: f32 = 0.80;
 const TALL: f32 = 0.20;
 
 pub struct View {
+    den: den::Den,
     pub pic: Picture,
     /// Every map seen so far, so going through a door never makes you wait.
     scenes: HashMap<String, Scene>,
@@ -519,6 +521,7 @@ impl View {
         let scene = Scene::new(sim.map_def(), &sim.solid, &pic);
         let (people, myself) = models::people(files)?;
         let mut view = View {
+            den: den::Den::load(&sim.data.raw)?,
             far: pic.air.far,
             hurts: vec![],
             arrived: 9.0,
@@ -657,6 +660,7 @@ impl View {
         self.kit = hand::Kit::new(sim, files)?;
         self.pic = Picture::load(&sim.data.raw)?;
         self.outside = outside::Outside::load(&sim.data.raw)?;
+        self.den = den::Den::load(&sim.data.raw)?;
         self.mask = 0.0;
         self.scenes.clear();
         self.scenes.insert(sim.map.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));

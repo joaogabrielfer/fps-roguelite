@@ -403,6 +403,20 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - Nobody should stand on roofs that you only reach at very high speed (the second room): check
 - Sounds of the doors were never heard in the running game
 
+- [ ] **Messages 150 to 152 (27 December)**
+  - [x] "start reworking the menu for a way better one. Won't be the final one yet": the menu is the workshop now, a real room with five cameras (go out, which night, practice, settings, leave). You stand somewhere else in each one, and hold the weapon you picked. The pause menu and the settings use the same words. The old booklets are a choice on the Picture page ("Main menu"). It has not been seen by João yet
+    - Not there yet: the bench as a place for the weapon, the book, costumes in the mirror, the first run to the workshop as tutorial
+    - "Tuesday, again" stands where the name goes, because the game has no name
+  - [ ] "How are we on the other tasks? What else is left?" Answer in the chat
+  - [ ] "the lift now also looks like the hands turn into a kick for some reason. make it so look like an uppercut"
+  - [ ] "have some sort of sequence of hits happen, not just the same animation"
+  - [ ] "make the animations better to feel more impact"
+  - [ ] "make the hit a tiny bit heavier, like slower speed and more damage (with a heavier feel)"
+  - [ ] "make the last hit on a sequence be a heavier one (like it can hit with both hands in a downwards motion on the enemies head)"
+  - [ ] "mess with this combo idea on some parts. come up with some ideas". Ideas first, João picks, then they get built
+  - [ ] "i want this weapon to also feel a bit like hades' gauntlets"
+  - [ ] "why do the big enemies just fall when they are hit? this make them a bit too weak"
+
 ## 8. Later, in this order
 
 - The Judges (branch `judges`), the menu as a place with fixed cameras, the map editor

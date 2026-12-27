@@ -471,7 +471,7 @@ Playing makes something available, then money buys it. Gear: reach the first bos
 - **Weapon mastery:** some items unlock by doing specific things.
 - **The book** is yours from the start and fills itself in: blanks you can see, reactions written down, pages you can pin, one useful line after each death. Its mutation chapter is an unlock. Found items can be tested in the workshop.
 - **Relics that open things:** they only count if you get out alive. They open maps and story. Their hint is a verse, and the workshop sells a plainer one. Near one, one drum plays off beat. First two: The Unwashed Bowl, The Dumb Bell. Maybe: The Spare Face.
-- **The hub is the menu, not a place you walk around in.** It's a real 3D room, the workshop, seen by fixed cameras. You only control the menu, and each part of it has its own camera and puts your character somewhere else, like at the bench for the weapon. The menu is what matters, the room shows off around it.
+- **The hub is the menu, not a place you walk around in.** It's a real 3D room, the workshop, seen by fixed cameras. You only control the menu, and each part of it has its own camera and puts your character somewhere else, like at the bench for the weapon. The menu is what matters, the room shows off around it. A first version is in the game since 27 December. It won't be the final one.
 - **The first time you open the game you run to the workshop.** That run is the tutorial. When you arrive, the hub begins.
 - **Time trials** are an entry on the menu, and can still be tied into the workshop somehow.
 - Chosen difficulty after a win (see [After the first win](#after-the-first-win)), and daily challenges. Maybe: recurring characters.
@@ -646,3 +646,4 @@ Two on the way, then the King.
 | 2026-12-26 | The second teaser gets built. Weapon and part names and single words slam onto the picture, in bone with blood on top or all in blood. The masks are only on the workshop wall, and no word stands in the street. Its paper sounds are real recordings |
 | 2026-12-27 | Next: Both Barrels, the parts to redo, and the gauntlets. Some attacks and second attacks are seen from outside, with a cool animation on the way back |
 | 2026-12-27 | The aim of Both Barrels loses its inner part: two circles, open towards each other. The mouse speed uses Fortnite's scale |
+| 2026-12-27 | The menu gets reworked now, even if it isn't the final one yet |

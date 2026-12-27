@@ -10,10 +10,13 @@ use crate::print::{Face, turned};
 use sim::data::Data;
 
 mod tonight;
+pub mod words;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
     Home,
+    /// The words behind "Settings".
+    More,
     /// Which night.
     Tonight,
     Feel,
@@ -27,6 +30,7 @@ impl Page {
     pub fn named(s: &str) -> Option<Page> {
         Some(match s {
             "home" => Page::Home,
+            "more" => Page::More,
             "tonight" => Page::Tonight,
             "feel" => Page::Feel,
             "picture" => Page::Picture,
@@ -71,6 +75,8 @@ pub enum Ask {
     Nothing,
     Copy,
     Resume,
+    /// Leaves the night, and back to the first page.
+    Home,
     Quit,
     Sound,
     Photo,
@@ -169,11 +175,14 @@ pub struct Menu {
     night: tonight::Spot,
     /// Seconds since this page opened.
     age: f32,
+    words: words::Words,
+    /// The workshop, or the booklets on their strings.
+    in_den: bool,
 }
 
 impl Menu {
     pub fn new() -> Menu {
-        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 8]; 2], lift: [[0.0; 8]; 2], time: 0.0, night: tonight::Spot::Long(0), age: 0.0 }
+        Menu { open: false, page: Page::Home, playing: false, in_run: false, row: 0, scroll: 0, at: (0, 0), swing: [[(0.0, 0.0); 8]; 2], lift: [[0.0; 8]; 2], time: 0.0, night: tonight::Spot::Long(0), age: 0.0, words: Default::default(), in_den: true }
     }
     pub fn go(&mut self, p: Page) {
         (self.page, self.row, self.scroll, self.age) = (p, 0, 0, 0.0);
@@ -183,7 +192,18 @@ impl Menu {
     pub fn show(&mut self) {
         self.open = true;
         self.at = (0, 0);
+        self.words.first();
         self.go(Page::Home);
+    }
+    /// The page that Esc brings you to from this one.
+    fn above(&self) -> Page {
+        if self.in_den && matches!(self.page, Page::Feel | Page::Picture | Page::Sound | Page::Settings | Page::Controls) { Page::More } else { Page::Home }
+    }
+    /// The camera in the workshop, if that's what is behind the menu. The pages where you try how things look and feel
+    /// keep the game behind them, because that's what they change.
+    pub fn shot(&self, feel: &Feel) -> Option<&'static str> {
+        let den = feel.get("main_menu", "workshop") > 0.0 && self.open && !self.playing && self.page.lab().is_none();
+        den.then(|| self.words.shot(self.page))
     }
 
     /// The effect you're on, on the Picture page.
@@ -198,7 +218,16 @@ impl Menu {
         nights.all = set.all_open;
         self.time += d.dt;
         self.age += d.dt;
-        if self.page == Page::Home {
+        self.in_den = feel.get("main_menu", "workshop") > 0.0;
+        if self.in_den && matches!(self.page, Page::Home | Page::More) {
+            if d.back && self.page == Page::More {
+                self.go(Page::Home);
+                return Ask::Sound;
+            }
+            let tonight = format!("Tonight: {}.", tonight::summed(data, &nights.next(data)));
+            return self.words(hud, d, set, &tonight);
+        }
+        if self.page == Page::Home || self.page == Page::More {
             return self.home(hud, d, &format!("Tonight: {}.", tonight::summed(data, &nights.next(data))));
         }
         if self.page == Page::Tonight {
@@ -211,7 +240,7 @@ impl Menu {
             return ask;
         }
         if d.back {
-            self.go(Page::Home);
+            self.go(self.above());
             // They already hang there.
             self.age = 9.0;
             return Ask::Sound;
@@ -351,7 +380,7 @@ impl Menu {
         }
         hud.write(&back, right - bw, y + q(32.0), 1, if on_back { paper } else { INK });
         if on_back && d.click {
-            self.go(Page::Home);
+            self.go(self.above());
             // They already hang there.
             self.age = 9.0;
             return Ask::Sound;

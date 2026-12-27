@@ -182,3 +182,12 @@ pick = "in the other hand"
 [candle.options]
 "1_in the other hand" = { hand = 1 }
 "2_on the weapon" = { hand = 0 }
+
+[main_menu]
+name = "Main menu"
+about = "The workshop: a few words, and a room you see from fixed cameras. Or the booklets on strings, as before."
+order = 114
+pick = "workshop"
+[main_menu.options]
+1_workshop = { workshop = 1 }
+2_booklets = { workshop = 0 }

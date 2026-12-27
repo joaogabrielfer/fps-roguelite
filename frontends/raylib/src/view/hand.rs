@@ -338,7 +338,7 @@ impl View {
     }
 
     /// The candle, standing here. `wide` is how large it is.
-    fn candle(&self, g: &Gfx, feel: &Feel, stand: Mat4, wide: f32, unit: f32, loose: &mut Loose) {
+    pub(super) fn candle(&self, g: &Gfx, feel: &Feel, stand: Mat4, wide: f32, unit: f32, loose: &mut Loose) {
         let (full, breath) = (self.wax, self.breath(feel));
         // Fed, it swells for a moment.
         let (fat, high) = (0.50 * wide * (1.0 + self.flare * 0.22), self.high(wide));

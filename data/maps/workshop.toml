@@ -1,0 +1,179 @@
+# The costume workshop, where the floats are built. It's what stands behind the menu: nobody walks around in it.
+# The cameras are in data/workshop.toml. You look to -z with yaw 0.
+
+name = "The Workshop"
+floor = -20.0
+
+[spawn]
+at = [-1.6, 0.0, 0.4]
+yaw = 0.0
+
+# --- The floor, and the street in front of the gate ---
+[[box]]
+at = [0.0, -2.0, 0.0]
+size = [15.0, 2.0, 13.0]
+look = "planks_floor"
+[[box]]
+at = [-2.0, -2.02, 30.0]
+size = [60.0, 2.0, 47.0]
+look = "cobble"
+
+# --- Walls, a roof, and a gate that is always open ---
+[[box]]
+at = [0.0, 0.0, -6.3]
+size = [15.0, 5.2, 0.6]
+look = "shed"
+[[box]]
+at = [7.3, 0.0, 0.0]
+size = [0.6, 5.2, 13.0]
+look = "shed"
+[[box]]
+at = [-7.3, 0.0, 0.0]
+size = [0.6, 5.2, 13.0]
+look = "shed"
+[[box]]
+at = [4.35, 0.0, 6.3]
+size = [6.3, 5.2, 0.6]
+look = "shed"
+[[box]]
+at = [-6.1, 0.0, 6.3]
+size = [2.8, 5.2, 0.6]
+look = "shed"
+[[box]]
+at = [-1.75, 3.7, 6.3]
+size = [5.9, 1.5, 0.6]
+look = "shed"
+[[box]]
+at = [0.0, 5.2, 0.0]
+size = [15.6, 0.3, 13.4]
+look = "burnt"
+[[box]]
+at = [0.0, 4.35, 3.4]
+size = [14.0, 0.34, 0.34]
+look = "burnt"
+[[box]]
+at = [0.0, 4.35, 0.0]
+size = [14.0, 0.34, 0.34]
+look = "burnt"
+[[box]]
+at = [0.0, 4.35, -3.4]
+size = [14.0, 0.34, 0.34]
+look = "burnt"
+[[box]]
+at = [1.0, 0.0, 5.85]
+size = [0.34, 4.4, 0.34]
+look = "burnt"
+[[box]]
+at = [-4.5, 0.0, 5.85]
+size = [0.34, 4.4, 0.34]
+look = "burnt"
+
+# --- What stands in it ---
+[[prop]]
+model = "den_float"
+at = [-5.0, 0.0, 3.6]
+size = [3.0, 3.4, 3.0]
+yaw = 160.0
+[[prop]]
+model = "den_bench"
+at = [3.0, 0.0, -5.3]
+size = [4.6, 1.0, 1.1]
+yaw = 0.0
+[[prop]]
+model = "den_calendar"
+at = [6.95, 1.0, 1.6]
+size = [1.5, 2.0, 0.1]
+yaw = 270.0
+[[prop]]
+model = "den_dummy"
+at = [-4.2, 0.0, -3.9]
+yaw = 50.0
+[[prop]]
+model = "den_hammock"
+at = [2.6, 0.0, 4.6]
+size = [3.6, 1.3, 1.1]
+[[prop]]
+model = "den_mirror"
+at = [6.1, 0.0, -2.2]
+size = [1.3, 2.4, 0.5]
+yaw = 270.0
+[[prop]]
+model = "den_crate"
+at = [1.25, 0.0, 3.2]
+size = [0.8, 0.7, 0.7]
+yaw = 12.0
+[[prop]]
+model = "den_crate"
+at = [6.2, 0.0, 3.3]
+size = [0.9, 0.8, 0.9]
+yaw = -8.0
+[[prop]]
+model = "den_crate"
+at = [-3.2, 0.0, 2.2]
+size = [0.7, 0.5, 0.7]
+yaw = 30.0
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-6.9, 4.4, 1.6]
+to = [6.9, 4.4, 2.0]
+[[prop]]
+model = "bunting"
+at = [-6.9, 4.5, -2.0]
+to = [6.9, 4.3, -1.4]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-9.0, 6.0, 10.0]
+to = [6.0, 6.0, 11.0]
+[[prop]]
+model = "bunting"
+look = "lights"
+at = [-10.0, 7.0, 18.0]
+to = [6.0, 6.5, 19.0]
+
+# --- The street ---
+[[prop]]
+model = "house"
+at = [-14.5, 0.0, 12.0]
+size = [7.0, 9.0, 7.0]
+yaw = 0.0
+look = "teal"
+[[prop]]
+model = "house"
+at = [-14.5, 0.0, 19.0]
+size = [7.0, 11.0, 7.0]
+yaw = 0.0
+look = "ochre"
+[[prop]]
+model = "house"
+at = [-14.5, 0.0, 26.0]
+size = [7.0, 8.5, 7.0]
+yaw = 0.0
+look = "rose"
+[[prop]]
+model = "house"
+at = [9.5, 0.0, 12.5]
+size = [7.0, 9.5, 7.0]
+yaw = 180.0
+look = "blue"
+[[prop]]
+model = "house"
+at = [9.5, 0.0, 19.5]
+size = [7.0, 8.5, 7.0]
+yaw = 180.0
+look = "red"
+[[prop]]
+model = "house"
+at = [9.5, 0.0, 26.5]
+size = [7.0, 11.0, 7.0]
+yaw = 180.0
+look = "white"
+[[prop]]
+model = "lamp"
+at = [-7.6, 0.0, 14.0]
+yaw = 0.0
+[[prop]]
+model = "lamp"
+at = [0.6, 0.0, 14.5]
+yaw = 180.0

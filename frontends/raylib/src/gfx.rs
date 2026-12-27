@@ -1074,6 +1074,11 @@ impl Fire {
 pub fn rect(x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawRectangleRec(ffi::Rectangle { x, y, width: w, height: h }, rgba(c, a)) }
 }
+/// Darker or lighter from left to right, in one piece.
+pub fn fade(x: f32, y: f32, w: f32, h: f32, c: Rgb, from: f32, to: f32) {
+    let (a, b) = (rgba(c, from), rgba(c, to));
+    unsafe { ffi::DrawRectangleGradientEx(ffi::Rectangle { x, y, width: w, height: h }, a, a, b, b) }
+}
 pub fn ring(x: f32, y: f32, r: f32, thick: f32, c: Rgb, a: f32) {
     unsafe { ffi::DrawRing(ffi::Vector2 { x, y }, r - thick, r, 0.0, 360.0, 24, rgba(c, a)) }
 }

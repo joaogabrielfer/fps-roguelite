@@ -51,6 +51,8 @@ pub struct Settings {
     pub seen: Vec<String>,
     /// Every night can be chosen, without winning the one before.
     pub all_open: bool,
+    /// What you went out with last.
+    pub weapon: String,
     /// The second attack chosen for each weapon.
     pub seconds: BTreeMap<String, String>,
     /// What there is to choose: the weapon, its name, and the attacks.
@@ -76,6 +78,7 @@ impl Default for Settings {
             no_tips: false,
             seen: vec![],
             all_open: false,
+            weapon: "whip".into(),
             seconds: BTreeMap::new(),
             choices: vec![],
             feel: BTreeMap::new(),

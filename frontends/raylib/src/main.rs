@@ -984,7 +984,9 @@ fn play() -> Result<(), String> {
             keys.forget();
         }
         let back = keys.hit("menu") && menu.open && menu.page != Page::Home;
-        if keys.hit("menu") && !back && !left {
+        // On the first page of the workshop there is no game to go back to.
+        let stays = menu.shot(&feel).is_some();
+        if keys.hit("menu") && !back && !left && !stays {
             if menu.open {
                 menu.open = false;
                 menu.playing = true;
@@ -1284,13 +1286,22 @@ fn play() -> Result<(), String> {
         todo.extend(weather.wet().map(Command::Wet));
         // In the menu you see what you pick, and nothing on top of it.
         feel.sky = if menu.open { weather::Sky::default() } else { weather.now };
-        view.follow(&sim, &mut g);
+        // The workshop, if that's what is behind the menu.
+        let den = menu.shot(&feel);
+        if den.is_none() {
+            view.follow(&sim, &mut g);
+        }
         parts.was("streets getting ready");
 
         let which = menu.picked(&feel);
         preview.update(which, &mut feel, preview::With { g: &mut g, view: &mut view, sim: &sim, set: &set, keys: &keys, print: &print, fine: &fine, look: (yaw, pitch), window });
-        view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window, None);
-        let mut finish = view.finish(&sim, &feel);
+        let mut finish = match den {
+            Some(shot) => view.in_den(&mut g, &sim.data, &feel, window, shot, menu::words::known(&set.weapon), dt)?,
+            None => {
+                view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window, None);
+                view.finish(&sim, &feel)
+            }
+        };
         if menu.open || over {
             // It warned you. Now it's only in the way of reading.
             finish.edge[3] *= 0.25;
@@ -1319,6 +1330,9 @@ fn play() -> Result<(), String> {
         let hud = Hud::new(window.0, window.1, &print);
         let mut quit = false;
         menu.in_run = sim.in_run() && sim.run.as_ref().is_some_and(|r| !matches!(r.phase, Phase::Over(_)));
+        if den.is_some() {
+            gfx::rect(0.0, 0.0, hud.w, hud.h, [0; 3], view.den_dark());
+        }
         if menu.open {
             let says = snd.shown().map(|(i, s)| (i, format!("You hear: {}", example(&sim, s))));
             let mut done = Did { back, dt, says, ..did(&keys) };
@@ -1352,6 +1366,14 @@ fn play() -> Result<(), String> {
                     menu.playing = true;
                     unsafe { ffi::DisableCursor() };
                     still = 2;
+                    feel.keep(&mut set);
+                    set.save(&root);
+                }
+                Ask::Home => {
+                    // A fresh grey room, for whoever practices next.
+                    (day, again) = (None, Some(String::new()));
+                    menu.playing = false;
+                    menu.show();
                     feel.keep(&mut set);
                     set.save(&root);
                 }
@@ -2072,6 +2094,7 @@ fn shots(
             menu.go(p);
             menu.playing = sim.run.is_some();
             menu.in_run = menu.playing;
+            set.weapon = args.weapon.clone().unwrap_or(set.weapon.clone());
             // Until everything hangs still. This goes to the hidden window.
             for _ in 0..150 {
                 menu.run(&hud, &Did { dt: 1.0 / 60.0, ..Default::default() }, feel, set, keys, view.pic.fov, &mut nights, &now);
@@ -2083,7 +2106,10 @@ fn shots(
             for _ in 0..8 {
                 preview.update(menu.picked(feel), feel, preview::With { g, view, sim, set, keys, print, fine, look: (hands.yaw, hands.pitch), window: size });
             }
-            view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None);
+            match menu.shot(feel) {
+                Some(shot) => finish = view.in_den(g, &sim.data, feel, size, shot, menu::words::known(&set.weapon), 0.0)?,
+                None => view.draw(g, sim, feel, set, (hands.yaw, hands.pitch), 1.0, laps.best.as_ref(), size, None),
+            }
             g.finish(&finish);
         }
         let mut panels = panel::Panels::default();

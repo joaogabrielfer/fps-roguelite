@@ -197,6 +197,10 @@ A map with a `[room]`. Copy `maps/bandstand.toml`.
 - `slick` on a box is how little your feet hold there, 0 to 1, like the floor of the Club.
 - `weak = true` makes a box break when somebody with Ballast slams on it. It is cut into pieces of about 5 metres, and only the one you hit goes. A piece under a `door` always holds.
 
+### The workshop behind the menu
+
+`data/maps/workshop.toml` is the room, made of the same boxes as every other one. Its furniture is drawn by props that begin with `den_`. `data/workshop.toml` has one camera for each word of the menu under `[shots.NAME]`: where it stands (`eye`), what it looks at (`to`), how wide it sees (`fov`), where you stand and look (`you`), and an extra light. `[masks]` says which masks hang on the wall.
+
 ### Maps from a script
 
 Most of the later maps are written by `tools/maps/make.py`, which is shorter than the file it makes:
