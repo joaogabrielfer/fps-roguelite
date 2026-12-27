@@ -315,6 +315,30 @@ fn what_the_cylinder_does() {
 }
 
 #[test]
+fn only_the_last_shell_is_the_ninth_chamber_shot() {
+    let tap = |s: &mut Sim| {
+        s.step(&Input { yaw: s.player.yaw, pitch: s.player.pitch, buttons: Input::ATTACK, ..Default::default() }, &[]);
+        revolver::last_shot(s)
+    };
+    let mut s = with(&[]);
+    let eight: Vec<bool> = (0..8).map(|_| { go(&mut s, 0.4, 0); tap(&mut s) }).collect();
+    assert!(eight.iter().all(|b| !b) && s.arms.loaded == 0, "{eight:?}");
+    let mut s = with(&[part("seventh_chamber")]);
+    assert_eq!(s.arms.loaded, 9);
+    let nine: Vec<bool> = (0..9).map(|_| { go(&mut s, 0.4, 0); tap(&mut s) }).collect();
+    assert_eq!(nine, [false, false, false, false, false, false, false, false, true]);
+    let mut s = with(&[part("seventh_chamber")]);
+    let mut fan = vec![];
+    for _ in 0..150 {
+        s.step(&Input { yaw: s.player.yaw, pitch: s.player.pitch, buttons: Input::SECOND, ..Default::default() }, &[]);
+        if s.events.iter().any(|e| matches!(e, Event::Line { .. })) {
+            fan.push(revolver::last_shot(&s));
+        }
+    }
+    assert_eq!(fan, [false, false, false, false, false, false, false, false, true]);
+}
+
+#[test]
 fn what_the_barrel_does() {
     let hurt = |parts: &[Thing], ahead: f32| {
         let mut s = with(parts);

@@ -91,6 +91,7 @@ pub(crate) fn step(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, presse
     let six = &mut sim.arms.six;
     six.bloom = (six.bloom - w.attack.calms * DT).max(0.0);
     six.loose = false;
+    six.last = false;
     echoes(sim, data);
     shells(sim, w, input);
     look_closer(sim, w, input, pressed);
@@ -373,12 +374,12 @@ pub(crate) fn ready(sim: &mut Sim, def: &Attack, second: bool) -> Attack {
         return d;
     }
     let steady = def.steady && sim.player.sliding;
-    let (merry, ninth) = (part(sim, "merry_go_round"), part(sim, "seventh_chamber"));
-    let a = &mut sim.arms;
-    a.six.last = a.loaded == 0;
-    if ninth && a.six.last {
+    let merry = part(sim, "merry_go_round");
+    sim.arms.six.last = sim.arms.loaded == 0;
+    if last_shot(sim) {
         d.damage *= LAST;
     }
+    let a = &mut sim.arms;
     if !second {
         d.damage *= 1.0 + LOADED_UP * std::mem::take(&mut a.six.load);
         d.spread = if steady || a.six.aiming { 0.0 } else { d.spread + a.six.bloom };
@@ -409,10 +410,16 @@ pub fn along(sim: &Sim, data: &Data, def: &Attack, id: u32, from: Vec3, dir: Vec
     (if head { def.head } else { 1.0 } * further(sim, dist) * line, head)
 }
 
+/// Whether the shot that just went off was the last shell of the Ninth Chamber.
+pub fn last_shot(sim: &Sim) -> bool {
+    let six = &sim.arms.six;
+    six.last && !six.loose && part(sim, "seventh_chamber")
+}
+
 /// Whether this shot is critical whatever the luck says.
 pub(crate) fn sure_crit(sim: &Sim, def: &Attack, second: bool) -> bool {
     let six = &sim.arms.six;
-    def.head > 0.0 && !six.loose && (six.last && part(sim, "seventh_chamber") || !second && !sim.player.on_ground && part(sim, "glass_eye"))
+    def.head > 0.0 && (last_shot(sim) || !six.loose && !second && !sim.player.on_ground && part(sim, "glass_eye"))
 }
 
 /// Dead Man's Hand.

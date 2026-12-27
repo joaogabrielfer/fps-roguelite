@@ -103,6 +103,17 @@ vary = 0.0
 vary = 0.0
 chord = 1
 dip = 0.2
+[ninth_ready]      # one shell left in the Ninth Chamber, and the hammer goes back for it
+loud = 0.55
+vary = 0.0
+rest = 0.08
+dip = 0.1
+[ninth_shot]       # the last shell of the Ninth Chamber goes off
+loud = 0.9
+vary = 0.0
+dip = 0.2
+room = 0.4
+heat = 0.01
 
 # ---------- Bodies ----------
 [hit]

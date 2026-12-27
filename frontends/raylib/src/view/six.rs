@@ -58,6 +58,7 @@ pub(super) struct Six {
     /// These are heard with the next step of the rules.
     click: bool,
     whirl: bool,
+    ninth_ready: bool,
     streaks: Vec<Streak>,
     /// The next line comes from here and isn't one of yours.
     other: Option<(Vec3, Kind)>,
@@ -86,6 +87,7 @@ impl View {
         if ready && !s.cocked {
             s.goal += step;
             s.click = !fanning;
+            s.ninth_ready = a.loaded == 1 && sim.run.as_ref().is_some_and(|r| r.part("seventh_chamber"));
         }
         s.cocked = ready;
         let to = match (a.six.pick, a.six.thumb) {
@@ -171,6 +173,9 @@ impl View {
                         let still = p.sliding && !fan;
                         let k = if still { 0.15 } else if fan { 0.55 } else { 1.0 };
                         snd.play("heavy", if fan { 0.72 } else { 1.0 }, if fan { 1.08 } else { 1.0 });
+                        if sim::revolver::last_shot(sim) {
+                            snd.play("ninth_shot", 1.0, 1.0);
+                        }
                         self.weapon_kick = feel.get("recoil", "weapon") * if still { 0.6 } else if fan { 0.8 } else { 1.35 };
                         self.kick = (self.kick + feel.get("recoil", "view") * 1.2 * k).min(feel.get("recoil", "view") * 2.4);
                         self.shake = self.shake.max(0.85 * k);
@@ -235,6 +240,9 @@ impl View {
         }
         if std::mem::take(&mut self.six.whirl) {
             snd.play("twirl", 0.9, 1.0);
+        }
+        if std::mem::take(&mut self.six.ninth_ready) {
+            snd.play("ninth_ready", 1.0, 1.0);
         }
     }
 
