@@ -664,6 +664,10 @@ pub fn any_mask(sim: &mut Sim) -> Option<Card> {
 /// The cards for something that waits to be chosen. None if there is nothing left to give.
 pub fn unwrap(sim: &mut Sim, gift: Gift) -> Option<(Ask, Vec<Card>)> {
     let data = sim.data.clone();
+    if matches!(gift, Gift::Part) && sim.run.as_ref().is_some_and(|r| part_ids(&data, r).is_empty()) {
+        // A weapon without parts gets masks instead, or cards.
+        return unwrap(sim, Gift::Mask).or_else(|| unwrap(sim, Gift::Royal));
+    }
     let part = |id: &String, r: &Run| Card { what: Thing::Part(id.clone()), rank: data.parts.get(&r.weapon).and_then(|p| p.get(id)).map_or(0, |p| p.rank), price: 0 };
     let (ask, cards) = match gift {
         Gift::Part => (Ask::Door(DoorKind::Part), some_parts(sim, 3)),
@@ -800,6 +804,14 @@ pub(crate) fn lay_out(sim: &mut Sim) {
     crate::items::to_main(sim);
     let Some(r) = &mut sim.run else { return };
     let all = data.parts.get(&r.weapon);
+    if all.is_none_or(|a| a.is_empty()) {
+        // Nothing fits this weapon, so the smith offers cards instead of an empty table.
+        r.cards.clear();
+        r.at_work = false;
+        r.ask = Ask::LevelUp;
+        r.gifts.push_back(Gift::Royal);
+        return;
+    }
     let card = |p: &String| Card { what: Thing::Part(p.clone()), rank: all.and_then(|a| a.get(p)).map_or(0, |p| p.rank), price: 0 };
     r.cards = r.parts.iter().chain(&r.sack).map(card).collect();
     r.at_work = !r.cards.is_empty();

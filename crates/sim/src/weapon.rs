@@ -31,6 +31,8 @@ pub struct Arms {
     pub(crate) now_second: bool,
     /// How many the one circling you has hit, and where on the circle they are.
     pub turns: u32,
+    /// How many first attacks have started, so the picture knows which hand it is: even is right.
+    pub fist: u32,
     pub around: f32,
     pub(crate) want: [f32; 2],
     /// Only for a gun with a cylinder.
@@ -53,6 +55,7 @@ impl Arms {
             hopped: false,
             now_second: false,
             turns: 0,
+            fist: 0,
             around: 0.0,
             want: [9.0; 2],
             six: Default::default(),
@@ -235,6 +238,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             crate::items::used_second(sim);
         }
         if !second {
+            sim.arms.fist += 1;
             if skid && sim.player.sliding && sim.player.on_ground {
                 let m = sim.movement().clone();
                 sim.player.gain(3.0, &m);
@@ -332,9 +336,9 @@ pub(crate) fn short(sim: &Sim) -> bool {
 }
 
 fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
+    let k = run_up(sim, def);
+    let def = Attack { damage: def.damage * k, blast_damage: def.blast_damage * k, range: def.range * (1.0 + (k - 1.0) * 0.2), ..def.clone() };
     if second {
-        let k = run_up(sim, def);
-        let def = Attack { damage: def.damage * k, blast_damage: def.blast_damage * k, range: def.range * (1.0 + (k - 1.0) * 0.2), ..def.clone() };
         return hit(sim, data, &def, second);
     }
     let part = |sim: &Sim, id: &str| sim.run.as_ref().is_some_and(|r| r.part(id));
@@ -344,7 +348,7 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         sim.harm(10.0, from);
         return;
     }
-    let def = moved(sim, data, def);
+    let def = moved(sim, data, &def);
     if part(sim, "brass_horn") {
         // A gust that also turns balls of fire around.
         let gust = Attack { shape: Shape::Cone, angle: 100.0, range: 5.0, push: 13.0, lift: 4.0, returns: 24.0, ..Default::default() };
@@ -374,27 +378,35 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         Shape::Line => line(sim, data, def, second, eye, look),
         Shape::Cone => {
             let cos = libm::cosf((def.angle * 0.5).to_radians());
-            let hits: Vec<u32> = sim
+            let mut hits: Vec<(u32, f32, f32)> = sim
                 .enemies
                 .iter()
                 .filter(|e| e.alive())
-                .filter(|e| {
+                .filter_map(|e| {
                     let d = &data.enemies[&e.kind];
                     let to = e.middle(d) - eye;
                     let l = to.length();
-                    l < def.range + d.width * 0.5
+                    (l < def.range + d.width * 0.5
                         && (l < 1.0 || to.dot(look) / l > cos)
-                        && sim.solid.ray(eye, to / l.max(0.01), l).1.is_none()
+                        && sim.solid.ray(eye, to / l.max(0.01), l).1.is_none())
+                    .then(|| (e.id, l, to.dot(look) / l.max(0.01)))
                 })
-                .map(|e| e.id)
                 .collect();
+            // Those closest to where you look, then those nearest.
+            hits.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.total_cmp(&b.1)).then(a.0.cmp(&b.0)));
+            if def.most > 0 {
+                hits.truncate(def.most as usize);
+            }
             let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
             // With a run-up it kicks harder.
             let mine = def.own_speed * sim.player.vel.dot(look).max(0.0);
-            for id in hits {
-                let push = look * (def.push + mine) + Vec3::Y * def.lift;
+            for (id, _, _) in hits {
+                let aloft = def.air_push > 0.0 && sim.enemy(id).is_some_and(|e| !e.on_ground);
+                let push = (look * (def.push + mine) + Vec3::Y * def.lift) * if aloft { def.air_push } else { 1.0 };
                 let (damage, crit) = crate::run::worth(sim, id, def.damage * air(sim, def, id));
+                let stays = sim.enemy(id).is_some_and(|e| data.enemies[&e.kind].lasts());
                 if def.flings
+                    && !stays
                     && let Some(e) = sim.enemy_mut(id)
                 {
                     e.vel = Vec3::ZERO;

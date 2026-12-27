@@ -287,6 +287,8 @@ pub struct Attack {
     pub fan: f32,
     /// Full angle of a cone, in degrees.
     pub angle: f32,
+    /// A cone hits only this many people, those closest to where you look first. 0 means everyone.
+    pub most: u32,
     /// Damage is multiplied by `sweet_damage` from this distance on.
     pub sweet_from: Option<f32>,
     pub sweet_damage: f32,
@@ -331,6 +333,8 @@ pub struct Attack {
     pub meet: f32,
     /// Damage is multiplied by this for somebody who is flying.
     pub air_damage: f32,
+    /// The push is multiplied by this for somebody who is in the air. 0 means no change.
+    pub air_push: f32,
     /// Whoever it hits flies, and hurts those they hit.
     pub flings: bool,
     /// Shells loaded for everyone that somebody it sent flying hits.
