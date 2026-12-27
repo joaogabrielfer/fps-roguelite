@@ -102,6 +102,8 @@ For tests, without showing a window:
   --talk                  after talking to one of them, with --shop and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload, jump, burn or gear,
                           or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind
+  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp or both_feet, this long
+                          after it starts, also on the way back (held ones let go after 1 s)
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
                           for these arrows, one after the other
@@ -170,6 +172,7 @@ struct Args {
     laid: Option<String>,
     stall: bool,
     act: Option<(u8, f32)>,
+    outside: Option<(String, f32)>,
     look_at: Option<String>,
     speed_test: Option<u32>,
     /// Console commands right at the start of the picture, and the minute it is then.
@@ -292,6 +295,11 @@ fn args() -> Result<Args, String> {
                     b |= match one { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, "burn" => Input::BURN, "gear" => Input::GEAR, _ => return Err(format!("no button \"{one}\"")) };
                 }
                 a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
+            }
+            "--outside" => {
+                let s = v()?;
+                let (name, t) = s.split_once(':').ok_or("--outside wants NAME:SECONDS")?;
+                a.outside = Some((name.into(), t.parse().map_err(|_| "--outside wants NAME:SECONDS")?));
             }
             "--benchmark" => a.benchmark = true,
             "--really" => a.really = v()?.parse().ok(),
@@ -656,7 +664,8 @@ fn play() -> Result<(), String> {
 
         let entered = keys.hit("photo") && !menu.open && !console.open && !photo.on;
         if entered {
-            photo.enter(&sim, &past, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
+            let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
+            photo.enter(&sim, &past, &mut view, (yaw, pitch), fov);
             unsafe { ffi::DisableCursor() };
         }
         if photo.on {
@@ -1375,7 +1384,8 @@ fn play() -> Result<(), String> {
                     menu.playing = true;
                     feel.keep(&mut set);
                     set.save(&root);
-                    photo.enter(&sim, &past, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
+                    let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
+                    photo.enter(&sim, &past, &mut view, (yaw, pitch), fov);
                     unsafe { ffi::DisableCursor() };
                 }
                 Ask::Bag => {
@@ -1814,6 +1824,9 @@ fn shots(
         for i in 0..r.ticks {
             inputs.push((r.input, if i == 0 { r.commands.clone() } else { vec![] }));
         }
+    }
+    if let Some((name, at)) = &args.outside {
+        view.set_outside(name, *at)?;
     }
     let target = unsafe { ffi::LoadRenderTexture(size.0, size.1) };
     let mut list = args.shots.clone();
