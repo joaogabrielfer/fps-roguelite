@@ -109,9 +109,9 @@ $H rows save/recordings --out /tmp/rows                # one table for each run,
 
 - A `.run` file holds what the hands did in every step, and in its second line who played, how it ended and a `fingerprint` of the last moment. It is about 7 MB for an hour. `replay` and the game's `--replay` read it too.
 - It only plays back the same with the same rules (`rules`, `numbers`). After a change to them, `rows` leaves it out and says so. So before the rules change, `scripts/keep-version.sh` puts this version (5 MB) into `save/recordings/versions/`, and that one still makes tables out of them: `V=save/recordings/versions/NAME; $V/headless --root $V rows ...`. Otherwise `commit` says which version to build again. Runs with the console's help are marked `helped`.
-- A row is a twentieth of a second. `columns.json` names the 280 columns. First what the player saw, measured from them and turned with the view: speed, health, candle, weapon, walls all around, how far down the floor is, the 12 nearest enemies, 4 balls. Then `do_`: what the hands did in the time after it. Then `got_`: what came of it.
+- A row is a twentieth of a second. `columns.json` names the 281 columns. The old 280 keep their places; `gauntlets` is added at the end. First what the player saw, measured from them and turned with the view: speed, health, candle, weapon, walls all around, how far down the floor is, the 12 nearest enemies, 4 balls. Then `do_`: what the hands did in the time after it. Then `got_`: what came of it.
 - Tables are about ten times as large as recordings. Make them when you need them.
-- Adding a column: `names` and `see` in `frontends/headless/src/rows.rs`, in the same order. Old recordings then have it too.
+- Adding a column: `names` and `see` in `frontends/headless/src/rows.rs`, in the same order. Old recordings then have it too. The gauntlets column is after the old 280, written by `table` at the end of each row so old indices stay put.
 
 ## Movement, which is hard to reason about
 

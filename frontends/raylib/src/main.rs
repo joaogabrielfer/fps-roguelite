@@ -71,7 +71,7 @@ use view::View;
 const USAGE: &str = "\
 game                      play
   --place ID              start at yard, course, street or wall
-  --weapon ID             start with whip, shotgun or revolver
+  --weapon ID             start with whip, shotgun, revolver or gauntlets
   --run ID                start a run with this weapon at once
   --room N                and go straight to this room
   --replay FILE           watch a recording, for example one from reports/
@@ -375,6 +375,7 @@ fn shipped() -> toml::Table {
         ("whip", include_str!("../../../data/weapons/whip.toml")),
         ("shotgun", include_str!("../../../data/weapons/shotgun.toml")),
         ("revolver", include_str!("../../../data/weapons/revolver.toml")),
+        ("gauntlets", include_str!("../../../data/weapons/gauntlets.toml")),
     ] {
         w.insert(k.into(), toml::Value::Table(s.parse().unwrap_or_default()));
     }
@@ -1062,13 +1063,13 @@ fn play() -> Result<(), String> {
                 again = Some(sim.arms.weapon.clone());
             }
             let grey = !sim.in_run();
-            for (k, w) in [("whip", "whip"), ("shotgun", "shotgun"), ("revolver", "revolver")] {
+            for (k, w) in [("whip", "whip"), ("shotgun", "shotgun"), ("revolver", "revolver"), ("gauntlets", "gauntlets")] {
                 if keys.hit(k) && grey {
                     todo.push(Command::Weapon(w.into()));
                 }
             }
             if keys.hit("swap") && grey {
-                todo.push(Command::Weapon(match sim.arms.weapon.as_str() { "whip" => "shotgun", "shotgun" => "revolver", _ => "whip" }.into()));
+                todo.push(Command::Weapon(match sim.arms.weapon.as_str() { "whip" => "shotgun", "shotgun" => "revolver", "revolver" => "gauntlets", _ => "whip" }.into()));
             }
             // The Understudy: the second weapon on your back.
             if !grey && let Some(w) = sim.on_your_back().filter(|w| keys.hit("swap") || keys.hit(w)) {

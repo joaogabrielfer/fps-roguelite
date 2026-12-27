@@ -10,7 +10,6 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Arms {
-    pub fist: u32,
     pub weapon: String,
     /// Shots left before a reload.
     pub loaded: u32,
@@ -31,7 +30,7 @@ pub struct Arms {
     pub(crate) now_second: bool,
     /// How many the one circling you has hit, and where on the circle they are.
     pub turns: u32,
-    /// How many first attacks have started, so the picture knows which hand it is: even is right.
+    /// How many first attacks have started, so the picture knows which hand it is: an odd number is the right one.
     pub fist: u32,
     pub around: f32,
     pub(crate) want: [f32; 2],
@@ -41,7 +40,7 @@ pub struct Arms {
 
 impl Arms {
     pub fn new(weapon: &str, data: &Data) -> Self {
-        Arms { fist: 0,
+        Arms {
             weapon: weapon.into(),
             loaded: data.weapons.get(weapon).map_or(0, |w| w.magazine),
             cooldown: 0.0,
@@ -227,7 +226,6 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             a.since_second = 0.0;
         } else {
             a.since_attack = 0.0;
-            a.fist += 1;
         }
         sim.events.push(Event::Attack { second });
         if second {

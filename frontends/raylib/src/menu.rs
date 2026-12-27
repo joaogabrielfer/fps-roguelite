@@ -102,13 +102,15 @@ const TEAL: Rgb = [142, 180, 162];
 const CREAM: Rgb = [226, 214, 184];
 const BLUE: Rgb = [156, 180, 202];
 const ORANGE: Rgb = [224, 156, 98];
+const IRON: Rgb = [174, 172, 180];
 
-const PLAY: [Booklet; 7] = [
+const PLAY: [Booklet; 8] = [
     Booklet("Go on", "go", ORANGE, "Back to where you were.", Goes::Asks(Ask::Resume)),
     Booklet("Your things", "door_mask", CREAM, "You, your masks, the parts on your weapon and what you learned.", Goes::Asks(Ask::Bag)),
     Booklet("The whip", "whip", YELLOW, "Kills feed your candle. Don't let it go out.", Goes::Asks(Ask::Run("whip"))),
     Booklet("The shotgun", "shotgun", TEAL, "Up close and louder.", Goes::Asks(Ask::Run("shotgun"))),
     Booklet("The revolver", "revolver", BLUE, "Six heavy shots. They go where you aim, and the head counts twice.", Goes::Asks(Ask::Run("revolver"))),
+    Booklet("The gauntlets", "gauntlets", IRON, "Two iron fists. Whoever you punch flies, and hurts whoever they hit.", Goes::Asks(Ask::Run("gauntlets"))),
     Booklet("Which night", "tonight", ORANGE, "How long it is, what makes it harder, and the night of the day.", Goes::To(Page::Tonight)),
     Booklet("Grey room", "grey", PINK, "Practice movement, the time trial and the dummies. Nothing can hurt you.", Goes::Asks(Ask::Practice)),
 ];

@@ -10,7 +10,7 @@ use crate::print::{Face, turned};
 use sim::data::Data;
 use sim::night::Night;
 
-const WEAPONS: [(&str, &str); 3] = [("whip", "Whip"), ("shotgun", "Shotgun"), ("revolver", "Revolver")];
+const WEAPONS: [(&str, &str, &str); 4] = [("whip", "whip", "Whip"), ("shotgun", "shotgun", "Shotgun"), ("revolver", "revolver", "Revolver"), ("gauntlets", "gauntlets", "Gauntlets")];
 const GOLD: Rgb = [250, 214, 110];
 const SHEET: Rgb = [220, 204, 172];
 /// What the calendar is printed on.
@@ -84,7 +84,7 @@ pub fn page(hud: &Hud, d: &Did, c: &Controls, at: &mut Spot, age: f32, nights: &
     }
     all.push((Spot::Today, area(1286.0, 176.0, 566.0, 372.0)));
     all.extend((0..def.ready.len().min(3)).map(|i| (Spot::Ready(i), area(1286.0 + i as f32 * 194.0, 606.0, 178.0, 276.0))));
-    all.extend((0..3).map(|i| (Spot::Go(i), area(1180.0 + i as f32 * 226.0, 914.0, 212.0, 116.0))));
+    all.extend((0..WEAPONS.len()).map(|i| (Spot::Go(i), area(1180.0 + i as f32 * 186.0, 914.0, 176.0, 116.0))));
 
     let was = *at;
     for (on, way) in [(d.left, (-1.0, 0.0)), (d.right, (1.0, 0.0)), (d.up, (0.0, -1.0)), (d.down, (0.0, 1.0))] {
@@ -253,8 +253,8 @@ pub fn page(hud: &Hud, d: &Did, c: &Controls, at: &mut Spot, age: f32, nights: &
             let on = s == at;
             let ink = if on { INK } else { SHEET };
             hud.block(*x, *y, *w, *h, if on { GOLD } else { [64, 44, 56] }, 1.0);
-            hud.print.picture(WEAPONS[*i].0, x + q(4.0), y + q(4.0), h - q(8.0), h - q(8.0), ink, None, 1.0);
-            hud.fit(WEAPONS[*i].1, x + h - q(2.0), y + q(38.0), w - h - q(8.0), q(40.0), ink);
+            hud.print.picture(WEAPONS[*i].1, x + q(4.0), y + q(4.0), h - q(8.0), h - q(8.0), ink, None, 1.0);
+            hud.fit(WEAPONS[*i].2, x + h - q(2.0), y + q(38.0), w - h - q(8.0), q(40.0), ink);
         }
     }
     (ask, d.back || on_back && d.click)
@@ -288,7 +288,7 @@ fn said(at: Spot, open: bool, nights: &Nights, data: &Data, today: i64) -> (Stri
             Some(d) => ("The night of the day".into(), format!("Your first try counts: room {}, {}:{:02}{}. Go again as often as you like.", d.rooms, d.seconds / 60, d.seconds % 60, if d.king { ", and the King fell" } else { "" })),
             None => ("The night of the day".into(), "The same for everybody, and only today. Try it as often as you like, the first try counts.".into()),
         },
-        Spot::Go(i) => (WEAPONS[i].1.into(), "Start the night with it.".into()),
+        Spot::Go(i) => (WEAPONS[i].2.into(), "Start the night with it.".into()),
     }
 }
 

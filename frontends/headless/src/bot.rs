@@ -53,6 +53,44 @@ fn worth(s: &sim::Sim, e: &sim::enemy::Enemy, straight: bool) -> bool {
     }
 }
 
+/// Where to punch somebody in the air so they fly through as many others as they can.
+fn crowd_aim(s: &sim::Sim, eye: Vec3, id: u32, mid: Vec3) -> Vec3 {
+    let to = mid - eye;
+    let far = to.length();
+    let (yaw, pitch) = angles_to(to);
+    let from = s.enemy(id).map_or(mid, |e| e.pos);
+    let mut best = (0.0f32, yaw);
+    for i in 0..=6 {
+        for sign in [1.0f32, -1.0] {
+            let off = i as f32 * 0.045 * sign;
+            if i == 0 && sign < 0.0 {
+                continue;
+            }
+            let dir = sim::look_dir(yaw + off, 0.0);
+            let mut score = 0.0f32;
+            for e in &s.enemies {
+                if e.id == id || !e.alive() || e.calm() || e.grabbed {
+                    continue;
+                }
+                let there = flat(e.pos - from);
+                let along = there.dot(dir);
+                if !(0.0..=14.0).contains(&along) {
+                    continue;
+                }
+                let side = (there - dir * along).length();
+                if side < 1.6 {
+                    score += (1.6 - side) / 1.6;
+                }
+            }
+            let score = score - off.abs() * 0.02;
+            if score > best.0 {
+                best = (score, yaw + off);
+            }
+        }
+    }
+    eye + sim::look_dir(best.1, pitch) * far
+}
+
 /// Plays one tick of a run.
 fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let s = &g.sim;
@@ -135,9 +173,14 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     }
     let next = nav.next(&b.way, me, 1.3);
     let gun = run.gear.magazine > 0;
+    // Fists that send people flying, and harder if they are already in the air.
+    let brawl = !gun && run.gear.attack.flings && run.gear.attack.air_push > 0.0;
     // With this one the second attack is exact, and much faster.
     let auto = run.part("merry_go_round") && run.gear.second.as_ref().is_some_and(|a| a.every > 0.0 && a.finds <= 0.0);
     let reach = run.gear.attack.range;
+    let lift_range = run.gear.second.as_ref().map_or(reach, |a| a.range);
+    let target_air = target.as_ref().is_some_and(|t| s.enemy(t.6).is_some_and(|e| e.thrown && !e.on_ground));
+    let target_floor = target.as_ref().is_some_and(|t| s.enemy(t.6).is_some_and(|e| e.on_ground));
     // Nothing loads this one but a kick.
     let kicks = run.gear.magazine > 0 && !run.gear.reloads() && s.arms.loaded == 0 && run.gear.second.is_some() && !run.part("merry_go_round");
     // Where this weapon works best.
@@ -157,7 +200,8 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         Some((_, mid, far, hidden, wide, _, id)) => {
             if id != b.after {
                 b.after = id;
-                b.think = g.skill.think;
+                // Fists chain from one close one to the next sooner than the fitted wait.
+                b.think = if brawl { g.skill.think.min(0.3) } else { g.skill.think };
             }
             look = Some(mid);
             let to = flat(mid - me).normalize_or_zero();
@@ -175,15 +219,29 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             } else {
                 go = side + to * 0.1;
             }
-            let (yaw, pitch) = angles_to(mid - eye);
+            let mut aim_at = mid;
+            if brawl && target_air {
+                aim_at = crowd_aim(s, eye, id, mid);
+                look = Some(aim_at);
+            }
+            let (yaw, pitch) = angles_to(aim_at - eye);
             let miss = angle_diff(yaw + b.off.0, g.hands.yaw).abs().max((pitch + b.off.1 - g.hands.pitch).abs());
             if !hidden {
                 b.think -= DT;
             }
-            fire = b.think <= 0.0 && !hidden && far < if kicks { 3.0 } else if gun { reach.min(11.0) } else { reach + wide * 0.5 } && miss < if kicks { 0.4 } else { 0.05 };
+            fire = b.think <= 0.0 && !hidden && far < if kicks { 3.0 } else if gun { reach.min(11.0) } else { reach + wide * 0.5 } && miss < if kicks { 0.4 } else if brawl { 0.15 } else { 0.05 };
             if kicks {
                 // A new press each time.
                 (grab, fire) = (fire && s.tick % 10 < 5, false);
+            }
+            if brawl {
+                let ready = s.arms.cooldown <= 0.0 && s.arms.windup.is_none() && s.arms.reloading <= 0.0;
+                let stays = s.enemy(id).is_some_and(|e| s.data.enemies[&e.kind].lasts());
+                let crowd = s.enemies.iter().any(|e| e.id != id && e.alive() && !e.calm() && e.pos.distance(me) < 9.0);
+                // Lift somebody close, then punch them while they are still in the air.
+                if !target_air && target_floor && !stays && crowd && far < lift_range + wide * 0.5 && ready {
+                    (grab, fire) = (s.tick % 10 < 5, false);
+                }
             }
         }
         None => {

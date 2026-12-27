@@ -31,7 +31,7 @@ const BUTTONS: [(&str, u8); 8] = [
     ("burn", Input::BURN),
 ];
 
-/// The names of all columns. `see` and `make` fill them in this order.
+/// The names of all columns. `see` and `table` fill them in this order.
 pub fn names() -> Vec<String> {
     let mut n: Vec<String> = [
         "vel_right", "vel_up", "vel_ahead", "pitch", "on_ground", "sliding", "slamming", "low", "above_ground", "health", "candle", "burning",
@@ -50,7 +50,7 @@ pub fn names() -> Vec<String> {
     }
     n.extend(["do_right", "do_ahead", "do_turn", "do_pitch"].map(String::from));
     n.extend(BUTTONS.map(|b| format!("do_{}", b.0)));
-    n.extend(["got_damage", "got_kills", "got_hurt"].map(String::from));
+    n.extend(["got_damage", "got_kills", "got_hurt", "gauntlets"].map(String::from));
     n
 }
 
@@ -123,6 +123,7 @@ fn table(data: Arc<Data>, about: Option<&About>, rec: &Replay) -> Result<(Vec<f3
     // The row being filled: where it starts, the view it started with, steps so far, the stick, buttons, and what came of it.
     let (mut open, mut from, mut n) = (None::<usize>, (0.0f32, 0.0f32), 0u32);
     let (mut stick, mut held, mut got) = ((0.0f32, 0.0f32), [0.0f32; 8], [0.0f32; 3]);
+    let mut gauntlets = 0.0f32;
     for r in &rec.runs {
         for i in 0..r.ticks {
             let playing = s.run.as_ref().is_some_and(|r| matches!(r.phase, Phase::Fight | Phase::Clear) && !r.waits());
@@ -130,6 +131,7 @@ fn table(data: Arc<Data>, about: Option<&About>, rec: &Replay) -> Result<(Vec<f3
                 open = Some(out.len());
                 see(&s, &kinds, &mut out);
                 (from, n, stick, held, got) = ((s.player.yaw, s.player.pitch), 0, (0.0, 0.0), [0.0; 8], [0.0; 3]);
+                gauntlets = (s.arms.weapon == "gauntlets") as u8 as f32;
             }
             s.step(&r.input, if i == 0 { &r.commands } else { &[] });
             let Some(start) = open else { continue };
@@ -157,6 +159,7 @@ fn table(data: Arc<Data>, about: Option<&About>, rec: &Replay) -> Result<(Vec<f3
                 out.extend([stick.0 / k, stick.1 / k, angle_diff(r.input.yaw, from.0), r.input.pitch - from.1]);
                 out.extend(held.map(|h| h / k));
                 out.extend(got);
+                out.push(gauntlets);
                 debug_assert_eq!(out.len(), start + wide);
                 (open, rows) = (None, rows + 1);
             }

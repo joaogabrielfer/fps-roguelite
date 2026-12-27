@@ -33,7 +33,7 @@ Two numbers make a tip worth aiming: from `sweet_from` metres on it does `sweet_
 
 `apart` makes a line start that many metres to either side of you, and `meets` how far ahead the two sides cross. Hits from both close to where they meet are worth `meets_damage` times as much and count as sweet.
 
-Start with it using `--weapon ID`. The keys 1, 2 and 3 only know the whip, the shotgun and the revolver for now.
+Start with it using `--weapon ID`. The keys 1, 2, 3 and 4 know the whip, the shotgun, the revolver and the gauntlets.
 
 ## A weapon like the revolver
 

@@ -33,7 +33,7 @@ pub fn fuzz(data: Arc<Data>, map: &str, games: usize, seconds: f32, seed: u64, r
                 let second = any_second(&g, &mut r);
                 let steps: Vec<String> = g.sim.data.night.arm.iter().flat_map(|a| &a.step).map(|s| s.id.clone()).collect();
                 let night = sim::night::Night { long: r.next_u32() as usize % 3, with: steps.into_iter().filter(|_| r.next_u32() % 3 == 0).collect(), seed: None, ..Default::default() };
-                fault = g.tick(&[second, Command::Night(night), Command::Run(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())]).err();
+                fault = g.tick(&[second, Command::Night(night), Command::Run(["whip", "shotgun", "revolver", "gauntlets"][r.next_u32() as usize % 4].into())]).err();
                 // Not always from the first room, or the last ones are never seen.
                 let maps: Vec<String> = g.sim.data.run.maps().into_iter().cloned().collect();
                 let there = if r.next_u32() % 2 == 0 { Command::Room(r.next_u32() % 34) } else { Command::Visit(maps[r.next_u32() as usize % maps.len()].clone()) };
@@ -167,7 +167,7 @@ fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
                     0 => Command::Crowd(20),
                     5 => any_second(g, r),
                     1 => Command::ClearCrowd,
-                    2 => Command::Weapon(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into()),
+                    2 => Command::Weapon(["whip", "shotgun", "revolver", "gauntlets"][r.next_u32() as usize % 4].into()),
                     3 if !places.is_empty() => Command::Place(places[r.next_u32() as usize % places.len()].clone()),
                     _ => Command::Restart,
                 };
@@ -197,7 +197,7 @@ fn turn(g: &mut Game, way: &str, r: &mut Rng) -> Result<(), String> {
                 1 => s("slam_on"),
                 2 => Step { near: Some(2.0), slide: true, ..s("go_to") },
                 3 if r.unit() < 0.3 => Step {
-                    command: Some(Command::Weapon(["whip", "shotgun", "revolver"][r.next_u32() as usize % 3].into())),
+                    command: Some(Command::Weapon(["whip", "shotgun", "revolver", "gauntlets"][r.next_u32() as usize % 4].into())),
                     ..s("command")
                 },
                 _ => Step { near: Some(r.range(1.0, 7.8)), times: Some(3), ..s("attack") },
