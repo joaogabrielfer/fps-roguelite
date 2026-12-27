@@ -16,7 +16,7 @@ Up to message 149.
 | Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133 | Weapon | Built |
 | Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143, 148 | Weapon | Built |
-| Gauntlets | 1, 3, 4, 109, 143 | Weapon | Being built |
+| Gauntlets | 1, 3, 4, 109, 143 | Weapon | Built without parts, not played yet |
 | Revolver | 3, 11, 96, 106, 108, 109, 111, 128, 130, 131, 132, 133 | Weapon | Set, to be built |
 | Mutations and ash | 3, 4, 9, 11, 106, 108, 109 | Weapon | Set, to be built |
 | Smith, shop, stall | 3, 4, 64, 65, 88, 90, 91, 96, 99, 103, 106, 108, 109 | Inside a run | Set, to be built |

@@ -140,7 +140,7 @@ impl View {
     /// How you show them: both in front of your chest, one over the other.
     pub(super) fn fists_shown() -> [Mat4; 2] {
         let one = |x: f32, y: f32, turn: Vec3| Mat4::from_translation(Vec3::new(x, y, -0.56)) * Fist { at: Vec3::ZERO, turn }.mat() * Mat4::from_scale(Vec3::splat(1.25));
-        [one(0.20, 1.24, Vec3::new(0.62, 0.55, -0.35)), one(-0.20, 1.16, Vec3::new(0.62, -0.55, 0.35))]
+        [one(0.20, 1.08, Vec3::new(0.62, 0.55, -0.35)), one(-0.20, 1.00, Vec3::new(0.62, -0.55, 0.35))]
     }
 }
 

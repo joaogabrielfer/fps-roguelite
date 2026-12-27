@@ -84,7 +84,7 @@ pub fn page(hud: &Hud, d: &Did, c: &Controls, at: &mut Spot, age: f32, nights: &
     }
     all.push((Spot::Today, area(1286.0, 176.0, 566.0, 372.0)));
     all.extend((0..def.ready.len().min(3)).map(|i| (Spot::Ready(i), area(1286.0 + i as f32 * 194.0, 606.0, 178.0, 276.0))));
-    all.extend((0..WEAPONS.len()).map(|i| (Spot::Go(i), area(1180.0 + i as f32 * 186.0, 914.0, 176.0, 116.0))));
+    all.extend((0..WEAPONS.len()).map(|i| (Spot::Go(i), area(1184.0 + i as f32 * 168.0, 914.0, 160.0, 114.0))));
 
     let was = *at;
     for (on, way) in [(d.left, (-1.0, 0.0)), (d.right, (1.0, 0.0)), (d.up, (0.0, -1.0)), (d.down, (0.0, 1.0))] {
@@ -253,8 +253,11 @@ pub fn page(hud: &Hud, d: &Did, c: &Controls, at: &mut Spot, age: f32, nights: &
             let on = s == at;
             let ink = if on { INK } else { SHEET };
             hud.block(*x, *y, *w, *h, if on { GOLD } else { [64, 44, 56] }, 1.0);
-            hud.print.picture(WEAPONS[*i].1, x + q(4.0), y + q(4.0), h - q(8.0), h - q(8.0), ink, None, 1.0);
-            hud.fit(WEAPONS[*i].2, x + h - q(2.0), y + q(38.0), w - h - q(8.0), q(40.0), ink);
+            // The picture above its name, so a fourth one fits on the paper.
+            let side = q(84.0);
+            hud.print.picture(WEAPONS[*i].1, x + (w - side) * 0.5, y + q(1.0), side, side, ink, None, 1.0);
+            let wide = hud.print.width(WEAPONS[*i].2, q(31.0), Face::Title).min(w - q(12.0));
+            hud.fit(WEAPONS[*i].2, x + (w - wide) * 0.5, y + q(81.0), w - q(12.0), q(31.0), ink);
         }
     }
     (ask, d.back || on_back && d.click)
