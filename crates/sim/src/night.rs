@@ -124,9 +124,9 @@ impl Run {
     }
 }
 
-/// Counts the big clock. It stands still where nobody fights.
+/// Counts the big clock. It stands still where nobody fights, and once everybody in a room is dead.
 pub(crate) fn clock(r: &mut Run) {
-    if r.place().kind != Stop::Calm {
+    if r.place().kind != Stop::Calm && r.phase != crate::run::Phase::Clear {
         r.time += DT;
     }
 }

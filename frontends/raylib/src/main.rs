@@ -1863,7 +1863,7 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         storm: feel.sky.storm,
         burning: run.is_some_and(|r| r.flame.burning),
         // The band takes a breath with you.
-        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (r.time * 1.3).sin()) - 6.0 * (1.0 - sim::revolver::pace(sim)),
+        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (sim.tick as f32 / sim::HZ as f32 * 1.3).sin()) - 6.0 * (1.0 - sim::revolver::pace(sim)),
     }
 }
 

@@ -168,6 +168,22 @@ fn take(s: &mut Sim, stat: Stat, rank: usize) {
 }
 
 #[test]
+fn the_clock_stands_still_once_everybody_is_dead() {
+    let mut s = quiet();
+    let before = the(&s).time;
+    wait(&mut s, 1.0);
+    let fights = the(&s).time;
+    assert!(the(&s).phase == sim::run::Phase::Clear || fights > before);
+    sim::run::empty(&mut s);
+    s.enemies.clear();
+    wait(&mut s, 0.2);
+    assert_eq!(the(&s).phase, sim::run::Phase::Clear);
+    let time = the(&s).time;
+    wait(&mut s, 3.0);
+    assert_eq!(the(&s).time, time);
+}
+
+#[test]
 fn cards_change_the_weapon_and_the_body() {
     let mut s = quiet();
     let range = s.weapon().unwrap().attack.range;

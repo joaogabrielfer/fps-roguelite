@@ -223,7 +223,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **A boss may just walk by** in a normal room, like the Homem da Meia-Noite. Hit them and it's a fight with good rewards. Leave them alone and they walk on.
 - **Level-ups offer 1 of 3 choices** on screen, as in Megabonk. Mostly normal weapon upgrades of different rarities, and rarely a mask if there's an empty hook. To be tried before anything automatic. Everything pauses while you choose. All 15 normal upgrades from round 4 are in.
 - **Luck** is one stat for level-ups, doors and stalls. It comes from level-ups, a perk, a cursed door that lends it, and The Cheat mask. No protection against bad streaks. Maybe: black cats.
-- **As many rooms as you manage.** Bosses come at set minutes and the King at 20, so being fast earns more doors. Enemies get tougher per room, never per minute.
+- **As many rooms as you manage.** Bosses come at set minutes and the King at 20, so being fast earns more doors. The clock stands still once everyone in a room is dead, until you're in the next one. Enemies get tougher per room, never per minute.
 - **A room is over when everyone is dead.** The last three walk to you, so you never search.
 - **Three acts, then the King.** Going on after him is described below.
 - Health comes from aggression.
@@ -670,3 +670,4 @@ Two on the way, then the King.
 | 2026-12-27 | A small skull on a door is a small boss, a big one means a boss comes next, and question marks are only for special things |
 | 2026-12-27 | Lift always throws people higher than you are. The mouse row doesn't name Fortnite. The Judges are wrong for melee because you can't reach them: a design round, together with the gauntlet parts |
 | 2026-12-27 | People you throw into the air can be hit there. Heavy ones get lifted less |
+| 2026-12-27 | The big clock stops when a room is clear |

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fists, Judges and small bosses</title>
+<meta name="claude:search" content="A design round for a dark carnival first-person roguelite: how melee weapons reach the first boss, parts for a pair of iron gauntlets and how each changes a row of four blows, attacks for small bosses, and a boss that plays with the music. You mark answers, write notes and copy a report. A feedback page or design survey.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Londrina+Solid:wght@400;900&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and seams, as on the pages before. The titles use the calendar's letters, because they are up for a decision here.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Londrina Solid", "Impact", sans-serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.3rem, 6vw, 4rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { padding: 44px 0 34px; }
+header .wrap { display: grid; gap: 16px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 76px; }
+.head { display: grid; gap: 10px; margin-bottom: 26px; }
+.q { padding: 28px 0; border-top: 1px solid var(--seam); display: grid; gap: 14px; }
+.head + .q { border-top: 0; padding-top: 0; }
+.q > div:first-child { display: grid; gap: 7px; }
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button, .all button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover, .all button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; } footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; } .main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 300px; } #out.open { display: block; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px 36px; align-items: center; }
+.hero > div { display: grid; gap: 16px; }
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 36px; margin-bottom: 30px; }
+.ways > div { display: grid; gap: 10px; align-content: start; }
+.ways svg { width: 100%; height: auto; display: block; background: var(--cloth); }
+.ways text { font: 400 14px var(--text); fill: var(--paper); }
+.part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 40px; padding: 28px 0; border-top: 1px solid var(--seam); align-items: start; }
+.part > div { display: grid; gap: 11px; align-content: start; }
+.part .rare { color: var(--soft); font-weight: 400; font-size: 1rem; }
+.row { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.row li { border: 1px solid var(--seam); padding: 4px 11px; color: var(--soft); }
+.row li.big { padding-inline: 20px; } .row li.new { background: var(--teal); border-color: var(--teal); color: var(--print); font-weight: 700; }
+.boss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px 36px; padding: 32px 0; border-top: 1px solid var(--seam); align-items: start; }
+.boss > div { display: grid; gap: 12px; }
+.boss ul, .rules { margin: 0; padding-left: 1.15em; display: grid; gap: 8px; } .rules { max-width: 68ch; margin-bottom: 28px; }
+.sub { padding: 34px 0 6px; font: 400 1.7rem/1.1 var(--title); }
+a { color: var(--candle); } nav a { color: inherit; }
+@media (max-width: 860px) { .hero, .ways, .part, .boss { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap hero">
+  <div>
+  <h1>The Judges, the fists and the small bosses</h1>
+  <p>A design round. Nothing on this page is built yet. What you decided before is marked as yours, everything else is my proposal.</p>
+  <p class="soft">Mark what you like and leave the rest empty. The Judges and the first five parts help me most.</p>
+  </div>
+  <img src="looks/sprint/judges.webp" alt="The Judges on their stand at the end of the avenue, far above the street" width="960" height="540">
+</div></header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#judges">The Judges</a><a href="#parts">Gauntlet parts</a><a href="#small">Small bosses</a><a href="#music">The music boss</a><a href="#open">Still open</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<script>
+const KEY = "carnival-sprint-1"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : v == null ? 0 : e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const now = id => st[id] || {}, on = (id, v) => [].concat(now(id).v || []).includes(v), has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+const LIST = [], PAINT = {}; let SEC = "";
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} const n = LIST.filter(l => has(st[l[1]])).length; document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet"; }
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+function choices(id, opts, multi) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = PAINT[id] = () => [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i])));
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "None of them"].includes(v) ? "bad" : "", onclick: () => {
+    if (!multi) set(id, { v: on(id, v) ? "" : v });
+    
+    paint(); } }, v));
+  paint(); return box;
+}
+function note(id, name) { const t = $("textarea", { id: "n-" + id, rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || ""; t.oninput = () => set(id, { n: t.value }); return t; }
+function q(id, name, html, opts, multi) { LIST.push([SEC, id, name]); return $("div", { class: "q" }, $("div", {}, $("h3", {}, name), html && $("p", { html })), opts && choices(id, opts, multi), note(id, name)); }
+const main = document.getElementById("main");
+function section(id, title, lead, make) { SEC = title; main.append($("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...make())); }
+
+
+
+const P = "looks/sprint/", pic = (n, alt) => $("img", { src: `${P}${n}.webp`, alt, width: 960, height: 540, loading: "lazy" });
+
+// Side views of the Judges' stand, to scale: 18 units are a metre, the ground is at 168.
+const M = 18, G = 168, line = "#ece0c2", red = "#d8433c", teal = "#6cc3b0", wood = "#8a5a3c";
+const judge = (x, up, c = red) => { const y = G - up * M; return `<path d="M${x - 11} ${y}L${x - 7} ${y - 24}H${x + 7}L${x + 11} ${y}Z" fill="${c}"/><circle cx="${x}" cy="${y - 31}" r="8" fill="${line}"/><path d="M${x + 13} ${y}V${y - 34}" stroke="${wood}" stroke-width="3"/><rect x="${x + 5}" y="${y - 48}" width="17" height="14" fill="${line}"/>`; };
+const box = (x, up, w, h, c = wood) => `<rect x="${x}" y="${G - up * M - h}" width="${w}" height="${h}" fill="${c}"/>`;
+const you = x => `<circle cx="${x}" cy="${G - 29}" r="${3.2 * M}" fill="${teal}" opacity=".16"/><circle cx="${x}" cy="${G - 29}" r="${3.2 * M}" fill="none" stroke="${teal}" stroke-dasharray="4 5"/><path d="M${x} ${G - 24}V${G - 10}M${x} ${G - 10}l-6 10M${x} ${G - 10}l6 10M${x} ${G - 20}l12 -4" stroke="${teal}" stroke-width="4" fill="none"/><circle cx="${x}" cy="${G - 30}" r="6" fill="${teal}"/><text x="${x}" y="190" text-anchor="middle">you</text>`;
+const view = (alt, inside) => $("div", { html: `<svg viewBox="0 0 460 200" role="img" aria-label="${alt}"><path d="M0 ${G}H460" stroke="#5b4267" stroke-width="2"/>${inside}</svg>` }).firstChild;
+const stand = box(232, 5.8, 190, 11) + `<path d="M250 ${G}V${G - 5.8 * M}M404 ${G}V${G - 5.8 * M}" stroke="${wood}" stroke-width="8"/>`;
+const way = (alt, inside, name, html) => $("div", {}, view(alt, inside), $("h3", {}, name), $("p", { html }));
+
+section("judges", "The Judges", "You're right, and what I did was the wrong thing. I only made their signs kinder: a melee weapon could miss four times instead of two. The real problem stayed. They sit 6.4 metres up and a fist reaches 3.2.", () => [
+  $("div", { class: "ways" },
+    way("Today three judges sit on a stand 6.4 metres up. Your fists reach half as high", stand + judge(275, 6.4) + judge(327, 6.4) + judge(379, 6.4) + you(120), "How it is today", "The dotted circle is how far your fists reach. You can bounce up from an awning, or break both legs so the stand falls. But the game never tells you that, and until then you hit nobody."),
+    way("One judge has jumped down next to you, two are still up on the stand", stand + judge(327, 6.4) + judge(379, 6.4) + judge(190, 0) + you(120), "A. The judge comes down to you", "My pick. Break a rule, and the judge who holds that sign jumps down and punishes you in person, sign in hand. That's your chance: he stays on the ground for about ten seconds, then climbs back. So you choose who comes, by choosing which rule you break. The two above keep watching."),
+    way("The stand has fallen and three judges stand in the street", box(250, 0, 170, 12) + judge(180, 0) + judge(300, 0) + judge(390, 0) + you(110), "B. The stand falls first", "The legs break after a few blows, and the game shows you that they can. From then on all three walk around in the street, each with their own attack, and their signs still count. Simpler, but then they're three big enemies more than judges."),
+    way("Three judges sit on three low stands spread over the square", box(200, 0, 46, 25) + box(300, 0, 46, 25) + box(400, 0, 46, 25) + judge(223, 1.4) + judge(323, 1.4) + judge(423, 1.4) + you(110), "C. Three low stands", "No big stand. Each judge has their own, 1.4 metres high, in a different corner of the square. You reach them from the ground and always run between the three. The change is small, and it's the fairest for every weapon."),
+  ),
+  q("j-way", "Which one", "", ["A, he comes down", "B, the stand falls first", "C, three low stands", "None of them"]),
+  q("j-attack", "Each judge attacks in their own way", "Now all three throw the same fire. Mine: the judge against standing still slams his sign down, and a wave runs along the ground, so you jump. The one against the ground swings his sign in a wide circle above your knees, so you slide. The third throws bad marks, paper that flies slowly after you and that a punch can hit back.", ["Yes", "Change it", "No"]),
+  q("j-miss", "The sign against missing", "Melee weapons get it because they don't reload. You said it makes no sense, so it goes. What does the third judge forbid then?", ["No second attack", "No hitting the same one twice in a row", "Only two signs for melee"]),
+]);
+
+const row = (...all) => $("ul", { class: "row", "aria-label": "The row of blows" }, all.map(b => $("li", { class: (b[0] === "+" ? "new " : "") + (/smash|ball|clap|launch/.test(b) ? "big" : "") }, b.replace("+", ""))));
+function part(id, name, rare, yours, blows, plays, looks) {
+  LIST.push([SEC, id, name]);
+  return $("div", { class: "part" }, $("div", {}, $("h3", {}, name, $("span", { class: "rare" }, " " + rare)), yours ? $("p", { html: "<b>Agreed:</b> " + yours }) : $("p", { class: "soft" }, "A new idea of mine."), row(...blows), $("p", { html: plays })),
+    $("div", {}, $("p", { html: "<b>In your hands:</b> " + looks }), choices(id, ["Build it", "Another idea", "No"]), note(id, name)));
+}
+section("parts", "Gauntlet parts", "The row is right, left, hook, smash. You said some parts could play with that. Under each name you see the row with that part on, and green is what changes. Names and basic effects are yours, how they play with the row and how they look is mine.", () => [
+  $("h3", { class: "sub" }, "They change the row"),
+  part("g-clap", "Clap", "Rare", "slams add a shock wave between your hands.", ["right", "left", "+clap", "smash"], "The hook turns into a clap with both hands. A wave goes out between them, straight ahead, and throws a whole group onto their backs. Exactly right for the smash that comes next.", "two big brass cymbals on your palms. They ring when you clap."),
+  part("g-piston", "Piston", "Common", "hold to charge a punch that launches you with it.", ["right", "left", "hook", "+hold, then launch"], "Hold the last blow. The longer, the further you fly behind your own fist, through everyone. Let go early and it's the normal smash.", "a steam cylinder along your whole forearm. The rod slides out behind your elbow while you hold, and shoots forward."),
+  part("g-onetwo", "One-Two", "Common", "alternating left and right makes you faster until you break the rhythm.", ["+right", "+left", "+right", "+left", "+faster and faster"], "The row never ends. No hook and no smash, only right and left, faster with every hit. Miss or wait, and you start slow again.", "a small drum skin on each fist. They beat when you hit, and the drums play faster with you."),
+  part("g-hands", "Too Many Hands", "Royal", "arms torn from the dead float beside you and copy your punches.", ["right", "+right", "left", "+left", "hook", "+hook", "smash", "+smash"], "Every blow comes a second time a moment later, on somebody else if there is somebody. The second smash falls on those who just got up.", "two dead arms float left and right of you, each with a sleeve of another costume."),
+  part("g-tug", "Tug of War", "Rare", "punching two enemies chains them. They slam together a moment later.", ["+tie one", "+tie another", "+pull", "smash"], "The first two blows each tie a rope to somebody. The hook pulls, and the two crash into each other in front of you, ready for the smash.", "one long rope runs from your left hand to your right. You see it get tight."),
+  part("g-brass", "Brass", "Common", "every third punch breaks shields and stuns.", ["right", "left", "+bell"], "Only three blows, so the heavy one comes sooner. It's a straight punch that stuns instead of the smash.", "a bell of brass over each fist instead of fingers. The third blow really rings."),
+  part("g-bowl", "Bowling", "Rare", "punched enemies fly and kill whoever they hit.", ["right", "left", "hook", "+ball"], "The last blow goes forward, not down: whoever you hit rolls along the ground like a ball and takes everyone in the way with them.", "your right fist sits inside an iron bowling ball, with three holes."),
+  part("g-bones", "Bare Bones", "Cursed", "twice as fast, but punching anything armoured hurts you.", ["+right", "+left", "+hook", "+smash"], "The same row in half the time, and lighter.", "no iron at all. You see the bones of your hands, with a bit of ribbon around the wrist."),
+  $("h3", { class: "sub" }, "They change Lift"),
+  part("g-upper", "Uppercut", "Common", "takes you and the target into the air.", ["+Lift, you too", "right", "left", "hook", "smash"], "You go up together. Up there, people don't fly away from your first three blows. They hang in front of you, and only the smash sends them down, onto the others.", "a long bull's horn on the right wrist, pointing up."),
+  part("g-winch", "Winch", "Rare", "your fist flies 15 m on a chain and drags you or them.", ["+fist on a chain", "right", "left", "hook", "smash"], "It replaces Lift. Light ones come to you, heavy ones pull you to them. The first blow afterwards is already the hook. Seen from outside while the chain is out.", "a winch with a crank on the left arm. While the fist is away, the arm ends in a chain."),
+  $("h3", { class: "sub" }, "They change how you move"),
+  part("g-sling", "Slingshot", "Common", "punch a wall and you're thrown off it.", ["wall", "+smash"], "The next blow after the wall is the smash at once, with all of your speed in it.", "a wooden fork on each arm, with rubber bands from it to your fist. They stretch when you pull back."),
+  part("g-stand", "Handstand", "Rare", "you land slams on your hands, and can jump again at once, higher.", ["+land on your hands", "+jump", "smash"], "Seen from outside for half a second: you land on your hands, turn over and jump off.", "a shoe on each fist. Good, old, polished shoes."),
+  part("g-pick", "Pickpocket", "Common", "punches knock money out of enemies.", ["right", "left", "+steal", "+throw it"], "More money alone doesn't feel different, so mine goes further: the hook takes what somebody carries, like the fire of a Fire-Eater, and the next blow throws it.", "thin leather gloves without fingertips and very long nails. The lightest gauntlets of all."),
+  $("h3", { class: "sub" }, "New ideas for the row"),
+  part("g-encore", "Encore", "Rare", null, ["right", "left", "hook", "smash", "+smash", "+smash"], "Press again exactly when your fists hit the ground, and the smash comes again. Three times at most, each one wider. Too early or too late and it's over.", "two heavy theatre lamps on your arms. They light up in the moment you have to press."),
+  part("g-back", "Backwards", "Cursed", null, ["+smash", "+hook", "left", "right"], "The row starts with the smash. The first blow is huge and the last ones are weak, so you hit once, get out, wait and come back.", "the gauntlets are on the wrong way round, thumbs outside."),
+  q("g-first", "Which five first", "My five: Clap, Piston, One-Two, Too Many Hands and Handstand. They're the most different from each other. After your report I make 3D pictures of the looks, you check them, and only then I build.", ["Your five", "Mine are in the note"]),
+]);
+
+function boss(id, name, img, now, attacks, html) {
+  LIST.push([SEC, id, name]);
+  return $("div", { class: "boss" }, $("div", {}, img && pic(...img), $("p", { class: "soft" }, now)), $("div", {}, $("h3", {}, name), html && $("p", { html }), $("ul", {}, attacks.map(a => $("li", { html: a }))), choices(id, ["Good, build it", "Change it", "No"]), note(id, name)));
+}
+section("small", "Small bosses", "You said each needs its own set of attacks that makes you think. Today each has one or two, and lately they only got more health.", () => [
+  $("p", { html: "What I took from other games, as rules for all of them:" }),
+  $("ul", { class: "rules" }, ["One attack against standing still, one against staying far away, one against staying too close. So there's no safe place, only a right moment.", "Every attack has its own sign and its own sound, and never comes twice in a row.", "After the big one there's a clear moment when they're open.", "At half health something new comes.", "Every attack leaves a way through for someone who fights from close."].map(t => $("li", {}, t))),
+  q("s-rules", "These rules", "They come from an essay about <a href='https://critpoints.net/2021/01/27/fps-boss-fights-dont-have-to-suck'>bosses in shooters</a>, one about <a href='https://nex-3.com/blog/hades-ii-has-a-legibility-problem/'>what you can't read in Hades II</a>, and one about <a href='https://www.gamedeveloper.com/design/boss-battle-design-and-structure'>how boss fights are built</a>.", ["Yes", "Change them"]),
+  boss("s-mouth", "The Big Mouth", ["mouth", "The Big Mouth, a red figure with a face for a belly"], "Now: spits one big ball of fire. Hit it while it breathes in, and it chokes on it. That stays.", ["<b>Mouthful:</b> three balls in a fan. The gap between them is always wide enough for you.", "<b>Deep breath:</b> it pulls everybody in, you too. Its mouth is wide open: punch or shoot inside for three times the damage, but get out before it bites.", "<b>Tongue of fire:</b> a line of fire sweeps over the street. Jump over it.", "<b>At half health:</b> it burps up people it has eaten. They're still on fire."]),
+  boss("s-god", "The Godmother", ["godmother", "The Godmother, tall, with a huge painted head"], "Now: slams her head down, and the ground shakes. Jump, and it's nothing. That stays.", ["<b>Bowling head:</b> she takes off her head and rolls it at you. Hit it back, and for a moment she walks around blind.", "<b>Godchildren:</b> four small ones hold hands around her, and nothing hurts her until the ring is broken.", "<b>Blessing:</b> her hand comes down where you'll be, not where you are. Turn around.", "<b>At half health:</b> the head stays off and hunts you alone. Two targets now."]),
+  boss("s-trip", "The Triplets", ["triplets", "The Triplets, three in one big coat"], "Now: hits four times in a row. When it falls, three huddles run out of the coat.", ["<b>One flies:</b> the top one jumps at you. Catch or hit them in the air, and the tower stumbles.", "<b>The coat:</b> it opens and turns, and whoever is close gets thrown back.", "<b>At half health:</b> they split up, and all three share one health bar. If they reach each other they climb up again and get some of it back.", "<b>Open:</b> each time they climb, nobody defends anybody."]),
+  boss("s-gent", "The Gentleman", null, "Now: walks by. Hit him, and he bows hard, then turns with his arms out. Slide under them. That stays.", ["<b>The hat:</b> he throws it, and it comes back from behind. You hear it.", "<b>May I?</b> He offers you his hand, and his waltz plays. Dodge or jump on the beat and nothing hurts you. Off the beat, he has you.", "<b>The bow:</b> he bows after every dance, and that's when you hit him.", "<b>At half health:</b> the waltz gets faster."], "He walks by in a quarter of the rooms now. It was 9 in 100, so you never met him. In your last night he didn't come once, I played it back."),
+  q("s-order", "Who first", "I'd build one, you play it, then the next.", ["The Gentleman", "The Big Mouth", "The Godmother", "The Triplets"]),
+  q("s-film", "A moment like the Gentleman's for the others", "The fight stops, your head turns, two crooked pictures and a name. Shorter for these three, about two seconds.", ["Yes, all of them", "Only the Gentleman"]),
+]);
+
+section("music", "The boss that plays with the music", "The Sirens in Hades II are a band, and each singer you knock out changes the song. You wanted one that goes even further. Everything here is mine.", () => [
+  q("m-block", "A. The Block is the band", "My pick. The Block is agreed already: three hundred people inside one rope. Now it's a carnival band inside the rope. Drums, brass, bass and voice are four players in the crowd, and each attacks <b>exactly on their own notes</b>. If you know the song, you know when the hit comes. Knock out the brass and the brass is gone from the song, but the others play faster. The last one plays a solo, alone, and it's the hardest.", ["Yes", "Change it", "No"]),
+  q("m-truck", "B. The sound truck", "A truck with a wall of loudspeakers drives down the avenue. The bass pushes everything away on each beat, you too, so you jump on the beat and fly. You climb up and pull out its cables, and each one takes a piece of the song away.", ["Yes", "Change it", "No"]),
+  q("m-conductor", "C. The Conductor", "Somebody small with a baton. He doesn't fight. He points, and whoever he points at attacks on the next beat, faster when he wants the song faster. Take his baton and for ten seconds the enemies follow <b>you</b>.", ["Yes", "Change it", "No"]),
+  q("m-which", "Which one", "A would be the Block in a new form, not one more boss. B and C would come on top of the seven you agreed to. The King keeps the only full silence.", ["A", "B", "C", "A, with the Conductor in it"]),
+]);
+
+section("open", "Still open", "Small things I need a word on.", () => [
+  q("o-range", "Range for the revolver", "You asked what it does. Almost nothing: the bullets already fly 70 metres. I'd stop offering it for the revolver.", ["Take it out", "Give it another effect", "Leave it"]),
+  q("o-mark", "What a question mark holds", "A question mark never is a small boss now. Half the time the Gentleman comes, otherwise the street is much fuller and the reward is yours at once. The person with the costume and ash for a mutation come later. What else?", null),
+  q("o-more", "Difficulty", "The new level-up: 8, 14 or 22 in 100 more enemies. The Royal one sends the next group before the last one is gone.", ["Good", "More", "Less"]),
+  q("o-aim", "The aim of Both Barrels", "Four are in the settings, and Open is the default. Which one stays?", ["Open", "Joined", "Blades", "Iron"]),
+  q("o-next", "After this round", "Which of these do I start with?", ["The Judges", "Five gauntlet parts", "One small boss", "The music boss"]),
+  q("o-else", "Something I didn't ask", "", null),
+]);
+keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function report() {
+  const out = ["SPRINT REPORT 1"]; let last = "";
+  for (const [s, id, name] of LIST) if (has(st[id])) { if (s !== last) out.push("", s), last = s; out.push(`- [${id}] ${name}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); }
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>

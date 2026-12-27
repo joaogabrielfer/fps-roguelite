@@ -439,7 +439,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "the old weapon images are still showing the candle on them": whip, shotgun and revolver printed again
   - [ ] "what does range on the revolver do?" Answer: almost nothing, it reaches 70 m already. Ask if it should stop coming up for the revolver
 
-- [ ] **Messages 168 to 182 (27 December)**
+- [ ] **Messages 168 to 183 (27 December)**
   - [x] "a revolver with merry go round now has auto attack on m1": one press is one shot, for every revolver
   - [x] "the umbrella (item that when holding space you fall slow) activate third person"
   - [x] "a difficulty stat, that makes more enemies spawn, like in megabonk": 8, 14 or 22 % more people. The Royal one brings the next wave sooner. Name and numbers are mine
@@ -459,6 +459,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [ ] "the problem is i cant hit them with melee. lets talk about this on the next design document too": the Judges, on the page
   - [x] "i should also be able to hit enemies i throw in the air": after a Lift they were out of reach most of the time. A punch jumps up to them now, from up to 3 m further away
   - [x] "heavy enemies should get lifted less": the height is divided by their weight. A huddle goes 1.2 m up, a big head 0.9 m, everybody normal at least 3 m
+  - [x] "timer should be paused after the room is cleared": it stands still until you are in the next room
 
 ## 8. Later, in this order
 

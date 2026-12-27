@@ -37,6 +37,8 @@ Read `CLAUDE.md` first, then this and `todo.md`. Nothing is half finished or unc
 
 Bloodshot (films written as code) runs on João's computer since 27 December: `~/.cache/fps-bloodshot`, how in its `GUIDE.md`. Always `. ~/.cache/fps-bloodshot/env.sh` first. Our pieces for it (clips with see-through backgrounds, all sounds as wav) are in `kit/`.
 
+The design round for this sprint (the Judges, gauntlet parts, small bosses, the music boss, open questions), waiting for João's report: https://claude.ai/artifact/Chqy6LqKVSCDLtLughoDFQ (made from `board/sprint.html` and `board/looks/sprint/`, published with the same paths. Same rule about the ids).
+
 The teaser's second design round, answered: https://claude.ai/artifact/JspDyCEWG4zwL8dPTf5LzV (made from `board/teaser-2.html` and its pictures, sounds and clip in `board/looks/teaser/`, published with the same paths. Same rule about the ids).
 
 The teaser screenplay, answered: https://claude.ai/artifact/2zQws5WbGnkyheGdbprFcA (made from `board/teaser.html` and `board/looks/teaser/`, published with the same paths. Its pictures come from `tools/teaser/storyboard.py` and `storyboard_turn.py`. Same rule about the ids).

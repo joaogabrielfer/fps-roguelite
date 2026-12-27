@@ -1947,3 +1947,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 182. Heavy ones get lifted less, 2026-12-27
 
 > heavy enemies should get lifted less
+
+### 183. The clock stops when the room is clear, 2026-12-27
+
+> timer should be paused after the room is cleared
