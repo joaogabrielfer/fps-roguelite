@@ -483,7 +483,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [x] Question marks: "for now, i think nothing". Difficulty: good
     - [x] The aim of Both Barrels: "Iron. but it should have a more consistent idle position". It rests as if somebody stood 5 m away, and only moves when you point at somebody
     - [ ] After this round: five gauntlet parts
-  - A second design round
+  - A second design round: `board/sprint-2.html`, waiting for João's report. How every boss goes with every weapon was measured with bots, 24 nights each (the table is on the page). They last 5 to 35 seconds, and the plan says 90
     - [ ] "we should have more difference between each act. as of now is the same enemies, the same music, the same maps (or atleast very similar ones, with very similar theme)"
     - [ ] "go through everything we have in the game now, items, parts, level ups, masks, etc and lets see what dont fit anymore, what can be improved/changed and what else can we add to make it more cohesive"
     - [ ] "what are the slots of the fists? because we should be able to have at least 3. maybe one fixed one for both hands and each hand has a separate slot, totalizing to 3? give me options"
@@ -491,9 +491,9 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "the candle does not have the sound indicator it should have every time i press C": it sat in the part of the program that only runs after a console command, so it was never heard while playing. The Gentleman's film was in the same place. Both work now, checked with real keys and without the console
   - [x] "we should make it less time. half of what is right now": 0.75 s a press, 3 s at most
   - [x] "the goat hook is making the shotgun sound too": reaching out swings through the air, and only catching somebody makes the hook's sound
-  - [ ] "you should also get going on the parts redesign. on this next report come to me with ideas of the ones i asked to re-do the feel while you spawn a opus subagent to do the models for me"
+  - [~] An Opus helper makes the models (branch of its own). The ideas are on `board/sprint-2.html`. "you should also get going on the parts redesign. on this next report come to me with ideas of the ones i asked to re-do the feel while you spawn a opus subagent to do the models for me"
   - [x] "both feet on 3rd person is weird": it's a real kick now. The knees come up, both feet go out, you hang flat in the air behind them, and the camera stands more to the side
-  - [ ] "the music also should have calmer variants and be reactive"
+  - [~] On the page. "the music also should have calmer variants and be reactive"
   - [x] "give better visual indicator for slamming too": while you fall, a ring lies where you'll land, as wide as the slam hits. It's gold when the slam is hard enough to throw people, and pale when it isn't. A second ring closes in as you get close, thin lines go by, and a wave runs out as far as it hits. Setting: Camera, Sign of a slam
 
 ## 8. Later, in this order

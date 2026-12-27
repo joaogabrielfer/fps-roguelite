@@ -117,7 +117,7 @@ pub enum Burns {
 }
 impl Burns {
     pub const ALL: [(Burns, &str, &str); 4] =
-        [(Burns::Burst, "burst", "a short burst each press, press again for more"), (Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
+        [(Burns::Burst, "burst", "short bursts"), (Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
     pub fn of(name: &str) -> Burns {
         Burns::ALL.iter().find(|b| b.1 == name).map_or(Burns::Burst, |b| b.0)
     }
