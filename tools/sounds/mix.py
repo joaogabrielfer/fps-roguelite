@@ -592,6 +592,60 @@ def revolver():
     save("aces", room(a, "chapel", 0.8, 3800, -15), -14)
 
 
+def worn():
+    """What parts add to a shot or a hit, and the two iron fists."""
+    anvil = lambda i, k=1.0, lo=300, hi=6000: band(pitch(of("vcsl/Idiophones/Struck Idiophones/Anvil/Anvil_Hit%d_v2_rr1_Mid.wav" % (1 + i % 2), 0, 0.9), k), lo, hi)
+    click = lambda k=1.0, name="metal_05.ogg": fall(band(pitch(rec(name, 0, 0.3), k), 900, 11000), 45)
+    # Both Barrels: two slugs, and you hear that they are two.
+    for i, (one, two) in enumerate((("N_26P.wav", "M_21P.wav"), ("K_17P.wav", "W_24P.wav"))):
+        slug = lambda gun, k: mix((fall(grit(band(pitch(rec(gun, 0, 1.4), k), 55, 5200), 3.4), 9.0, 0.02), 0, 0), (fall(band(pitch(rec(gun, 0, 0.3), k), 1500), 34), 3, 0), (tone(0.55, 118, 36, 24, 7), 2, 0))
+        a = mix((slug(one, 0.80), 0, 0), (slug(two, 0.90), 1, 0.055), (anvil(i, 0.6, 200, 1800) * 0.5, -14, 0.03))
+        save("slugs_%d" % (i + 1), room(grit(a, 1.6), one, 1.1, 2300, -15), -7.5)
+    # A fist goes past your ear: cloth, air, and the plates that rattle.
+    for i, s in enumerate(["swosh-22.flac", "swosh-26.flac", "swosh-20.flac"]):
+        a = mix((pitch(rec(s), 0.92 + 0.05 * i), 0, 0), (swell(band(noise("fist%d" % i, 0.13), 350, 2600), 0.045, 0.085), -8, 0), (fall(band(pitch(rec("metal_1%d.ogg" % i, 0, 0.25), 0.9), 700, 5000), 26), -17, 0.015), (fall(rec("rustle1%d.flac" % (4 + i)), 14), -13, 0))
+        save("fist_%d" % (i + 1), a, -21)
+    # And lands: iron, bone, and a drum behind it.
+    thuds = ["bfh1_hit_06.ogg", "slam_06.ogg", "bfh1_hit_08.ogg"]
+    for i in range(3):
+        a = mix((fall(rec(thuds[i]), 13), 1, 0), (tone(0.30, 185 - 9 * i, 46, 26, 11), 2, 0), (fall(anvil(i, 0.72 + 0.05 * i, 260, 3400), 17), -7, 0.0), (fall(tom([18, 15, 18][i]), 9), -5, 0.003),
+                (fall(band(rec(["R_30P.wav", "E_18P.wav", "T_17P.wav"][i], 0, 0.2), 1400), 60), -7, 0), (fall(pitch(rec("squish_0%d.mp3" % (2 + 2 * i)), 0.8), 14), -8, 0.006))
+        save("punch_%d" % (i + 1), room(grit(a, 1.9), "punch%d" % i, 0.35, 2400, -19), -11)
+    # Lift: from below, and it goes up.
+    t = np.arange(int(0.34 * R)) / R
+    rise = np.sin(TAU * np.cumsum(70 + 240 * (t / 0.34) ** 1.6) / R) * np.sin(np.pi * np.minimum(t / 0.34, 1)) ** 0.8
+    w = rec("swosh-38.flac")
+    w = w[max(0, np.abs(w).argmax() - int(0.13 * R)):][:int(0.45 * R)]
+    save("lift", mix((pitch(w, 0.86), 0, 0), (rise, -8, 0.0), (fall(band(rec("metal_11.ogg", 0, 0.3), 700, 5000), 18), -16, 0.02)), -18)
+    for i in range(2):
+        up = np.sin(TAU * np.cumsum(95 + 330 * np.minimum(t / 0.30, 1) ** 0.7) / R) * np.exp(-t * 7)
+        a = mix((fall(rec(["slam_04.ogg", "slam_06.ogg"][i]), 12), 0, 0), (up, 1, 0), (fall(anvil(i, 0.85, 300, 4200), 13), -7, 0), (fall(tom(15), 7), -4, 0), (pitch(rec("swosh-1%d.flac" % (i + 2)), 0.9), -8, 0.03))
+        save("lifted_%d" % (i + 1), room(grit(a, 1.7), "lifted%d" % i, 0.4, 2800, -18), -11.5)
+    # Spur: a wheel that somebody kicked. The teeth come slower and slower.
+    a, at, gap = [], 0.0, 0.021
+    for j in range(26):
+        a.append((click(1.55 - 0.012 * j, "metal_08.ogg"), -3 - 0.55 * j, at))
+        a.append((fall(note("glass", 98, 0.2), 40), -24 - 0.5 * j, at))
+        at, gap = at + gap, gap * 1.075
+    save("spur_spin", mix(*a), -20)
+    # The last shell of nine: the hammer, and something far away that has been waiting for it.
+    a = mix((click(0.62), -2, 0), (click(0.95, "metal_08.ogg"), -3, 0.07), (swell(note("bow", 38, 1.1, 0.5), 0.5, 0.5), -8, 0.0), (fall(note("chime", 62, 1.2), 4), -11, 0.07))
+    save("ninth_ready", room(a, "chapel", 0.9, 3000, -14), -21)
+    a = mix((fall(note("bell", 50, 2.2, 0.6), 1.9), 0, 0), (fall(note("bell", 62, 1.6, 0.6), 3), -5, 0.004), (brass((38, 50, 57), 0.22, 1.3), -3, 0.0), (tone(0.9, 74, 34, 6, 4.5), 1, 0), (fall(crash(1.2), 4), -15, 0))
+    save("ninth_shot", room(grit(a, 1.4), "chapel", 1.4, 3200, -12), -12)
+    # Long Nose: the rim of a glass, for somebody far away.
+    save("nose_ring", room(mix((fall(note("glass", 81, 1.4), 3.2), 0, 0), (swell(note("chime", 81, 1.2), 0.02, 1.0), -7, 0.0), (fall(note("glass", 88, 0.9), 5), -15, 0.03)), "far", 1.2, 5200, -9, 0.04), -20)
+    # Bell Cord: one little bell, in tune, and the dull one when you miss.
+    save("bell_row", room(mix((fall(agogo("High", 1174.7), 8), -4, 0), (fall(note("chime", 74, 0.9), 5), 0, 0.0), (fall(note("glass", 86, 0.7), 8), -11, 0.002)), "gate", 0.6, 5200, -17), -18)
+    a = mix((fall(anvil(0, 0.42, 120, 900), 18), 0, 0), (fall(band(pitch(rec("wood_03.ogg", 0, 0.3), 0.7), 90, 1100), 22), -2, 0.005), (tone(0.30, 208, 185, 8, 14), -8, 0))
+    save("bell_lost", a, -21)
+    # Brass Horn: whoever is in there plays one short, rude note with every shot.
+    for i, keys in enumerate(((38, 45, 50), (38, 44, 50), (36, 45, 50))):
+        n = brass(keys, 0.20, 1.5)
+        a = mix((fall(n, 5), 0, 0), (fall(note("tuba", 26 + 12, 0.30, 0.05), 6), -2, 0), (tone(0.35, 92, 62, 9, 9), -4, 0), (fall(band(noise("spit%d" % i, 0.09), 700, 5200), 30), -12, 0))
+        save("horn_shot_%d" % (i + 1), room(grit(a, 2.0), "horn%d" % i, 0.7, 3400, -16), -12)
+
+
 # ---------- without an end ----------
 
 def nights():
@@ -698,6 +752,6 @@ def level(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, revolver, nights, loops):
+    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, revolver, worn, nights, loops):
         part()
     print("from:", *sorted(USED))

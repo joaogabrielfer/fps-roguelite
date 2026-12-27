@@ -729,6 +729,9 @@ if __name__ == "__main__":
     MODELS.update({k: (f, 0.07) for k, f in HAND.items()})
     import revolver
     MODELS["revolver"] = (revolver.revolver, 0.05)
+    import gauntlet
+    MODELS["gauntlet_right"] = (gauntlet.gauntlet, 0.05)
+    MODELS["gauntlet_left"] = (lambda: gauntlet.gauntlet(True), 0.05)
     for name, (make, reach) in MODELS.items():
         if not only or name in only:
             save(make(), os.path.join(OUT, name + ".obj"), reach)

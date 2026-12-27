@@ -10,6 +10,7 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Arms {
+    pub fist: u32,
     pub weapon: String,
     /// Shots left before a reload.
     pub loaded: u32,
@@ -38,7 +39,7 @@ pub struct Arms {
 
 impl Arms {
     pub fn new(weapon: &str, data: &Data) -> Self {
-        Arms {
+        Arms { fist: 0,
             weapon: weapon.into(),
             loaded: data.weapons.get(weapon).map_or(0, |w| w.magazine),
             cooldown: 0.0,
@@ -222,7 +223,8 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         if second {
             a.since_second = 0.0;
         } else {
-            a.since_attack = 0.0
+            a.since_attack = 0.0;
+            a.fist += 1;
         }
         sim.events.push(Event::Attack { second });
         if second {

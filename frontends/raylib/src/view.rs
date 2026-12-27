@@ -26,6 +26,7 @@ use toml::{Table, Value};
 
 mod blaze;
 mod six;
+mod fists;
 mod hand;
 mod movers;
 
@@ -437,6 +438,7 @@ pub struct View {
     goes_at: Option<f32>,
     blaze: blaze::Blaze,
     six: six::Six,
+    fists: fists::Fists,
     /// Jumps to 1 when a kill feeds the candle.
     flare: f32,
     /// How loud a heartbeat is that should sound now.
@@ -501,6 +503,7 @@ impl View {
             goes_at: None,
             blaze: Default::default(),
             six: Default::default(),
+            fists: Default::default(),
             souls: vec![],
             shared: vec![],
             rings: vec![],
@@ -669,7 +672,7 @@ impl View {
             }
         }
         for e in &sim.events {
-            if self.six_happens(e, sim, feel, snd) {
+            if self.six_happens(e, sim, feel, snd) || self.fist_happens(e, sim, feel, snd) {
                 continue;
             }
             match e {
@@ -1567,6 +1570,7 @@ impl View {
         self.burn(sim, feel, dt);
         self.blaze(sim, dt);
         self.six(sim, dt);
+        self.fists(sim, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
         let far = sim.run.as_ref().map_or(open, |r| {

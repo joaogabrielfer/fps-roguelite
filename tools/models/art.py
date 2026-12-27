@@ -286,6 +286,11 @@ def pic_revolver():
     return woodcut(m.moved((0, 0, 0), turn(x=14)), 72, 6, lines=42, seed=6, light=(-0.4, 0.8, -0.5), fill=0.96)
 
 
+def pic_gauntlets():
+    """The right one, held up, so its mask looks at you."""
+    return woodcut(read("gauntlet_right").moved((0, 0, 0), turn(z=-7) @ turn(y=200) @ turn(x=84)), 0, 4, lines=36, seed=6, light=(-0.6, 0.6, -0.5), fill=0.94)
+
+
 def pic_grey():
     m = person(1, (10, 128), (-8, 118)).moved((0, 0, 0), turn(z=7))
     m = m + tube([(-0.26, 2.2, 0.1), (-0.27, 3.0, 0.1)], 0.03, 7, "rope")

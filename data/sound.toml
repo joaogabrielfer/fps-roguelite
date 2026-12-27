@@ -39,6 +39,21 @@ room = 0.55
 vary = 0.05
 room = 0.35
 [snap]
+[slugs]            # both barrels at once
+vary = 0.02
+dip = 0.18
+room = 0.6
+[fist]             # one of the gauntlets goes past your ear
+vary = 0.06
+[punch]            # and lands
+vary = 0.05
+dip = 0.12
+room = 0.5
+[lift]             # from below
+[lifted]
+vary = 0.03
+dip = 0.12
+room = 0.5
 [caught]
 [throw]
 [swing]

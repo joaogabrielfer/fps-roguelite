@@ -139,6 +139,8 @@ pub struct Opens {
 pub struct Bare {
     /// The files in data/models it is made of. Without any it's the one with its name.
     pub models: Vec<String>,
+    /// The same for the one on your left hand, if there is one for each. Your own hands are inside of them then.
+    pub left: Vec<String>,
     /// Where it is in front of your eye.
     pub held: [f32; 3],
     /// A cord hangs from its place "Cord" instead of anything flying out of "Muzzle".
@@ -154,7 +156,7 @@ pub struct Bare {
 }
 impl Default for Bare {
     fn default() -> Bare {
-        Bare { models: vec![], held: [0.25, -0.26, -0.68], cord: false, slides: vec![], opens: Opens::default(), cocks: Opens::default(), turns: vec![], spins: [0.0; 3] }
+        Bare { models: vec![], left: vec![], held: [0.25, -0.26, -0.68], cord: false, slides: vec![], opens: Opens::default(), cocks: Opens::default(), turns: vec![], spins: [0.0; 3] }
     }
 }
 
@@ -236,6 +238,10 @@ impl Mounts {
 }
 
 impl Weapon {
+    /// One for each hand, instead of something that is held.
+    pub fn pair(&self) -> bool {
+        !self.bare.left.is_empty()
+    }
     /// These parts, without the ones nobody gave a look.
     pub fn worn<'a>(&'a self, ids: &'a [String]) -> impl Iterator<Item = (&'a str, &'a Part)> {
         ids.iter().filter_map(|id| Some((id.as_str(), self.parts.get(id)?)))

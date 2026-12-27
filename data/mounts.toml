@@ -7,7 +7,8 @@
 # A new place only needs a line here and parts that say `place = "ITS NAME"` in data/parts.
 #
 # [WEAPON.weapon] is the weapon itself:
-#   models = files in data/models (without this it's the one with its name), held = where it is in front of your eye,
+#   models = files in data/models (without this it's the one with its name),
+#   left = the same for your left hand, if there is one for each. Nothing is held then, your hands are inside, held = where it is in front of your eye,
 #   cord = true if a cord hangs from its place "Cord", slides = pieces that slide back after a shot,
 #   opens = { at, pieces, places } what swings open to reload, around where, spins = what it turns around on your finger,
 #   cocks = the same for what you pull back before a shot, turns = pieces that go one further with every shot (what sits in
@@ -97,10 +98,9 @@ grips = { left = { at = [0.0, 0.0, -0.200] } }
 holds = [0.02, -0.015, -0.07]
 
 [shotgun.ejector_seat]
-hand = [{ file = "on_ejector_seat" }, { file = "on_ejector_chair", at = [0.0, 0.125, -0.250], jump = 0.16 }]
+hand = [{ file = "on_ejector_seat" }]
 laid = [{ file = "on_ejector_seat" }]
 hides = ["stock"]
-moves = { Candle = { hand = [0.0, 0.055, 0.0] } }
 
 [shotgun.spur]
 hand = [{ file = "on_spur" }, { file = "on_spur_wheel", at = [-0.125, -0.056, -0.165], turn = [0.0, 62.0, 22.0], roll = 0.25 }]
@@ -299,6 +299,19 @@ hides = ["tip"]
 hand = [{ file = "on_faster_than_sound" }]
 laid = [{ file = "on_faster_than_sound", turn = [0.0, 32.0, 30.0], size = 1.45 }]
 hides = ["tip"]
+
+# ---------- gauntlets ----------
+# One for each hand. Everything is written for the right one, the left one is its mirror image and carries the candle.
+
+[gauntlets.weapon]
+models = ["gauntlet_right"]
+left = ["gauntlet_left"]
+held = [0.300, -0.175, -0.92]
+
+[gauntlets.places]
+Fists = { hand = [0.0, 0.030, -0.095], laid = [-0.095, 0.030, 0.0], point = [0.0, 0.03, -0.03], show = 8.0, tall = 0.80 }
+Arms = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85 }
+Candle = { hand = [0.0, 0.050, -0.030] }
 
 # ---------- the candle in your other hand ----------
 
