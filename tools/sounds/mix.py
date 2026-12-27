@@ -611,6 +611,12 @@ def worn():
         a = mix((fall(rec(thuds[i]), 13), 1, 0), (tone(0.30, 185 - 9 * i, 46, 26, 11), 2, 0), (fall(anvil(i, 0.72 + 0.05 * i, 260, 3400), 17), -7, 0.0), (fall(tom([18, 15, 18][i]), 9), -5, 0.003),
                 (fall(band(rec(["R_30P.wav", "E_18P.wav", "T_17P.wav"][i], 0, 0.2), 1400), 60), -7, 0), (fall(pitch(rec("squish_0%d.mp3" % (2 + 2 * i)), 0.8), 14), -8, 0.006))
         save("punch_%d" % (i + 1), room(grit(a, 1.9), "punch%d" % i, 0.35, 2400, -19), -11)
+    # Both hands on somebody's head: two irons a moment apart, the ground under them, and what falls down again.
+    for i in range(2):
+        deep = pitch(rec(["slam_04.ogg", "slam_06.ogg"][i]), 0.78)
+        a = mix((fall(deep, 7), 2, 0), (tone(0.62, 128 - 8 * i, 31, 15, 6), 4, 0), (fall(anvil(i, 0.52, 180, 3000), 9), -4, 0), (fall(anvil(i + 1, 0.60, 200, 3200), 11), -7, 0.018),
+                (fall(tom(15), 5), -3, 0.004), (fall(band(rec(["R_30P.wav", "K_17P.wav"][i], 0, 0.3), 900), 40), -5, 0), (fall(band(noise("rubble%d" % i, 0.7), 300, 2600), 7) , -21, 0.05))
+        save("smash_%d" % (i + 1), room(grit(a, 1.9), "smash%d" % i, 0.7, 2300, -16), -7.5)
     # Lift: from below, and it goes up.
     t = np.arange(int(0.34 * R)) / R
     rise = np.sin(TAU * np.cumsum(70 + 240 * (t / 0.34) ** 1.6) / R) * np.sin(np.pi * np.minimum(t / 0.34, 1)) ** 0.8
@@ -699,6 +705,19 @@ def nights():
     beat = 0.36
     a = mix(*((brass((n,), 0.16, 0.7), -2, i * beat) for i, n in enumerate((38, 45, 38, 45, 36, 43, 38))), *((fall(note("tines", n, 0.8), 5), -7, i * beat) for i, n in ((0, 62), (1, 65), (1.5, 64), (2, 62), (3, 69), (4, 67), (5, 64), (6, 62))), *((fall(rec("wood_02.ogg"), 26), -10, (i + 0.5) * beat) for i in range(6)))
     save("stroll", room(band(a, 70, 3000), "stroll", 1.5, 2400, -11), -18)
+    # The same tune, large, for the moment everything stands still for him: your head turns, two bars of a waltz with a
+    # low bell on each picture, your head turns back and the band falls in again. The times are the ones in passing.rs.
+    b = 0.4
+    turn_ = lambda at: (swell(pitch(rec("swosh-38.flac"), 0.8), 0.16, 0.12), -4, at)
+    oom = lambda n, at: (brass((n, n + 12), 0.30, 1.3), 1, at)
+    pah = lambda keys, at: (brass(keys, 0.13, 0.7), -5, at)
+    hit = lambda at: [(kick(), 0, at), (fall(tom(18), 4), -2, at)]
+    lead = [(1, 74), (2, 72), (2.5, 70), (3, 69), (4, 73), (5, 76), (6, 69)]
+    a = mix(turn_(0.0), *hit(b), oom(38, b), pah((62, 65, 69), 2 * b), pah((62, 65, 69), 3 * b), (fall(note("bell", 62, 2.0), 1.6), -5, b),
+            *hit(4 * b), oom(33, 4 * b), pah((61, 64, 69), 5 * b), pah((61, 64, 67), 6 * b), (fall(note("bell", 57, 2.0), 1.6), -4, 4 * b),
+            *((fall(note("tines", n, 0.9), 4), -4, i * b) for i, n in lead), *((fall(note("bone", n + 12, 0.7), 6), -10, i * b) for i, n in lead),
+            turn_(6.9 * b), (run_up("bone", (69, 73, 76, 81), 0.05, 8), -9, 7.4 * b), *hit(8 * b))
+    save("passing", room(band(grit(a, 1.2), 45, 5200), "passing", 1.4, 2800, -13), -13)
     # Papier-mache on cobblestones, and everything it had on it.
     a = mix((rec("stomp_01.ogg"), 1, 0), (tone(1.1, 90, 28, 6, 4), 2, 0), (pitch(rec("rustle07.flac", 0.9, 0.7), 0.6), -1, 0.0), (fall(rec("bfh1_wood_hit_02.ogg"), 10), -2, 0.04), (fall(rec("bfh1_wood_hit_01.ogg"), 12), -4, 0.22), (brass((50, 57, 62, 66), 0.35, 1.3), -4, 0.30), (run_up("bone", (74, 78, 81, 86), 0.08, 6), -7, 0.34), (fall(note("chime", 74, 1.4), 2.5), -10, 0.62))
     save("small_down", room(grit(a, 1.3), "small down", 1.2, 3400, -14), -12)

@@ -35,6 +35,15 @@ Two numbers make a tip worth aiming: from `sweet_from` metres on it does `sweet_
 
 Start with it using `--weapon ID`. The keys 1, 2, 3 and 4 know the whip, the shotgun, the revolver and the gauntlets.
 
+## Blows in a row
+
+A weapon with `[[row]]` hits differently every time, like the gauntlets. Each entry is one blow, and after the last one it starts again. `row_ends` is how many seconds you can wait before it starts again by itself.
+
+- `how` is what it looks like: `right`, `left`, `hook` or `smash`. A new one needs a new movement in `frontends/raylib/src/view/fists.rs`.
+- `damage`, `push`, `cooldown` and `range` are so many times the ones of `[attack]`. `windup`, `lift`, `angle`, `most`, `flings` and `topples` replace them. `across` pushes to the side.
+- `topples` is how many blows it counts as for somebody big. `footing` on an enemy is how many of them it takes until they fall. Until then they only stumble, and after a fall they stand firm for a while.
+- `steps_in`: somebody just out of reach, and you go to them this fast with the blow.
+
 ## A weapon like the revolver
 
 What it does is in `crates/sim/src/revolver.rs`. Any weapon with `head` in its `[attack]` works like this:
@@ -219,13 +228,13 @@ python3 tools/maps/make.py the_club float_shed
 
 A map with `[room.boss]` is a boss's place, and `boss` of an act in `run.toml` says which ones can wait there. `name`, `face` (the model on the posters and on the clock), `wax` (what they give back when they fall), and `who`, `keep` and `every` for the people who keep coming. One of these says how the fight goes, and each has its own rules in `crates/sim/src/boss/`:
 
-- `judges`: they sit on the box called `stand`, on `legs` that can be broken
+- `judges`: they sit on the box called `stand`, on `legs` that can be broken. When you hit one from closer than `near`, their signs don't count for `flinch` seconds. A weapon without shells may miss `misses_close` times
 - `flood`: water that rises, and balls you hit back
 - `king`: a float that drives through the street
 
 After you have beaten a boss `learns` times (`night.toml`), they know one more trick.
 
-A **small boss** is an enemy with `small = true`. They come in a normal room, at most one in each act: `[small]` in `night.toml` says who, how often and how strong. `quake` is a wave along the ground after a jump. What each of them does is in `crates/sim/src/small.rs`.
+A **small boss** is an enemy with `small = true`. They come in a normal room, at most one in each act: `[small]` in `night.toml` says who, how often and how strong. `quake` is a wave along the ground after a jump. What each of them does is in `crates/sim/src/small.rs`. `comes` is when in the fight the Gentleman walks by. What you see then is in `frontends/raylib/src/passing.rs`: look at it with `--first "add gentleman" --passing 1.4`.
 
 `[[dress]]` on an enemy is what they wear from some act on: `model`, where it is (`on`), and what it changes.
 

@@ -1827,3 +1827,63 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 152. Big enemies fall when they're hit, 2026-12-27
 
 > and also why do the big enemies just fall when they are hit? this make them a bit too weak
+
+### 153. The candle on Shift, 2026-12-27
+
+> also lets try something different: make shift toggle the candle burn, or hit it for some time (and greater visual effect of whats happening)
+
+### 154. Small bosses are too easy, 2026-12-27
+
+> mini boss is also wayy to easy. each boss and mini boss should have unique attack sets that make fighting them different and having to think about it. similar to how hades bosses are. do some research (not only for hades)
+
+### 155. A boss that plays with the music, 2026-12-27
+
+> on that note also, we should have a boss that messes even more with the music, like hades 2 sirens are. maybe some marching band or a bloco de carnaval or something like this. come back to me with ideas
+
+### 156. Show the level, 2026-12-27
+
+> also show the current level
+
+### 157. The curse without health, and the tags that become patches, 2026-12-27
+
+> i feel like the "kills give no health" is a bit too harsh. also improve on the animaions for the tags on the whole screen into the patches on the corner for this (like it should move into that direction) - and it should be a bit less time
+
+### 158. The Judges against melee weapons, 2026-12-27
+
+> and the judges boss fight is way too unbalanced for melee weapons
+
+### 159. Lift throws higher, 2026-12-27
+
+> the lift should also thrown the person higher
+
+### 160. More health for enemies, most of all bosses, 2026-12-27
+
+> i also feel like we should increase a bit the health for the enemies in general, in specieal bosses and mini bosses
+
+### 161. Two shops in a row, 2026-12-27
+
+> i also got 2 shops in a row after the 1st boss fight
+
+### 162. The Gentleman passing, 2026-12-27
+
+> there should be a better indication for the gentlemen passing. could be something like in the middle of a fight, your camera turns to it, shows some text, have some music change, while all in some stylized way. sort of like the camera movs i was saying for the trailer, you can throw some dutch angles if would be nice too
+
+### 163. The menu is slow after coming back, 2026-12-27
+
+> ive also been having the game menu be very slow when i go back to the game from t3 code
+
+### 164. The shop keeps its places, 2026-12-27
+
+> and the things in the shop should stay in position when i buy something
+
+### 165. C is the candle, Shift the gear, 2026-12-27
+
+> also lets make C be candle now and gear goes back to SHIFT
+
+### 166. Old weapon pictures still have the candle, 2026-12-27
+
+> the old weapon images are still showing the candle on them
+
+### 167. What does range on the revolver do?, 2026-12-27
+
+> what does range on the revolver do?

@@ -25,6 +25,9 @@ pub(super) struct Blaze {
     spark: f32,
     /// How much of what needs good light can be seen.
     pub shows: f32,
+    /// Where you lit it, and how long ago: a ring of fire runs away from there.
+    wave: Option<(Vec3, f32)>,
+    ember: f32,
 }
 
 /// One small flame that stands on the ground: a dark orange outside and a light inside, both cut in flat planes.
@@ -55,6 +58,7 @@ impl View {
         b.since = if burning || b.on > 0.05 { b.since + dt } else { 0.0 };
         b.out = ease(b.out, out as u8 as f32, 16.0, dt);
         b.shows = ease(b.shows, (light >= good) as u8 as f32, 5.0, dt);
+        b.wave = b.wave.map(|w| (w.0, w.1 + dt)).filter(|w| w.1 < 0.5);
         b.trail.iter_mut().for_each(|t| t.1 += dt);
         b.trail.retain(|t| t.1 < STAYS);
         b.drops.iter_mut().for_each(|d| d.1 += dt);
@@ -86,8 +90,20 @@ impl View {
                 b.drops.push((from - Vec3::Y * (down - 0.01), 0.0, self.rng.range(0.16, 0.34)));
             }
         }
+        // Embers that fly past you, never through the middle.
+        b.ember += dt * (16.0 + p.speed() * 2.0);
+        while self.blaze.ember >= 1.0 {
+            self.blaze.ember -= 1.0;
+            let r = &mut self.rng;
+            let ahead = look_dir(p.yaw, 0.0);
+            let out = r.range(1.3, 4.5) * if r.unit() < 0.5 { 1.0 } else { -1.0 };
+            let at = p.pos + ahead * r.range(3.0, 11.0) + side * out + Vec3::Y * r.range(0.2, 3.4);
+            let vel = -ahead * r.range(2.0, 7.0) + Vec3::Y * r.range(0.5, 2.5) + side * r.range(-1.0, 1.0);
+            let color = HOT[r.next_u32() as usize % 3];
+            self.bits.push(Bit { at, vel, size: r.range(0.014, 0.034), color, left: r.range(0.35, 0.8), spin: 0.0, wet: false, dust: true, glow: true });
+        }
         // Sparks where your feet touch the ground.
-        b.spark += if p.on_ground && p.speed() > 3.0 { dt * 46.0 } else { 0.0 };
+        self.blaze.spark += if p.on_ground && p.speed() > 3.0 { dt * 46.0 } else { 0.0 };
         let (ahead, vel) = (flat(p.vel).normalize_or_zero(), flat(p.vel));
         while self.blaze.spark >= 1.0 {
             self.blaze.spark -= 1.0;
@@ -98,6 +114,33 @@ impl View {
             let color = HOT[r.next_u32() as usize % 3];
             self.bits.push(Bit { at, vel, size: r.range(0.012, 0.030), color, left: r.range(0.25, 0.5), spin: 0.0, wet: false, dust: false, glow: true });
         }
+    }
+
+    /// You lit it.
+    pub(super) fn ignite(&mut self, at: Vec3) {
+        self.blaze.since = 0.0;
+        self.blaze.wave = Some((at, 0.0));
+        for i in 0..44 {
+            let r = &mut self.rng;
+            let a = i as f32 / 44.0 * TAU + r.range(-0.06, 0.06);
+            let vel = Vec3::new(a.cos(), 0.0, a.sin()) * r.range(9.0, 15.0) + Vec3::Y * r.range(1.0, 5.5);
+            let color = HOT[r.next_u32() as usize % 3];
+            self.bits.push(Bit { at: at + Vec3::Y * 0.5 + vel * 0.05, vel, size: r.range(0.02, 0.05), color, left: r.range(0.3, 0.6), spin: 0.0, wet: false, dust: false, glow: true });
+        }
+    }
+    /// And it's a candle again: smoke, and nothing at the sides any more.
+    pub(super) fn quench(&mut self, sim: &Sim) {
+        let p = &sim.player;
+        let ahead = look_dir(p.yaw, 0.0);
+        for i in 0..16 {
+            self.puff(p.pos + ahead * 1.2 + Vec3::Y * 0.7, 2.2);
+            let b = self.bits.last_mut().unwrap();
+            (b.vel, b.color, b.left) = (b.vel + flat(p.vel) * 0.8 + Vec3::Y * 1.2, hex(if i % 2 == 0 { "#6a606c" } else { "#453d48" }), b.left * 1.6);
+        }
+    }
+    /// How much it burns, and for how long already.
+    pub fn burning(&self) -> (f32, f32) {
+        (self.blaze.on, self.blaze.since)
     }
 
     pub(super) fn calm(&mut self) {
@@ -124,6 +167,17 @@ impl View {
                 let foot = *at + side - Vec3::Y * (0.35 + 0.35 * (1.0 - left)) + Vec3::Y * 0.5 * (seed * 0.61).fract();
                 let high = (0.55 + 0.5 * (seed * 0.37).fract()) * (0.4 + 0.6 * left);
                 fire.leaf(foot, Vec3::Y * high, eye, 0.34 * (0.5 + 0.5 * left), (0.12, seed + self.time * 8.0), 0.35 + 0.65 * left, left.sqrt() * near * 0.8);
+            }
+        }
+        // The ring that runs away from where you lit it.
+        if let Some((at, age)) = self.blaze.wave {
+            let q = age / 0.5;
+            let r = 0.8 + 7.5 * (1.0 - (1.0 - q) * (1.0 - q));
+            for i in 0..46 {
+                let a = i as f32 / 46.0 * TAU;
+                let foot = at + Vec3::new(a.cos() * r, 0.02, a.sin() * r);
+                let near = ((foot.distance(eye) - 1.5) / 1.2).clamp(0.0, 1.0);
+                fire.leaf(foot, Vec3::Y * (1.15 - 0.6 * q) * (0.8 + 0.2 * (i as f32 * 1.9).sin()), eye, 0.62 * (1.0 - 0.5 * q), (0.16, i as f32 * 1.7 + self.time * 9.0), 1.0 - 0.6 * q, (1.0 - q).sqrt() * near);
             }
         }
         // Ground that really burns, as wide as it hurts.
@@ -250,6 +304,31 @@ impl View {
             let at = foot + (right * seed.cos() * 0.026 + (right.cross(up)) * seed.sin() * 0.026) * size + up * (0.07 * t - 0.02) * size;
             let flow = (up + right * (0.30 * (seed * 1.3 + self.time * 3.0).sin())).normalize_or(up) * (0.09 + 0.13 * life) * (0.55 + 0.45 * k);
             f.leaf(at, flow * size, eye, (0.042 + 0.034 * life) * size, (0.016 * size, seed + self.time * 8.0), 1.0 - 0.45 * t, k * life.sqrt());
+        }
+    }
+
+    /// Fire along both sides of what you see. The middle stays free, so it hides nobody. `half` is half of the picture,
+    /// this far away: to the side and up.
+    pub(super) fn at_the_sides(&self, middle: Vec3, half: (f32, f32), eye: Vec3, up: Vec3, right: Vec3, f: &mut Fire) {
+        let k = self.blaze.on;
+        if k < 0.02 {
+            return;
+        }
+        // It jumps up when you light it, and then stands lower.
+        let burst = (-self.blaze.since * 4.0).exp();
+        for side in [-1.0f32, 1.0] {
+            for i in 0..26 {
+                let beat = self.time * (1.1 + 0.5 * (i as f32 * 0.618).fract()) + i as f32 * 0.31 + side;
+                let (t, seed) = (beat.fract(), beat.floor() * 7.31 + i as f32 * 12.9 + side * 3.0);
+                let life = (t * PI).sin();
+                // Most of it low down.
+                let y = -1.05 + 1.75 * (i as f32 / 26.0).powf(1.25) + 0.25 * t;
+                let low = 1.0 - 0.55 * ((y + 1.0) / 1.8).clamp(0.0, 1.0);
+                let size = half.1 * (0.20 + 0.10 * (seed * 0.37).fract()) * low * (0.55 + 0.45 * life) * (1.0 + 0.9 * burst);
+                let at = middle + right * side * (half.0 * 1.01 - size * 0.10) + up * half.1 * y;
+                let flow = (up - right * side * (0.30 + 0.25 * (seed + self.time * 3.0).sin())).normalize_or(up) * size * 1.9;
+                f.leaf(at, flow, eye, size, (size * 0.25, seed + self.time * 7.0), 1.0 - 0.45 * t, k * life.sqrt() * 0.9);
+            }
         }
     }
 

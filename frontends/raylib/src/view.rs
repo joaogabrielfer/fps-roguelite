@@ -426,6 +426,8 @@ pub struct View {
     far: f32,
     /// Seconds since you came into this room, or since something in it changed.
     pub arrived: f32,
+    /// The clock everybody but the Gentleman keeps while the picture stands still for him.
+    pub still: Option<f32>,
     pub opened: f32,
     /// Seconds since the Neighbour pulled at the mask.
     pub pulled: f32,
@@ -525,6 +527,7 @@ impl View {
             far: pic.air.far,
             hurts: vec![],
             arrived: 9.0,
+            still: None,
             opened: 9.0,
             pulled: 9.0,
             grew: None,
@@ -1254,10 +1257,17 @@ impl View {
                 }
                 Event::Burn { on: true, .. } => {
                     snd.play("ignite", 1.0, 1.0);
-                    self.flare = self.flare.max(0.9);
-                    self.rumble = (0.5, 0.12);
+                    self.flare = self.flare.max(1.4);
+                    self.rumble = (0.7, 0.18);
+                    self.shake = self.shake.max(0.8);
+                    self.fov_extra += 6.0;
+                    self.ignite(sim.player.pos);
                 }
-                Event::Burn { on: false, long } => snd.play("hiss", (0.45 + long * 0.2).min(1.0), 1.0),
+                Event::Burn { on: false, long } => {
+                    snd.play("hiss", (0.45 + long * 0.2).min(1.0), 1.0);
+                    self.fov_extra -= 4.0;
+                    self.quench(sim);
+                }
                 Event::Fizzle => {
                     snd.play("fizzle", 1.0, 1.0);
                     self.flare = self.flare.max(0.35);
@@ -1831,15 +1841,17 @@ impl View {
         let eye = feet
             + Vec3::Y * (self.eye + self.step_up + self.dip + bob("up") * (step * 2.0).sin())
             + right * bob("side") * step.sin();
+        // A blow takes your head along, and your aim comes back by itself.
+        let blow = self.fist_head(sim, feel);
         let pitch_all = pitch
-            + (self.kick + self.nod).to_radians()
+            + (self.kick + self.nod + blow.x).to_radians()
             + (self.dip * feel.get("landing_dip", "pitch") * 5.0).to_radians()
             + w(71.0, 113.0);
-        let yaw_all = yaw + w(83.0, 59.0);
+        let yaw_all = yaw + blow.y.to_radians() + w(83.0, 59.0);
         let fwd = look_dir(yaw_all, pitch_all.clamp(-1.553, 1.553));
         // The Rum Cake: the street leans, but what you aim at stays in the middle.
         let sways = self.drunk * ((self.time * 0.83).sin() * 5.0 + (self.time * 1.37).sin() * 2.5);
-        let roll = (self.roll + self.slide_roll + self.turn_roll + bob("roll") * step.sin() + sways).to_radians() + w(67.0, 97.0);
+        let roll = (self.roll + self.slide_roll + self.turn_roll + bob("roll") * step.sin() + sways + blow.z).to_radians() + w(67.0, 97.0);
         let side = Vec3::new(yaw_all.cos(), 0.0, -yaw_all.sin());
         let up = Quat::from_axis_angle(fwd, roll) * side.cross(fwd);
         let (my_eye, my_fwd, my_up) = (eye, fwd, up);
@@ -2007,7 +2019,8 @@ impl View {
     #[allow(clippy::too_many_arguments)]
     fn thing<'a>(&'a self, sim: &Sim, feel: &Feel, e: &Enemy, m: &'a Many, at: Vec3, yaw: f32, copy: usize, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
         let d = &sim.data.enemies[&e.kind];
-        let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
+        let clock = self.still.filter(|_| !e.calm()).unwrap_or(self.time);
+        let t = (clock * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
         let (mut lean, mut up, mut size) = (Vec3::ZERO, 0.0, Vec3::ONE);
         match d.model.as_str() {
             "barrel" => {
@@ -2141,7 +2154,7 @@ impl View {
             }
         }
         Finish {
-            lines: fast * feel.get("speed_lines", "amount"),
+            lines: (fast * feel.get("speed_lines", "amount")).max(self.blaze.on * 0.5 * (sim.player.speed() / 12.0).min(1.0)),
             edge: {
                 let hurt = self.hurts.iter().map(|h| 1.0 - h.1 / 0.6).fold(0.0f32, f32::max);
                 let weak = sim.run.as_ref().map_or(0.0, |r| (0.35 - r.health / r.most_health).max(0.0) * 1.6);

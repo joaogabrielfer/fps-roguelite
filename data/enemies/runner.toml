@@ -2,7 +2,7 @@
 name = "Runner"
 model = "papangu"
 mind = "chase"
-health = 40.0
+health = 46.0
 width = 0.7
 height = 1.75
 weight = 0.9

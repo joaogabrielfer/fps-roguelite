@@ -28,6 +28,9 @@ pub struct Controls {
     pub stick: Stick,
     /// Whether the last thing touched was a controller.
     pub on_pad: bool,
+    /// What the button for the candle does, from the settings.
+    pub burns: Burns,
+    kept: Kept,
 }
 
 pub struct Stick {
@@ -100,6 +103,65 @@ fn pad_code(n: &str) -> Option<Button> {
     }
 }
 
+/// What the button for burning the candle does.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Burns {
+    /// Press it and it burns, press it again and it stops.
+    #[default]
+    Toggle,
+    /// Press it once and it burns for a few seconds.
+    Once,
+    Hold,
+}
+impl Burns {
+    pub const ALL: [(Burns, &str, &str); 3] =
+        [(Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
+    pub fn of(name: &str) -> Burns {
+        Burns::ALL.iter().find(|b| b.1 == name).map_or(Burns::Toggle, |b| b.0)
+    }
+}
+/// How long it burns when one press is enough.
+const ONCE: f32 = 4.0;
+
+/// Keeps the button down for you. The rules only know a button that is held.
+#[derive(Default)]
+struct Kept {
+    on: bool,
+    was: bool,
+    /// The press that ended it doesn't count for anything else.
+    spent: bool,
+    burned: bool,
+    age: f32,
+    down: f32,
+}
+impl Kept {
+    /// One tick of the rules. `raw` is the real button, `tap` how short a press has to be to mean something else.
+    fn step(&mut self, raw: bool, how: Burns, burning: bool, tap: f32) -> bool {
+        let pressed = raw && !self.was;
+        self.was = raw;
+        if how == Burns::Hold {
+            *self = Kept { was: raw, ..Kept::default() };
+            return raw;
+        }
+        self.down = if pressed { 0.0 } else if raw { self.down + sim::DT } else { self.down };
+        if pressed {
+            (self.on, self.spent) = (!self.on, self.on);
+            (self.age, self.burned) = (0.0, false);
+        }
+        self.spent &= raw;
+        if self.on {
+            self.age += sim::DT;
+            self.burned |= burning;
+            // It went out by itself, or it never began. Or that was the short press for putting it out.
+            let gone = if self.burned { !burning } else { self.age > 0.4 };
+            if gone || (!raw && self.down < tap && !self.burned) || (how == Burns::Once && self.age > ONCE) {
+                self.on = false;
+            }
+        }
+        self.on && !self.spent
+    }
+}
+
 impl Controls {
     pub fn load(raw: &Table) -> Result<Controls, String> {
         let t = raw.get("controls").and_then(Value::as_table).ok_or("data/controls.toml is missing")?;
@@ -132,6 +194,8 @@ impl Controls {
                 slow_angle: num("stick", "slow_angle", 5.0),
             },
             on_pad: false,
+            burns: Burns::default(),
+            kept: Kept::default(),
         })
     }
 
@@ -188,9 +252,12 @@ impl Controls {
     }
 
     /// Buttons for the next tick of the rules.
-    pub fn buttons(&mut self) -> u8 {
-        let down = ACTIONS.iter().filter(|(a, _)| self.held(a)).fold(0, |m, (_, b)| m | b);
-        down | std::mem::take(&mut self.waiting)
+    pub fn buttons(&mut self, sim: &sim::Sim) -> u8 {
+        let down = ACTIONS.iter().filter(|(a, _)| self.held(a)).fold(0, |m, (_, b)| m | b) | std::mem::take(&mut self.waiting);
+        let run = sim.run.as_ref();
+        let tap = if run.is_some_and(|r| r.item("snuffer")) { sim.data.run.burn.tap } else { 0.0 };
+        let burns = self.kept.step(down & Input::BURN != 0, self.burns, run.is_some_and(|r| r.flame.burning), tap);
+        if burns { down | Input::BURN } else { down & !Input::BURN }
     }
     /// Forgets presses made in a menu.
     pub fn forget(&mut self) {
@@ -259,5 +326,48 @@ impl Controls {
                 .into(),
             None => "-".into(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Presses given as (from, to) in seconds, and the times at which it began and stopped to burn.
+    fn play(how: Burns, tap: f32, presses: &[(f32, f32)], dies: f32) -> Vec<(f32, bool)> {
+        let (mut k, mut burning, mut out) = (Kept::default(), false, vec![]);
+        for i in 0..(8.0 / sim::DT) as u32 {
+            let t = i as f32 * sim::DT;
+            let raw = presses.iter().any(|p| t >= p.0 && t < p.1);
+            let now = k.step(raw, how, burning, tap) && t < dies;
+            if now != burning {
+                out.push(((t * 10.0).round() / 10.0, now));
+            }
+            burning = now;
+        }
+        out
+    }
+
+    #[test]
+    fn one_press_burns_the_candle_and_the_next_one_stops_it() {
+        assert_eq!(play(Burns::Toggle, 0.0, &[(1.0, 1.1), (3.0, 3.2)], 9.0), [(1.0, true), (3.0, false)]);
+        // Held for long it's the same: only the press counts.
+        assert_eq!(play(Burns::Toggle, 0.0, &[(1.0, 2.5), (3.0, 5.0)], 9.0), [(1.0, true), (3.0, false)]);
+        assert_eq!(play(Burns::Once, 0.0, &[(1.0, 1.1)], 9.0), [(1.0, true), (5.0, false)]);
+        assert_eq!(play(Burns::Once, 0.0, &[(1.0, 1.1), (2.0, 2.1)], 9.0), [(1.0, true), (2.0, false)]);
+        assert_eq!(play(Burns::Hold, 0.0, &[(1.0, 2.0)], 9.0), [(1.0, true), (2.0, false)]);
+    }
+
+    #[test]
+    fn a_candle_that_ran_out_needs_a_new_press() {
+        // It goes out at 4 seconds. The press after that is a new start, not an end.
+        let mut k = Kept::default();
+        assert!(k.step(true, Burns::Toggle, false, 0.0) && k.step(false, Burns::Toggle, true, 0.0));
+        assert!(!k.step(false, Burns::Toggle, false, 0.0));
+        assert!(k.step(true, Burns::Toggle, false, 0.0));
+        // With the thing that puts it out, a short press only puts it out.
+        let mut k = Kept::default();
+        assert!(k.step(true, Burns::Toggle, false, 0.16));
+        assert!(!k.step(false, Burns::Toggle, false, 0.16));
     }
 }

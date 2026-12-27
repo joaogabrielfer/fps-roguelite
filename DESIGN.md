@@ -161,12 +161,12 @@ Picked in the feel lab. All of it can be changed in the menu.
 | Move, look | WASD, mouse | Sticks |
 | Attack, second attack | Left click, right click | RT, LT |
 | Jump | Space | RB, and A |
-| Slide, slam | Left Ctrl or C | LB |
-| Gear | Q | L3, and B |
+| Slide, slam | Left Ctrl | LB |
+| Gear | Left Shift | L3, and B |
 | Second gear | F | B |
 | Reload | R | X |
 | Take, knock | E | X |
-| Burn the candle | Left Shift | Y |
+| Burn the candle | C | Y |
 | Book | Tab | View |
 | Level-up cards | 1, 2, 3 | D-pad left, up, right |
 
@@ -208,7 +208,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
 - **The candle is speed.** The more of it you have, the higher your top speed. 36 with a full candle to start with, because 41 is faster than any street was built for, and running speed with an empty one.
-- **Burning it on purpose.** Everyone has a button for it. While you hold it the candle burns much faster, and you run and speed up faster. It doesn't make you hit faster. The button is Left Shift, or Y on a controller. It works in the grey room too.
+- **Burning it on purpose.** Everyone has a button for it. You press it to start and press it again to stop. Burning for a fixed time and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
   - To be tried like this: you run half again as fast, pick up speed at once, and your top speed is the one of a full candle. It burns four times as fast. It stops by itself at the red quarter.
   - **How it looks:** the flame of the candle reaches out, gets warmer colours and wraps your arms and hands. Strong and bright, real flames and not strings. It leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
   - The view gets wider while you burn, never narrower. Wax drops stay on the ground as small flames, and the band plays faster.
@@ -306,6 +306,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
 
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
+  - **How the gauntlets hit.** One blow after the other, never the same twice: right, left, a hook, and at last both hands down on the head, which is much heavier. A bit slower and heavier than at first, with more impact. Lift is an uppercut and throws people high. They should feel a bit like the gauntlets in Hades. Some of their parts play with the row.
 - **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy. How fast they fly afterwards decides how much it hurts them and whoever they hit, so speed takes out a row and standing still doesn't kill. What you do with them is still being tried, see [Not decided yet](#not-decided-yet). Cracking the floor while falling gives a small hop. It teaches distance.
 - **Second attacks that stay:** all three of the whip (*swing* them through the crowd and let go, *yank* so you fly at each other, *throw*), and only the *kick* of the shotgun. The firework and the shove with the stock go.
   - The whip starts with the *throw*. It's more than a weak swing.
@@ -541,6 +542,12 @@ Two on the way, then the King.
 - Each has a drop nobody else has.
 - Every weapon must be able to win with no parts. The headless players check it.
 
+- **Every boss and every small boss has its own set of attacks,** so each one is a different fight that you have to think about, like in Hades.
+- **Big enemies don't fall from one hit.** They stumble, and only several blows in a row bring them down.
+- **One boss plays with the music,** even more than the Sirens in Hades II. Maybe a marching band or a bloco de carnaval. Which one is open.
+- **When the Gentleman walks by, the fight stops for him.** Your camera turns to him, his name comes up, the music changes, and the pictures are crooked.
+- After a boss there are never two shops in a row.
+
 ## Technology
 
 - **Rust and raylib.**
@@ -647,3 +654,8 @@ Two on the way, then the King.
 | 2026-12-27 | Next: Both Barrels, the parts to redo, and the gauntlets. Some attacks and second attacks are seen from outside, with a cool animation on the way back |
 | 2026-12-27 | The aim of Both Barrels loses its inner part: two circles, open towards each other. The mouse speed uses Fortnite's scale |
 | 2026-12-27 | The menu gets reworked now, even if it isn't the final one yet |
+| 2026-12-27 | The gauntlets hit in a row of four different blows, the last one with both hands. Lift is an uppercut and throws higher. Some parts may play with the row, ideas first. Big enemies don't fall from every hit |
+| 2026-12-27 | The candle burns until you press again. More health for everyone, most of all bosses and small bosses. Every one of them gets its own attacks, and one boss plays with the music. Ideas first |
+| 2026-12-27 | Dry Mouth takes half the health of kills, not all of it. The Judges get fairer for weapons that hit from close. Your level is on the screen. Never two shops in a row, and what's in the shop stays where it is |
+| 2026-12-27 | When the Gentleman walks by, the camera turns to him in the middle of the fight, with his name, his own music and crooked pictures |
+| 2026-12-27 | The candle is on C, and the gear is back on Shift |

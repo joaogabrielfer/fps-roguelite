@@ -131,7 +131,7 @@ const REST: [Booklet; 8] = [
     Booklet("Leave", "leave", BLUE, "Close the game. It's still Tuesday.", Goes::Asks(Ask::Quit)),
 ];
 
-const SETTINGS: usize = 13;
+const SETTINGS: usize = 14;
 /// The last of them starts something.
 const BENCH: usize = SETTINGS - 1;
 
@@ -608,6 +608,15 @@ fn plain(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str,
         10 => {
             flip(&mut set.all_open);
             ("Every night open, to try things out", yes(set.all_open))
+        }
+        11 => {
+            let all = crate::controls::Burns::ALL;
+            let now = all.iter().position(|b| b.1 == set.burns).unwrap_or(0) as i32;
+            let to = all[(now + by).rem_euclid(all.len() as i32) as usize];
+            if by != 0 {
+                set.burns = to.1.into();
+            }
+            ("Burn the candle", to.2.into())
         }
         BENCH => ("Benchmark: how fast it runs here", "start, 50 seconds".into()),
         _ => {

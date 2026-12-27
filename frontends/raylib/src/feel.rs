@@ -51,6 +51,8 @@ pub struct Settings {
     pub seen: Vec<String>,
     /// Every night can be chosen, without winning the one before.
     pub all_open: bool,
+    /// What the button for the candle does: "toggle", "once" or "hold".
+    pub burns: String,
     /// What you went out with last.
     pub weapon: String,
     /// The second attack chosen for each weapon.
@@ -78,6 +80,7 @@ impl Default for Settings {
             no_tips: false,
             seen: vec![],
             all_open: false,
+            burns: "toggle".into(),
             weapon: "whip".into(),
             seconds: BTreeMap::new(),
             choices: vec![],

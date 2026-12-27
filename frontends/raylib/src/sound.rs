@@ -15,7 +15,7 @@ mod show;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 142] = [
+const ONCE: [&str; 144] = [
     "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
     "open", "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
@@ -23,8 +23,8 @@ const ONCE: [&str; 142] = [
     "take_item", "take_relic", "take_single", "drum", "drum_all", "crow", "again", "shared", "kneel", "stub", "letter", "along",
     "ignite", "hiss", "fizzle", "singe", "ring", "snuffed", "comet", "dash", "offering", "wax",
     "heavy", "cock", "pull", "opened", "chamber", "shut", "bounced", "echoed", "marked", "inhale", "exhale", "twirl", "ready", "aces",
-    "nought", "creak", "collapse", "rising", "drains", "splash", "back", "silence", "quake", "cork", "shoved", "buffer", "got_up", "borrowed", "small", "stroll", "small_down", "heave", "clang", "through",
-    "spur_spin", "ninth_ready", "ninth_shot", "nose_ring", "bell_row", "bell_lost", "horn_shot", "slugs", "fist", "punch", "lift", "lifted",
+    "nought", "creak", "collapse", "rising", "drains", "splash", "back", "silence", "quake", "cork", "shoved", "buffer", "got_up", "borrowed", "small", "stroll", "passing", "small_down", "heave", "clang", "through",
+    "spur_spin", "ninth_ready", "ninth_shot", "nose_ring", "bell_row", "bell_lost", "horn_shot", "slugs", "fist", "punch", "lift", "lifted", "smash",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 /// How each kind of enemy warns you, if that is on.

@@ -39,6 +39,7 @@ run_up_most = 2.2       # but never more than this many parts
 flings = true
 loads = 1
 returns = 26.0
+topples = 2.0           # for somebody big it counts as two blows
 
 # These come with parts.
 [others.coat_hook]

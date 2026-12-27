@@ -268,7 +268,6 @@ def pic_go():
 
 def pic_whip():
     m = read("whip").moved((0, 0, 0), turn(x=58) @ turn(z=8))
-    m = m + candle((0.02, 0.17, -0.16), 0.17, 0.36)
     end = turn(x=58) @ turn(z=8) @ v(0, 0.034, -0.27)
     p = curve([end, end + v(0.0, 0.10, -0.08), end + v(0.0, 0.08, -0.32), end + v(0, -0.14, -0.46), end + v(0, -0.40, -0.40), end + v(0, -0.46, -0.20),
                end + v(0, -0.32, -0.08), end + v(0, -0.14, -0.16), end + v(0, -0.16, -0.31), end + v(0, -0.29, -0.31), end + v(0, -0.31, -0.22)], 8)
@@ -277,12 +276,12 @@ def pic_whip():
 
 
 def pic_shotgun():
-    m = read("shotgun") + read("pump") + candle((0, 0.092, -0.14), 0.15, 0.32)
+    m = read("shotgun") + read("pump")
     return woodcut(m.moved((0, 0, 0), turn(x=14)), 72, 6, lines=42, seed=4, light=(-0.4, 0.8, -0.5), fill=0.96)
 
 
 def pic_revolver():
-    m = read("revolver") + candle((0, 0.092, -0.27), 0.12, 0.26)
+    m = read("revolver")
     return woodcut(m.moved((0, 0, 0), turn(x=14)), 72, 6, lines=42, seed=6, light=(-0.4, 0.8, -0.5), fill=0.96)
 
 

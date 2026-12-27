@@ -65,6 +65,8 @@ pub struct Enemy {
     pub home_yaw: f32,
     /// Seconds left lying on the floor.
     pub down: f32,
+    /// How many blows it has taken on its feet, for somebody who only falls after a few.
+    pub shaken: f32,
     /// Seconds since it was hurt, bounced on or died. Used for poses.
     pub since_hurt: f32,
     pub since_bounce: f32,
@@ -125,6 +127,7 @@ impl Enemy {
             home: at,
             home_yaw: yaw,
             down: 0.0,
+            shaken: 0.0,
             since_hurt: 9.0,
             since_bounce: 9.0,
             dead_for: 0.0,
@@ -160,6 +163,21 @@ impl Enemy {
     pub fn alive(&self) -> bool {
         self.health > 0.0
     }
+    /// A blow that would knock a normal person down. True if this one stays on its feet.
+    pub fn keeps(&mut self, def: &Def, blows: f32) -> bool {
+        if def.stays() {
+            return true;
+        }
+        if def.footing <= 0.0 || self.down > 0.0 || !self.on_ground || !self.alive() {
+            return false;
+        }
+        self.shaken += blows.max(1.0);
+        let stands = self.shaken < def.footing;
+        if !stands {
+            self.shaken = 0.0;
+        }
+        stands
+    }
     /// From now on it counts as thrown.
     pub fn fling(&mut self) {
         self.thrown = true;
@@ -171,6 +189,9 @@ impl Enemy {
         self.pos + Vec3::Y * def.height * 0.5
     }
 }
+
+/// Somebody big who wasn't hit for this long stands firm again.
+const STEADY: f32 = 2.2;
 
 /// Moves every enemy one step.
 pub fn step_all(
@@ -193,6 +214,9 @@ pub fn step_all(
         e.since_bounce = (e.since_bounce + DT).min(9.0);
         e.since_ram = (e.since_ram + DT).min(9.0);
         (e.crash, e.into_wall) = (0.0, false);
+        if e.since_hurt > STEADY {
+            e.shaken = 0.0;
+        }
         e.kneel = (e.kneel - DT).max(0.0);
         if def.fixed() {
             (e.vel, e.down, e.thrown) = (Vec3::Y * e.vel.y.min(0.0), 0.0, false);

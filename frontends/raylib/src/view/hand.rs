@@ -538,7 +538,7 @@ impl View {
             Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, 0.12 + self.sway.0 * 0.5, 0.05, 0.05 - self.sway.0 * 0.8), at)
         };
         // With a fist on each hand the candle stands on the left one.
-        let fists = pair.then(|| self.fist_pose(def, a, Vec3::from(wear.bare.held), false).map(|f| Mat4::from_translation(at - Vec3::from(wear.bare.held)) * f.mat()));
+        let fists = pair.then(|| self.fist_pose(def, Vec3::from(wear.bare.held), false).map(|f| Mat4::from_translation(at - Vec3::from(wear.bare.held)) * f.mat()));
         let to_world = fists.map_or(to_world, |f| tiny * f[0]);
         let on_it = fists.map_or(on_it, |f| f[1] * Mat4::from_translation(foot * Vec3::new(-1.0, 1.0, 1.0)));
         let apart = apart && !pair;
@@ -568,8 +568,15 @@ impl View {
             for (i, side) in [1.0, -1.0].into_iter().enumerate() {
                 let m = tiny * f[i];
                 let wrist = m.transform_point3(WRIST);
-                self.reach(arm(side).0, wrist, arm(side).1, TINY, &mut set);
-                let bend = elbow(arm(side).0, wrist, arm(side).1, TINY).0;
+                let (mut from, mut bow) = arm(side);
+                if i == 0 {
+                    // A blow from below: the arm stands right under the fist.
+                    let k = self.from_below();
+                    from = from.lerp(tiny.transform_point3(Vec3::new(0.20, -1.02, -0.52)), k);
+                    bow = bow.lerp(tiny.transform_vector3(Vec3::new(0.25, -1.0, 0.35)), k);
+                }
+                self.reach(from, wrist, bow, TINY, &mut set);
+                let bend = elbow(from, wrist, bow, TINY).0;
                 if i == 0 {
                     lines.push(vec![m.transform_point3(Vec3::NEG_Z * 0.09), m.transform_point3(Vec3::Z * 0.05), wrist, bend]);
                 } else {
@@ -598,7 +605,23 @@ impl View {
             let k = 0.9 / d.dot(fwd).max(0.001) / self.lens.max(0.01);
             self.six.tip.set((d.dot(right) * k, d.dot(up) * k));
         }
-        if whip {
+        if pair {
+            let sways = Mat4::from_translation(at - Vec3::from(wear.bare.held));
+            self.fist_light(def, Vec3::from(wear.bare.held), false, [tiny * sways; 2], TINY, &mut loose);
+            if let Some((q, hard)) = self.fist_flash() {
+                // Where you look, right behind the knuckles.
+                let c = eye + (fwd * 1.45 - up * 0.05) * TINY;
+                let turned = hard * 1.7;
+                for i in 0..8 {
+                    let ang = i as f32 / 8.0 * TAU + turned;
+                    let far = TINY * (0.16 + 0.10 * hard) * (0.45 + 0.75 * q) * if i % 2 == 0 { 1.0 } else { 0.62 };
+                    let (d, n) = (right * ang.cos() + up * ang.sin(), up * ang.cos() - right * ang.sin());
+                    let (near, wide) = (far * (0.35 + 0.5 * q), far * 0.10 * (1.0 - q));
+                    loose.tri([c + d * near + n * wide, c + d * near - n * wide, c + d * far], hex(if i % 2 == 0 { "#fff0c0" } else { "#ffb050" }), Paint::Glow);
+                    loose.tri([c + d * near - n * wide, c + d * near + n * wide, c + d * far], hex(if i % 2 == 0 { "#fff0c0" } else { "#ffb050" }), Paint::Glow);
+                }
+            }
+        } else if whip {
             let thick = feel.get("whip_trail", "thick").max(0.2);
             let curl = feel.get("whip_trail", "curl");
             let time = feel.get("whip_trail", "time").max(0.05);
@@ -663,6 +686,8 @@ impl View {
         g.probe(&self.light_of(ME));
         let mut fire = Fire::default();
         self.torch(candle.transform_point3(Vec3::Y * self.high(wide)), TINY, eye, up, right, &mut fire);
+        let tall = (cam.fov.to_radians() * 0.5).tan() * TINY * 1.1;
+        self.at_the_sides(eye + fwd * TINY * 1.1, (tall * aspect, tall), eye, up, right, &mut fire);
         for line in &lines {
             // The one that starts at the flame has the candle to go around, and the other arm catches fire a moment later.
             let (wide, arm) = if line.len() > 4 { (0.074, 0.052) } else { (0.058, 0.066) };
@@ -957,6 +982,11 @@ impl View {
                 }
             }
         }
+        if wear.pair() {
+            // Your whole body goes into it.
+            let (turns, bends) = self.fist_body(def);
+            (lean.y, lean.x) = (lean.y + turns, lean.x + bends);
+        }
         let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, look.0 + lean.y + spin_yaw, lean.x, lean.z), feet + Vec3::Y * lift);
         g.draw(&who.body, base);
         self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
@@ -1049,7 +1079,8 @@ impl View {
             // Each from its own shoulder, and where you aim.
             let aim = Quat::from_euler(EulerRot::YXZ, look.0, look.1 * 0.8, 0.0);
             let from = |mirror: f32| Mat4::from_scale_rotation_translation(Vec3::splat(unit), aim, base.transform_point3(SHOULDER * Vec3::new(mirror, 1.0, 1.0)));
-            let f = self.fist_pose(def, a, Vec3::new(-0.08, -0.02, -0.52), true);
+            let f = self.fist_pose(def, Vec3::new(-0.08, -0.02, -0.52), true);
+            self.fist_light(def, Vec3::new(-0.08, -0.02, -0.52), true, [from(1.0), from(-1.0)], unit, loose);
             [from(1.0) * f[0].mat(), from(-1.0) * f[1].mat()]
         });
         let to_world = pair.map_or(to_world, |f| f[0]);

@@ -158,6 +158,8 @@ pub struct Run {
     /// Somebody big in this room, whoever waits in the next one, and the acts that had one.
     pub small: Option<crate::small::Small>,
     pub(crate) waits: Option<crate::small::Waits>,
+    /// Seconds of the fight until the Gentleman walks by, if he does.
+    pub(crate) passes: Option<f32>,
     pub(crate) small_acts: BTreeSet<usize>,
     /// Seconds in the air, and on this slide.
     pub air: f32,
@@ -344,6 +346,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         walks: false,
         small: None,
         waits: None,
+        passes: None,
         small_acts: BTreeSet::new(),
         air: 0.0,
         slide: 0.0,
@@ -793,9 +796,7 @@ pub fn step(sim: &mut Sim) {
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
         let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
         r.wax = (r.wax + many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
-        if r.curse != Some(Curse::DryMouth) {
-            r.heal(many * d.body.kill);
-        }
+        r.heal(many * d.body.kill * if r.curse == Some(Curse::DryMouth) { 0.5 } else { 1.0 });
         r.got += if r.practice { 0 } else { worth };
         if r.got >= r.need {
             r.got -= r.need;

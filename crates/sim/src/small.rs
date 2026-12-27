@@ -7,7 +7,7 @@ use crate::enemy::Act;
 use crate::gifts::Gift;
 use crate::nav::Field;
 use crate::player::flat;
-use crate::run::{Run, Stop};
+use crate::run::{Phase, Run, Stop};
 use crate::world::{Event, Hurt, Sim};
 use glam::Vec3;
 use serde::Serialize;
@@ -105,6 +105,7 @@ pub(crate) fn enter(sim: &mut Sim) {
         r.gifts.extend(s.pays);
     }
     let waits = r.waits.take();
+    r.passes = None;
     if r.place().kind != Stop::Room {
         return;
     }
@@ -122,12 +123,54 @@ pub(crate) fn enter(sim: &mut Sim) {
         let kind = d.who[now.min(d.who.len() - 1)].clone();
         place(sim, &kind, false, vec![Gift::Royal]);
     } else if sim.rng.unit() < d.walks {
-        if place(sim, &d.stroller, true, vec![Gift::Royal])
-            && let Some(r) = &mut sim.run
-        {
-            r.small_acts.insert(now);
+        // Not at once: he comes in the middle of the fight.
+        let [soon, late] = d.comes;
+        let after = soon + (late - soon) * sim.rng.unit();
+        if let Some(r) = &mut sim.run {
+            r.passes = Some(after);
         }
     }
+}
+
+/// Waits for the middle of the fight, and then he walks in.
+fn passes(sim: &mut Sim) {
+    let Some(r) = &mut sim.run else { return };
+    let Some(left) = &mut r.passes else { return };
+    match r.phase {
+        Phase::Fight => *left -= DT,
+        Phase::Clear => *left = 0.0,
+        _ => return,
+    }
+    // Before the last ones are gone, or he would come to an empty street.
+    let left = sim.enemies.iter().filter(|e| e.alive()).count();
+    let few = sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight && r.wave > 0 && r.wave_is_last(sim)) && (1..=3).contains(&left);
+    let Some(r) = &mut sim.run else { return };
+    if r.passes.is_some_and(|t| t > 0.0) && !few {
+        return;
+    }
+    r.passes = None;
+    let now = act(r);
+    let who = sim.data.night.small.stroller.clone();
+    if place(sim, &who, true, vec![Gift::Royal])
+        && let Some(r) = &mut sim.run
+    {
+        r.small_acts.insert(now);
+    }
+}
+
+/// Only he goes on walking while everything else stands still, or he bows. For the picture, not for the rules.
+pub fn stroll(sim: &mut Sim, dt: f32, bows: bool) -> Option<Vec3> {
+    let s = sim.run.as_ref()?.small.as_ref().filter(|s| s.calm)?;
+    let (id, way, pace) = (s.id, s.way.clone(), sim.data.night.small.pace);
+    let at = sim.enemy(id)?.pos;
+    let dir = sim.run.as_ref()?.nav().0.next(&way, at, STEP).map(|n| flat(n - at).normalize_or_zero()).filter(|d| *d != Vec3::ZERO);
+    let e = sim.enemy_mut(id)?;
+    let dir = dir.unwrap_or_else(|| crate::look_dir(e.yaw, 0.0));
+    let v = if bows { Vec3::ZERO } else { dir * pace };
+    (e.vel, e.strolls, e.on_ground) = (v, Some(v), true);
+    e.pos += v * dt;
+    e.yaw += crate::angle_diff(crate::angles_to(dir).0, e.yaw) * (dt * 5.0).min(1.0);
+    Some(dir)
 }
 
 /// Puts somebody into the room you're in, to try them out.
@@ -187,6 +230,7 @@ pub(crate) fn swallows(sim: &Sim, id: u32) -> Option<f32> {
 
 /// One step. Runs after your weapon, so it sees what you did.
 pub(crate) fn step(sim: &mut Sim) {
+    passes(sim);
     let data = sim.data.clone();
     let d = &data.night.small;
     let Some(mut s) = sim.run.as_ref().and_then(|r| r.small.clone()) else { return };

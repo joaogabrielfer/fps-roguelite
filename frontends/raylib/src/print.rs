@@ -258,13 +258,13 @@ impl Print {
 }
 
 impl Print {
-    /// A number around a point, painted by hand: every digit sits a little differently, on a hard shadow.
+    /// A number or a name around a point, painted by hand: every digit sits a little differently, on a hard shadow.
     #[allow(clippy::too_many_arguments)]
     pub fn number(&self, file: &str, s: &str, x: f32, y: f32, tall: f32, c: Rgb, ink: Rgb, a: f32) {
         let mut loud = self.loud.borrow_mut();
         if loud.as_ref().is_none_or(|l| l.0 != file) {
             let bytes = self.files.read(&format!("fonts/{file}.ttf")).map_err(|e| eprintln!("{e}")).unwrap_or_default();
-            let letters: Vec<i32> = "0123456789!".chars().map(|c| c as i32).collect();
+            let letters: Vec<i32> = (' '..='~').map(|c| c as i32).collect();
             let font = unsafe {
                 if bytes.is_empty() {
                     ffi::GetFontDefault()

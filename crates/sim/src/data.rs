@@ -217,6 +217,12 @@ pub struct Weapon {
     #[serde(default)]
     pub draw: f32,
     pub attack: Attack,
+    /// The first attack is a row of different blows, one after the other. Without any it's always the same one.
+    #[serde(default)]
+    pub row: Vec<Blows>,
+    /// Seconds without a blow until the row starts again.
+    #[serde(default)]
+    pub row_ends: f32,
     pub second: Option<Attack>,
     /// Other second attacks to choose from, by name.
     #[serde(default)]
@@ -229,7 +235,51 @@ pub struct Weapon {
     pub places: Vec<String>,
 }
 
+/// One blow in a row. Numbers that are left out stay as they are in `[attack]`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Blows {
+    /// Which movement the picture shows: "right", "left", "hook" or "smash".
+    pub how: String,
+    /// So many times the damage, the push and the range of `[attack]`.
+    #[serde(default = "one")]
+    pub damage: f32,
+    #[serde(default = "one")]
+    pub push: f32,
+    /// So many times the wait after it.
+    #[serde(default = "one")]
+    pub cooldown: f32,
+    pub windup: Option<f32>,
+    pub lift: Option<f32>,
+    pub angle: Option<f32>,
+    #[serde(default = "one")]
+    pub range: f32,
+    pub most: Option<u32>,
+    pub flings: Option<bool>,
+    pub topples: Option<f32>,
+    /// This part of the push goes to your left.
+    #[serde(default)]
+    pub across: f32,
+}
+
 impl Weapon {
+    /// The first attack as it is at this place in the row.
+    pub fn blow(&self, at: usize) -> Attack {
+        let mut a = self.attack.clone();
+        let Some(b) = self.row.get(at) else { return a };
+        a.damage *= b.damage;
+        a.push *= b.push;
+        a.cooldown *= b.cooldown;
+        a.across = b.across;
+        a.windup = b.windup.unwrap_or(a.windup);
+        a.lift = b.lift.unwrap_or(a.lift);
+        a.angle = b.angle.unwrap_or(a.angle);
+        a.range *= b.range;
+        a.most = b.most.unwrap_or(a.most);
+        a.flings = b.flings.unwrap_or(a.flings);
+        a.topples = b.topples.unwrap_or(a.topples);
+        a
+    }
     /// Whether a card does something for it, and may come.
     pub fn takes(&self, stat: Stat, card: &CardDef) -> bool {
         // More shells do nothing for a gun that only ever holds one.
@@ -337,6 +387,12 @@ pub struct Attack {
     pub air_push: f32,
     /// Whoever it hits flies, and hurts those they hit.
     pub flings: bool,
+    /// How many blows it counts as for somebody who only falls after a few. 0 is the same as 1.
+    pub topples: f32,
+    /// Somebody just out of reach in front of you: you step in this fast.
+    pub steps_in: f32,
+    /// This part of the push goes to your left. For blows in a row.
+    pub across: f32,
     /// Shells loaded for everyone that somebody it sent flying hits.
     pub loads: u32,
     /// Balls of fire it reaches fly back this fast.
@@ -408,6 +464,9 @@ pub struct Enemy {
     pub stop_at: f32,
     /// 1 is a normal person. Twice as heavy moves half as far.
     pub weight: f32,
+    /// So many blows close after each other until it falls over. Until then it only sways. 0 falls at once.
+    #[serde(default)]
+    pub footing: f32,
     /// How many kills it counts as, for your candle, your health and the next level-up. 0 is the same as 1.
     #[serde(default)]
     pub worth: u32,
@@ -587,6 +646,8 @@ pub struct SmallDef {
     pub who: Vec<String>,
     /// The one who only walks by, how likely it is in a room, and how fast.
     pub stroller: String,
+    /// He comes this many seconds into the fight, between these two.
+    pub comes: [f32; 2],
     pub walks: f32,
     pub pace: f32,
     /// How often somebody big is behind a question mark. Otherwise so many times more people.
@@ -1082,6 +1143,11 @@ pub struct JudgesDef {
     pub still: f32,
     pub slow: f32,
     pub misses: f32,
+    /// The same for a weapon without shells.
+    pub misses_close: f32,
+    /// Hit one of them or a leg from this close, and for `flinch` seconds nothing you do counts.
+    pub near: f32,
+    pub flinch: f32,
     /// How many balls they throw together, seconds between two of them, and seconds of peace after that.
     pub balls: u32,
     pub apart: f32,
@@ -1339,6 +1405,11 @@ impl Data {
         }
         if m.body.slide_height > m.body.height {
             return Err("movement: body.slide_height is taller than body.height".into());
+        }
+        for (id, w) in &self.weapons {
+            if let Some(b) = w.row.iter().find(|b| !["right", "left", "hook", "smash"].contains(&b.how.as_str())) {
+                return Err(format!("weapons.{id}: a blow in the row is \"{}\", and there is only right, left, hook and smash", b.how));
+            }
         }
         if self.weapons.is_empty() || self.maps.is_empty() {
             return Err("at least one weapon and one map are needed".into());

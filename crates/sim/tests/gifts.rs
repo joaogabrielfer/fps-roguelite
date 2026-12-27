@@ -307,6 +307,28 @@ fn a_shop_comes_now_and_then_and_never_twice() {
 }
 
 #[test]
+fn no_door_leads_to_a_shop_next_to_a_street_that_has_one() {
+    let d = data();
+    let (mut near, mut far) = (0, 0);
+    for seed in 0..60 {
+        for after_boss in [true, false] {
+            let mut s = Sim::new(d.clone(), "grey_room", seed).unwrap();
+            s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(2)]);
+            let r = s.run.as_mut().unwrap();
+            // What the plan looks like when a boss is down: the next street has a stall already.
+            r.plan.truncate(r.room as usize + 1);
+            let next = sim::run::Place { map: if after_boss { "cane_field" } else { "bandstand" }.into(), act: 0, kind: if after_boss { Stop::Calm } else { Stop::Room }, ash: false };
+            r.plan.push(next);
+            sim::gifts::doors(&mut s);
+            let n = the(&s).doors.iter().filter(|d| **d == DoorKind::Shop).count();
+            *(if after_boss { &mut near } else { &mut far }) += n;
+        }
+    }
+    assert_eq!(near, 0);
+    assert!(far > 0);
+}
+
+#[test]
 fn everything_costs_more_later_and_you_never_get_all_of_it() {
     let d = data();
     assert!((d.run.shop.buys as usize) < d.run.shop.things);

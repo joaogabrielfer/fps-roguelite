@@ -774,6 +774,10 @@ impl Sim {
         let whole = self.run.as_ref().map_or(kind.health, |r| r.small.as_ref().filter(|s| s.id == id).map_or(kind.health * r.tough(&data), |s| s.most));
         let breaks = if kind.slams > 0.0 { whole / kind.slams + 1.0 } else { 0.0 };
         let damage = if slam { s.damage.max(breaks) } else { 0.0 };
+        if let Some(e) = self.enemy_mut(id).filter(|_| slam) {
+            // All of you from above counts as two.
+            e.shaken += 1.0;
+        }
         self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam, burn: false });
         let d = &legs.ram;
         if slam && fall > d.land_from {
@@ -802,8 +806,11 @@ impl Sim {
         if !h.crash {
             e.second = second;
         }
-        e.vel += h.push / d.weight;
-        if h.push.y > 1.0 {
+        // Somebody big takes a few blows before they fall. Until then they only stumble.
+        let falls = h.knock && h.damage > 0.0 && !e.keeps(d, 1.0);
+        let push = if h.knock && !falls && !d.stays() { flat(h.push) * 0.6 } else { h.push };
+        e.vel += push / d.weight;
+        if push.y > 1.0 {
             e.on_ground = false;
         }
         if h.damage <= 0.0 {
@@ -830,7 +837,7 @@ impl Sim {
             // Somebody big only chokes on it.
             (e.health, e.act) = (part.map_or(0.0, |p| e.health - p), enemy::Act::Rest(1.6));
         }
-        if h.knock && !d.stays() {
+        if falls {
             e.down = e.down.max(0.9);
         }
         let at = e.middle(d);
@@ -985,18 +992,24 @@ impl Sim {
             let weight = data.enemies[&e.kind].weight;
             let most = data.movement.crash.most;
             let e = self.enemy_mut(id).unwrap();
-            e.vel = (dir * (push.length() * shove).min(most) + Vec3::Y * d.lift) / weight;
-            e.on_ground = false;
-            e.down = e.down.max(d.down);
             e.since_ram = 0.0;
-            e.fling();
+            let stands = e.keeps(&data.enemies[&e.kind], (hard / 9.0).floor()) && !data.enemies[&e.kind].stays();
+            if stands {
+                // Too big to go flying at once. They stumble back.
+                e.vel += dir * (push.length() * shove).min(most) * 0.6 / weight;
+            } else {
+                e.vel = (dir * (push.length() * shove).min(most) + Vec3::Y * d.lift) / weight;
+                e.on_ground = false;
+                e.down = e.down.max(d.down);
+                e.fling();
+            }
             self.events.push(Event::Ram { enemy: id, at, speed: hard });
             if self.run.as_ref().is_some_and(|r| r.part("spur") && self.arms.loaded < r.gear.magazine) {
                 self.arms.loaded += 1;
                 self.events.push(Event::Loaded);
             }
             let damage = d.least + (hard - d.from).max(0.0) * d.damage;
-            self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: !stands, crash: true, burn: false });
         }
         if !all.is_empty() {
             candle::rammed(self);

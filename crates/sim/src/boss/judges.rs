@@ -2,7 +2,7 @@
 //! Do it anyway and all of them throw fire. Kill one and their sign is worth nothing, but the last one holds two.
 
 use super::{Kind, on_top};
-use crate::data::{JudgesDef, Rule};
+use crate::data::{JudgesDef, Rule, Shape};
 use crate::enemy::Act;
 use crate::player::flat;
 use crate::run::walk_again;
@@ -24,6 +24,8 @@ pub struct Judges {
     pub shots: Vec<(f32, u32)>,
     /// Seconds in which nothing counts.
     pub peace: f32,
+    /// You hit one of them from close by: for this long nobody holds up a sign.
+    pub cowed: f32,
     /// The rule you broke last, and how long ago.
     pub broke: Option<Rule>,
     pub since_broke: f32,
@@ -57,7 +59,7 @@ pub(super) fn enter(sim: &mut Sim, d: &JudgesDef, trick: bool) -> (Kind, Vec<u32
         .collect();
     let legs: Vec<u32> = d.legs.iter().map(|at| sim.add_enemy(&d.leg, *at, 0.0)).collect();
     let who = judges.iter().map(|j| j.0).collect();
-    let j = Judges { judges, legs, first: None, fill: [0.0; 4], shots: vec![], peace: 1.5, broke: None, since_broke: 9.0, creak: None, fallen: None };
+    let j = Judges { judges, legs, first: None, fill: [0.0; 4], shots: vec![], peace: 1.5, cowed: 0.0, broke: None, since_broke: 9.0, creak: None, fallen: None };
     (Kind::Judges(j), who)
 }
 
@@ -149,8 +151,15 @@ fn judge(sim: &mut Sim, d: &JudgesDef, b: &mut Judges) {
         return;
     }
     let p = &sim.player;
-    let attack = sim.events.iter().any(|e| matches!(e, Event::Line { second: false, .. }));
-    let hit = sim.events.iter().any(|e| matches!(e, Event::Line { second: false, enemy: true, .. } | Event::FloorHop));
+    // Whoever is right in front of them and hits them has their hands full already.
+    let theirs = |id: &u32| b.legs.contains(id) || b.judges.iter().any(|j| j.0 == *id);
+    let close = sim.events.iter().any(|e| matches!(e, Event::Hit { enemy, at, .. } if theirs(enemy) && at.distance(p.pos) < d.near));
+    b.cowed = if close { d.flinch } else { (b.cowed - DT).max(0.0) };
+    // A weapon without lines has only its blows, and those are easier to miss with.
+    let blows = sim.weapon().is_some_and(|w| w.attack.shape != Shape::Line);
+    let misses = if sim.weapon().is_some_and(|w| w.magazine == 0) { d.misses_close } else { d.misses };
+    let attack = sim.events.iter().any(|e| matches!(e, Event::Line { second: false, .. }) || blows && matches!(e, Event::Attack { second: false }));
+    let hit = sim.events.iter().any(|e| matches!(e, Event::Line { second: false, enemy: true, .. } | Event::FloorHop) || blows && matches!(e, Event::Hit { .. }));
     let reload = sim.events.iter().any(|e| matches!(e, Event::Reloading));
     let slow = flat(p.vel).length() < d.slow;
     let rules = forbidden(sim, b);
@@ -161,13 +170,14 @@ fn judge(sim: &mut Sim, d: &JudgesDef, b: &mut Judges) {
             continue;
         }
         *f += match r {
+            _ if b.cowed > 0.0 => -DT * 3.0,
             Rule::Ground if p.on_ground => DT / d.ground,
             Rule::Still if slow => DT / d.still,
             // Doing it right for a moment makes up for it.
             Rule::Ground | Rule::Still => -DT * 3.0,
             Rule::Reload => reload as u8 as f32,
             Rule::Miss if hit => -1.0,
-            Rule::Miss => attack as u8 as f32 / d.misses,
+            Rule::Miss => attack as u8 as f32 / misses,
         };
         *f = f.clamp(0.0, 1.0);
     }

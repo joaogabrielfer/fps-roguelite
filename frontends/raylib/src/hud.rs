@@ -1,6 +1,6 @@
 //! What is on the screen while you play, always as sharp as the window, over the coarse picture.
 
-use crate::controls::Controls;
+use crate::controls::{Burns, Controls};
 use crate::feel::Feel;
 use crate::gfx::{Rgb, arc, rect, ring, stroke, triangle};
 use crate::print::{Face, Print, turned};
@@ -21,6 +21,9 @@ pub const GREEN: Rgb = [150, 205, 120];
 pub const DIM: Rgb = [176, 160, 160];
 /// Everything that is a price you pay.
 pub const CURSED: Rgb = [138, 20, 24];
+/// Seconds you have to read what a door did to you, and how long that needs to get into its corner.
+const CURSE_READ: f32 = 1.8;
+const CURSE_FLIES: f32 = 0.55;
 /// The second colour in prints.
 pub const BLOOD: Rgb = [168, 40, 34];
 /// In range, but not where it hits hardest.
@@ -540,6 +543,19 @@ impl<'a> Hud<'a> {
 
     }
 
+    /// A warm glow at both sides while you burn the candle. The flames in it are in `view/blaze.rs`.
+    fn burning(&self, view: &View) {
+        let (k, since) = view.burning();
+        if k < 0.02 {
+            return;
+        }
+        let burst = (-since * 5.0).exp();
+        let warm = [255, 120, 30];
+        let wide = self.w * (0.10 + 0.16 * burst);
+        crate::gfx::fade(0.0, 0.0, wide, self.h, warm, (0.20 + 0.35 * burst) * k, 0.0);
+        crate::gfx::fade(self.w - wide, 0.0, wide, self.h, warm, 0.0, (0.20 + 0.35 * burst) * k);
+    }
+
     /// Everything on screen in a run. The candle isn't here on purpose: it's on your weapon.
     pub fn run(&self, sim: &Sim, view: &View, c: Option<&Controls>, overlay: bool) {
         let Some(r) = &sim.run else { return };
@@ -552,6 +568,7 @@ impl<'a> Hud<'a> {
         }
         let keys = c;
         let u = self.u as f32;
+        self.burning(view);
         let (x, y) = (self.px(18.0), self.h - self.px(40.0));
         let long = self.px(170.0);
         let part = r.health / r.most_health;
@@ -571,17 +588,21 @@ impl<'a> Hud<'a> {
         if let Some(curse) = r.curse {
             // A row of its own over the masks, just as large as they are.
             let up = if bare_row(sim, r) { 48.0 } else { 89.0 };
-            // First large, in the middle. Then it goes to its corner and stays until the act is over.
-            let k = ((view.arrived - 3.2) / 0.5).clamp(0.0, 1.0);
-            let k = if r.fresh_curse() { k * k * (3.0 - 2.0 * k) } else { 1.0 };
-            self.curse_tag(curse, x, y - self.px(up), k * k);
-            if k < 1.0 {
+            // First large, in the middle. Then it flies into its corner and stays there until the act is over.
+            let flies = if r.fresh_curse() { ((view.arrived - CURSE_READ) / CURSE_FLIES).clamp(0.0, 1.0) } else { 1.0 };
+            if flies < 1.0 {
                 let under = format!("until you leave {}", sim.data.run.act[r.place().act].name);
-                self.curse_ribbon(curse, &under, self.w * 0.5, self.h * 0.40, (view.arrived * 5.0).min(1.0) * (1.0 - k));
+                let side = self.px(34.0);
+                self.curse_ribbon(curse, &under, [self.w * 0.5, self.h * 0.40], [x + side * 0.5, y - self.px(up) + side * 0.5], (view.arrived * 6.0).min(1.0), flies);
+            } else {
+                // It lands a bit too large, and settles.
+                let lands = ((view.arrived - CURSE_READ - CURSE_FLIES) / 0.22).clamp(0.0, 1.0);
+                self.curse_tag(curse, x, y - self.px(up), 1.0 + if r.fresh_curse() { 0.45 * (1.0 - lands) * (1.0 - lands) } else { 0.0 });
             }
         }
         // Kills to the next level-up.
         self.bar(x, y + self.px(18.0), long, self.px(4.0), r.got as f32 / r.need.max(1) as f32, GOLD);
+        self.say(&format!("Level {}", r.level + 1), x + long + self.px(9.0), y + self.px(13.0), 1, GOLD);
 
         let mid = self.w * 0.5;
         let left = sim.enemies.iter().filter(|e| e.alive()).count() + r.coming();
@@ -762,8 +783,13 @@ impl<'a> Hud<'a> {
             "burn" => (
                 "You can burn it",
                 [
-                    format!("Hold {}: you pick up speed at once, and run half again as fast.", c.name("burn")),
-                    "Your candle goes four times as fast while you do. It stops by itself in the red part.".into(),
+                    format!("{} {}: you pick up speed at once, and run half again as fast.", if c.burns == Burns::Hold { "Hold" } else { "Press" }, c.name("burn")),
+                    match c.burns {
+                        Burns::Toggle => "Press it again to stop. Your candle goes four times as fast, and it stops by itself in the red part.",
+                        Burns::Once => "It lasts four seconds. Your candle goes four times as fast, and it stops by itself in the red part.",
+                        Burns::Hold => "Your candle goes four times as fast while you do. It stops by itself in the red part.",
+                    }
+                    .into(),
                     "The fuller your candle, the faster you can get.".into(),
                 ],
             ),
@@ -801,9 +827,9 @@ impl<'a> Hud<'a> {
     }
 
     /// The bad thing you carry, small: a patch of red cloth with only its picture, sewn on. What it does is in the inventory.
-    pub fn curse_tag(&self, c: Curse, x: f32, y: f32, a: f32) {
-        let side = self.px(34.0);
-        turned(x + side * 0.5, y + side * 0.5, -2.5, 1.0, || {
+    pub fn curse_tag(&self, c: Curse, x: f32, y: f32, size: f32) {
+        let (side, a) = (self.px(34.0), 1.0);
+        turned(x + side * 0.5, y + side * 0.5, -2.5, size, || {
             self.print.surface("block", x + self.px(1.5), y + self.px(2.5), side, side, self.px(5.0), INK, 0.6 * a);
             self.print.surface("block", x, y, side, side, self.px(5.0), CURSED, a);
             let (n, e, long) = (5, self.px(2.4), side - self.px(6.0));
@@ -816,17 +842,23 @@ impl<'a> Hud<'a> {
             self.curse_picture(c, x + self.px(5.0), y + self.px(5.0), side - self.px(10.0), a);
         });
     }
-    /// And large, with what it does. `k` is how much of it is there.
-    pub fn curse_ribbon(&self, c: Curse, under: &str, x: f32, y: f32, k: f32) {
+    /// And large, with what it does. `k` is how much of it is there. With `flies` it goes from its place in the middle to
+    /// the middle of its patch, from 0 to 1: the words are rolled up, and only the picture arrives.
+    pub fn curse_ribbon(&self, c: Curse, under: &str, from: [f32; 2], to: [f32; 2], k: f32, flies: f32) {
         let (name, what) = c.words();
         let (big, small) = (self.px(30.0), self.px(15.5));
         let side = self.px(64.0);
         let text = self.print.width(name, big, Face::Title).max(self.print.width(what, small, Face::Text)).max(self.print.width(under, small, Face::Text));
-        let (w, h) = (side + text + self.px(44.0), self.px(82.0));
+        let (full, h) = (side + text + self.px(44.0), self.px(82.0));
+        let soft = |q: f32| { let q = q.clamp(0.0, 1.0); q * q * (3.0 - 2.0 * q) };
+        let (rolls, goes) = (soft(flies / 0.45), soft((flies - 0.12) / 0.88));
+        let (w, words) = (full + (h - full) * rolls, k * (1.0 - flies * 4.5).max(0.0));
         // It is slapped on: too large first, then it sits.
-        let size = 1.0 + (1.0 - k) * 0.5;
-        turned(x, y + h * 0.5, -1.6, size, || {
-            let x = x - w * 0.5;
+        let size = (1.0 + (1.0 - k) * 0.5) * (1.0 + (self.px(34.0) / h - 1.0) * goes);
+        // Up a little first, then down into the corner.
+        let at = [from[0] + (to[0] - from[0]) * goes, from[1] + h * 0.5 + (to[1] - from[1] - h * 0.5) * goes * goes - self.px(26.0) * (goes * std::f32::consts::PI).sin()];
+        turned(at[0], at[1], -1.6 - 0.9 * goes - 10.0 * (flies * std::f32::consts::PI).sin(), size, || {
+            let (x, y) = (at[0] - w * 0.5, at[1] - h * 0.5);
             self.print.surface("block", x + self.px(3.0), y + self.px(5.0), w, h, self.px(9.0), INK, 0.6 * k);
             self.print.surface("block", x, y, w, h, self.px(9.0), CURSED, k);
             // A seam along both edges.
@@ -836,11 +868,14 @@ impl<'a> Hud<'a> {
                     crate::gfx::stroke(at(i as f32), sy, at(i as f32 + 0.5), sy, self.px(1.2), [236, 150, 110], 0.7 * k);
                 }
             }
-            self.curse_picture(c, x + self.px(12.0), y + (h - side) * 0.5, side, k);
+            self.curse_picture(c, x + self.px(12.0) - self.px(3.0) * rolls, y + (h - side) * 0.5, side, k);
+            if words <= 0.0 {
+                return;
+            }
             let tx = x + side + self.px(26.0);
-            self.print.write(name, tx, y + self.px(8.0), big, Face::Title, PAPER, k);
-            self.print.write(what, tx, y + self.px(40.0), small, Face::Text, [255, 214, 170], k);
-            self.print.write(under, tx, y + self.px(56.0), small, Face::Text, [226, 160, 134], k);
+            self.print.write(name, tx, y + self.px(8.0), big, Face::Title, PAPER, words);
+            self.print.write(what, tx, y + self.px(40.0), small, Face::Text, [255, 214, 170], words);
+            self.print.write(under, tx, y + self.px(56.0), small, Face::Text, [226, 160, 134], words);
         });
     }
     /// What it takes from you, crossed out.

@@ -32,6 +32,10 @@ pub struct Arms {
     pub turns: u32,
     /// How many first attacks have started, so the picture knows which hand it is: an odd number is the right one.
     pub fist: u32,
+    /// For a weapon whose first attack is a row: which blow comes next, which one it was last, and how long nothing came.
+    pub next: usize,
+    pub blow: usize,
+    pub idle: f32,
     pub around: f32,
     pub(crate) want: [f32; 2],
     /// Only for a gun with a cylinder.
@@ -55,6 +59,9 @@ impl Arms {
             now_second: false,
             turns: 0,
             fist: 0,
+            next: 0,
+            blow: 0,
+            idle: 9.0,
             around: 0.0,
             want: [9.0; 2],
             six: Default::default(),
@@ -103,6 +110,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let a = &mut sim.arms;
     a.now_second = false;
     a.hopped &= !landed;
+    a.idle = if a.cooldown > 0.0 { 0.0 } else { (a.idle + DT).min(9.0) };
     a.cooldown = (a.cooldown - DT).max(0.0);
     a.since_attack = (a.since_attack + DT).min(9.0);
     a.since_second = (a.since_second + DT).min(9.0);
@@ -197,7 +205,8 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             return;
         }
         a.windup = None;
-        let def = if second { w.second.as_ref() } else { Some(&w.attack) };
+        let first = w.blow(a.blow);
+        let def = if second { w.second.as_ref() } else { Some(&first) };
         if let Some(def) = def {
             strike(sim, &data, def, second);
         }
@@ -206,8 +215,12 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     if a.cooldown > 0.0 {
         return;
     }
+    if a.idle > w.row_ends {
+        a.next = 0;
+    }
+    let first = w.blow(a.next);
     for second in [false, true] {
-        let Some(def) = (if second { w.second.as_ref() } else { Some(&w.attack) }) else { continue };
+        let Some(def) = (if second { w.second.as_ref() } else { Some(&first) }) else { continue };
         // Those two are held, and have their own way.
         if second && (def.aims > 0.0 || def.finds > 0.0) {
             continue;
@@ -236,7 +249,11 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             crate::items::used_second(sim);
         }
         if !second {
-            sim.arms.fist += 1;
+            let a = &mut sim.arms;
+            a.fist += 1;
+            a.blow = a.next;
+            a.next = if w.row.is_empty() { 0 } else { (a.next + 1) % w.row.len() };
+            step_in(sim, &data, def);
             if skid && sim.player.sliding && sim.player.on_ground {
                 let m = sim.movement().clone();
                 sim.player.gain(3.0, &m);
@@ -253,6 +270,26 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             strike(sim, &data, def, second);
         }
         return;
+    }
+}
+
+/// Somebody is just too far away, right in front of you: you go to them with the blow.
+fn step_in(sim: &mut Sim, data: &Data, def: &Attack) {
+    if def.steps_in <= 0.0 {
+        return;
+    }
+    let (eye, look) = (sim.player.eye(&data.movement), sim.player.look());
+    let near = sim.enemies.iter().filter(|e| e.alive() && !e.calm()).filter_map(|e| {
+        let d = &data.enemies[&e.kind];
+        let to = e.middle(d) - eye;
+        let far = to.length() - d.width * 0.5;
+        (far > def.range * 0.55 && far < def.range + 1.3 && to.dot(look) > to.length() * 0.86 && sim.solid.ray(eye, to.normalize_or_zero(), to.length()).1.is_none()).then_some((far, to))
+    });
+    let Some((_, to)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else { return };
+    let dir = crate::player::flat(to).normalize_or_zero();
+    let more = def.steps_in - sim.player.vel.dot(dir);
+    if more > 0.0 {
+        sim.player.vel += dir * more;
     }
 }
 
@@ -400,19 +437,26 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             let mine = def.own_speed * sim.player.vel.dot(look).max(0.0);
             for (id, _, _) in hits {
                 let aloft = def.air_push > 0.0 && sim.enemy(id).is_some_and(|e| !e.on_ground);
-                let push = (look * (def.push + mine) + Vec3::Y * def.lift) * if aloft { def.air_push } else { 1.0 };
+                let left = Vec3::new(look.z, 0.0, -look.x).normalize_or_zero();
+                let out = (look + left * def.across).normalize_or(look);
+                let mut push = (out * (def.push + mine) + Vec3::Y * def.lift) * if aloft && def.lift >= 0.0 { def.air_push } else { 1.0 };
                 let (damage, crit) = crate::run::worth(sim, id, def.damage * air(sim, def, id));
                 let stays = sim.enemy(id).is_some_and(|e| data.enemies[&e.kind].lasts());
-                if def.flings
-                    && !stays
-                    && let Some(e) = sim.enemy_mut(id)
-                {
-                    e.vel = Vec3::ZERO;
-                    e.down = e.down.max(1.3);
-                    e.fling();
-                    e.loads = def.loads;
+                let mut knock = true;
+                if let Some(e) = sim.enemy_mut(id).filter(|_| !stays) {
+                    if e.keeps(&data.enemies[&e.kind], def.topples) {
+                        // Still on their feet: only a step back.
+                        (knock, push) = (false, crate::player::flat(push) * 0.6);
+                    } else if def.flings || aloft && def.lift < 0.0 {
+                        e.vel = Vec3::ZERO;
+                        e.down = e.down.max(1.3);
+                        e.fling();
+                        e.loads = def.loads;
+                    } else if def.topples > 2.0 {
+                        e.down = e.down.max(1.8);
+                    }
                 }
-                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false, burn: false });
+                sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock, crash: false, burn: false });
                 bowl(sim, id, bowls);
             }
             if def.returns > 0.0 {

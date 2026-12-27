@@ -62,6 +62,16 @@ pick = "light"
 2_light = { degrees = 8.0 }
 3_strong = { degrees = 20.0 }
 
+[passing]
+name = "When the Gentleman walks by"
+about = "The fight waits a moment, your head turns to him, and two crooked pictures show who he is."
+group = "Camera"
+order = 11
+pick = "film"
+[passing.options]
+1_off = { on = 0.0 }
+2_film = { on = 1.0 }
+
 [burn_view]
 name = "Wider view while you burn the candle"
 about = "Holding the button for burning opens the view, on top of what speed does."

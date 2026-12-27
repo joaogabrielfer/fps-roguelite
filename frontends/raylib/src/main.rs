@@ -27,6 +27,7 @@ mod nights;
 mod panel;
 mod parts;
 mod patterns;
+mod passing;
 mod photo;
 mod preview;
 mod print;
@@ -50,6 +51,7 @@ use gfx::Gfx;
 use hud::{Hud, Meter};
 use parts::Parts;
 use menu::{Ask, Did, Menu, Page};
+use passing::Passing;
 use photo::{Past, Photo};
 use preview::Preview;
 use print::Print;
@@ -91,6 +93,8 @@ For tests, without showing a window:
   --mouse X,Y             where the mouse is
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --meet 6                look at whoever is big in this room, from this close
+  --buy 2                 with --talk: buys what lies in this place on the stall, counted from 1
+  --passing 1.2           the Gentleman walks by, this many seconds after everything stood still
   --over                  as if everyone in the room was dead
   --doors mask,part       and these are the ways out
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
@@ -142,6 +146,9 @@ struct Args {
     /// Running from the button on, and looking back in the picture.
     ahead: bool,
     meet: Option<f32>,
+    passing: Option<f32>,
+    /// Buys what lies in this place on the stall.
+    buy: Vec<usize>,
     back: bool,
     /// A mask that just reached this level, like eel:4.
     grew: Option<(String, u32)>,
@@ -270,6 +277,8 @@ fn args() -> Result<Args, String> {
                 a.from = Some(v.try_into().map_err(|_| "--from wants X,Y,Z,YAW,PITCH")?);
             }
             "--meet" => a.meet = v()?.parse().ok(),
+            "--buy" => a.buy.push(v()?.parse::<usize>().map_err(|e| e.to_string())?),
+            "--passing" => a.passing = v()?.parse().ok(),
             "--tip" => a.tip = Some(v()?),
             "--cards" => {
                 a.cards = cards_named(&v()?)?;
@@ -430,6 +439,9 @@ impl Laps {
         best
     }
 }
+
+/// Pictures a second while you're in another window.
+const AWAY: i32 = 30;
 
 fn main() {
     #[cfg(windows)]
@@ -625,6 +637,7 @@ fn play() -> Result<(), String> {
     }
 
     let mut calm_rate = 0;
+    let mut passing: Option<Passing> = None;
     loop {
         if unsafe { ffi::WindowShouldClose() } {
             break;
@@ -651,7 +664,23 @@ fn play() -> Result<(), String> {
             continue;
         }
         // A menu that draws as fast as it can takes the graphics card away from everything else, the mouse pointer too.
-        let most = if menu.open || bag.open || table.open || console.open { unsafe { ffi::GetMonitorRefreshRate(ffi::GetCurrentMonitor()).max(60) } } else { 0 };
+        // Only one thing may hold it back: the monitor or the clock, never both.
+        // A window nobody sees gets about one picture a second from the monitor, and is still waiting for it when you
+        // come back. So while you're somewhere else the clock does it.
+        let away = args.really.is_none() && unsafe { !ffi::IsWindowFocused() };
+        let sync = set.vsync && !away;
+        unsafe {
+            if sync != ffi::IsWindowState(0x40) {
+                if sync { ffi::SetWindowState(0x40) } else { ffi::ClearWindowState(0x40) }
+            }
+        }
+        let most = if away {
+            AWAY
+        } else if !sync && (menu.open || bag.open || table.open || console.open) {
+            unsafe { ffi::GetMonitorRefreshRate(ffi::GetCurrentMonitor()).max(60) }
+        } else {
+            0
+        };
         if most != calm_rate {
             calm_rate = most;
             unsafe { ffi::SetTargetFPS(most) };
@@ -668,6 +697,41 @@ fn play() -> Result<(), String> {
             let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
             photo.enter(&sim, &past, &mut view, (yaw, pitch), fov);
             unsafe { ffi::DisableCursor() };
+        }
+        // Everything waits while the Gentleman walks by, and longer if you're somewhere else.
+        if let Some(p) = passing.as_mut().filter(|_| !menu.open && !photo.on && unsafe { ffi::IsWindowFocused() }) {
+            if keys.hit("jump") || keys.hit("menu") {
+                p.skip();
+            }
+            let goes_on = p.step(&mut view, dt);
+            for name in ["wind", "scrape", "dread"] {
+                snd.hum(name, 0.0, 1.0, dt);
+            }
+            snd.band(&sound::Scene { mood: "stroll", ..scene(&sim, &feel) }, dt);
+            snd.update();
+            view.follow(&p.sim, &mut g);
+            view.draw(&mut g, &p.sim, &feel, &set, (yaw, pitch), 1.0, None, window, Some(&p.lens()));
+            let mut finish = view.finish(&p.sim, &feel);
+            p.polish(&mut finish);
+            g.finish(&finish);
+            print.letters(&feel);
+            unsafe {
+                ffi::BeginDrawing();
+                ffi::ClearBackground(gfx::rgba([0; 3], 1.0));
+            }
+            g.show(window, &finish);
+            p.draw(&Hud::new(window.0, window.1, &print));
+            if keys.hit("picture") {
+                toast = save_picture(&root);
+            }
+            unsafe { ffi::EndDrawing() };
+            if !goes_on {
+                passing = None;
+                behind = 0.0;
+                view.follow(&sim, &mut g);
+            }
+            keys.forget();
+            continue;
         }
         if photo.on {
             let mouse = unsafe { ffi::GetMouseDelta() };
@@ -848,6 +912,14 @@ fn play() -> Result<(), String> {
                 }
                 view.after_tick(&sim, &feel, &mut snd);
                 panels.note(&sim);
+                if sim.events.iter().any(|e| matches!(e, Event::Small { calm: true, .. })) && feel.get("passing", "on") > 0.0 && watching.is_none() {
+                    let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
+                    passing = Passing::new(&sim, &view, (yaw, pitch), fov);
+                    if passing.is_some() {
+                        snd.play("passing", 1.0, 1.0);
+                        behind = 0.0;
+                    }
+                }
             }
             if !console.open && !table.open {
                 shown_again(&mut still, sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()));
@@ -1053,8 +1125,10 @@ fn play() -> Result<(), String> {
             // A moment first, so a key you were already pressing doesn't choose for you.
             if choosing && tip.is_none() && deck.age > cards::READY && !deck.smith.open {
                 for i in 0..5 {
-                    if keys.hit(["card1", "card2", "card3", "card4", "card5"][i]) {
-                        todo.push(Command::Pick(i));
+                    if keys.hit(["card1", "card2", "card3", "card4", "card5"][i])
+                        && let Some(which) = deck.at_place(i)
+                    {
+                        todo.push(Command::Pick(which));
                     }
                 }
             }
@@ -1161,7 +1235,7 @@ fn play() -> Result<(), String> {
                         continue;
                     }
                     None => {
-                        let i = Input { x: walk.0, z: walk.1, yaw, pitch, buttons: keys.buttons() };
+                        let i = Input { x: walk.0, z: walk.1, yaw, pitch, buttons: keys.buttons(&sim) };
                         (i, std::mem::take(&mut todo))
                     }
                 };
@@ -1251,6 +1325,8 @@ fn play() -> Result<(), String> {
             toast = (e, true, -4.0);
         }
         if let Some(w) = again.take() {
+            passing = None;
+            view.still = None;
             tip = None;
             past.forget();
             keep_run(&root, &sim, &record, data_changed, helped, &mut keeps);
@@ -1483,11 +1559,9 @@ fn play() -> Result<(), String> {
             toast = save_picture(&root);
         }
         parts.was("everything on top");
+        keys.burns = controls::Burns::of(&set.burns);
         unsafe {
             ffi::EndDrawing();
-            if set.vsync != ffi::IsWindowState(0x40) {
-                if set.vsync { ffi::SetWindowState(0x40) } else { ffi::ClearWindowState(0x40) }
-            }
         }
         parts.was("waiting for the graphics card and the monitor");
         if !menu.open {
@@ -1956,6 +2030,9 @@ fn shots(
             if args.talk && tick == 20 {
                 todo.push(Command::Talk);
             }
+            if let Some(which) = args.buy.iter().enumerate().find(|(i, _)| tick == 40 + *i * 20).and_then(|(_, n)| deck.at_place(n.saturating_sub(1))) {
+                todo.push(Command::Pick(which));
+            }
             if let (Some(r), Some(end)) = (sim.run.as_mut(), args.end) {
                 r.phase = Phase::Over(end);
             }
@@ -2075,6 +2152,30 @@ fn shots(
             // With nothing after the last ; it stays closed.
             console.open = !last.is_empty() || !t.contains(';');
             console.typed(last);
+        }
+        if let Some(t) = args.passing {
+            let mut p = Passing::new(sim, view, (hands.yaw, hands.pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov }).ok_or("the Gentleman isn't here")?;
+            for _ in 0..(t * 60.0).round() as u32 {
+                p.step(view, 1.0 / 60.0);
+            }
+            print.letters(feel);
+            view.follow(&p.sim, g);
+            view.draw(g, &p.sim, feel, set, (hands.yaw, hands.pitch), 1.0, None, size, Some(&p.lens()));
+            let mut finish = view.finish(&p.sim, feel);
+            p.polish(&mut finish);
+            g.finish(&finish);
+            unsafe { ffi::BeginTextureMode(target) };
+            g.show(size, &finish);
+            p.draw(&Hud::new(size.0, size.1, print));
+            unsafe {
+                ffi::EndTextureMode();
+                let mut img = ffi::LoadImageFromTexture(target.texture);
+                ffi::ImageFlipVertical(&mut img);
+                gfx::save_png(img, Path::new(&file))?;
+            }
+            view.still = None;
+            println!("{file}: the Gentleman walks by");
+            continue;
         }
         view.draw(g, sim, feel, set, (hands.yaw + if args.back { std::f32::consts::PI } else { 0.0 }, hands.pitch), 1.0, laps.best.as_ref(), size, None);
         print.letters(feel);

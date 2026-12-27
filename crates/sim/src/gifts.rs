@@ -114,7 +114,7 @@ pub struct Worn {
 pub enum Curse {
     /// Everything hurts you more.
     ThinSkin,
-    /// Kills give no health.
+    /// Kills give half the health.
     DryMouth,
     /// The candle burns faster.
     Draught,
@@ -124,7 +124,7 @@ impl Curse {
     pub fn words(self) -> (&'static str, &'static str) {
         match self {
             Curse::ThinSkin => ("Thin Skin", "every hit takes 50% more health"),
-            Curse::DryMouth => ("Dry Mouth", "kills give no health"),
+            Curse::DryMouth => ("Dry Mouth", "kills give only half the health"),
             Curse::Draught => ("Draught", "your candle burns 50% faster"),
         }
     }
@@ -512,7 +512,10 @@ pub fn doors(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     // One of them can lead to the stall, but never all of them.
     let shop = &data.run.shop;
-    if !shop.map.is_empty() && !r.night.has("no_shop") && r.shop_rest == 0 && r.fights >= shop.from && out.len() > 1 && sim.rng.unit() < shop.chance {
+    // Not when the next place has a stall already, like the one after a boss, and not right after one.
+    let here = r.room as usize;
+    let stall = r.plan.iter().enumerate().any(|(i, p)| i > 0 && p.kind == Stop::Calm && i + 2 >= here && i <= here + 1);
+    if !stall && !shop.map.is_empty() && !r.night.has("no_shop") && r.shop_rest == 0 && r.fights >= shop.from && out.len() > 1 && sim.rng.unit() < shop.chance {
         let i = sim.rng.next_u32() as usize % out.len();
         out[i] = DoorKind::Shop;
         r.shop_rest = shop.rest;
@@ -1161,7 +1164,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     if r.shield > 0.0 {
         add("Body", "Shield", r.shield.ceil(), "");
     }
-    add("Body", "Health per kill", if r.curse == Some(Curse::DryMouth) { 0.0 } else { data.run.body.kill }, "");
+    add("Body", "Health per kill", data.run.body.kill * if r.curse == Some(Curse::DryMouth) { 0.5 } else { 1.0 }, "");
     add("Body", "Running speed", r.legs.run.speed, " m/s");
     let c = &data.run.candle;
     let draught = if r.curse == Some(Curse::Draught) { 1.5 } else { 1.0 };

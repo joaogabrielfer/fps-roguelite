@@ -176,3 +176,35 @@ fn teeth_make_you_stronger_with_the_crown() {
     s.step(&Input::default(), &[Command::Teeth(100)]);
     assert!((plain(&mut s) / before - 1.4).abs() < 0.01);
 }
+
+#[test]
+fn he_comes_in_the_middle_of_a_fight_and_not_at_its_start() {
+    // Always, so it doesn't take a hundred nights to see him.
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut raw = Data::load(root).unwrap().raw;
+    raw["night"]["small"]["walks"] = toml::Value::Float(1.0);
+    let d = Arc::new(Data::from_table(raw, vec![]).unwrap());
+    let [soon, late] = d.night.small.comes;
+    let mut seen = 0;
+    for seed in 1..=6 {
+        let mut s = Sim::new(d.clone(), "grey_room", seed).unwrap();
+        s.step(&Input::default(), &[Command::Run("whip".into()), Command::Room(1), Command::Safe(true)]);
+        assert!(the(&s).small.is_none());
+        let mut fought = 0.0;
+        for _ in 0..HZ * 20 {
+            s.step(&Input::default(), &[]);
+            fought += if the(&s).phase == Phase::Fight { 1.0 / HZ as f32 } else { 0.0 };
+            if s.events.iter().any(|e| matches!(e, Event::Small { calm: true, .. })) {
+                assert!(fought >= soon - 0.1 && fought <= late + 0.1, "after {fought}");
+                seen += 1;
+                // The picture lets him walk on alone.
+                let was: Vec<_> = s.enemies.iter().map(|e| e.pos).collect();
+                sim::small::stroll(&mut s, 0.5, false).unwrap();
+                let moved = s.enemies.iter().zip(was).filter(|(e, p)| e.pos != *p).count();
+                assert_eq!(moved, 1);
+                break;
+            }
+        }
+    }
+    assert!(seen >= 4, "only {seen} times");
+}

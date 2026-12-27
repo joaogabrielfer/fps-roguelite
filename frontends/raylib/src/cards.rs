@@ -276,6 +276,18 @@ const LONG: f32 = 4.2;
 const LAID: f32 = 4.0;
 const WIDE: f32 = 4.6;
 
+/// Where each of these lay on the full stall, if they're all from there.
+fn places(all: &[Card], now: &[Card]) -> Option<Vec<usize>> {
+    let mut from = 0;
+    now.iter()
+        .map(|c| {
+            let i = from + all[from..].iter().position(|a| a == c)?;
+            from = i + 1;
+            Some(i)
+        })
+        .collect()
+}
+
 /// A card on its way out after you chose.
 struct Leaving {
     card: Printed,
@@ -292,6 +304,10 @@ pub struct Deck {
     back: Option<ffi::RenderTexture2D>,
     printed: Vec<Printed>,
     cards: Vec<Card>,
+    /// Where each of them lies. What is sold leaves its place empty, and nothing else moves.
+    places: Vec<usize>,
+    /// Everything that lay on the stall when you first came to it.
+    stall: Vec<Card>,
     /// Why they are here.
     ask: Ask,
     /// How many cards you took before these.
@@ -459,6 +475,8 @@ impl Deck {
             back: None,
             printed: vec![],
             cards: vec![],
+            places: vec![],
+            stall: vec![],
             ask: Ask::LevelUp,
             taken: 0,
             fine: 0,
@@ -587,7 +605,7 @@ impl Deck {
             let card = self.printed.remove(i);
             self.leaving.push(Leaving { card, from: self.poses.remove(i), age: 0.0, chosen: true, side: 1.0 });
             self.sounds.extend(taking(&self.cards[i], sim));
-            (self.lean.remove(i), self.lift.remove(i), self.cards.remove(i));
+            (self.lean.remove(i), self.lift.remove(i), self.cards.remove(i), self.places.remove(i));
             (self.over, self.at) = (None, None);
             self.sounds.push(("paid", 0.9, 1.0));
         } else if *now != self.cards {
@@ -615,6 +633,14 @@ impl Deck {
                 self.sounds.push(("leave", 1.0, 1.0));
             }
             self.cards = now.clone();
+            self.places = if sim.run.as_ref().is_some_and(|r| r.ask == Ask::Stall) {
+                places(&self.stall, now).unwrap_or_else(|| {
+                    self.stall = now.clone();
+                    (0..now.len()).collect()
+                })
+            } else {
+                (0..now.len()).collect()
+            };
             // What is on your weapon may be new.
             self.bench.take().map(Bench::drop);
             self.age = 0.0;
@@ -1345,6 +1371,10 @@ impl Deck {
         }
     }
     /// The planks of a stall. Everything lies on them.
+    /// The card that lies in this place, counted from the left. Its key is always the same one.
+    pub fn at_place(&self, place: usize) -> Option<usize> {
+        self.places.iter().position(|p| *p == place)
+    }
     fn draw_table(&self, hud: &Hud, y: f32, deep: f32) {
         for (d, c, a) in [(hud.px(12.0), INK, 0.6), (0.0, [255; 3], 1.0)] {
             hud.print.layer("real/counter", false, 0.0, y + d, hud.w, deep, c, a);
@@ -1361,19 +1391,21 @@ impl Deck {
         let floor = hud.h * if table { 0.115 } else { 0.108 };
         let room = hud.px(200.0 * H / W);
         // An item's card lies on its side, so it takes more of the string.
-        let slots: Vec<f32> = self.cards.iter().map(|c| if matches!(c.what, Thing::Item(_) | Thing::Hook | Thing::Drink | Thing::Candles) { items::ROOM } else { 1.0 }).collect();
+        let selling = self.ask == Ask::Stall;
+        let all = if selling { &self.stall } else { &self.cards };
+        let slots: Vec<f32> = all.iter().map(|c| if matches!(c.what, Thing::Item(_) | Thing::Hook | Thing::Drink | Thing::Candles) { items::ROOM } else { 1.0 }).collect();
         let many: f32 = slots.iter().sum();
         let k = if bench {
             (deep * 0.655 / room).min(hud.w * 0.92 / (many * hud.px(200.0)))
         } else if table {
             (deep * 0.715 / room).min(hud.w * 0.94 / (many * hud.px(210.0)))
         } else {
-            (hud.w / (hud.px(200.0) * many + hud.px(22.0) * n as f32 + hud.px(24.0))).min(1.0)
+            (hud.w / (hud.px(200.0) * many + hud.px(22.0) * slots.len() as f32 + hud.px(24.0))).min(1.0)
         };
         // Something rare is alone, so it can be larger.
         let k = if self.ask == Ask::Found && !lies { k * if n == 1 { 1.24 } else { 1.0 } } else { k };
         let (wide, high) = (hud.px(200.0) * k, room * k);
-        let gap = if lies { ((hud.w * 0.92 - many * wide) / n as f32).clamp(0.0, hud.px(if bench { 64.0 } else { 40.0 })) } else { hud.px(20.0) * k };
+        let gap = if lies { ((hud.w * 0.92 - many * wide) / slots.len() as f32).clamp(0.0, hud.px(if bench { 64.0 } else { 40.0 })) } else { hud.px(20.0) * k };
         let line = if bench {
             floor + deep * 0.035
         } else if table {
@@ -1435,8 +1467,10 @@ impl Deck {
         } else {
             hud.string(&sag);
         }
-        let x0 = hud.w * 0.5 - (wide * many + gap * (n - 1) as f32) * 0.5;
-        let middle = |i: usize| x0 + i as f32 * gap + (slots[..i].iter().sum::<f32>() + slots[i] * 0.5) * wide;
+        let x0 = hud.w * 0.5 - (wide * many + gap * (slots.len() - 1) as f32) * 0.5;
+        let places = self.places.clone();
+        // Where the card with this number lies.
+        let middle = |i: usize| x0 + { let i = places[i]; i as f32 * gap + (slots[..i].iter().sum::<f32>() + slots[i] * 0.5) * wide };
         // Arrows only point at a card. Taking it is another button.
         let step = c.nudge.0 + unsafe { ffi::IsKeyPressed(262) as i32 - ffi::IsKeyPressed(263) as i32 };
         if step != 0 && age > READY * 0.5 {
@@ -1451,7 +1485,7 @@ impl Deck {
             self.last = mouse;
         }
         let points = self.at.is_some();
-        let over = self.at.or((0..n).filter(|_| !c.on_pad).find(|&i| age > READY && (mouse.0 - middle(i)).abs() < wide * slots[i] * 0.5 && mouse.1 > line - hud.px(16.0) && mouse.1 < line + high));
+        let over = self.at.or((0..n).filter(|_| !c.on_pad).find(|&i| age > READY && (mouse.0 - middle(i)).abs() < wide * slots[places[i]] * 0.5 && mouse.1 > line - hud.px(16.0) && mouse.1 < line + high));
         if over != self.over {
             if over.is_some() {
                 self.sounds.push(("hover", 1.0, NOTES[over.unwrap_or(0).min(4)]));
@@ -1466,7 +1500,7 @@ impl Deck {
                 let want = if on && !points {
                     ((mouse.0 - middle(i)) / wide * 0.62, -(mouse.1 - line - high * 0.5) / high * 0.62)
                 } else {
-                    let t = self.time + i as f32 * 1.9;
+                    let t = self.time + places[i] as f32 * 1.9;
                     ((t * 0.9).sin() * 0.055, (t * 0.7 + 1.0).sin() * 0.035)
                 };
                 let l = &mut self.lean[i];
@@ -1476,10 +1510,10 @@ impl Deck {
                 // They fall one after another, swing until they hang still, and turn around.
                 let t = (age - i as f32 * 0.05).max(0.0);
                 let fall = if lies { 0.0 } else { (1.0 - t * 7.0).max(0.0).powi(2) * hud.h * 0.8 };
-                let still = [-1.1, 0.8, -0.5, 1.2, -0.9][i % 5] * (1.0 - self.lift[i]);
+                let still = [-1.1, 0.8, -0.5, 1.2, -0.9][places[i] % 5] * (1.0 - self.lift[i]);
                 if lies {
                     // It lies there, a little crooked, until you pick it up.
-                    let roll = ([-2.4, 1.6, -1.2, 2.2, -1.8][i % 5] * (1.0 - self.lift[i] * 0.8) as f32).to_radians();
+                    let roll = ([-2.4, 1.6, -1.2, 2.2, -1.8][places[i] % 5] * (1.0 - self.lift[i] * 0.8) as f32).to_radians();
                     let size = wide / W * (1.0 + 0.07 * self.lift[i]);
                     return Pose { x: middle(i), y: top + high * 0.5 - self.lift[i] * high * 0.03, size, turn: l.0 + (1.0 - ((age - 0.1) / 0.5).clamp(0.0, 1.0)).powi(3) * 1.1, lean: l.1, roll };
                 }
@@ -1515,7 +1549,7 @@ impl Deck {
                 let (c, a) = [([0; 3], 0.0), ([66, 176, 160], 0.34), ([255, 190, 70], 0.50)][card.look];
                 glow(x, y, wide * (0.62 + 0.08 * self.lift[i]), c, a * seen);
             }
-            self.draw_card(card, &p, self.lift[i], 0.0, seen, i as f32 * 1.7);
+            self.draw_card(card, &p, self.lift[i], 0.0, seen, places[i] as f32 * 1.7);
             if !lies {
                 let sideways = card.form == Form::Sideways;
                 for x in if sideways { &[-2.0, 642.0][..] } else { &[W * 0.5] } {
@@ -1535,7 +1569,7 @@ impl Deck {
             if price > 0 && age > READY {
                 hud.teeth(middle(i) + if c.on_pad && self.over != Some(i) { 0.0 } else { hud.px(16.0) }, ends, price, price <= teeth);
             }
-            let key = if !c.on_pad { c.name(&format!("card{}", i + 1)) } else if self.over == Some(i) { "A".into() } else { continue };
+            let key = if !c.on_pad { c.name(&format!("card{}", places[i] + 1)) } else if self.over == Some(i) { "A".into() } else { continue };
             let (r, y) = if bench { (hud.px(15.0), p.at(66.0, 590.0, 0.0).1) } else if table { (hud.px(13.5), ends) } else { (hud.px(19.0) * k, ends) };
             let mid = if bench { p.at(66.0, 590.0, 0.0).0 } else { middle(i) } - if price > 0 { hud.px(24.0) } else { 0.0 };
             let paper = if self.over == Some(i) { [255, 214, 110] } else { [206, 190, 156] };
@@ -1567,7 +1601,8 @@ impl Deck {
         // What this one costs you, next to the title: under the cards are their keys.
         if let (Ask::Door(DoorKind::Cursed), Some(r)) = (&self.ask, run) && let Some(c) = r.curse {
             let act = format!("until you leave {}", sim.data.run.act[r.place().act].name);
-            hud.curse_ribbon(c, &act, hud.w * 0.80, hud.px(18.0), ((age - 0.35) * 5.0).clamp(0.0, 1.0));
+            let at = [hud.w * 0.80, hud.px(18.0)];
+            hud.curse_ribbon(c, &act, at, at, ((age - 0.35) * 5.0).clamp(0.0, 1.0), 0.0);
         }
         // Everything but a level-up can stay where it is.
         let mut leaves = false;
@@ -1603,4 +1638,21 @@ fn landed(i: usize) -> f32 {
 /// When a card starts to turn around.
 fn turns(i: usize) -> f32 {
     0.2 + i as f32 * 0.06
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_left_on_the_stall_keeps_its_place() {
+        let card = |rank: usize, price: u32| Card { what: Thing::Drink, rank, price };
+        let all = [card(0, 20), card(1, 45), card(0, 20), card(2, 80)];
+        let left = |gone: &[usize]| all.iter().enumerate().filter(|c| !gone.contains(&c.0)).map(|c| c.1.clone()).collect::<Vec<_>>();
+        assert_eq!(places(&all, &left(&[])), Some(vec![0, 1, 2, 3]));
+        assert_eq!(places(&all, &left(&[1])), Some(vec![0, 2, 3]));
+        assert_eq!(places(&all, &left(&[1, 3])), Some(vec![0, 2]));
+        // Another stall has other things.
+        assert_eq!(places(&all, &[card(1, 45), card(1, 46)]), None);
+    }
 }

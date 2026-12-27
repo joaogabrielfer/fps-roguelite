@@ -407,15 +407,37 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "start reworking the menu for a way better one. Won't be the final one yet": the menu is the workshop now, a real room with five cameras (go out, which night, practice, settings, leave). You stand somewhere else in each one, and hold the weapon you picked. The pause menu and the settings use the same words. The old booklets are a choice on the Picture page ("Main menu"). It has not been seen by João yet
     - Not there yet: the bench as a place for the weapon, the book, costumes in the mirror, the first run to the workshop as tutorial
     - "Tuesday, again" stands where the name goes, because the game has no name
-  - [ ] "How are we on the other tasks? What else is left?" Answer in the chat
-  - [ ] "the lift now also looks like the hands turn into a kick for some reason. make it so look like an uppercut"
-  - [ ] "have some sort of sequence of hits happen, not just the same animation"
-  - [ ] "make the animations better to feel more impact"
-  - [ ] "make the hit a tiny bit heavier, like slower speed and more damage (with a heavier feel)"
-  - [ ] "make the last hit on a sequence be a heavier one (like it can hit with both hands in a downwards motion on the enemies head)"
+  - [x] "How are we on the other tasks? What else is left?" Answer in the chat
+  - [x] "the lift now also looks like the hands turn into a kick for some reason. make it so look like an uppercut": the back of the hand and the mask look at you, and the arm stands under the fist
+  - [x] "have some sort of sequence of hits happen, not just the same animation": right, left, hook, smash. Wait three quarters of a second and it starts again. A Lift in between keeps your place
+  - [x] "make the animations better to feel more impact": the picture stops for a moment, your head goes with the blow, sparks, dust, three thin lines
+  - [x] "make the hit a tiny bit heavier, like slower speed and more damage (with a heavier feel)": 46 damage instead of less, 0.34 s between two
+  - [x] "make the last hit on a sequence be a heavier one (like it can hit with both hands in a downwards motion on the enemies head)": both fists down on the head, 2.5 times the damage, throws people on the ground
   - [ ] "mess with this combo idea on some parts. come up with some ideas". Ideas first, João picks, then they get built
-  - [ ] "i want this weapon to also feel a bit like hades' gauntlets"
-  - [ ] "why do the big enemies just fall when they are hit? this make them a bit too weak"
+  - [x] "i want this weapon to also feel a bit like hades' gauntlets": you step in to somebody just out of reach
+  - [x] "why do the big enemies just fall when they are hit? this make them a bit too weak": they only stumble now. Four normal blows in a row make a big head fall, two a huddle, and then it stands firm for 2.2 s
+
+- [ ] **Messages 153 to 156 (27 December)**
+  - [x] "make shift toggle the candle burn, or hit it for some time (and greater visual effect of whats happening)": press on, press off. In the settings also for four seconds, or hold. The key is C since message 165
+  - [ ] "mini boss is also wayy to easy"
+  - [ ] "each boss and mini boss should have unique attack sets that make fighting them different and having to think about it. similar to how hades bosses are. do some research (not only for hades)"
+  - [ ] "a boss that messes even more with the music, like hades 2 sirens are. maybe some marching band or a bloco de carnaval or something like this. come back to me with ideas". Ideas first
+  - [x] "show the current level": next to your health
+
+- [ ] **Messages 157 to 167 (27 December)**
+  - [x] "the kills give no health is a bit too harsh": Dry Mouth gives half now
+  - [x] "improve on the animations for the tags on the whole screen into the patches on the corner (it should move into that direction) - and it should be a bit less time": you read it for 1.8 s, then it rolls up and flies into its corner
+  - [~] "the judges boss fight is way too unbalanced for melee weapons": taken as too hard. Their signs don't count for a second after you hit one from close, and weapons without shells may miss four times. **João has to say if that was meant**
+  - [x] "the lift should also throw the person higher": 4.5 m
+  - [x] "increase a bit the health for the enemies in general, in special bosses and mini bosses": normal ones 15 to 25 % more, bosses 30 to 40 %, small bosses 55 to 65 %
+  - [x] "i also got 2 shops in a row after the 1st boss fight": no door leads to a shop when the next street has one, or one of the last two had
+  - [x] "a better indication for the gentleman passing": he comes in the middle of the fight, everything stands still, your head turns to him, two crooked pictures, his name, a waltz of his own, and back. 3.2 s, jump ends it, and it can be turned off (Camera, When the Gentleman walks by). `passing.rs`
+    - Only he has it. Other small bosses could get one each. Ask first
+  - [x] "the game menu is very slow when i go back to the game from t3 code": with "Match the monitor" on a window nobody sees gets one picture a second. Now the clock holds it while you're away, and never both at once. **João has to say if it's gone**. Work on this computer also takes a lot of the processor, so it runs at the lowest priority now (`chrt -i 0`)
+  - [x] "the things in the shop should stay in position when i buy something": also their keys
+  - [x] "make C be candle now and gear goes back to SHIFT": sliding is only on Ctrl now
+  - [x] "the old weapon images are still showing the candle on them": whip, shotgun and revolver printed again
+  - [ ] "what does range on the revolver do?" Answer: almost nothing, it reaches 70 m already. Ask if it should stop coming up for the revolver
 
 ## 8. Later, in this order
 

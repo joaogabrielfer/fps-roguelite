@@ -336,16 +336,22 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
 
 /// How each boss went: how many met it, how many got past it, and how long that took.
 fn bosses(all: &[(&sim::run::Run, &Vec<(f32, f32, f32, f32, f32)>)]) -> Value {
-    let mut by: BTreeMap<&str, (u32, u32, f32)> = BTreeMap::new();
+    let mut by: BTreeMap<&str, (u32, u32, Vec<f32>)> = BTreeMap::new();
     for (r, rooms) in all {
         let fights = r.plan[..=r.room as usize].iter().filter(|p| p.kind != sim::run::Stop::Calm);
         for (i, p) in fights.enumerate().filter(|(_, p)| p.kind == sim::run::Stop::Boss) {
             let past = i < r.fights as usize || matches!(r.phase, Phase::Over(sim::run::End::Won));
             let e = by.entry(&p.map).or_default();
-            (e.0, e.1, e.2) = (e.0 + 1, e.1 + past as u32, e.2 + if past { rooms.get(i).map_or(0.0, |x| x.0) } else { 0.0 });
+            (e.0, e.1) = (e.0 + 1, e.1 + past as u32);
+            e.2.extend(rooms.get(i).filter(|_| past).map(|x| x.0));
         }
     }
-    by.into_iter().map(|(id, (met, past, time))| (id.to_string(), json!({ "met": met, "past": past, "seconds": r1(time / past.max(1) as f32) }))).collect::<serde_json::Map<_, _>>().into()
+    // The one in the middle: a bot that gets lost for ten minutes says nothing about the boss.
+    let middle = |mut t: Vec<f32>| {
+        t.sort_by(f32::total_cmp);
+        t.get(t.len() / 2).copied().unwrap_or(0.0)
+    };
+    by.into_iter().map(|(id, (met, past, time))| (id.to_string(), json!({ "met": met, "past": past, "seconds": r1(middle(time)) }))).collect::<serde_json::Map<_, _>>().into()
 }
 
 /// The level of each mask at the end of the runs that were won, and how many wore it.

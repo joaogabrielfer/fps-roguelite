@@ -78,7 +78,7 @@ fn a_punched_person_hurts_the_one_they_fly_into() {
     let mut s = with();
     s.player.yaw = 0.0;
     s.player.pitch = 0.0;
-    let (one, two) = (put(&mut s, 1.8, 0.0), put(&mut s, 4.2, 0.0));
+    let (one, two) = (put(&mut s, 1.8, 0.0), put(&mut s, 4.55, 0.0));
     let there = at(&s, one, 0.9);
     face(&mut s, there);
     s.enemy_mut(one).unwrap().health = 500.0;
@@ -298,4 +298,131 @@ fn the_other_weapons_are_unchanged() {
     assert_eq!(whip, vec![(1000, 16.800001, false, false), (1001, 28.0, false, false)], "{whip:?}");
     assert_eq!(shotgun, vec![(1000, 90.0, false, false)], "{shotgun:?}");
     assert_eq!(revolver, vec![(1000, 36.0, false, false)], "{revolver:?}");
+}
+
+/// One press, and long enough for its blow to land and the wait after it to be over.
+fn blow(s: &mut Sim) -> Vec<Event> {
+    let mut e = go(s, 0.02, Input::ATTACK);
+    while s.arms.cooldown > 0.0 {
+        e.extend(go(s, 1.0 / HZ as f32, 0));
+    }
+    e
+}
+fn big(s: &mut Sim, kind: &str) -> u32 {
+    let id = put(s, 2.0, 0.0);
+    let e = s.enemies.last_mut().unwrap();
+    (e.kind, e.health) = (kind.into(), 5000.0);
+    // They don't walk away in the grey room, but a blow moves them.
+    let there = at(s, id, 1.2);
+    face(s, there);
+    id
+}
+/// Back to where they stood, so that only what a blow does to them counts.
+fn stand(s: &mut Sim, id: u32) {
+    let look = sim::look_dir(s.player.yaw, 0.0);
+    let to = s.player.pos + look * 2.0;
+    let e = s.enemy_mut(id).unwrap();
+    (e.pos, e.vel) = (to, Vec3::ZERO);
+}
+
+#[test]
+fn the_blows_come_in_a_row_and_the_last_is_the_hardest() {
+    let mut s = with();
+    let id = big(&mut s, "dummy");
+    let mut hard = vec![];
+    for i in 0..5 {
+        assert_eq!(s.arms.next, i % 4);
+        s.enemies.retain(|e| e.id != id);
+        let mut e = Enemy::new(id, "dummy", &s.data.enemies["dummy"], s.player.pos + sim::look_dir(s.player.yaw, 0.0) * 2.0, 0.0);
+        (e.on_ground, e.health) = (true, 5000.0);
+        s.enemies.push(e);
+        let e = blow(&mut s);
+        hard.push(hits(&e).iter().find(|h| h.0 == id).unwrap_or_else(|| panic!("blow {i} missed: {e:?}")).1);
+    }
+    assert_eq!(hard[0], hard[1]);
+    assert!(hard[2] > hard[1] * 1.2 && hard[3] > hard[2] * 1.7, "{hard:?}");
+    assert_eq!(hard[4], hard[0], "after the last one it starts again");
+}
+
+#[test]
+fn the_row_starts_again_after_a_pause_and_lift_does_not_break_it() {
+    let mut s = with();
+    blow(&mut s);
+    blow(&mut s);
+    assert_eq!(s.arms.next, 2);
+    go(&mut s, 0.02, Input::SECOND);
+    go(&mut s, 0.6, 0);
+    blow(&mut s);
+    assert_eq!(s.arms.blow, 2, "a lift in between keeps your place");
+    go(&mut s, 1.0, 0);
+    blow(&mut s);
+    assert_eq!(s.arms.blow, 0, "after a pause it is the first one again");
+}
+
+#[test]
+fn the_last_blow_throws_somebody_in_the_air_to_the_ground() {
+    let mut s = with();
+    let id = big(&mut s, "dummy");
+    (s.arms.next, s.arms.idle) = (3, 0.0);
+    let e = s.enemy_mut(id).unwrap();
+    (e.pos.y, e.on_ground, e.thrown) = (e.pos.y + 1.4, false, true);
+    go(&mut s, 0.02, Input::ATTACK);
+    let mut fastest = 0.0f32;
+    for _ in 0..HZ / 3 {
+        go(&mut s, 1.0 / HZ as f32, 0);
+        fastest = fastest.min(s.enemy(id).unwrap().vel.y);
+    }
+    assert!(fastest < -12.0, "{fastest}");
+    assert!(s.enemy(id).unwrap().down > 0.0);
+}
+
+#[test]
+fn somebody_big_stands_through_a_few_blows_and_falls_from_the_heavy_one() {
+    let mut s = with();
+    let id = big(&mut s, "big_head");
+    for i in 0..3 {
+        stand(&mut s, id);
+        let from = s.enemy(id).unwrap().pos;
+        let e = go(&mut s, 0.02, Input::ATTACK).into_iter().chain(go(&mut s, 0.15, 0)).collect::<Vec<_>>();
+        assert!(hits(&e).iter().any(|h| h.0 == id), "blow {i} missed");
+        let b = s.enemy(id).unwrap();
+        assert!(b.down <= 0.0 && !b.thrown && b.on_ground, "it fell from blow {i}");
+        assert!(b.pos.distance(from) < 1.2, "it only stumbles, and moved {}", b.pos.distance(from));
+        while s.arms.cooldown > 0.0 {
+            go(&mut s, 1.0 / HZ as f32, 0);
+        }
+    }
+    stand(&mut s, id);
+    blow(&mut s);
+    assert!(s.enemy(id).unwrap().down > 0.0, "the heavy one brings it down");
+}
+
+#[test]
+fn somebody_big_who_is_left_alone_stands_firm_again() {
+    let mut s = with();
+    let id = big(&mut s, "big_head");
+    blow(&mut s);
+    assert!(s.enemy(id).unwrap().shaken > 0.0);
+    go(&mut s, 2.5, 0);
+    assert_eq!(s.enemy(id).unwrap().shaken, 0.0);
+    // And everybody else falls from the first one, as always.
+    let mut s = with();
+    let id = big(&mut s, "reveller");
+    punch(&mut s);
+    assert!(s.enemy(id).unwrap().down > 0.0);
+}
+
+#[test]
+fn you_step_in_when_somebody_is_just_out_of_reach() {
+    let go_at = |far: f32| {
+        let mut s = with();
+        s.player.pitch = 0.0;
+        let id = put(&mut s, far, 0.0);
+        let there = at(&s, id, 0.9);
+        face(&mut s, there);
+        let e = punch(&mut s);
+        (s.player.speed(), hits(&e).iter().any(|h| h.0 == id))
+    };
+    assert!(go_at(4.3).1, "a step in reaches them");
+    assert!(!go_at(8.0).1 && go_at(8.0).0 < 0.5, "nobody close, no step");
 }

@@ -69,6 +69,10 @@ vary = 0.06
 vary = 0.05
 dip = 0.12
 room = 0.5
+[smash]            # both at once, down on somebody's head
+vary = 0.03
+dip = 0.2
+room = 0.7
 [lift]             # from below
 [lifted]
 vary = 0.03
@@ -384,6 +388,9 @@ dip = 0.5
 [stroll]           # and somebody big who only walks by
 vary = 0.0
 dip = 0.3
+[passing]          # the waltz while everything stands still for him
+loud = 1.0
+vary = 0.0
 [small_down]
 vary = 0.0
 dip = 0.6
@@ -734,6 +741,8 @@ drums = 1.0
 bass = 1.0
 guitars = 1.0
 heat = 1.0
+[band.stroll]            # everything stands still for the Gentleman, and he has a tune of his own. Only what's streets away goes on
+street = 0.8
 [band.quiet]             # the King's last drum is broken, and the street stops to watch
 [band.ash]               # the further you walk, the fewer of them come along
 pulse = 0.8
