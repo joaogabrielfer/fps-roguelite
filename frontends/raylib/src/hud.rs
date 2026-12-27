@@ -329,7 +329,7 @@ impl<'a> Hud<'a> {
         let slope = sim::weapon::aside(w, d) / d;
         let out = slope / view.half_view.max(0.1) * self.h * 0.5;
         let jump = 1.0 + 0.45 * (-arms.since_attack * 9.0).exp();
-        let off = (out * jump).clamp(-46.0 * u, 46.0 * u);
+        let off = (out * jump).clamp(-90.0 * u, 90.0 * u);
         let r = 13.0 * u;
         let strong = c == GOLD;
         let empty = arms.reloading > 0.0 || (magazine > 0 && arms.loaded == 0);

@@ -465,6 +465,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
 pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: Vec3, look: Vec3) {
     let before = sim.events.len();
     let mut hits: Vec<(u32, f32, bool, f32)> = vec![];
+    // Whom each of two barrels hit, and if that was where they meet.
     let mut barrels: Vec<(u32, u8, bool)> = vec![];
     let n = def.pellets.max(1);
     for i in 0..n {
@@ -536,15 +537,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     }
     let mut snapped = vec![];
     for (id, damage, sweet, k) in hits {
-        let both = def.apart > 0.0 && {
-            let mut which = 0u8;
-            for &(who, barrel, here) in &barrels {
-                if who == id && here {
-                    which |= barrel;
-                }
-            }
-            which == 3
-        };
+        let both = barrels.iter().filter(|b| b.0 == id && b.2).fold(0, |all, b| all | b.1) == 3;
         let (damage, sweet) = if both { (damage * def.meets_damage, true) } else { (damage, sweet) };
         let force = k / def.pellets.max(1) as f32;
         let damage = damage * air(sim, def, id);
