@@ -609,3 +609,7 @@ HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, lon
 # The parts of the revolver have a file of their own, together with it.
 import revolver
 HAND |= {f"on_{f.__name__}": (lambda f=f: f(FINE)) for f in revolver.ALL}
+
+# And so have the ones of the gauntlets.
+import fists
+HAND |= fists.hands(lambda: FINE)

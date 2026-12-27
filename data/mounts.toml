@@ -342,6 +342,29 @@ Fists = { hand = [0.0, 0.030, -0.095], laid = [-0.095, 0.030, 0.0], point = [0.0
 Arms = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85 }
 Candle = { hand = [0.0, 0.050, -0.030] }
 
+[gauntlets.clap]
+hand = [{ file = "on_clap" }]
+laid = [{ file = "on_clap" }]
+hides = ["knuckles", "right_knuckles", "left_knuckles"]
+
+[gauntlets.one_two]
+hand = [{ file = "on_one_two" }]
+laid = [{ file = "on_one_two" }]
+hides = ["knuckles", "right_knuckles", "left_knuckles"]
+
+# You hit with the sole. What sits on the fists goes in front of it, and the candle on top of the shoe.
+[gauntlets.handstand]
+hand = [{ file = "on_handstand" }]
+laid = [{ file = "on_handstand" }]
+hides = ["hand", "right_hand", "left_hand", "knuckles", "right_knuckles", "left_knuckles"]
+moves = { Fists = { hand = [0.0, 0.0, -0.050], laid = [-0.050, 0.0, 0.0] }, Candle = { hand = [0.0, 0.045, 0.030] } }
+
+# Only on your right arm.
+[gauntlets.piston]
+hand = [{ file = "on_piston" }, { file = "on_piston_rod" }]
+laid = [{ file = "on_piston" }, { file = "on_piston_rod" }]
+hides = ["cuff", "right_cuff"]
+
 # ---------- the candle in your other hand ----------
 
 [candle.weapon]
