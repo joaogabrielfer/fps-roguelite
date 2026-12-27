@@ -1783,3 +1783,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 142. What's left to answer, and where the game stands, 2026-12-27
 
 > Do we have any design round left for me to respond? Also, how are we on the game dev side?
+
+### 143. Both Barrels, the parts, the gauntlet, third person, 2026-12-27
+
+> yes, start with both barrels. Also start working on the new parts and the gauntlet. I think for some attacks (maybe weapons with parts) and secondary attacks we could have it in third person, with some cool animation going back. You can also spawn some deepseek v4.1 flash agents to help you on the code. Just make sure the quality is good and you do the 3d and design. You can spawn many of them and paralelize where it would help (while also ensuring quality code)

@@ -2,7 +2,7 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 142.
+Up to message 143.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
@@ -12,10 +12,11 @@ Up to message 142.
 | Costumes and wildcards | 3, 4, 6, 8, 9, 11, 96, 106, 108, 109 | Costumes, Wildcards | Set, to be built |
 | Items and relics | 1, 2, 3, 4, 5, 6, 9, 11, 31, 32, 34, 37, 39, 55, 56, 87, 92, 94, 96, 99, 106, 108, 109 | Items | Set, to be built |
 | Masks | 1, 2, 3, 4, 9, 11, 32, 45, 47, 48, 50, 51, 56, 63, 66, 70, 77, 82, 87, 96, 99, 106, 108, 109, 130 | Masks | Set, 10 levels |
-| Parts, sack, attachments | 1, 2, 3, 4, 9, 11, 35, 46, 56, 57, 58, 61, 63, 65, 66, 71, 73, 77, 78, 79, 80, 82, 86, 87, 88, 90, 94, 96, 98, 99, 106, 108, 109, 128, 130, 131, 132, 133 | Weapon | Set for all six weapons |
-| Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133 | Weapon | Set, to be built |
+| Parts, sack, attachments | 1, 2, 3, 4, 9, 11, 35, 46, 56, 57, 58, 61, 63, 65, 66, 71, 73, 77, 78, 79, 80, 82, 86, 87, 88, 90, 94, 96, 98, 99, 106, 108, 109, 128, 130, 131, 132, 133, 143 | Weapon | Set for all six weapons |
+| Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133 | Weapon | Built |
-| Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133 | Weapon | Built |
+| Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143 | Weapon | Built |
+| Gauntlets | 1, 3, 4, 109, 143 | Weapon | Being built |
 | Revolver | 3, 11, 96, 106, 108, 109, 111, 128, 130, 131, 132, 133 | Weapon | Set, to be built |
 | Mutations and ash | 3, 4, 9, 11, 106, 108, 109 | Weapon | Set, to be built |
 | Smith, shop, stall | 3, 4, 64, 65, 88, 90, 91, 96, 99, 103, 106, 108, 109 | Inside a run | Set, to be built |
@@ -33,7 +34,7 @@ Up to message 142.
 | Hub, workshop | 3, 4, 9, 11, 34, 36, 96, 109 | Between runs | To build with the Fitting |
 | Story, theme, name | 2, 3, 4, 5, 6, 8, 9, 11, 96 | World and look | Set. The name is open |
 | Speed of the game on computers | 1, 3, 4, 9, 11, 13, 14, 66, 67, 68, 69, 72, 85, 95, 99, 128 | Technology | board/speed.md |
-| Agents that play | 11, 12, 14, 28, 30, 42, 127, 129, 130, 132, 133, 138 | Technology | docs/HEADLESS.md |
+| Agents that play | 11, 12, 14, 28, 30, 42, 127, 129, 130, 132, 133, 138, 143 | Technology | docs/HEADLESS.md |
 | A teaser | 134, 135, 136, 137, 139, 140, 141 | | João liked the vibe of the first one. The second is agreed in every part (`board/teaser.html`, `board/teaser-2.html`) and built: 36 seconds, no voice, no sentences |
 | Mods, console, data | 11, 94, 96, 106 | Technology | docs/DATA.md, docs/CONSOLE.md |
 

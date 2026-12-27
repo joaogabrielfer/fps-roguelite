@@ -345,6 +345,16 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [~] A new barrel "looks too similar to the other ones" (its sound). Now barrels are pipes that slide on and ring, Both Barrels rings twice, and Short Goodbye pops
   - [x] Words that slam: weapon and part names, and single words like Dance. In bone with blood. "Short Goodbye" was all blood at first, and hard to read
   - Cut: the word that stands in the street, and the masks between the shots. The masks are only on the workshop wall
+- **Message 143, the next build round** (27 December). João lets DeepSeek V4.1 Flash agents help with the code. 3D, sounds and design stay with Claude, and all their code is read before it goes in
+  - [ ] **Both Barrels** first, as asked in message 133: "shoot 2 pellets side by side, with some convergence ... almost like 2 circle that meet on the center (a bit like a venn diagram)"
+    - **Proposals:** two heavy slugs from two barrels, 0.84 m apart, that meet 12 metres ahead. Between two people each gets one, one person gets both. Where they meet they hit half again as hard. The two circles of the crosshair stand where the slugs go at the distance of what you look at, and what they share turns gold when both hit the same person there
+  - [ ] **"start working on the new parts"**, read as the list of parts to redo from message 133. In small rounds. The first round:
+    - [ ] Reverse Choke and Ejector Seat: new looks that change the outline. The chair goes, the spring stays
+    - [ ] The small wishes: Spur spins and clicks, Ninth Chamber's last shot has its own sound, Long Nose is heard instead of shown, Bell Cord rings higher with every hit, Brass Horn shoots with its own sound, Needle doubles the damage of the strong part
+  - [ ] **"and the gauntlet"**: the weapon without parts first, with Lift as its second attack (message 109)
+    - **Proposals:** left and right take turns. Whoever you punch flies and hurts whoever they hit, that is how it reaches far. Somebody who is in the air already flies much harder, so Lift and then a punch is a cannon. The candle stands on the back of the left gauntlet
+  - [ ] **"for some attacks (maybe weapons with parts) and secondary attacks we could have it in third person, with some cool animation going back"**
+    - **Proposals:** only for what takes a moment, never for what you do all the time: the Wrecking Ball while somebody circles you, the Spinning Top, Stomp, and Both Feet in the air. You still aim at the same point. Going back, the camera flies into the back of your head and you see the inside of your mask close around your eyes. A setting with off, only the long ones, and all of them
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.
