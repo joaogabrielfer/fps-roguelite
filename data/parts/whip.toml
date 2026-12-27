@@ -77,8 +77,8 @@ text = "They stay in. A moment later they tear out and it hurts again"
 name = "Needle"
 place = "Tip"
 rank = 1
-text = "The strong part is twice as long"
-set = { sweet_from = 3.0 }
+text = "The strong part hurts twice as much"
+times = { sweet_damage = 2.0 }
 [faster_than_sound]
 name = "Faster Than Sound"
 place = "Tip"

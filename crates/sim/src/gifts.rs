@@ -172,9 +172,15 @@ pub fn fit(data: &Data, seconds: &BTreeMap<String, String>, weapon: &str, parts:
     let mut w = crate::weapon::chosen(data, seconds, weapon).ok_or("no such weapon")?;
     let Some(all) = data.parts.get(weapon).filter(|_| !parts.is_empty()) else { return Ok(w) };
     let mut raw = data.raw.get("weapons").and_then(|w| w.get(weapon)?.as_table()).cloned().ok_or("no such weapon")?;
+    // First what every part replaces, then what every part multiplies, so the order of parts never changes the result.
     for id in parts {
         let Some(p) = all.get(id) else { continue };
         raw.extend(p.weapon.clone());
+        let attack = raw.get_mut("attack").and_then(|a| a.as_table_mut()).ok_or("it has no attack")?;
+        attack.extend(p.set.clone());
+    }
+    for id in parts {
+        let Some(p) = all.get(id) else { continue };
         let attack = raw.get_mut("attack").and_then(|a| a.as_table_mut()).ok_or("it has no attack")?;
         for (k, by) in &p.times {
             let old = attack.get(k).ok_or(format!("the weapon has no attack.{k}"))?;
@@ -184,7 +190,6 @@ pub fn fit(data: &Data, seconds: &BTreeMap<String, String>, weapon: &str, parts:
             };
             attack.insert(k.clone(), new);
         }
-        attack.extend(p.set.clone());
     }
     let new: Weapon = toml::Value::Table(raw).try_into().map_err(|e| format!("{e}"))?;
     (w.attack, w.magazine, w.reload) = (new.attack, new.magazine, new.reload);

@@ -2,10 +2,11 @@
 
 use sim::data::{DoorKind, ItemKind};
 use sim::enemy::Enemy;
-use sim::gifts::{Ask, Thing};
+use sim::gifts::{Ask, Thing, fit};
 use sim::items::Grave;
 use sim::run::{Card, Run};
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -174,6 +175,30 @@ fn the_plain_items_do_what_they_say() {
     e.into_wall = true;
     s.step(&Input::default(), &[]);
     assert!(s.teeth.len() <= 1);
+}
+
+#[test]
+fn needle_doubles_the_strong_part_and_fits_with_other_parts() {
+    let d = data();
+    let fit = |parts: &[&str]| {
+        let parts: Vec<String> = parts.iter().map(|p| p.to_string()).collect();
+        fit(&d, &BTreeMap::new(), "whip", &parts).unwrap().attack
+    };
+    let plain = fit(&[]);
+    assert_eq!((plain.sweet_from, plain.sweet_damage, plain.snap_damage), (Some(6.0), 2.5, 0.5));
+    let needle = fit(&["needle"]);
+    assert_eq!((needle.sweet_from, needle.sweet_damage, needle.snap_damage), (Some(6.0), 5.0, 0.5));
+    let one = fit(&["needle", "riding_crop", "drovers_cord"]);
+    let other = fit(&["drovers_cord", "riding_crop", "needle"]);
+    for a in [&one, &other] {
+        assert!((a.sweet_from.unwrap() - 3.4 * 1.33).abs() < 1e-4, "{}", a.sweet_from.unwrap());
+        assert!((a.sweet_damage - 1.8 * 2.0).abs() < 1e-4, "{}", a.sweet_damage);
+        assert!((a.range - 9.0 * 0.6 * 1.33).abs() < 1e-4, "{}", a.range);
+        assert_eq!(a.snap_damage, 0.5);
+    }
+    let heavy = fit(&["needle", "ball_and_chain"]);
+    assert!((heavy.sweet_damage - 1.6 * 2.0).abs() < 1e-4, "{}", heavy.sweet_damage);
+    assert_eq!(heavy.snap_damage, 0.5);
 }
 
 #[test]

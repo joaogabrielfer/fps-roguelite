@@ -1,5 +1,6 @@
 //! Each test is one sentence from DESIGN.md, checked by playing.
 
+use sim::gifts::Thing;
 use sim::replay::{Ghost, Replay};
 use sim::world::Timed;
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
@@ -342,6 +343,31 @@ fn the_tip_of_the_whip_hurts_most_and_up_close_it_is_weak() {
     assert_eq!(hit(-5.0), 28.0);
     assert!((hit(-1.5) - 16.8).abs() < 0.01);
     assert_eq!(hit(-10.5), 0.0);
+}
+
+#[test]
+fn needle_doubles_only_the_strong_part_damage() {
+    let hit = |parts: &[&str], d: f32| {
+        let mut s = game(&format!("{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, {d:.2}]\n"));
+        for p in parts {
+            s.step(&Input::default(), &[Command::Try { what: Thing::Part((*p).into()), rank: 0 }]);
+        }
+        damage(&run(&mut s, 0.2, 0.0, Input::ATTACK))
+    };
+    assert_eq!(hit(&[], -8.8), 70.0);
+    assert_eq!(hit(&["needle"], -8.8), 140.0);
+    assert_eq!(hit(&["needle"], -5.0), 28.0);
+    let two = |parts: &[&str]| {
+        let mut s = game(&format!(
+            "{FLAT}\n[[enemy]]\nkind = \"dummy\"\nat = [0.0, 0.0, -7.5]\n[[enemy]]\nkind = \"dummy\"\nat = [1.6, 0.0, -7.5]\n"
+        ));
+        for p in parts {
+            s.step(&Input::default(), &[Command::Try { what: Thing::Part((*p).into()), rank: 0 }]);
+        }
+        damage(&run(&mut s, 0.2, 0.0, Input::ATTACK))
+    };
+    assert_eq!(two(&[]), 84.0);
+    assert_eq!(two(&["needle"]), 154.0);
 }
 
 #[test]
