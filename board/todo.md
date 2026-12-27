@@ -308,7 +308,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - [ ] **Idle animations**: "we could improve on the idle animations for guns too (like when we are not shooting), alongside those cool reload animation"
 - **Message 134**
   - [x] **A look at Bloodshot, Anomaly's editing software**: "see if it would work for us to create a teaser for the game, while still in our aesthetic"
-    - Not yet for us. It's version 0.1.1, films are written as code, and on Linux its 3D runs on the processor and titles, particles and sound didn't run here. Our own way works today: the game plays a recorded run and saves every frame, FFmpeg adds title and music. **Proposal**: film everything in the game, cut it ourselves, look at Bloodshot again later. No teaser is made yet, João only asked for the look
+    - **Out of date since 27 December, see messages 144 to 147: it does run here now, with sound and titles.** What I wrote then: not yet for us. It's version 0.1.1, films are written as code, and on Linux its 3D runs on the processor and titles, particles and sound didn't run here. Our own way works today: the game plays a recorded run and saves every frame, FFmpeg adds title and music. **Proposal**: film everything in the game, cut it ourselves, look at Bloodshot again later. No teaser is made yet, João only asked for the look
   - [x] "try to search how does anomaly does the voice on the video"
     - Nobody says it anywhere. A comment in Bloodshot's own code gives "Fish Audio voice clips" as its example, so probably that one. A guess, not a fact. Check its terms before using it for the game
 - **Message 135, the teaser**: "lets do the teaser now"
@@ -355,6 +355,13 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - **Proposals:** left and right take turns. Whoever you punch flies and hurts whoever they hit, that is how it reaches far. Somebody who is in the air already flies much harder, so Lift and then a punch is a cannon. The candle stands on the back of the left gauntlet
   - [ ] **"for some attacks (maybe weapons with parts) and secondary attacks we could have it in third person, with some cool animation going back"**
     - **Proposals:** only for what takes a moment, never for what you do all the time: the Wrecking Ball while somebody circles you, the Spinning Top, Stomp, and Both Feet in the air. You still aim at the same point. Going back, the camera flies into the back of your head and you see the inside of your mask close around your eyes. A setting with off, only the long ones, and all of them
+- **Messages 144 to 147, Bloodshot and the pictures** (27 December)
+  - [x] "did we use bloodshot for the video?" No. Both teasers are the game's own pictures, Blender, our Python scripts and FFmpeg
+  - [x] "how have you been generating the images? Like the gauntlet one". Modelled in code, drawn by Blender, no image AI. Answered in the chat
+  - [~] "spawn a subagent to create the trailer in bloodshot. Make sure it has the resources ... and assets it needs". It's a DeepSeek agent that "will just reuse what we already have for assets". Its guide is `~/.cache/fps-bloodshot/GUIDE.md`, its film will be `~/.cache/fps-bloodshot/out/trailer-bloodshot.mp4`
+    - **Proposal:** same scenes, order and sound as the second teaser, so the two can be compared
+  - [~] "you could try making assets in bloodshot itself, I think it also tries to be some sort of replacement for blender"
+    - Tried with a melted candle (`wax_candle.blood`). It looks good: soft wax, 19 seconds for a picture. For the game itself Blender stays, because the game needs simple models with named materials and light baked into them, and Bloodshot only writes GLB. **Proposal:** use it for shots in films, not for the game's models
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

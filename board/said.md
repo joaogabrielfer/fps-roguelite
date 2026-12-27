@@ -1797,3 +1797,11 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > And just for curiosity, how have you been generating the images? Like the gauntlet one
 >
 > Also, spawn a subagent to create the trailer in bloodshot. Make sure it has the resources (like how to create the video in it) and assets it needs
+
+### 146. The trailer agent is DeepSeek, 2026-12-27
+
+> Ir should be deepseek subagent that will just reuse what we already have for assets
+
+### 147. Assets made in Bloodshot, 2026-12-27
+
+> Also, if you think it could be good, or just to try, you could try making assets in bloodshot itself, I think it also tries to be some sort of replacement for blender
