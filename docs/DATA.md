@@ -14,6 +14,7 @@ Every number is in a TOML file in `data/`. Models, fonts and pictures are there 
 | `parts/*.toml` | The parts of one weapon each |
 | `items.toml` | Items, relics and what is one of a kind |
 | `feel.toml` | The feel lab. Doesn't touch the rules |
+| `outside.toml` | Where the camera goes when an attack is seen from outside. Doesn't touch the rules |
 | `picture.toml` | The picture lab: texture size, dirt, colours, screens, fonts. Doesn't touch the rules |
 | `sound.toml` | How loud each sound is, how it changes, and what the band plays when |
 | `look.toml`, `controls.toml` | Surfaces, sky and light, level-up cards, and the buttons |

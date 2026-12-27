@@ -119,6 +119,17 @@ pick = "light"
 2_light = { degrees = 0.8, fade = 8.0 }
 3_strong = { degrees = 2.2, fade = 5.5 }
 
+[outside]
+name = "Seen from outside"
+about = "Some attacks are shown from behind you, and then the camera flies back into your mask."
+group = "Camera"
+order = 10
+pick = "all"
+[outside.options]
+1_off = { mode = 0.0 }
+2_long = { mode = 1.0 }
+3_all = { mode = 2.0 }
+
 # ---------- Weapon in your hand ----------
 [weapon_sway]
 name = "Weapon follows your turning"

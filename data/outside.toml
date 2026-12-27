@@ -1,0 +1,27 @@
+# The camera when an attack is seen from outside. It never changes the rules: aiming and what you hit stay the same.
+# For each attack: `back` metres behind your eye along the look, `up` metres higher, `side` metres to your right, and
+# `turn` degrees a second it slowly drifts around you while it lasts.
+
+[wrecking_ball]
+back = 4.4
+up = 1.2
+side = 0.0
+turn = 0.0
+
+[spinning_top]
+back = 3.8
+up = 1.5
+side = 0.3
+turn = 0.0
+
+[stomp]
+back = 3.6
+up = 1.7
+side = 0.5
+turn = 25.0
+
+[both_feet]
+back = 3.4
+up = 0.6
+side = 0.9
+turn = 0.0
