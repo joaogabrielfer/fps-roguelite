@@ -766,7 +766,13 @@ impl View {
                         self.cracks.push(Crack { to: *to, age: 0.0, whip: false, side: 0.0 });
                         if lines == 1 {
                             let big = short_gun(sim);
-                            snd.play("shot", if big { 1.3 } else { 1.0 }, if big { 0.68 } else { 1.0 });
+                            let horn = sim.run.as_ref().is_some_and(|r| r.part("brass_horn"));
+                            let loud = if big { 1.3 } else { 1.0 } * if horn { 0.8 } else { 1.0 };
+                            let pitch = if big { 0.68 } else { 1.0 };
+                            snd.play("shot", loud, pitch);
+                            if horn {
+                                snd.play("horn_shot", 1.0, pitch);
+                            }
                             self.weapon_kick = feel.get("recoil", "weapon") * if big { 1.7 } else { 1.0 };
                             self.kick += feel.get("recoil", "view") * if big { 1.8 } else { 1.0 };
                             self.shake = self.shake.max(0.7);

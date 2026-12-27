@@ -35,6 +35,11 @@ rest = 0.035
 vary = 0.03
 dip = 0.15
 room = 0.55
+[horn_shot]        # on top of the shot with the Brass Horn, which plays quieter
+loud = 0.2
+vary = 0.03
+dip = 0.15
+room = 0.55
 [whip]
 vary = 0.05
 room = 0.35
