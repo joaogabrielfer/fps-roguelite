@@ -88,7 +88,7 @@ pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
     if door == DoorKind::Small {
         r.waits = Some(Waits { kind: d.who[any % d.who.len()].clone(), pays });
         r.fuller = d.people;
-    } else if somebody < d.unknown {
+    } else if somebody < d.unknown && !r.came {
         // Something special: the one who only walks by.
         r.comes = true;
     } else {
@@ -118,6 +118,7 @@ pub(crate) fn enter(sim: &mut Sim) {
         return;
     }
     let comes = std::mem::take(&mut r.comes);
+    let once = !r.came;
     if !comes && (!may(r) || r.fights == 0) {
         return;
     }
@@ -126,7 +127,7 @@ pub(crate) fn enter(sim: &mut Sim) {
         r.small_acts.insert(now);
         let kind = d.who[now.min(d.who.len() - 1)].clone();
         place(sim, &kind, false, vec![Gift::Royal]);
-    } else if comes || sim.rng.unit() < d.walks {
+    } else if once && (comes || sim.rng.unit() < d.walks) {
         // Not at once: he comes in the middle of the fight.
         let [soon, late] = d.comes;
         let after = soon + (late - soon) * sim.rng.unit();
@@ -158,6 +159,7 @@ fn passes(sim: &mut Sim) {
     if place(sim, &who, true, vec![Gift::Royal])
         && let Some(r) = &mut sim.run
     {
+        r.came = true;
         r.small_acts.insert(now);
     }
 }

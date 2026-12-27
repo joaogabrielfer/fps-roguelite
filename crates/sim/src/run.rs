@@ -162,6 +162,8 @@ pub struct Run {
     pub(crate) passes: Option<f32>,
     /// He is behind the question mark you went through.
     pub(crate) comes: bool,
+    /// He has been here tonight. He only comes once.
+    pub(crate) came: bool,
     pub(crate) small_acts: BTreeSet<usize>,
     /// Seconds in the air, and on this slide.
     pub air: f32,
@@ -350,6 +352,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         waits: None,
         passes: None,
         comes: false,
+        came: false,
         small_acts: BTreeSet::new(),
         air: 0.0,
         slide: 0.0,

@@ -109,6 +109,7 @@ For tests, without showing a window:
   --talk                  after talking to one of them, with --shop and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload, jump, slide, burn or gear,
                           or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind
+  --drop 12,-40           with --act: from this high in the air, looking this far up or down
   --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet or umbrella, this long
                           after it starts, also on the way back (held ones let go after 1 s)
   --look-at Barrel        with --bag, a place of the weapon
@@ -185,6 +186,7 @@ struct Args {
     stall: bool,
     act: Option<(u8, f32)>,
     outside: Option<(String, f32)>,
+    drop: Option<(f32, f32)>,
     look_at: Option<String>,
     speed_test: Option<u32>,
     /// Console commands right at the start of the picture, and the minute it is then.
@@ -317,6 +319,7 @@ fn args() -> Result<Args, String> {
                 let (name, t) = s.split_once(':').ok_or("--outside wants NAME:SECONDS")?;
                 a.outside = Some((name.into(), t.parse().map_err(|_| "--outside wants NAME:SECONDS")?));
             }
+            "--drop" => a.drop = Some(v()?.split_once(',').and_then(|(m, d)| Some((m.parse().ok()?, d.parse().ok()?))).ok_or("--drop wants METRES,DEGREES")?),
             "--benchmark" => a.benchmark = true,
             "--really" => a.really = v()?.parse().ok(),
             "--crowd" => a.crowd = v()?.parse().ok(),
@@ -919,19 +922,9 @@ fn play() -> Result<(), String> {
                     view.last_pos = sim.player.pos;
                 }
                 view.after_tick(&sim, &feel, &mut snd);
-                let fuel = keys.fuel().filter(|_| watching.is_none());
-                view.fuel(fuel.map(|f| f.0));
-                if let Some((full, true)) = fuel {
-                    view.feed(&mut snd, sim.player.pos, full);
-                }
                 panels.note(&sim);
-                if sim.events.iter().any(|e| matches!(e, Event::Small { calm: true, .. })) && feel.get("passing", "on") > 0.0 && watching.is_none() {
-                    let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
-                    passing = Passing::new(&sim, &view, (yaw, pitch), fov);
-                    if passing.is_some() {
-                        snd.play("passing", 1.0, 1.0);
-                        behind = 0.0;
-                    }
+                if let Some(p) = moments(&sim, &feel, &set, &mut view, &mut keys, &mut snd, (yaw, pitch), watching.is_none()) {
+                    (passing, behind) = (Some(p), 0.0);
                 }
             }
             if !console.open && !table.open {
@@ -1271,6 +1264,10 @@ fn play() -> Result<(), String> {
                 }
                 view.after_tick(&sim, &feel, &mut snd);
                 panels.note(&sim);
+                if let Some(p) = moments(&sim, &feel, &set, &mut view, &mut keys, &mut snd, (yaw, pitch), watching.is_none()) {
+                    // Everything else waits for him.
+                    (passing, behind) = (Some(p), 0.0);
+                }
                 if let Some(t) = news(&sim) {
                     toast = (t.0, t.1, -0.6);
                 }
@@ -1813,6 +1810,23 @@ fn example(sim: &Sim, what: &str) -> String {
     }
 }
 
+/// What the picture and the sounds do right after one step of the rules, whoever asked for that step: the candle gets
+/// longer with every press, and the Gentleman's film begins when he walks in. `yours` is false for a recording.
+#[allow(clippy::too_many_arguments)]
+fn moments(sim: &Sim, feel: &Feel, set: &Settings, view: &mut View, keys: &mut Controls, snd: &mut Sounds, look: (f32, f32), yours: bool) -> Option<Passing> {
+    let fuel = keys.fuel().filter(|_| yours);
+    view.fuel(fuel.map(|f| f.0));
+    if let Some((full, true)) = fuel {
+        view.feed(snd, sim.player.pos, full);
+    }
+    if !yours || feel.get("passing", "on") <= 0.0 || !sim.events.iter().any(|e| matches!(e, Event::Small { calm: true, .. })) {
+        return None;
+    }
+    let p = Passing::new(sim, view, look, if set.fov > 0.0 { set.fov } else { view.pic.fov })?;
+    snd.play("passing", 1.0, 1.0);
+    Some(p)
+}
+
 /// What the band should know about this moment.
 fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
     let run = sim.run.as_ref();
@@ -1863,7 +1877,7 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         storm: feel.sky.storm,
         burning: run.is_some_and(|r| r.flame.burning),
         // The band takes a breath with you.
-        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |r| (sim.tick as f32 / sim::HZ as f32 * 1.3).sin()) - 6.0 * (1.0 - sim::revolver::pace(sim)),
+        drunk: run.filter(|r| r.quirks.sways).map_or(0.0, |_| (sim.tick as f32 / sim::HZ as f32 * 1.3).sin()) - 6.0 * (1.0 - sim::revolver::pace(sim)),
     }
 }
 
@@ -1997,6 +2011,13 @@ fn shots(
                 if let Some((button, ago)) = args.act {
                     let left = when - tick as f32 * DT;
                     hands.buttons = if left <= ago + DT * 0.5 && (args.hold || left > ago - 0.05) { button } else { 0 };
+                    if let Some((high, pitch)) = args.drop.filter(|_| (left - ago).abs() < DT * 0.5) {
+                        let p = &mut sim.player;
+                        (p.pos.y, p.on_ground) = (p.pos.y + high, false);
+                        view.last_pos = p.pos;
+                        p.peak = p.pos.y;
+                        hands.pitch = pitch.to_radians();
+                    }
                     hands.z = (args.ahead && left <= ago + 0.5) as u8 as f32;
                     if button == Input::RELOAD && left > ago {
                         sim.arms.loaded = sim.arms.loaded.min(1);

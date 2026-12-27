@@ -117,7 +117,7 @@ pub enum Burns {
 }
 impl Burns {
     pub const ALL: [(Burns, &str, &str); 4] =
-        [(Burns::Burst, "burst", "1.5 seconds each press, press again for more"), (Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
+        [(Burns::Burst, "burst", "a short burst each press, press again for more"), (Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
     pub fn of(name: &str) -> Burns {
         Burns::ALL.iter().find(|b| b.1 == name).map_or(Burns::Burst, |b| b.0)
     }
@@ -125,8 +125,8 @@ impl Burns {
 /// How long it burns when one press is enough.
 const ONCE: f32 = 4.0;
 /// How long it burns for one press when presses add up, and the most that can be waiting.
-const BURST: f32 = 1.5;
-const MOST: f32 = 6.0;
+const BURST: f32 = 0.75;
+const MOST: f32 = 3.0;
 
 /// Keeps the button down for you. The rules only know a button that is held.
 #[derive(Default)]
@@ -379,16 +379,19 @@ mod tests {
 
     #[test]
     fn every_press_burns_it_a_bit_longer() {
-        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 1.1)], 9.0), [(1.0, true), (2.5, false)]);
+        let tenth = |t: f32| (t * 10.0).round() / 10.0;
+        let goes = |presses: &[(f32, f32)]| play(Burns::Burst, 0.0, presses, 9.0);
+        let one = [(1.0, true), (tenth(1.0 + BURST), false)];
+        assert_eq!(goes(&[(1.0, 1.1)]), one);
         // Holding it isn't more than one press.
-        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 4.0)], 9.0), [(1.0, true), (2.5, false)]);
-        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 1.1), (1.3, 1.4), (2.0, 2.1)], 9.0), [(1.0, true), (5.5, false)]);
+        assert_eq!(goes(&[(1.0, 4.0)]), one);
+        assert_eq!(goes(&[(1.0, 1.1), (1.3, 1.4), (2.0, 2.1)]), [(1.0, true), (tenth(1.0 + BURST * 3.0), false)]);
         // After it went out it's a new one.
-        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 1.1), (3.0, 3.1)], 9.0), [(1.0, true), (2.5, false), (3.0, true), (4.5, false)]);
-        // Ten presses in a second never pay for more than six seconds.
+        assert_eq!(goes(&[(1.0, 1.1), (3.0, 3.1)]), [one[0], one[1], (3.0, true), (tenth(3.0 + BURST), false)]);
+        // Ten presses in a second never pay for more than the most.
         let many: Vec<(f32, f32)> = (0..10).map(|i| (1.0 + i as f32 * 0.1, 1.05 + i as f32 * 0.1)).collect();
-        let last = play(Burns::Burst, 0.0, &many, 9.0);
-        assert!(last.len() == 2 && last[1].0 <= 8.0, "{last:?}");
+        let last = goes(&many);
+        assert!(last.len() == 2 && last[1].0 <= 2.0 + MOST, "{last:?}");
         // With the thing that puts it out, a short press still puts it out.
         let mut k = Kept::default();
         assert!(k.step(true, Burns::Burst, false, 0.16));

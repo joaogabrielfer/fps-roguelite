@@ -208,7 +208,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
 - **The candle is speed.** The more of it you have, the higher your top speed. 36 with a full candle to start with, because 41 is faster than any street was built for, and running speed with an empty one.
-- **Burning it on purpose.** Everyone has a button for it. One press burns for a short while, about a second and a half, and you can press it again and again to burn longer. Every press makes a sound and shows on your hands. Burning until you press again, for a fixed time, and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
+- **Burning it on purpose.** Everyone has a button for it. One press burns for a short while, three quarters of a second, and you can press it again and again to burn longer, up to three. Every press makes a sound and shows on your hands. Burning until you press again, for a fixed time, and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
   - To be tried like this: you run half again as fast, pick up speed at once, and your top speed is the one of a full candle. It burns four times as fast. It stops by itself at the red quarter.
   - **How it looks:** the flame of the candle reaches out, gets warmer colours and wraps your arms and hands. Strong and bright, real flames and not strings. It leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
   - The view gets wider while you burn, never narrower. Wax drops stay on the ground as small flames, and the band plays faster.
@@ -549,10 +549,14 @@ Two on the way, then the King.
 
 - **Every boss and every small boss has its own set of attacks,** so each one is a different fight that you have to think about, like in Hades.
 - **Big enemies don't fall from one hit.** They stumble, and only several blows in a row bring them down.
-- **One boss plays with the music,** even more than the Sirens in Hades II. Maybe a marching band or a bloco de carnaval. Which one is open.
+- **One boss plays with the music,** even more than the Sirens in Hades II.
 - **When the Gentleman walks by, the fight stops for him.** Your camera turns to him, his name comes up, the music changes, and the pictures are crooked.
 - After a boss there are never two shops in a row.
-- **The Judges have to be fair for melee.** What's wrong is that you can't reach them with a melee weapon. João finds the sign against missing senseless. How to change the fight is being asked on `board/sprint.html`.
+- **The Judges come down.** The one whose rule you break jumps down to you and stays on the ground for about ten seconds, where every weapon reaches it. **The legs of their chairs can be broken too:** that's harder, and it has to be clear at a glance that they break. Each judge attacks in its own way. The third sign isn't about missing any more, it's **"No second attack"**.
+- **Every boss is balanced for every type of weapon.** That goes for all of them, also the ones nobody has talked about yet.
+- **Every boss and small boss gets a short intro,** as in Hades: the camera goes a bit closer, and they do something. Only the Gentleman's comes in the middle of a fight.
+- **The Big Mouth, the Godmother, the Triplets and the Gentleman fight as described on `board/sprint.html`.** The Gentleman is built first. He comes to 15% of the rooms, and once in a night at most.
+- **The boss that plays with the music is the Block, and it is the band.** The Conductor is agreed too, for later. The sound truck isn't.
 
 ## Technology
 
@@ -671,3 +675,7 @@ Two on the way, then the King.
 | 2026-12-27 | Lift always throws people higher than you are. The mouse row doesn't name Fortnite. The Judges are wrong for melee because you can't reach them: a design round, together with the gauntlet parts |
 | 2026-12-27 | People you throw into the air can be hit there. Heavy ones get lifted less |
 | 2026-12-27 | The big clock stops when a room is clear |
+| 2026-12-27 | The Judges come down when you break their rule, their chairs can be broken, and "No second attack" is the third sign. All small bosses as on the page, the Gentleman first, 15% and once a night. Short intros for every boss. The Block is the band, the Conductor later, no sound truck |
+| 2026-12-27 | Gauntlet parts: all as on the page, only Piston needs another idea. Bowling is both fists almost together into the chest. The first five are built next. The fists get at least three places for parts, which ones is open. Attacks move more like real ones and less like a cartoon |
+| 2026-12-27 | The acts have to differ: other enemies, other music, other places. Everything in the game gets looked through again in a second design round. The aim of Both Barrels is the iron one, and it rests in one place. Range does something else on the revolver. Nothing more behind question marks for now |
+| 2026-12-27 | The candle burns half as long for each press, and every press is heard. A slam is easier to see. The music gets calmer versions, and reacts |

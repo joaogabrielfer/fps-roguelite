@@ -15,7 +15,7 @@ learns = 3                      # a boss you've beaten this often knows one more
 [small]
 who = ["big_mouth", "godmother", "triplets"]    # one for each act
 stroller = "gentleman"          # walks by. Leave him alone and he leaves. Hit him and he fights
-walks = 0.25                    # how likely that is in a room, so most nights have him
+walks = 0.15                    # how likely that is in a room, until he has come once. Never twice in a night
 comes = [5.0, 11.0]             # so many seconds into the fight, somewhere between the two
 pace = 2.4                      # metres a second
 unknown = 0.5                   # how often the stroller is behind a question mark. If not, there are

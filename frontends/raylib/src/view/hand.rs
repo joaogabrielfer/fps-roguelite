@@ -912,7 +912,7 @@ impl View {
         let (mut lift, mut left) = (0.0, ((t * 1.6).sin() * 0.1 + 0.15, 0.1));
         // A copy of you that stands somewhere else has no movement of its own.
         let slid = if posing { 0.0 } else if std::ptr::eq(p, &sim.player) { self.slid } else { p.sliding as u8 as f32 };
-        let bent = who.slides.at(slid, (self.time * 11.0) as usize);
+        let mut bent = who.slides.at(slid, (self.time * 11.0) as usize);
         if bent.is_some() {
             // The legs go where you go, and you lie down into the curve.
             // Half on your side, so that whoever is behind you sees the legs too.
@@ -942,6 +942,7 @@ impl View {
         let mut spin_yaw = 0.0;
         let mut whirl = None;
         let mut umbrella = 0.0;
+        let (mut feet_first, mut nod) = (0.0, 0.0);
         if let Some(p) = pose {
             let k = p.mix;
             match p.name {
@@ -967,11 +968,20 @@ impl View {
                     lean.z += ((t * 2.1).sin() * 0.07 - lean.z) * k;
                 }
                 Name::BothFeet => {
+                    // A real one: the knees come up, both feet go out, and you hang flat in the air behind them. The legs
+                    // come in again before you land.
                     let age = p.age;
-                    let far = if age < 0.25 { smooth(age / 0.06) } else { 1.0 - smooth((age - 0.25) / 0.20) };
-                    lean.x += (1.15 * far - lean.x) * k;
-                    lift += (0.05 * far - lift) * k;
-                    left = (left.0 + (-0.2 - left.0) * far * k, left.1 + (0.9 - left.1) * far * k);
+                    let out = if age < 0.30 { smooth((age - 0.05) / 0.07) } else { 1.0 - smooth((age - 0.30) / 0.14) };
+                    let tuck = if age < 0.30 { smooth((age + 0.03) / 0.07) } else { 1.0 - smooth((age - 0.42) / 0.16) };
+                    bent = who.kicks.at(out, (self.time * 11.0) as usize).or_else(|| who.tucks.at(tuck, 0));
+                    feet_first = tuck * k;
+                    // Turned a little to the side, so that you see the legs past your own back.
+                    lean.y += (-0.95 * out - lean.y) * k;
+                    lean.x += (look.1.clamp(-0.6, 0.6) * 0.7 + 0.24 * out - lean.x) * k;
+                    nod = 0.46 * out * k;
+                    lean.z += (-0.30 * out - lean.z) * k;
+                    lift += (0.12 * tuck - lift) * k;
+                    left = (left.0 + (0.5 - left.0) * tuck * k, left.1 + (1.5 - left.1) * tuck * k);
                 }
                 Name::WreckingBall => {
                     let to = a
@@ -1009,7 +1019,7 @@ impl View {
         self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
         // The head looks where you look, however the body leans.
         let neck = base.transform_point3(NECK);
-        let head = Quat::from_euler(EulerRot::YXZ, look.0 + spin_yaw, look.1 * 0.7, 0.0);
+        let head = Quat::from_euler(EulerRot::YXZ, look.0 + spin_yaw + lean.y * nod, look.1 * 0.7 + nod, 0.0);
         g.draw(&who.head, Mat4::from_scale_rotation_translation(Vec3::splat(s), head, neck));
         let arm = |mirror: f32, (swing, raise): (f32, f32), long: f32| {
             let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
@@ -1084,6 +1094,9 @@ impl View {
                 slid = (reload * PI * 4.0).sin().max(0.0) * 0.1;
             }
         }
+        // The weapon is out of the way of your legs.
+        at += (Vec3::new(0.12, 0.02, -0.42) - at) * feet_first;
+        turn += 0.75 * feet_first;
         if aim_yaw.is_some() {
             at = Vec3::new(0.0, -0.05, -1.0);
             turn = 0.0;

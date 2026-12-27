@@ -331,6 +331,9 @@ const BELT: f32 = 0.80;
 /// The candle is the clock, so it's big enough to read out of the corner of your eye.
 const TALL: f32 = 0.20;
 
+/// With nobody in front of you the aim of Both Barrels stays as if somebody stood this many metres away.
+const RESTS: f32 = 5.0;
+
 pub struct View {
     den: den::Den,
     pub pic: Picture,
@@ -377,6 +380,8 @@ pub struct View {
     step_up: f32,
     roll: f32,
     slide_roll: f32,
+    /// How long you've been slamming, and whether it throws people when it lands.
+    slams: Option<(f32, bool)>,
     /// How far your body is into a slide, seen from outside.
     slid: f32,
     slide_side: f32,
@@ -593,6 +598,7 @@ impl View {
             step_up: 0.0,
             roll: 0.0,
             slide_roll: 0.0,
+            slams: None,
             slid: 0.0,
             fallen: None,
             slide_side: 1.0,
@@ -619,7 +625,7 @@ impl View {
             dust_due: 0.0,
             markers: vec![],
             aim: None,
-            sight: 30.0,
+            sight: RESTS,
             half_view: 1.0,
             presses: VecDeque::new(),
             edge: 0.0,
@@ -747,6 +753,10 @@ impl View {
                         for _ in 0..10 {
                             self.puff(p.pos, 5.0);
                         }
+                        let wide = sim.movement().ram.land_reach;
+                        if feel.get("slam_sign", "wave") > 0.0 {
+                            self.slammed(p.pos, wide, fall * p.pays > sim.movement().ram.land_from);
+                        }
                         self.rumble = (0.6 * k.min(1.0), 0.12);
                     } else if *fall > 12.0 {
                         self.shake = self.shake.max(k * 0.5);
@@ -770,8 +780,12 @@ impl View {
                         snd.forget("landed");
                     }
                 }
-                Event::Bounce { .. } => {
+                Event::Bounce { enemy } => {
                     snd.play("bounce", 1.0, 1.0);
+                    if let Some((_, hard)) = self.slams.filter(|_| feel.get("slam_sign", "wave") > 0.0) {
+                        let at = sim.enemy(*enemy).map_or(p.pos, |e| e.pos);
+                        self.slammed(at, sim.movement().ram.land_reach, hard);
+                    }
                     self.rumble = (0.5, 0.1);
                 }
                 Event::WallKick { at, .. } => {
@@ -794,6 +808,10 @@ impl View {
                     }
                 }
                 Event::FloorHop => snd.play("bounce", 0.45, 1.5),
+                // Reaching out for somebody with a hook isn't a shot. Catching them has a sound of its own.
+                Event::Line { second: true, .. } if !whip && sim.weapon().and_then(|w| w.second.as_ref()).is_some_and(|d| d.shape == sim::data::Shape::Grab) => {
+                    snd.play("swing", 0.9, 1.15);
+                }
                 Event::Line { to, wall, .. } => {
                     lines += 1;
                     if whip {
@@ -1423,6 +1441,60 @@ impl View {
         }
     }
 
+    /// You came down in a slam. The wave goes as far as it hits.
+    fn slammed(&mut self, at: Vec3, wide: f32, hard: bool) {
+        self.rings.push(Ring { at: at + Vec3::Y * 0.1, wide: if hard { wide } else { wide * 0.5 }, age: 0.0, color: hex(if hard { "#ffcf5a" } else { "#e8dcc8" }) });
+        if hard {
+            self.rings.push(Ring { at: at + Vec3::Y * 0.12, wide: wide * 0.62, age: -0.05, color: hex("#fff2c8") });
+            self.wave(at, wide);
+        }
+    }
+
+    /// Where a slam will land, and the air that goes by on the way down.
+    fn slam_sign(&self, sim: &Sim, k: f32, eye: Vec3, sign: (f32, f32), loose: &mut Loose) {
+        let Some((age, _)) = self.slams else { return };
+        let p = &sim.player;
+        let at = p.pos + p.vel * (k - 1.0) * DT;
+        let (far, hit) = sim.solid.ray(at + Vec3::Y * 0.3, Vec3::NEG_Y, 40.0);
+        let come = (age / 0.07).min(1.0);
+        if let (true, Some(_)) = (sign.0 > 0.0, hit) {
+            let m = sim.movement();
+            let floor = at + Vec3::Y * (0.34 - far);
+            let hard = p.would_land(floor.y, &sim.data.movement) > m.ram.land_from;
+            let wide = m.ram.land_reach;
+            let color = hex(if hard { "#ffcf5a" } else { "#cfc6da" });
+            // Outside it stands still, that's how far it hits. Inside one closes in until you're down.
+            let near = (1.0 - far / 9.0).clamp(0.0, 1.0);
+            let rows = [(wide, 0.075, 0.62), (wide * (0.25 + 0.75 * (1.0 - near)), 0.05, 0.5)];
+            for (row, (far, thick, long)) in rows.into_iter().enumerate().take(if hard { 2 } else { 1 }) {
+                let n = 28;
+                for i in 0..n {
+                    let turn = (i as f32 + self.time * if row == 0 { 1.5 } else { -3.0 }) / n as f32 * TAU;
+                    let to = |a: f32, r: f32| floor + Vec3::new((turn + a).sin(), 0.0, (turn + a).cos()) * r;
+                    let a = TAU / n as f32 * long;
+                    let w = f32::min(thick * if hard { 1.0 } else { 0.6 }, far * a * 0.2) * come;
+                    let q = [to(0.0, far), to(a * 0.5, far + w), to(a, far), to(a * 0.5, far - w)];
+                    loose.quad(q, color, Paint::Glow);
+                    loose.quad([q[3], q[2], q[1], q[0]], color, Paint::Glow);
+                }
+            }
+        }
+        if sign.1 > 0.0 {
+            // Thin lines that stay where they are while you fall past them.
+            for i in 0..26 {
+                let odd = |s: f32| ((i as f32 * 12.9898 + s).sin() * 43758.547).rem_euclid(1.0);
+                let a = i as f32 / 26.0 * TAU + odd(1.0) * 0.2;
+                let out = Vec3::new(a.sin(), 0.0, a.cos());
+                let y = (odd(2.0) * 5.0 + self.time * 24.0).rem_euclid(5.0) - 2.4;
+                let mid = eye + out * (1.5 + 1.3 * odd(3.0)) + Vec3::Y * y;
+                let (up, side) = (Vec3::Y * (0.35 + 0.5 * odd(4.0)) * come, out.cross(Vec3::Y) * 0.007);
+                let q = [mid - up, mid + side, mid + up, mid - side];
+                loose.quad(q, hex("#d9d2e6"), Paint::Glow);
+                loose.quad([q[3], q[2], q[1], q[0]], hex("#d9d2e6"), Paint::Glow);
+            }
+        }
+    }
+
     /// Somebody heavy comes down: dust all around.
     pub fn thud(&mut self, at: Vec3, n: usize) {
         self.shake = self.shake.max(1.0);
@@ -1566,6 +1638,10 @@ impl View {
         self.dip = self.dip.clamp(-0.6, 0.3);
 
         let fast = ((speed - m.run.speed) / 22.0).clamp(0.0, 1.0);
+        self.slams = p.slamming.then(|| {
+            let (far, _) = sim.solid.ray(p.pos + Vec3::Y * 0.3, Vec3::NEG_Y, 40.0);
+            (self.slams.map_or(0.0, |s| s.0 + dt), p.would_land(p.pos.y + 0.3 - far, &sim.data.movement) > sim.movement().ram.land_from)
+        });
         let slam = if p.slamming { feel.get("slam_camera", "fov") } else { 0.0 };
         self.fov_extra = ease(self.fov_extra, fast * feel.get("speed_view", "degrees") + slam + self.blaze.on * feel.get("burn_view", "degrees"), 7.0, dt);
         let rough = if p.sliding { feel.get("slide_camera", "shake") } else { 0.0 }
@@ -1679,12 +1755,11 @@ impl View {
             self.stains.pop_front();
         }
         self.aim = aim(sim);
-        let (eye, look) = (sim.player.eye(m), sim.player.look());
+        let eye = sim.player.eye(m);
         let sight = if let Some(a) = self.aim {
             sim.enemy(a.id).map_or(a.far, |e| (e.middle(&sim.data.enemies[&e.kind]) - eye).length())
         } else {
-            let (t, hit) = sim.solid.ray(eye, look, 200.0);
-            if hit.is_some() { t.max(0.1) } else { 30.0 }
+            RESTS
         };
         self.sight = ease(self.sight, sight, 8.0, dt);
         for h in &mut self.hurts {
@@ -1975,6 +2050,7 @@ impl View {
             self.dangers(sim, k, &mut loose);
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
+            self.slam_sign(sim, k, eye, (feel.get("slam_sign", "ring"), feel.get("slam_sign", "streaks")), &mut loose);
             let mut fire = Fire::default();
             self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
             self.streaks(eye, &mut loose);
@@ -2324,7 +2400,7 @@ impl View {
     /// What your items put into the room: the two rings and the thread between them, and your letter.
     fn carried(&self, sim: &Sim, k: f32, eye: Vec3, loose: &mut Loose) {
         for r in &self.rings {
-            let out = 1.0 - (1.0 - (r.age / RUNS.0).min(1.0)).powi(2);
+            let out = 1.0 - (1.0 - (r.age / RUNS.0).clamp(0.0, 1.0)).powi(2);
             let left = ((RUNS.1 - r.age) / (RUNS.1 - RUNS.0)).clamp(0.0, 1.0);
             let far = r.wide * (0.12 + 0.88 * out);
             // Three rows of dashes, each thinner and further behind.
@@ -2339,7 +2415,8 @@ impl View {
                         r.at + Vec3::new(s, 0.0, c) * far
                     };
                     let (from, to) = (0.06, 0.50 + 0.42 * odd);
-                    let w = thick * (0.6 + 0.8 * odd) * left;
+                    // Long and thin also while it's small.
+                    let w = (thick * (0.6 + 0.8 * odd)).min(far * (to - from) * PI / n as f32 * 0.36) * left;
                     let mid = (from + to) * 0.5;
                     // Pointed at both ends, flat on the ground.
                     let p = [at(from, far), at(mid, far + w), at(to, far), at(mid, far - w)];

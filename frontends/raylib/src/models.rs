@@ -115,6 +115,9 @@ pub struct Person {
     pub arm: Mesh,
     /// The body on its way to sliding, to its knees, and onto its back.
     pub slides: bent::Moves,
+    /// The knees come up, and then both feet go out.
+    pub tucks: bent::Moves,
+    pub kicks: bent::Moves,
     pub kneels: bent::Moves,
     pub lies: bent::Moves,
 }
@@ -176,7 +179,7 @@ pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
     let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));
     let body = Model::read(files, "body_0")?;
     let moves = |to, steps, winds| bent::Moves::new(&body, &p, to, steps, winds);
-    Ok((all, Person { body: body.mesh(&p), head: mesh("head_0")?, arm: mesh("arm_0")?, slides: moves(bent::SLIDES, 5, 3), kneels: moves(bent::KNEELS, 9, 0), lies: moves(bent::LIES, 9, 0) }))
+    Ok((all, Person { body: body.mesh(&p), head: mesh("head_0")?, arm: mesh("arm_0")?, slides: moves(bent::SLIDES, 5, 3), tucks: moves(bent::TUCKS, 3, 0), kicks: bent::Moves::between(&body, &p, bent::TUCKS, bent::KICKS, 5, 2), kneels: moves(bent::KNEELS, 9, 0), lies: moves(bent::LIES, 9, 0) }))
 }
 
 /// What each material in the models looks like.

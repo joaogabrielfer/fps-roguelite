@@ -1951,3 +1951,73 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 183. The clock stops when the room is clear, 2026-12-27
 
 > timer should be paused after the room is cleared
+
+### 184. The report on the Judges, the gauntlet parts and the small bosses, 2026-12-27
+
+> SPRINT REPORT 1
+>
+> The Judges
+> - [j-way] Which one: A, he comes down. but also allow to break the legs of it (but more difficult and better intiution that it is breakable)
+> - [j-attack] Each judge attacks in their own way: Yes
+> - [j-miss] The sign against missing: No second attack
+>
+> Gauntlet parts
+> - [g-clap] Clap: Build it
+> - [g-piston] Piston: Another idea. idk if this is the best because i would have to track on which of it i am
+> - [g-onetwo] One-Two: Build it
+> - [g-hands] Too Many Hands: Build it
+> - [g-tug] Tug of War: Build it
+> - [g-brass] Brass: Build it
+> - [g-bowl] Bowling: Build it. it should also be like you punch with both your hands almost together in the chest
+> - [g-bones] Bare Bones: Build it
+> - [g-upper] Uppercut: Build it
+> - [g-winch] Winch: Build it
+> - [g-sling] Slingshot: Build it
+> - [g-stand] Handstand: Build it
+> - [g-pick] Pickpocket: Build it
+> - [g-encore] Encore: Build it
+> - [g-back] Backwards: Build it
+> - [g-first] Which five first: Your five. other thing: in general, try make the attacks more realistic looking in the animation sense, because it still feels a bit cartoonish sometimes
+>
+> Small bosses
+> - [s-rules] These rules: Yes. general note for bosses: they should be balanced for all types of weapons. do this also for the other bosses we dont talk about here and come back to me on the next report
+> - [s-mouth] The Big Mouth: Good, build it
+> - [s-god] The Godmother: Good, build it
+> - [s-trip] The Triplets: Good, build it
+> - [s-gent] The Gentleman: Good, build it. i actually met him, dont need to make a quarter of chance. make it 15% and he can only appear once per match
+> - [s-order] Who first: The Gentleman
+> - [s-film] A moment like the Gentleman's for the others: Only the Gentleman. though we should have these sort of small intros for every boss. the gentlemen is a bit more different because it is mid-round, but for every one we should give a bit of a zoom in, they do something, etc. sort of like how hades does it too
+>
+> The boss that plays with the music
+> - [m-block] A. The Block is the band: Yes
+> - [m-truck] B. The sound truck: No
+> - [m-conductor] C. The Conductor: Yes
+> - [m-which] Which one: A
+>
+> Still open
+> - [o-range] Range for the revolver: Give it another effect
+> - [o-mark] What a question mark holds: for now, i think nothing
+> - [o-more] Difficulty: Good
+> - [o-aim] The aim of Both Barrels: Iron. but it should have a more consistent idle position
+> - [o-next] After this round: Five gauntlet parts
+> - [o-else] Something I didn't ask: lets do a second design round, and also, we should have more difference between each act. as of now is the same enemies, the same music, the same maps (or atleast very similar ones, with very similar theme), etc. also go through everything we have in the game now, items, parts, level ups, masks, etc and lets see what dont fit anymore, what can be improved/changed and what else can we add to make it more cohesive with our current state of the game. one quesiton i have: what are the slots of the fists? because we should be able to have at least 3. maybe one fixed one for both hands and each hand has a separate slot, totalizing to 3? give me options
+>
+> also tell me if there is anything else i need to check in the game to give my opinion (specially on the menus)
+
+### 185. The candle's sound, and half as long, 2026-12-27
+
+> the candle does not have the sound indicator it should have every time i press C. also we should make it less time. half of what is right now
+
+### 186. The Coat Hook sounds like the shotgun, and the parts redesign, 2026-12-27
+
+> the goat hook is making the shotgun sound too. you should also get going on the parts redesign. on this next report come to me with ideas of the ones i asked to re-do the feel while you spawn a opus subagent to do the models for me.
+
+### 187. Both Feet from outside, 2026-12-27
+
+> also both feet on 3rd person is weird.
+
+### 188. The music calmer and reactive, 2026-12-27
+> the music also should have calmer variants and be reactive
+
+### 189. Slamming needs a better sign, 2026-12-27
+> give better visual indicator for slamming too

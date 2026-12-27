@@ -175,6 +175,12 @@ impl Player {
     pub fn earned(&self, height: f32, m: &Movement) -> f32 {
         (2.0 * m.air.gravity * m.slam.gravity * (self.peak - height).max(0.0)).sqrt()
     }
+    /// How hard a slam from here would count on ground this high, with what the same hop again takes away.
+    pub fn would_land(&self, height: f32, m: &Movement) -> f32 {
+        let worth = (((self.peak - height).max(0.0) - m.landing.low) / (m.landing.full - m.landing.low).max(0.01)).clamp(0.0, 1.0);
+        let own = self.from.is_some_and(|f| height > f - m.landing.drop);
+        (self.earned(height, m) * worth).min(m.landing.max_fall) * if own { self.fresh } else { 1.0 }
+    }
     /// Speed over the ground, ignoring height.
     pub fn speed(&self) -> f32 {
         flat(self.vel).length()

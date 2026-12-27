@@ -28,6 +28,10 @@ pub const KNEELS: Bend = Bend { hips: (0.52, 0.05), chest: -0.34, legs: [(0.16, 
 /// On your back, one knee still up.
 pub const LIES: Bend = Bend { hips: (0.20, 0.0), chest: 1.50, legs: [(2.02, 0.86), (1.42, 1.60)], flat: true };
 
+/// Both feet at once, in the air: first the knees at your chest, then everything stretched out behind the kick.
+pub const TUCKS: Bend = Bend { hips: (1.02, 0.10), chest: 0.34, legs: [(2.18, 0.42), (2.06, 0.30)], flat: false };
+pub const KICKS: Bend = Bend { hips: (1.10, -0.22), chest: 1.02, legs: [(1.70, 1.62), (1.58, 1.50)], flat: false };
+
 fn soft(a: f32, b: f32, x: f32) -> f32 {
     let q = ((x - a) / (b - a)).clamp(0.0, 1.0);
     q * q * (3.0 - 2.0 * q)
@@ -97,19 +101,24 @@ pub fn body(m: &Model, p: &Palette, b: Bend, flap: f32) -> Mesh {
 /// From standing to something else, in as many pictures as a movement needs, and the last one a few times with the robe
 /// in the wind.
 pub struct Moves {
+    from: Bend,
     to: Bend,
     all: Vec<Mesh>,
     winds: Vec<Mesh>,
 }
 impl Moves {
     pub fn new(m: &Model, p: &Palette, to: Bend, steps: usize, winds: usize) -> Moves {
+        Moves::between(m, p, STANDS, to, steps, winds)
+    }
+    pub fn between(m: &Model, p: &Palette, from: Bend, to: Bend, steps: usize, winds: usize) -> Moves {
         Moves {
+            from,
             to,
-            all: (1..=steps).map(|i| body(m, p, STANDS.to(to, i as f32 / steps as f32), 0.0)).collect(),
+            all: (1..=steps).map(|i| body(m, p, from.to(to, i as f32 / steps as f32), 0.0)).collect(),
             winds: (0..winds).map(|i| body(m, p, to, 1.0 + i as f32 * 2.1)).collect(),
         }
     }
-    /// None while you still stand. `beat` picks the wind.
+    /// None while it hasn't begun. `beat` picks the wind.
     pub fn at(&self, k: f32, beat: usize) -> Option<(&Mesh, Bend)> {
         let n = self.all.len();
         let i = (k * n as f32).round() as usize;
@@ -117,7 +126,7 @@ impl Moves {
             return None;
         }
         let mesh = if i >= n && !self.winds.is_empty() { &self.winds[beat % self.winds.len()] } else { &self.all[i.min(n) - 1] };
-        Some((mesh, STANDS.to(self.to, i.min(n) as f32 / n as f32)))
+        Some((mesh, self.from.to(self.to, i.min(n) as f32 / n as f32)))
     }
 }
 

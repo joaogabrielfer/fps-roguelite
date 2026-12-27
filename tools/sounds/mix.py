@@ -512,7 +512,7 @@ def burning():
     save("ignite", room(a, "ignite", 0.5, 4200, -17), -15)
     # Another press while it burns: a bellows, a tongue of flame and one struck note. The game plays it a step higher each time.
     a = mix((swell(band(noise("bellows", 0.16), 500, 4200), 0.05, 0.05), -5, 0), (swell(fire("spell_fire_03.ogg", 1.25), 0.004, 0.22), 0, 0.03), (tone(0.22, 110, 230, 12, 9), -4, 0.03), (fall(note("tines", 62, 0.8), 6), -7, 0.03), (fall(tom(18), 14), -9, 0.03))
-    save("feed", room(a, "ignite", 0.35, 4200, -19), -17)
+    save("feed", room(a, "ignite", 0.35, 4200, -19), -11)
     # Let go: wax runs over the wick.
     a = mix((fall(band(noise("wet", 0.8), 2400, 9000), 5.5), 0, 0), (fall(band(noise("wet2", 0.5), 700, 2400), 10), -5, 0), (tone(0.18, 170, 70, 20, 18), -4, 0))
     save("hiss", a, -23)

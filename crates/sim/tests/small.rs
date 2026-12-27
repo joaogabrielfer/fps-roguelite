@@ -208,3 +208,28 @@ fn he_comes_in_the_middle_of_a_fight_and_not_at_its_start() {
     }
     assert!(seen >= 4, "only {seen} times");
 }
+
+#[test]
+fn he_comes_only_once_in_a_night() {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut raw = Data::load(root).unwrap().raw;
+    raw["night"]["small"]["walks"] = toml::Value::Float(1.0);
+    let d = Arc::new(Data::from_table(raw, vec![]).unwrap());
+    let mut most = 0;
+    for seed in 1..=3 {
+        let mut s = Sim::new(d.clone(), "grey_room", seed).unwrap();
+        s.step(&Input::default(), &[Command::Run("whip".into()), Command::Safe(true)]);
+        let mut seen = 0;
+        // Through all three acts, one after the other.
+        for room in 1..=13 {
+            s.step(&Input::default(), &[Command::Room(room)]);
+            for _ in 0..HZ * 13 {
+                s.step(&Input::default(), &[]);
+                seen += s.events.iter().filter(|e| matches!(e, Event::Small { calm: true, .. })).count();
+            }
+        }
+        assert!(seen <= 1, "{seen} times with seed {seed}");
+        most = most.max(seen);
+    }
+    assert_eq!(most, 1);
+}

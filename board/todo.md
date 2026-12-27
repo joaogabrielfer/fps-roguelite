@@ -278,8 +278,8 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - 80 nights each, shotgun, seed 500, won: "good" bot no parts 3, Short Goodbye 23, with Spur 17, with Kickback 5. "human" bot 0 with and without, and it gets less far with it. So it pays off if you can kick well
     - Not checked: how it feels and sounds. With Both Barrels and Kickback together the pipes stick out through the feathers
   - Redo the look:
-    - [ ] Reverse Choke: "just feels a bit weird, like a sausage on top of the weapon"
-    - [ ] Ejector Seat: "what is that chair donig there? i feel like we also dont *need* to see on the viewmodel. the spring stock idea is nice already"
+    - [~] New shape since 26 December (a grapnel), waiting for João. Reverse Choke: "just feels a bit weird, like a sausage on top of the weapon"
+    - [~] New shape since 26 December (a big spring, no chair), waiting for João. Ejector Seat: "what is that chair donig there? i feel like we also dont *need* to see on the viewmodel. the spring stock idea is nice already"
     - [ ] Coat Hook, Both Feet, Stomp
     - [ ] Hair Trigger: "i like the mechanic of this one"
     - [ ] Lazy Susan: "you can improve on this one"
@@ -289,11 +289,11 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - [ ] Flail Grip
     - [ ] Wrecking Ball: "it could be something related to grabbing the enemy itself"
   - Redo what it does:
-    - [ ] Both Barrels: "shoot 2 pellets side by side, with some convergence. then, change the crosshair to reflect it, almost like 2 circle that meet on the center (a bit like a venn diagram)"
+    - [x] Both Barrels: "shoot 2 pellets side by side, with some convergence. then, change the crosshair to reflect it, almost like 2 circle that meet on the center (a bit like a venn diagram)"
     - [ ] Bell Cord: "also having audio queue here"
     - [ ] Tailwhip
     - [ ] Fish Hooks: "maybe we could join this concept with the wrecking ball? i think could be good so we dont have 2 "heavy metal ball" parts on the whip"
-    - [ ] Needle: "we could double strong part damage instead"
+    - [x] Needle: "we could double strong part damage instead"
   - Redo both:
     - [ ] Loose Screw
     - [ ] Glass Eye: "this comes back to that thing that crits are almost useless here"
@@ -460,6 +460,41 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "i should also be able to hit enemies i throw in the air": after a Lift they were out of reach most of the time. A punch jumps up to them now, from up to 3 m further away
   - [x] "heavy enemies should get lifted less": the height is divided by their weight. A huddle goes 1.2 m up, a big head 0.9 m, everybody normal at least 3 m
   - [x] "timer should be paused after the room is cleared": it stands still until you are in the next room
+
+- [ ] **Messages 184 to 189 (27 December), the answers to `board/sprint.html`**
+  - The Judges
+    - [ ] "A, he comes down. but also allow to break the legs of it (but more difficult and better intiution that it is breakable)"
+    - [ ] Each judge attacks in its own way: yes
+    - [ ] The sign against missing becomes "No second attack"
+  - Gauntlet parts, first Clap, One-Two, Too Many Hands, Handstand and what replaces Piston. Then the others
+    - [ ] Piston: "Another idea. idk if this is the best because i would have to track on which of it i am"
+    - [ ] Clap, One-Two, Too Many Hands, Tug of War, Brass, Bare Bones, Uppercut, Winch, Slingshot, Handstand, Pickpocket, Encore, Backwards: "Build it"
+    - [ ] Bowling: "Build it. it should also be like you punch with both your hands almost together in the chest"
+    - [ ] "in general, try make the attacks more realistic looking in the animation sense, because it still feels a bit cartoonish sometimes"
+  - Small bosses
+    - [ ] The rules on the page: yes. "they should be balanced for all types of weapons. do this also for the other bosses we dont talk about here and come back to me on the next report"
+    - [ ] The Big Mouth, the Godmother, the Triplets, the Gentleman: "Good, build it". The Gentleman first
+    - [x] The Gentleman: "make it 15% and he can only appear once per match"
+    - [ ] "we should have these sort of small intros for every boss ... a bit of a zoom in, they do something, etc. sort of like how hades does it too"
+  - The boss that plays with the music
+    - [ ] A, the Block is the band. The Conductor: yes, later. The sound truck: no
+  - Open things
+    - [ ] Range for the revolver: "Give it another effect"
+    - [x] Question marks: "for now, i think nothing". Difficulty: good
+    - [x] The aim of Both Barrels: "Iron. but it should have a more consistent idle position". It rests as if somebody stood 5 m away, and only moves when you point at somebody
+    - [ ] After this round: five gauntlet parts
+  - A second design round
+    - [ ] "we should have more difference between each act. as of now is the same enemies, the same music, the same maps (or atleast very similar ones, with very similar theme)"
+    - [ ] "go through everything we have in the game now, items, parts, level ups, masks, etc and lets see what dont fit anymore, what can be improved/changed and what else can we add to make it more cohesive"
+    - [ ] "what are the slots of the fists? because we should be able to have at least 3. maybe one fixed one for both hands and each hand has a separate slot, totalizing to 3? give me options"
+    - [ ] "tell me if there is anything else i need to check in the game to give my opinion (specially on the menus)"
+  - [x] "the candle does not have the sound indicator it should have every time i press C": it sat in the part of the program that only runs after a console command, so it was never heard while playing. The Gentleman's film was in the same place. Both work now, checked with real keys and without the console
+  - [x] "we should make it less time. half of what is right now": 0.75 s a press, 3 s at most
+  - [x] "the goat hook is making the shotgun sound too": reaching out swings through the air, and only catching somebody makes the hook's sound
+  - [ ] "you should also get going on the parts redesign. on this next report come to me with ideas of the ones i asked to re-do the feel while you spawn a opus subagent to do the models for me"
+  - [x] "both feet on 3rd person is weird": it's a real kick now. The knees come up, both feet go out, you hang flat in the air behind them, and the camera stands more to the side
+  - [ ] "the music also should have calmer variants and be reactive"
+  - [x] "give better visual indicator for slamming too": while you fall, a ring lies where you'll land, as wide as the slam hits. It's gold when the slam is hard enough to throw people, and pale when it isn't. A second ring closes in as you get close, thin lines go by, and a wave runs out as far as it hits. Setting: Camera, Sign of a slam
 
 ## 8. Later, in this order
 
