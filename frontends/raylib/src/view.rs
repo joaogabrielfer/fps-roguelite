@@ -793,6 +793,7 @@ impl View {
                 }
                 Event::Threw { .. } => snd.play("throw", 1.0, 1.0),
                 Event::Hit { damage, sweet, at, crit, enemy } => {
+                    self.six_hit(*at, sim);
                     let sum = feel.get("numbers", "total") > 0.0;
                     match self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy && (n.age < 0.05 || sum && n.age < 1.1 && !n.kill)) {
                         Some(n) => {
@@ -1288,6 +1289,7 @@ impl View {
                 _ => {}
             }
         }
+        self.six_nose(snd);
         self.markers.truncate(40);
         let many = self.numbers.len().saturating_sub(48);
         self.numbers.drain(..many);

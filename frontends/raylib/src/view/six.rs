@@ -59,6 +59,8 @@ pub(super) struct Six {
     click: bool,
     whirl: bool,
     ninth_ready: bool,
+    /// The furthest hit of the shot with Long Nose that hasn't rung yet.
+    nose: Option<f32>,
     streaks: Vec<Streak>,
     /// The next line comes from here and isn't one of yours.
     other: Option<(Vec3, Kind)>,
@@ -162,6 +164,10 @@ impl View {
                 match other {
                     Some((at, kind)) => self.six.streaks.push(Streak { from: at, to: *to, age: 0.0, kind }),
                     None => {
+                        self.six_nose(snd);
+                        if sim.run.as_ref().is_some_and(|r| r.part("long_nose")) {
+                            self.six.nose = Some(0.0);
+                        }
                         let p = &sim.player;
                         let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
                         let (x, y) = self.six.tip.get();
@@ -365,6 +371,23 @@ impl View {
     }
     pub(super) fn six_calm(&mut self) {
         self.six = Six::default();
+    }
+
+    /// A hit of the shot that just went off. Long Nose keeps the furthest one for its ring.
+    pub(super) fn six_hit(&mut self, at: Vec3, sim: &Sim) {
+        if let Some(far) = &mut self.six.nose {
+            *far = far.max(at.distance(sim.player.eye(&sim.data.movement)));
+        }
+    }
+
+    /// Long Nose rings once for the furthest hit of the shot.
+    pub(super) fn six_nose(&mut self, snd: &mut Sounds) {
+        if let Some(far) = self.six.nose.take().filter(|d| *d > 0.0) {
+            let (loud, pitch) = sim::revolver::nose(far);
+            if loud > 0.0 {
+                snd.play("nose_ring", loud, pitch);
+            }
+        }
     }
 }
 

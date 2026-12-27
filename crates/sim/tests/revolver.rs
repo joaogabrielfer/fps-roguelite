@@ -369,6 +369,19 @@ fn shoot_at(s: &mut Sim, id: u32) -> Vec<Event> {
 }
 
 #[test]
+fn long_nose_rings_clearer_and_higher_with_distance() {
+    let (close_loud, close_pitch) = revolver::nose(5.0);
+    let (far_loud, far_pitch) = revolver::nose(40.0);
+    let (mid_loud, mid_pitch) = revolver::nose(23.0);
+    assert_eq!((close_loud, close_pitch), (0.0, 1.0));
+    assert_eq!(far_loud, 1.0);
+    assert!((mid_loud - 0.5).abs() < 1e-6 && mid_pitch > 1.0 && mid_pitch < far_pitch);
+    let half_steps = 12.0 * far_pitch.log2();
+    assert!((half_steps - 7.0).abs() < 1e-4, "{half_steps}");
+    assert_eq!(revolver::nose(100.0).0, 1.0);
+}
+
+#[test]
 fn what_the_hammer_does() {
     let mut s = with(&[part("cold_thumb")]);
     let id = put(&mut s, 8.0, 0.0);

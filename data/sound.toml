@@ -114,6 +114,10 @@ vary = 0.0
 dip = 0.2
 room = 0.4
 heat = 0.01
+[nose_ring]        # Long Nose: the further the hit, the clearer and higher it rings
+vary = 0.0
+rest = 0.06
+dip = 0.15
 
 # ---------- Bodies ----------
 [hit]
