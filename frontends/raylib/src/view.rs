@@ -29,6 +29,8 @@ mod six;
 mod fists;
 mod hand;
 mod movers;
+mod outside;
+pub(crate) use outside::cover;
 
 pub struct Picture {
     fine: i32,
@@ -445,6 +447,9 @@ pub struct View {
     spur_at: f32,
     /// The Bell Cord's row count last time, so a miss can end it.
     bell_row: u32,
+    outside: outside::Outside,
+    /// How much of the inside of the mask covers the picture, 0 to 1.
+    mask: f32,
     /// Jumps to 1 when a kill feeds the candle.
     flare: f32,
     /// How loud a heartbeat is that should sound now.
@@ -510,6 +515,7 @@ fn faces(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<Strin
 impl View {
     pub fn new(sim: &Sim, g: &mut Gfx, files: &Files) -> Result<View, String> {
         let pic = Picture::load(&sim.data.raw)?;
+        let outside = outside::Outside::load(&sim.data.raw)?;
         let scene = Scene::new(sim.map_def(), &sim.solid, &pic);
         let (people, myself) = models::people(files)?;
         let mut view = View {
@@ -533,6 +539,8 @@ impl View {
             spur_steps: 0,
             spur_at: -10.0,
             bell_row: 0,
+            outside,
+            mask: 0.0,
             souls: vec![],
             shared: vec![],
             rings: vec![],
@@ -648,6 +656,8 @@ impl View {
         self.things = movers::things(files, &sim.data)?;
         self.kit = hand::Kit::new(sim, files)?;
         self.pic = Picture::load(&sim.data.raw)?;
+        self.outside = outside::Outside::load(&sim.data.raw)?;
+        self.mask = 0.0;
         self.scenes.clear();
         self.scenes.insert(sim.map.clone(), Scene::new(sim.map_def(), &sim.solid, &self.pic));
         self.now = sim.map.clone();
@@ -948,6 +958,7 @@ impl View {
                 Event::Room { .. } => {
                     self.arrived = 0.0;
                     self.hurts.clear();
+                    self.outside.reset();
                 }
                 Event::Came { at, .. } => {
                     for _ in 0..4 {
@@ -986,14 +997,18 @@ impl View {
                 }
                 Event::Harmed { damage, from } => {
                     snd.play("hurt", 1.0, 1.0);
+                    self.outside.hurt(sim);
                     self.hurts.push((*from, 0.0));
                     self.shake = self.shake.max(0.5 + damage / 40.0);
                     self.rumble = (0.9, 0.15);
                 }
-                Event::Cards => match sim.run.as_ref().map(|r| &r.ask) {
-                    Some(sim::gifts::Ask::LevelUp) => snd.play("level", 1.0, 1.0),
-                    _ => snd.play("flip", 1.0, 0.9),
-                },
+                Event::Cards => {
+                    self.outside.hurt(sim);
+                    match sim.run.as_ref().map(|r| &r.ask) {
+                        Some(sim::gifts::Ask::LevelUp) => snd.play("level", 1.0, 1.0),
+                        _ => snd.play("flip", 1.0, 0.9),
+                    }
+                }
                 Event::Door { kind } => {
                     snd.play("door", 1.0, 1.0);
                     if *kind == sim::data::DoorKind::Wax {
@@ -1321,6 +1336,7 @@ impl View {
                     }
                 }
                 Event::Over { end } => {
+                    self.outside.hurt(sim);
                     snd.play(if end.home() { "won" } else { "lost" }, 1.0, 1.0);
                 }
                 Event::Lap { best, .. } => snd.play(if *best { "streak" } else { "landed" }, 1.0, 1.0),
@@ -1651,6 +1667,7 @@ impl View {
         let push = if p.sliding && p.on_ground { speed / full } else { 0.0 };
         self.spur.step(dt, push);
         self.fists(sim, dt);
+        self.outside.animate(sim, feel, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;
         let far = sim.run.as_ref().map_or(open, |r| {
@@ -1742,11 +1759,27 @@ impl View {
         }
         self.bits.clear();
         (self.time, self.thump, self.tread) = (time, 0.0, false);
+        self.outside.reset();
+        self.outside.seek(sim, feel);
+        self.mask = 0.0;
     }
 
     pub fn clean(&mut self) {
         self.stains.clear();
         self.bits.clear();
+        self.outside.reset();
+        self.mask = 0.0;
+    }
+
+    /// Ends the outside camera at once, for going into photo mode.
+    pub fn stop_outside(&mut self) {
+        self.outside.reset();
+        self.mask = 0.0;
+    }
+
+    /// For pictures: shows an attack from outside at a fixed time after it starts.
+    pub fn set_outside(&mut self, name: &str, at: f32) -> Result<(), String> {
+        self.outside.force(name, at)
     }
 
     /// Sideways degrees to the vertical ones raylib wants.
@@ -1805,14 +1838,23 @@ impl View {
         let roll = (self.roll + self.slide_roll + self.turn_roll + bob("roll") * step.sin() + sways).to_radians() + w(67.0, 97.0);
         let side = Vec3::new(yaw_all.cos(), 0.0, -yaw_all.sin());
         let up = Quat::from_axis_angle(fwd, roll) * side.cross(fwd);
+        let (my_eye, my_fwd, my_up) = (eye, fwd, up);
+        let base_fov = if set.fov > 0.0 { set.fov } else { self.pic.fov } + self.fov_extra + self.drunk * (self.time * 1.1).sin() * 3.5;
+        let given = lens;
+        let out_lens = if given.is_none() { self.outside.lens(sim, feet + Vec3::Y * self.eye, look, base_fov) } else { None };
+        let shaking_outside = given.is_none() && out_lens.is_some();
+        self.mask = if shaking_outside { self.outside.cover() } else { 0.0 };
+        let lens = given.or(out_lens.as_ref());
         // Your candle, for whoever looks at you from outside.
         let mine = lens.map_or(eye, |_| feet + Vec3::Y * (self.eye - 0.15) + look_dir(yaw, 0.0) * 0.6);
 
-        let fov = if set.fov > 0.0 { set.fov } else { self.pic.fov } + self.fov_extra + self.drunk * (self.time * 1.1).sin() * 3.5;
+        let fov = base_fov;
         let (eye, fwd, up, fov) = lens.map_or((eye, fwd, up, fov), |l| {
-            let fwd = look_dir(l.yaw, l.pitch);
-            let side = Vec3::new(l.yaw.cos(), 0.0, -l.yaw.sin());
-            (l.at, fwd, Quat::from_axis_angle(fwd, l.tilt) * side.cross(fwd), l.fov)
+            let (ly, lp) = if shaking_outside { (l.yaw + w(83.0, 59.0), (l.pitch + w(71.0, 113.0)).clamp(-1.553, 1.553)) } else { (l.yaw, l.pitch) };
+            let fwd = look_dir(ly, lp);
+            let side = Vec3::new(ly.cos(), 0.0, -ly.sin());
+            let tilt = l.tilt + if shaking_outside { w(67.0, 97.0) } else { 0.0 };
+            (l.at, fwd, Quat::from_axis_angle(fwd, tilt) * side.cross(fwd), l.fov)
         });
         // Looking closer.
         let fov = if lens.is_none() { ((fov.to_radians() * 0.5).tan() / self.zoom()).atan().to_degrees() * 2.0 } else { fov };
@@ -1902,8 +1944,11 @@ impl View {
                 });
             }
         });
-        if lens.is_none() {
-            self.weapon(g, sim, feel, eye, fwd, up, aspect);
+        let drop = if shaking_outside { self.outside.weapon_drop() } else { None };
+        if given.is_none() && !shaking_outside {
+            self.weapon(g, sim, feel, my_eye, my_fwd, my_up, aspect, 0.0);
+        } else if let Some(drop) = drop {
+            self.weapon(g, sim, feel, my_eye, my_fwd, my_up, aspect, drop);
         }
         g.end();
     }
@@ -2072,6 +2117,7 @@ impl View {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
         let mut polish = polish(feel, self.half_view, self.time);
+        polish.mask = self.mask;
         // When time slows down the colours step back and the edges come in.
         polish.saturation *= 1.0 - 0.75 * self.six.slow;
         let ash = ashen(sim);

@@ -446,6 +446,8 @@ pub struct Finish {
     pub from: [Vec3; 4],
     /// What is mirrored where nothing stands.
     pub air: Option<Air>,
+    /// The inside of the mask covering the picture, 0 none to 1 open past the screen.
+    pub mask: f32,
 }
 
 /// How surfaces look now.
@@ -927,6 +929,9 @@ impl Gfx {
         p.set("time", &[f.time]);
         unsafe { ffi::BeginShaderMode(p.raw) };
         pass(&self.small, window.0, window.1);
+        if f.mask > 0.0 {
+            crate::view::cover(f.mask, window.0 as f32, window.1 as f32);
+        }
     }
 }
 

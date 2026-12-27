@@ -166,9 +166,10 @@ impl Photo {
         }
     }
 
-    pub fn enter(&mut self, sim: &Sim, past: &Past, view: &View, look: (f32, f32), fov: f32) {
+    pub fn enter(&mut self, sim: &Sim, past: &Past, view: &mut View, look: (f32, f32), fov: f32) {
         let (light, fog, screen) = (self.light, self.fog, self.screen);
         *self = Photo { on: true, light, fog, screen, fov, kept: (view.time, view.spilled), ..Photo::new() };
+        view.stop_outside();
         self.sim = Some(sim.clone());
         self.done = past.now();
         self.when = self.done as f64;

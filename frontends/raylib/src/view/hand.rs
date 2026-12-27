@@ -6,6 +6,7 @@ use crate::grasp::{self, Body, FINGERS, Glove, Hold, Surfaces};
 use crate::mounted::{Cord, Grip, Mounts, On, Weapon};
 use crate::models::Model;
 use super::six::Loosely;
+use super::outside::Name;
 
 /// Models that are drawn together, and where.
 type Set<'a> = Vec<(&'a Mesh, Mat4)>;
@@ -370,7 +371,7 @@ impl View {
     }
     /// Your hand and weapon. Drawn very small right in front of the eye, so walls never cut through it.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn weapon(&self, g: &mut Gfx, sim: &Sim, feel: &Feel, eye: Vec3, fwd: Vec3, up: Vec3, aspect: f32) {
+    pub(super) fn weapon(&self, g: &mut Gfx, sim: &Sim, feel: &Feel, eye: Vec3, fwd: Vec3, up: Vec3, aspect: f32, drop: f32) {
         const TINY: f32 = 0.08;
         let a = &sim.arms;
         let Some(def) = sim.weapon() else { return };
@@ -388,6 +389,7 @@ impl View {
         let step = self.stride * feel.get("weapon_bob", "rate");
         let sl = self.weapon_slide;
         let mut at = Vec3::from(wear.bare.held) + wear.holds(parts);
+        at.y -= drop;
         let fall = (sim.player.vel.y / 40.0).clamp(-0.5, 0.5) * 0.06 - self.dip * 0.3;
         at.x += bob("side") * step.sin() + self.sway.0 * 0.5;
         at.y += bob("up") * (step * 2.0).sin() - self.sway.1 * 0.4 + feel.get("weapon_slide", "lift") * sl;
@@ -862,12 +864,66 @@ impl View {
             lean.z = a.sin() * 0.10;
             left = (a.sin() * 0.9, 0.05);
         }
-        let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, look.0 + lean.y, lean.x, lean.z), feet + Vec3::Y * lift);
+        let smooth = |q: f32| {
+            let q = q.clamp(0.0, 1.0);
+            q * q * (3.0 - 2.0 * q)
+        };
+        let pose = if posing { None } else { self.outside.pose() };
+        let mut aim_yaw = None;
+        let mut spin_yaw = 0.0;
+        if let Some(p) = pose {
+            let k = p.mix;
+            match p.name {
+                Name::Stomp => {
+                    let w = def.second.as_ref().map_or(0.06, |s| s.windup).max(0.01);
+                    let age = p.age;
+                    let end = 1.0 - smooth((age - 0.45) / 0.17);
+                    let (up, forward) = if age < w {
+                        let q = smooth(age / w);
+                        (0.17 * q, -0.08 * q)
+                    } else {
+                        let q = smooth((age - w) / 0.06);
+                        let back = smooth((age - w - 0.06) / 0.30);
+                        ((0.17 - 0.38 * q) * (1.0 - 0.35 * back), (-0.08 - 0.55 * q) * (1.0 - 0.45 * back))
+                    };
+                    lift = lift + (up * end - lift) * k;
+                    lean.x += (forward * end - lean.x) * k;
+                }
+                Name::BothFeet => {
+                    let age = p.age;
+                    let far = if age < 0.25 { smooth(age / 0.06) } else { 1.0 - smooth((age - 0.25) / 0.20) };
+                    lean.x += (1.15 * far - lean.x) * k;
+                    lift += (0.05 * far - lift) * k;
+                    left = (left.0 + (-0.2 - left.0) * far * k, left.1 + (0.9 - left.1) * far * k);
+                }
+                Name::WreckingBall => {
+                    let to = a
+                        .holding
+                        .and_then(|id| sim.enemy(id))
+                        .map(|e| flat(e.middle(&sim.data.enemies[&e.kind]) - (feet + Vec3::Y)))
+                        .unwrap_or_else(|| look_dir(sim.player.yaw + a.around, 0.0));
+                    if to.length() > 0.05 {
+                        let right = Vec3::new(look.0.cos(), 0.0, -look.0.sin());
+                        let rel = angle_diff(sim::angles_to(to).0, look.0);
+                        let side = to.normalize_or_zero().dot(right);
+                        lean.y += (-rel.clamp(-0.8, 0.8) * 0.35 - lean.y) * k;
+                        lean.z += (-side * 0.30 - lean.z) * k;
+                        lean.x += (0.15 - lean.x) * k;
+                        aim_yaw = Some(sim::angles_to(to).0);
+                    }
+                }
+                Name::SpinningTop => {
+                    spin_yaw = p.spin * k;
+                    left = (left.0 * (1.0 - k), left.1 + (1.5 - left.1) * k);
+                }
+            }
+        }
+        let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, look.0 + lean.y + spin_yaw, lean.x, lean.z), feet + Vec3::Y * lift);
         g.draw(&who.body, base);
         self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
         // The head looks where you look, however the body leans.
         let neck = base.transform_point3(NECK);
-        let head = Quat::from_euler(EulerRot::YXZ, look.0, look.1 * 0.7, 0.0);
+        let head = Quat::from_euler(EulerRot::YXZ, look.0 + spin_yaw, look.1 * 0.7, 0.0);
         g.draw(&who.head, Mat4::from_scale_rotation_translation(Vec3::splat(s), head, neck));
         let arm = |mirror: f32, (swing, raise): (f32, f32), long: f32| {
             let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
@@ -942,8 +998,12 @@ impl View {
                 slid = (reload * PI * 4.0).sin().max(0.0) * 0.1;
             }
         }
+        if aim_yaw.is_some() {
+            at = Vec3::new(0.0, -0.05, -1.0);
+            turn = 0.0;
+        }
         let unit = s * 1.12;
-        let aim = Quat::from_euler(EulerRot::YXZ, look.0, turn, 0.0);
+        let aim = Quat::from_euler(EulerRot::YXZ, aim_yaw.unwrap_or(look.0), turn, 0.0);
         let hold = |mirror: f32, at: Vec3, aim: Quat| Mat4::from_scale_rotation_translation(Vec3::splat(unit), aim, base.transform_point3(SHOULDER * Vec3::new(mirror, 1.0, 1.0)) + aim * (at * s));
         let to_world = hold(1.0, at, aim);
         let pair = wear.pair().then(|| {
