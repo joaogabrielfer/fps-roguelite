@@ -274,6 +274,12 @@ pub struct Attack {
     pub cost: u32,
     pub pellets: u32,
     pub spread: f32,
+    /// Each of two lines starts this far to its side of you, in metres.
+    pub apart: f32,
+    /// The two lines cross this far ahead, in metres.
+    pub meets: f32,
+    /// A hit from both barrels close to where they meet is worth this many times as much.
+    pub meets_damage: f32,
     /// How thick a line is.
     pub thickness: f32,
     pub pierce: bool,

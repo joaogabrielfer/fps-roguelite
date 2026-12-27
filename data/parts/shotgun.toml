@@ -27,9 +27,9 @@ set = { pierce = true }
 name = "Both Barrels"
 place = "Barrel"
 rank = 0
-text = "Two shells at once"
-times = { pellets = 2.1, spread = 1.35, cooldown = 1.25, recoil = 1.8 }
-set = { cost = 2 }
+text = "Two slugs side by side. They meet 12 metres ahead, and hit half again as hard there"
+times = { damage = 9.0, push = 1.35, cooldown = 1.25, recoil = 1.8, fade_from = 2.0 }
+set = { pellets = 2, spread = 0.0, thickness = 0.13, cost = 2, apart = 0.42, meets = 12.0, meets_damage = 1.5 }
 [loose_screw]
 name = "Loose Screw"
 place = "Trigger"

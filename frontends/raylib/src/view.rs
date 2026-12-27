@@ -410,6 +410,8 @@ pub struct View {
     /// The camera of the last picture: where it was, ahead, up, and how wide a slope it sees.
     lens_at: (Vec3, Vec3, Vec3, f32),
     pub aim: Option<Aim>,
+    /// Smooth distance to what you look at, for the two-barrel crosshair.
+    pub sight: f32,
     /// Half the view, top to bottom, as a slope. Turns angles into places on the screen.
     pub half_view: f32,
     pub presses: VecDeque<Press>,
@@ -564,6 +566,7 @@ impl View {
             dust_due: 0.0,
             markers: vec![],
             aim: None,
+            sight: 30.0,
             half_view: 1.0,
             presses: VecDeque::new(),
             edge: 0.0,
@@ -1532,6 +1535,14 @@ impl View {
             self.stains.pop_front();
         }
         self.aim = aim(sim);
+        let (eye, look) = (sim.player.eye(m), sim.player.look());
+        let sight = if let Some(a) = self.aim {
+            sim.enemy(a.id).map_or(a.far, |e| (e.middle(&sim.data.enemies[&e.kind]) - eye).length())
+        } else {
+            let (t, hit) = sim.solid.ray(eye, look, 200.0);
+            if hit.is_some() { t.max(0.1) } else { 30.0 }
+        };
+        self.sight = ease(self.sight, sight, 8.0, dt);
         for h in &mut self.hurts {
             h.1 += dt;
         }
@@ -2564,6 +2575,30 @@ fn wax(sim: &Sim) -> f32 {
 fn aim(sim: &Sim) -> Option<Aim> {
     let w = &sim.weapon()?.attack;
     let (eye, look) = (sim.player.eye(&sim.data.movement), sim.player.look());
+    if w.apart > 0.0 {
+        let mut found: Vec<(u32, f32, u8)> = vec![];
+        for side in 0..2u32 {
+            let (from, dir) = sim::weapon::barrel(w, &sim.solid, eye, look, side);
+            let (reach, _) = sim.solid.ray(from, dir, w.range);
+            let mut hits = sim::weapon::targets_on_line(&sim.enemies, &sim.data, from, dir, reach, w.thickness);
+            if !w.pierce {
+                hits.truncate(1);
+            }
+            for (id, dist) in hits {
+                let ahead = (from + dir * dist - eye).dot(look);
+                let zone = if sim::weapon::together(w, ahead) { 1u8 << side } else { 0 };
+                match found.iter_mut().find(|f| f.0 == id) {
+                    Some(f) => {
+                        f.1 = f.1.min(dist);
+                        f.2 |= zone;
+                    }
+                    None => found.push((id, dist, zone)),
+                }
+            }
+        }
+        let (id, far, zone) = *found.iter().min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
+        return Some(Aim { id, far, strong: zone == 3, reached: far <= w.range });
+    }
     if w.pellets > 1 {
         // Anyone the cloud touches.
         let wide = (w.spread * 0.5).to_radians();

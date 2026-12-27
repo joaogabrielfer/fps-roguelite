@@ -465,22 +465,29 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
 pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: Vec3, look: Vec3) {
     let before = sim.events.len();
     let mut hits: Vec<(u32, f32, bool, f32)> = vec![];
+    let mut barrels: Vec<(u32, u8, bool)> = vec![];
     let n = def.pellets.max(1);
     for i in 0..n {
-        let mut dir = spread(look, def.spread, &mut sim.rng);
-        if def.fan > 0.0 && n > 1 {
-            let (yaw, pitch) = crate::angles_to(look);
-            dir = look_dir(yaw + (i as f32 / (n - 1) as f32 - 0.5) * def.fan.to_radians(), pitch);
-        }
-        let (reach, wall) = sim.solid.ray(eye, dir, def.range);
-        let mut found = targets_on_line(&sim.enemies, data, eye, dir, reach, def.thickness);
+        let (from, dir) = if def.apart > 0.0 {
+            let (from, aim) = barrel(def, &sim.solid, eye, look, i);
+            (from, spread(aim, def.spread, &mut sim.rng))
+        } else {
+            let mut dir = spread(look, def.spread, &mut sim.rng);
+            if def.fan > 0.0 && n > 1 {
+                let (yaw, pitch) = crate::angles_to(look);
+                dir = look_dir(yaw + (i as f32 / (n - 1) as f32 - 0.5) * def.fan.to_radians(), pitch);
+            }
+            (eye, dir)
+        };
+        let (reach, wall) = sim.solid.ray(from, dir, def.range);
+        let mut found = targets_on_line(&sim.enemies, data, from, dir, reach, def.thickness);
         if !def.pierce {
             found.truncate(1);
         }
         let end = if def.pierce { reach } else { found.first().map_or(reach, |f| f.1) };
         sim.events.push(Event::Line {
-            from: eye,
-            to: eye + dir * end,
+            from,
+            to: from + dir * end,
             wall: wall.filter(|_| end == reach).map(|h| h.n),
             enemy: !found.is_empty(),
             second,
@@ -500,6 +507,10 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
             let (k, sweet) = strength(def, dist);
             let (more, head) = crate::revolver::along(sim, data, def, id, eye, dir, dist, n);
             let (k, sweet) = (k * more, sweet | head);
+            if def.apart > 0.0 {
+                let ahead = (from + dir * dist - eye).dot(look);
+                barrels.push((id, 1 << (i & 1), together(def, ahead)));
+            }
             match hits.iter_mut().find(|h| h.0 == id) {
                 Some(h) => {
                     h.1 += def.damage * k;
@@ -525,6 +536,16 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     }
     let mut snapped = vec![];
     for (id, damage, sweet, k) in hits {
+        let both = def.apart > 0.0 && {
+            let mut which = 0u8;
+            for &(who, barrel, here) in &barrels {
+                if who == id && here {
+                    which |= barrel;
+                }
+            }
+            which == 3
+        };
+        let (damage, sweet) = if both { (damage * def.meets_damage, true) } else { (damage, sweet) };
         let force = k / def.pellets.max(1) as f32;
         let damage = damage * air(sim, def, id);
         if crate::revolver::sure_crit(sim, def, second)
@@ -796,6 +817,30 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
             flail(sim, data, &def, id);
         }
     }
+}
+
+/// Where one of two side-by-side barrels starts and aims, before spread. Even ones are on the left.
+pub fn barrel(def: &Attack, solid: &crate::collide::Solid, eye: Vec3, look: Vec3, i: u32) -> (Vec3, Vec3) {
+    let yaw = crate::angles_to(look).0;
+    let side = Vec3::new(libm::cosf(yaw), 0.0, -libm::sinf(yaw));
+    let dir = if i & 1 == 0 { -side } else { side };
+    let (t, hit) = solid.ray(eye, dir, def.apart);
+    let from = eye + dir * if hit.is_some() { (t - 0.02).max(0.0) } else { def.apart };
+    let to = eye + look * def.meets;
+    (from, (to - from).normalize_or(look))
+}
+
+/// How far a slug is from the middle at this distance ahead, in metres. Negative past where the two cross.
+pub fn aside(def: &Attack, d: f32) -> f32 {
+    if def.meets <= 0.0 {
+        return def.apart;
+    }
+    def.apart * (1.0 - d / def.meets)
+}
+
+/// Whether a hit this far ahead is where the two barrels are close enough to count together.
+pub fn together(def: &Attack, d: f32) -> bool {
+    aside(def, d).abs() <= 0.16
 }
 
 /// How much of the damage arrives at a distance, and whether it was the sweet spot.

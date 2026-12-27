@@ -266,6 +266,8 @@ impl<'a> Hud<'a> {
         if let Some(w) = sim.weapon() {
             if w.attack.head > 0.0 {
                 self.six(sim, view, w, c);
+            } else if w.attack.apart > 0.0 {
+                self.twins(sim, view, &w.attack, w.magazine, w.reload, c);
             } else if w.attack.pellets > 1 {
                 self.cloud(sim, view, &w.attack, w.magazine, w.reload, c);
             } else if let (Some(from), Some(a)) = (w.attack.sweet_from, aim) {
@@ -316,6 +318,58 @@ impl<'a> Hud<'a> {
             let on = i < full;
             arc(x, y, r, 4.0 * u, from - step + 1.5, from - 1.5, INK, 0.55);
             arc(x, y, r, 2.0 * u, from - step + 2.5, from - 2.5, if on { RED } else { DIM }, if on { 1.0 } else { 0.25 });
+        }
+    }
+
+    /// For two barrels that meet ahead: each circle where its slug goes at what you look at, and the lens between them.
+    fn twins(&self, sim: &Sim, view: &View, w: &sim::data::Attack, magazine: u32, reload: f32, c: Rgb) {
+        let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
+        let arms = &sim.arms;
+        let d = view.sight.max(0.1);
+        let slope = sim::weapon::aside(w, d) / d;
+        let out = slope / view.half_view.max(0.1) * self.h * 0.5;
+        let jump = 1.0 + 0.45 * (-arms.since_attack * 9.0).exp();
+        let off = (out * jump).clamp(-46.0 * u, 46.0 * u);
+        let r = 13.0 * u;
+        let strong = c == GOLD;
+        let empty = arms.reloading > 0.0 || (magazine > 0 && arms.loaded == 0);
+        let gold = strong && !empty;
+        let (c, a) = if empty { (DIM, 0.55) } else if gold { (GOLD, 0.95) } else { (PAPER, 0.95) };
+        let thick = if gold { 3.0 } else { 2.0 } * u;
+        let (fill, alpha) = if gold { (GOLD, 0.55) } else { (PAPER, 0.10) };
+        let gap = off.abs();
+        if gap < 2.0 * r {
+            let step = u.max(1.0);
+            let mut yy = -r;
+            while yy < r {
+                let mid = yy + step * 0.5;
+                let hw = (r * r - mid * mid).max(0.0).sqrt();
+                if hw > gap {
+                    rect(x + gap - hw, y + yy, 2.0 * (hw - gap), step + 0.5, fill, alpha);
+                }
+                yy += step;
+            }
+        }
+        let full = if arms.reloading > 0.0 { ((1.0 - arms.reloading / reload.max(0.01)) * magazine as f32) as u32 } else { arms.loaded };
+        let mark_r = r + 5.0 * u;
+        for (side, cx) in [x - off, x + off].into_iter().enumerate() {
+            let hr = r + thick * 0.5;
+            ring(cx, y, hr + u, thick + 2.0 * u, INK, 0.55);
+            ring(cx, y, hr, thick, c, a);
+            let count = if side == 0 { magazine.div_ceil(2) } else { magazine / 2 };
+            if count == 0 {
+                continue;
+            }
+            let at = if side == 0 { -off } else { off };
+            let outer = if at > 0.0 || at == 0.0 && side == 1 { 0.0 } else { 180.0 };
+            let step = 72.0 / count as f32;
+            for j in 0..count {
+                let from = outer - 36.0 + j as f32 * step;
+                let shell = j * 2 + side as u32;
+                let on = shell < full;
+                arc(cx, y, mark_r, 4.0 * u, from + 1.5, from + step - 1.5, INK, 0.55);
+                arc(cx, y, mark_r, 2.0 * u, from + 2.5, from + step - 2.5, if on { RED } else { DIM }, if on { 1.0 } else { 0.25 });
+            }
         }
     }
 
