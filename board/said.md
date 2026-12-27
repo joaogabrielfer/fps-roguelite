@@ -2021,3 +2021,69 @@ Every message about the game, in João's own words, from the first one on. Nothi
 
 ### 189. Slamming needs a better sign, 2026-12-27
 > give better visual indicator for slamming too
+
+### 190. The report on the second design round, 2026-12-27
+
+> SPRINT REPORT 2
+>
+> The three acts
+> - [a-idea] Water, procession, parade: Yes
+> - [a-layer] Paper, wax, gold: Yes
+> - [a-first] Which one I redo first: The Slopes
+> - [a-between] The way from one act to the next: With the acts
+>
+> The band
+> - [b-calm] A calm version of every song: Yes
+> - [b-react] What the band reacts to: While you burn your candle the saxophone or trumpet plays a wild solo, Kills in a row without being hit bring one more player each, and a hit sends one home, Your candle nearly out: only the bass and one voice
+> - [b-act] One song for each act: Yes
+>
+> Fair bosses for every weapon
+> - [c-rounds] Three rounds: Yes. an unrelated note: we should have more indicators to when the health is low: red edges on the screen, heartbeat, etc
+> - [c-near] Close and far are both fair: Yes
+> - [c-time] How long a fight should take: 60 seconds, small ones 25
+> - [c-entrudo] The Entrudo: Yes
+> - [c-king] The King: Yes
+> - [c-intro] These intros: All good
+> - [c-again] How often you see them: Always
+>
+> Places on the fists
+> - [f-places] Which one: C, four places. the thing is: could be nice if any left arm part could also fit the right arm, so basically you get 2 slots for the same category. then, we can also have the masks serve for things that should be mutually exclusive. i want another round afterwards so we can close this
+> - [f-piston] Which Piston: Pressure. pressure should also be independent of the combo sequence, so it doesnt feel like just one more sequence part
+>
+> Parts that feel new
+> - [p-bell] Bell Cord: Build it. it should still be hurting more, just to keep that in mind
+> - [p-tail] Tailwhip: Build it
+> - [p-hooks] Fish Hooks: Build it
+> - [p-wreck] Wrecking Ball: Build it
+> - [p-screw] Loose Screw: Build it
+> - [p-eye] Glass Eye: Build it
+> - [p-dead] Dead Man's Hand: Change it. too much
+> - [p-range] Range on the revolver: Thicker bullets
+> - [p-looks] The new looks: Good
+>
+> What doesn't fit any more
+> - [w-comet] Comet Tail: Yes. lets also make blaze burns be 1s/5s max
+> - [w-snuffer] Snuffer: Change it
+> - [w-fright] Stage Fright: Let it wait
+> - [w-breath] Held Breath: Yes
+> - [w-crit] Critical hits: Yes. ok. but now i dont think we need crit chance anymore, since those special attacks are already crit. the card now does only damage and the mask allows for normal attacks to crit maybe? lets think this one through next round also
+> - [w-first] The first hit: Yes
+> - [w-overfull] Overfull: Yes
+> - [w-twins] Censer and Yo-Yo: Yes
+> - [w-melee] Whip and gauntlets get less: Yes. also think of more level ups for the melees and the guns also. i would also like them to be almost the same amount
+> - [w-lantern] A mask for burning: the Lantern: Yes
+> - [w-strong] A mask for throwing: the Strongman: Yes
+> - [w-items] Three items for how it plays now: Coffin Nail: whoever you throw into a wall stays stuck there for two seconds, Lamp Oil: the ring of fire from C gets wider with every press in a row, Tightrope: while nobody has hit you in this room, you attack faster and faster
+> - [w-out] Anything you'd throw out: think of more weapon parts too, i feel like there are too little. maybe we have more slots?
+>
+> Look at this in the game
+> - [l-home] The main menu: Good
+> - [l-take] What do you take?: Good. good for now
+> - [l-night] Which night: Good. also good for now
+> - [l-set] The settings: Good. most of them i think are fine. you can clean it up a bit
+> - [l-bag] What you carry: Good. just decrease a bit the needed hover amount on the weapons
+> - [l-cards] Choosing a card: Good
+> - [l-end] The end of a night: Change it
+> - [l-slam] The new sign for a slam: Change it. make it almost like some dirt is displaced from the ground. no particles going up, just a tiny spiked raise on what is now that dotted line
+> - [l-kick] Both Feet from outside: Good
+> - [l-gent] The Gentleman's moment and the sound of C: Good

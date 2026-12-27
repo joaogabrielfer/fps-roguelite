@@ -496,6 +496,39 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [~] On the page. "the music also should have calmer variants and be reactive"
   - [x] "give better visual indicator for slamming too": while you fall, a ring lies where you'll land, as wide as the slam hits. It's gold when the slam is hard enough to throw people, and pale when it isn't. A second ring closes in as you get close, thin lines go by, and a wave runs out as far as it hits. Setting: Camera, Sign of a slam
 
+- [ ] **Message 190 (27 December), the answers to `board/sprint-2.html`**
+  - The acts: yes to water, procession, parade and to paper, wax, gold
+    - [ ] The Slopes first, starting with the Long Stairs and the Stilt Walker
+    - [ ] The ways between acts, "with the acts"
+  - The band
+    - [ ] A calm version of every song. One song for each act
+    - [ ] It reacts to: burning (a wild solo), kills in a row without being hit (one more player each, a hit sends one home), the candle nearly out (only the bass and one voice)
+  - Bosses
+    - [ ] Three rounds, small ones two. 60 seconds, small ones 25. Close and far both fair
+    - [ ] The Entrudo and the King as on the page. All intros, always
+    - [ ] "we should have more indicators to when the health is low: red edges on the screen, heartbeat, etc"
+  - The fists
+    - [ ] C, four places. "could be nice if any left arm part could also fit the right arm, so basically you get 2 slots for the same category. then, we can also have the masks serve for things that should be mutually exclusive. i want another round afterwards so we can close this"
+    - [ ] Piston: Pressure, "independent of the combo sequence, so it doesnt feel like just one more sequence part"
+  - Parts that feel new
+    - [ ] Bell Cord ("it should still be hurting more"), Tailwhip, Fish Hooks, Wrecking Ball, Loose Screw, Glass Eye: "Build it"
+    - [ ] Dead Man's Hand: "Change it. too much"
+    - [ ] Range on the revolver: thicker bullets
+  - What doesn't fit
+    - [ ] Comet Tail: yes. "lets also make blaze burns be 1s/5s max"
+    - [ ] Snuffer: "Change it"
+    - [ ] Stage Fright waits. Held Breath of the Buzzard becomes Long Drop. Church Key, Overfull, Censer and Yo-Yo, the Beggar for whip and fists: yes
+    - [ ] Critical hits: yes, "but now i dont think we need crit chance anymore, since those special attacks are already crit. the card now does only damage and the mask allows for normal attacks to crit maybe? lets think this one through next round also"
+    - [ ] "think of more level ups for the melees and the guns also. i would also like them to be almost the same amount"
+    - [ ] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope
+    - [ ] "think of more weapon parts too, i feel like there are too little. maybe we have more slots?"
+  - What João looked at
+    - [x] Main menu, choosing a weapon, which night, cards, Both Feet, the Gentleman, the sound of C: good
+    - [ ] The settings: "most of them i think are fine. you can clean it up a bit"
+    - [ ] What you carry: "just decrease a bit the needed hover amount on the weapons"
+    - [ ] The end of a night: "Change it"
+    - [ ] The sign for a slam: "make it almost like some dirt is displaced from the ground. no particles going up, just a tiny spiked raise on what is now that dotted line"
+
 ## 8. Later, in this order
 
 - The Judges (branch `judges`), the menu as a place with fixed cameras, the map editor

@@ -78,6 +78,8 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
 - Camera and hit effects that other fast shooters have, such as tilting when you move sideways. The picks are under Feel.
 - **The music** has the quick, rewarding sounds of a survivors-like, the quality of Hades and a faint memory of frevo. It reacts to how you play.
+- **Every song has a calm version:** the same tune played again by three or four people, half as busy. It plays in a cleared street, in the shop and while you choose cards, and turns into the full song on the next bar.
+- **What the band reacts to:** burning your candle brings a wild solo of the saxophone or trumpet. Kills in a row without being hit bring one more player each, and a hit sends one home. With the candle nearly out there's only the bass and one voice. **Each act has its own song.**
 - **More music, and it follows the night.** João wants more different and better songs and sounds. Reacting means above all that **the intensity changes**: calm, people come, hot, the candle nearly out, silence, everything back. The clip of a whole night was the closest to it so far.
   - **Our own style comes first.** Frevo, maracatu and other real styles only colour it.
   - **Every song has its own melody,** not only its own beat.
@@ -184,6 +186,16 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **Handmade rooms in a new order.** Each act picks from its own rooms, and each room has a few variants, such as a blocked stair or no lamps. You learn rooms, not routes. It needs about six per act.
 - **Four heights for every map:** 1.4 m is a normal jump, 2.8 m a jump out of a slide, 6.4 m a perfect slam and jump, 10.4 m two of them in a row.
 
+**The three acts are three different worlds:**
+
+| Act | Light and place | Who comes | How they're dressed | Song |
+|---|---|---|---|---|
+| Low Town, the water | As now: night, sea, orange lamps. Low, flat, narrow | Reveller, Latecomer, Underfoot | Paper: one hit and it tears | The heavy one |
+| The Slopes, the procession | No lamps, hundreds of candles, violet cloth, bells, rain running down the stairs. Every room is one long hill to slide down | Reveller, Fire-Eater, Stilt Walker, Paper Bird | Wax: the first hit only cracks the shell | A new slow one: old organ, bells, low voices, in our style |
+| The Avenue, the parade | Bright, red and gold, big lamps, confetti, a crowd that shouts. Floats drive through the room, you can ride on them or be run over. Wide and long | Reveller, Huddle, Big Head, Standard-Bearer, Trombone | Gold: harder to kill, drops more teeth | The fast one |
+
+The Slopes come first, beginning with the Long Stairs. The ways between acts (rooftops, the big slope, the runaway cart) come with the acts.
+
 | | Rooms |
 |---|---|
 | Low Town | The Bandstand (first room of the game), The Fish Quay, Clothesline Yard (awnings bounce you up, sheets hide enemies) |
@@ -208,7 +220,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
 - **The candle is speed.** The more of it you have, the higher your top speed. 36 with a full candle to start with, because 41 is faster than any street was built for, and running speed with an empty one.
-- **Burning it on purpose.** Everyone has a button for it. One press burns for a short while, three quarters of a second, and you can press it again and again to burn longer, up to three. Every press makes a sound and shows on your hands. Burning until you press again, for a fixed time, and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
+- **Burning it on purpose.** Everyone has a button for it. One press burns for a short while, one second, and you can press it again and again to burn longer, up to five. Every press makes a sound and shows on your hands. Burning until you press again, for a fixed time, and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
   - To be tried like this: you run half again as fast, pick up speed at once, and your top speed is the one of a full candle. It burns four times as fast. It stops by itself at the red quarter.
   - **How it looks:** the flame of the candle reaches out, gets warmer colours and wraps your arms and hands. Strong and bright, real flames and not strings. It leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
   - The view gets wider while you burn, never narrower. Wax drops stay on the ground as small flames, and the band plays faster.
@@ -342,8 +354,11 @@ Longer and harder nights are for people who have already won, like heat in Hades
     - **Second attacks:** it starts with Turn Aside (half a second in which hits bounce off, and the next cut is critical. Return to Sender is the better version). Lunge (dash up to 7 metres and cut through, a kill gives it back) is too strong to start with, and is an item or a part. Come Back (tip, Fine: throw it and it flies back to you), One Line (sheath, Royal: up to 15 metres, you're at its end)
   - **Gauntlets in:** Bowling, Brass, Clap, Uppercut, Winch, Piston, Bare Bones, Too Many Hands, Pickpocket, Slingshot, Handstand, One-Two, Tug of War. Maybe: Grab, Borrowed Face.
   - **What each gauntlet part does to the row of blows is agreed as on `board/sprint.html`,** except Piston. Bowling: both fists almost together, into the chest. First come Clap, One-Two, Too Many Hands, Handstand and the new Piston.
-  - **The fists get at least three places for parts.** Maybe one for both hands and one for each hand. Which ones is open.
+  - **The fists get four places:** both fists, right arm, left arm, and the masks on the cuffs. **João's idea:** an arm part fits either arm, so there are two places for the same kind, and the masks are for things that shouldn't go together. One more round to close this.
+  - **Piston is pressure:** every hit builds up steam, and at the whistle your next Lift is a launch. It has nothing to do with where you are in the row.
   - **Attacks should move like real ones,** less like a cartoon.
+  - **New effects, agreed as on `board/sprint-2.html`:** Bell Cord (rings the song, and still hurts more with every hit), Tailwhip, Fish Hooks, Wrecking Ball (a claw, no ball), Loose Screw, Glass Eye. **Dead Man's Hand is still open:** the hand of five cards is too much. All new looks are good.
+  - **Range on the revolver makes the bullets thicker.** More parts for every weapon are wanted, maybe more places too.
     - **Second attacks:** they start with Lift (hits somebody up into the air. Uppercut is the better version). Grab (item: hold somebody weak as a shield, then throw them), Winch and Piston (parts)
   - **War hammer in:** Meteor, Church Bell, Tenderiser, Nail Head, Pole Vault, Long Handle, Homecoming, Unpaid Debt, Wrecking Swing, Hot Iron, Gravedirt, Weather Vane, Hollow Head. Maybe: Aftershock, Loose Neck.
     - **Second attacks:** it starts with a blow straight down, slower and harder. Upswing (knocks somebody straight up) is too close to the gauntlets to start with. Merry Widow (item: hold and you turn, faster with every round, then one last blow. Maybe seen from behind). Homecoming (part). One that hits the ground in front of you without aiming, with a shockwave that throws you up, and a wait after it. Pole Vault stays a part for the normal attack: hit the floor, or slam, and it pushes you back up
@@ -557,6 +572,12 @@ Two on the way, then the King.
 - After a boss there are never two shops in a row.
 - **The Judges come down.** The one whose rule you break jumps down to you and stays on the ground for about ten seconds, where every weapon reaches it. **The legs of their chairs can be broken too:** that's harder, and it has to be clear at a glance that they break. Each judge attacks in its own way. The third sign isn't about missing any more, it's **"No second attack"**.
 - **Every boss is balanced for every type of weapon.** That goes for all of them, also the ones nobody has talked about yet.
+- **A boss fights in three rounds, a small boss in two.** In one round it can lose only its share of its life. Then it breaks free and changes how it fights.
+- **Every boss comes within reach of a fist by itself at least every ten seconds.** Whoever stays more than 20 metres away gets thrown at more. A few normal people keep coming.
+- **A boss should take about 60 seconds, a small one 25,** for somebody who plays well with a good build.
+- **The Entrudo:** open, it drifts to the edge you stand on and stays four seconds. Round two: two barrels, one is real. Round three: the water comes up to the roofs.
+- **The King:** round one the drum carts, low enough for every weapon. Round two the float drives, he hits with his staff, and you can ride on it. Then the silence, and in round three he climbs down and comes on foot.
+- **The intros are agreed as on `board/sprint-2.html`, and they always play.**
 - **Every boss and small boss gets a short intro,** as in Hades: the camera goes a bit closer, and they do something. Only the Gentleman's comes in the middle of a fight.
 - **The Big Mouth, the Godmother, the Triplets and the Gentleman fight as described on `board/sprint.html`.** The Gentleman is built first. He comes to 15% of the rooms, and once in a night at most.
 - **The boss that plays with the music is the Block, and it is the band.** The Conductor is agreed too, for later. The sound truck isn't.
@@ -682,3 +703,8 @@ Two on the way, then the King.
 | 2026-12-27 | Gauntlet parts: all as on the page, only Piston needs another idea. Bowling is both fists almost together into the chest. The first five are built next. The fists get at least three places for parts, which ones is open. Attacks move more like real ones and less like a cartoon |
 | 2026-12-27 | The acts have to differ: other enemies, other music, other places. Everything in the game gets looked through again in a second design round. The aim of Both Barrels is the iron one, and it rests in one place. Range does something else on the revolver. Nothing more behind question marks for now |
 | 2026-12-27 | The candle burns half as long for each press, and every press is heard. A slam is easier to see. The music gets calmer versions, and reacts |
+| 2026-12-27 | Three acts, three worlds: water, procession, parade, dressed in paper, wax and gold. The Slopes first. Calm versions of every song, one song for each act, and the band answers burning, kills without a hit, and a dying candle |
+| 2026-12-27 | Bosses in three rounds, small ones in two, 60 and 25 seconds. The Entrudo, the King and all intros as on the page, always shown. Clearer signs when health is low: red edges, a heartbeat |
+| 2026-12-27 | Four places on the fists, one more round to close it. Piston is pressure, apart from the row. Six parts get their new effect, Dead Man's Hand needs a simpler one. Range means thicker bullets on the revolver |
+| 2026-12-27 | Critical hits come from skill: the head, the tip of the whip, very close with the shotgun, the last blow of the fists. Then no card for the chance any more, only one for the damage, and maybe the Cheat lets normal hits be critical. To think through in the next round |
+| 2026-12-27 | Comet Tail throws with every press of C, Church Key opens a door you didn't take, Overfull feeds the candle, Censer and Yo-Yo don't come up for the whip, Stage Fright waits for special enemies, the Beggar works for whip and fists too. New: masks Lantern and Strongman, items Coffin Nail, Lamp Oil and Tightrope. One press burns 1 second, 5 at most |
