@@ -15,7 +15,7 @@ mod show;
 
 /// How many times each file can sound at once.
 const VOICES: usize = 3;
-const ONCE: [&str; 130] = [
+const ONCE: [&str; 131] = [
     "shot", "whip", "snap", "caught", "throw", "swing", "reload", "hit", "sweet", "crit", "kill", "pop", "streak", "ram", "crash", "shell", "fuse", "rocket", "hurt", "step", "jump", "land", "kick", "slam", "bounce",
     "perfect", "landed", "late", "gate", "claw", "rush", "breath", "spit", "burst", "flare", "heart", "level", "known", "gone", "pulled", "won", "lost",
     "open", "door", "tooth", "paid", "poor", "grew", "bell", "bang", "curse", "blocked", "cleared", "fill", "wave", "drop",
@@ -24,6 +24,7 @@ const ONCE: [&str; 130] = [
     "ignite", "hiss", "fizzle", "singe", "ring", "snuffed", "comet", "dash", "offering", "wax",
     "heavy", "cock", "pull", "opened", "chamber", "shut", "bounced", "echoed", "marked", "inhale", "exhale", "twirl", "ready", "aces",
     "nought", "creak", "collapse", "rising", "drains", "splash", "back", "silence", "quake", "cork", "shoved", "buffer", "got_up", "borrowed", "small", "stroll", "small_down", "heave", "clang", "through",
+    "spur_spin",
 ];
 const MORE: [&str; 4] = ["tick", "wind", "scrape", "dread"];
 /// How each kind of enemy warns you, if that is on.

@@ -1293,6 +1293,14 @@ impl View {
         self.numbers.drain(..many);
     }
 
+    /// The Spur's wheel was kicked: spin it up, and a little higher for each hit in a row.
+    fn spur_kick(&mut self, snd: &mut Sounds) {
+        self.spur.kick();
+        self.spur_steps = if self.time - self.spur_at <= 1.5 { (self.spur_steps + 1).min(5) } else { 0 };
+        self.spur_at = self.time;
+        snd.play("spur_spin", 0.9, 1.0 + 0.04 * self.spur_steps as f32);
+    }
+
     /// Dust that runs out over the ground until it's this wide.
     fn wave(&mut self, at: Vec3, wide: f32) {
         for i in 0..44 {

@@ -31,6 +31,9 @@ pub struct Piece {
     pub spin: f32,
     #[serde(default)]
     pub roll: f32,
+    /// Something the view keeps the speed of, like "spur" for the wheel the Spur spins.
+    #[serde(default)]
+    pub driven: String,
     #[serde(default)]
     pub jump: f32,
     /// It swings along with what sits in this place, not with its own.
@@ -284,5 +287,60 @@ impl Weapon {
     }
     pub fn cord(&self, ids: &[String]) -> Cord {
         self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)).find_map(|(_, p)| p.cord.clone()).unwrap_or_default()
+    }
+}
+
+/// A hit kicks the wheel of the Spur this fast, a slide pushes it towards this, and it stops in about this many seconds.
+const SPUR_KICK: f32 = 7.0;
+const SPUR_SLIDE: f32 = 3.0;
+const SPUR_STOP: f32 = 1.2;
+
+/// The wheel of the Spur: how far it turned, in turns, and how fast it goes, in turns a second.
+#[derive(Clone, Copy, Default)]
+pub struct Spur {
+    pub turn: f32,
+    pub speed: f32,
+}
+impl Spur {
+    pub fn kick(&mut self) {
+        self.speed = SPUR_KICK;
+    }
+    /// `push` is how much a slide pushes it, 0 to 1. Real time, and the same at any frame rate.
+    pub fn step(&mut self, dt: f32, push: f32) {
+        let target = SPUR_SLIDE * push.clamp(0.0, 1.0);
+        let rate = SPUR_KICK / SPUR_STOP;
+        let start = self.speed;
+        let stop = ((start - target).abs() / rate).min(dt);
+        // How far it turns before it gets there, and then at the target.
+        let eased = if start > target { start * stop - 0.5 * rate * stop * stop } else { start * stop + 0.5 * rate * stop * stop };
+        self.turn += eased + target * (dt - stop);
+        self.speed = if start > target { (start - rate * dt).max(target) } else { (start + rate * dt).min(target) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_spur_wheel_runs_down_the_same_at_any_frame_rate() {
+        let after = |fps: u32| {
+            let mut w = Spur::default();
+            w.kick();
+            for _ in 0..fps * 2 {
+                w.step(1.0 / fps as f32, 0.0);
+            }
+            w
+        };
+        let (slow, fast) = (after(60), after(240));
+        assert!((slow.speed - fast.speed).abs() < 0.0001 && (slow.turn - fast.turn).abs() < 0.0001, "{} {} {} {}", slow.speed, fast.speed, slow.turn, fast.turn);
+        assert_eq!(slow.speed, 0.0);
+        assert!((slow.turn - 4.2).abs() < 0.001, "{}", slow.turn);
+        // A slide pushes it up towards three turns a second.
+        let mut w = Spur::default();
+        for _ in 0..240 {
+            w.step(1.0 / 240.0, 1.0);
+        }
+        assert!((w.speed - SPUR_SLIDE).abs() < 0.001, "{}", w.speed);
     }
 }

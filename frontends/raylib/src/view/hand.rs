@@ -237,7 +237,8 @@ impl View {
         let more = 2.0 * (1.0 - (-3.0 * sim.arms.since_attack.min(9.0)).exp());
         let turn = |speed: f32| if speed == 0.0 { 0.0 } else { (self.time * speed + more * speed.signum()) * TAU };
         let leap = on.piece.jump * (-(reload * 5.0)).exp() * (reload * 40.0).min(1.0) * (1.0 + 0.35 * (reload * 34.0).cos()) * (reload > 0.0) as u8 as f32;
-        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(turn(on.piece.roll))
+        let roll = if on.piece.driven == "spur" { self.spur.turn * TAU } else { turn(on.piece.roll) };
+        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
     }
 
     /// The cord of the whip along these points, with what hangs from it and what sits on its end.

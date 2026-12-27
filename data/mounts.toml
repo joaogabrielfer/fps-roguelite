@@ -25,6 +25,7 @@
 #   laid = [...]    models for the menus, data/models/fine_FILE.mask
 #     file, and if you want: at = [x, y, z] from its place, turn = [x, y, z] in degrees, size.
 #     In the hand also: spin = turns a second around the way the weapon points (roll = around its own x instead),
+#     driven = "spur" gives it the speed of the Spur's wheel instead of its own spin or roll,
 #     jump = how far it leaps up when you reload, with = the place it swings open with, loaded = only there while a shell is in.
 #   hides = [...]   pieces of the weapon it takes the place of: hand, handle, barrels, body, stock, pump, wood, cord or tip
 #                   a place with a capital letter hides whatever sits there
@@ -103,7 +104,7 @@ laid = [{ file = "on_ejector_seat" }]
 hides = ["stock"]
 
 [shotgun.spur]
-hand = [{ file = "on_spur" }, { file = "on_spur_wheel", at = [-0.125, -0.056, -0.165], turn = [0.0, 62.0, 22.0], roll = 0.25 }]
+hand = [{ file = "on_spur" }, { file = "on_spur_wheel", at = [-0.125, -0.056, -0.165], turn = [0.0, 62.0, 22.0], driven = "spur" }]
 laid = [{ file = "on_spur" }]
 
 [shotgun.skid_plate]

@@ -38,6 +38,10 @@ room = 0.55
 [whip]
 vary = 0.05
 room = 0.35
+[spur_spin]        # the little wheel of the Spur spins up
+vary = 0.03
+rest = 0.04
+dip = 0.1
 [snap]
 [slugs]            # both barrels at once
 vary = 0.02
