@@ -2,7 +2,7 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 147.
+Up to message 149.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
@@ -12,10 +12,10 @@ Up to message 147.
 | Costumes and wildcards | 3, 4, 6, 8, 9, 11, 96, 106, 108, 109 | Costumes, Wildcards | Set, to be built |
 | Items and relics | 1, 2, 3, 4, 5, 6, 9, 11, 31, 32, 34, 37, 39, 55, 56, 87, 92, 94, 96, 99, 106, 108, 109 | Items | Set, to be built |
 | Masks | 1, 2, 3, 4, 9, 11, 32, 45, 47, 48, 50, 51, 56, 63, 66, 70, 77, 82, 87, 96, 99, 106, 108, 109, 130 | Masks | Set, 10 levels |
-| Parts, sack, attachments | 1, 2, 3, 4, 9, 11, 35, 46, 56, 57, 58, 61, 63, 65, 66, 71, 73, 77, 78, 79, 80, 82, 86, 87, 88, 90, 94, 96, 98, 99, 106, 108, 109, 128, 130, 131, 132, 133, 143 | Weapon | Set for all six weapons |
+| Parts, sack, attachments | 1, 2, 3, 4, 9, 11, 35, 46, 56, 57, 58, 61, 63, 65, 66, 71, 73, 77, 78, 79, 80, 82, 86, 87, 88, 90, 94, 96, 98, 99, 106, 108, 109, 128, 130, 131, 132, 133, 143, 148 | Weapon | Set for all six weapons |
 | Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133 | Weapon | Built |
-| Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143 | Weapon | Built |
+| Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143, 148 | Weapon | Built |
 | Gauntlets | 1, 3, 4, 109, 143 | Weapon | Being built |
 | Revolver | 3, 11, 96, 106, 108, 109, 111, 128, 130, 131, 132, 133 | Weapon | Set, to be built |
 | Mutations and ash | 3, 4, 9, 11, 106, 108, 109 | Weapon | Set, to be built |
@@ -25,11 +25,11 @@ Up to message 147.
 | Bosses | 2, 3, 4, 9, 11, 14, 99, 106, 109, 130 | Bosses | The Judges half built on branch `judges` |
 | Maps and rooms | 1, 2, 3, 7, 9, 11, 14, 24, 28, 58, 64, 65, 66, 90, 94, 96, 99, 100, 103, 105, 106 | Maps | Cemetery Hill is next |
 | Weather | 3, 5, 9, 66, 96, 99, 106 | World and look | Built. Splashes, clouds and lightning to do |
-| Movement and gear | 1, 2, 3, 4, 5, 9, 11, 14, 26, 28, 66, 96, 99, 106, 108, 109, 110, 111 | Movement | Built |
+| Movement and gear | 1, 2, 3, 4, 5, 9, 11, 14, 26, 28, 66, 96, 99, 106, 108, 109, 110, 111, 149 | Movement | Built |
 | Slow builds | 96, 106, 108, 109 | Not decided yet, Items, Masks | All four built |
 | Enemies | 2, 3, 4, 9, 11, 14, 16, 19, 20, 28, 55, 66, 96, 99, 106, 128, 130, 132 | Enemies and bosses | Built for three acts, with three bosses and four small ones |
 | The picture, dirt, fonts | 5, 9, 11, 14, 15, 26, 28, 38, 66, 99, 106, 108, 109 | World and look | Built. New item models to do |
-| Inventory, menus, numbers on screen | 2, 3, 11, 15, 34, 36, 48, 52, 63, 64, 74, 79, 80, 82, 85, 87, 90, 96, 99, 106, 109, 128, 131 | Scope, World and look | Set, to be built |
+| Inventory, menus, numbers on screen | 2, 3, 11, 15, 34, 36, 48, 52, 63, 64, 74, 79, 80, 82, 85, 87, 90, 96, 99, 106, 109, 128, 131, 148, 149 | Scope, World and look | Set, to be built |
 | Music and sound | 11, 14, 28, 35, 40, 66, 96, 99, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 127, 133 | World and look | Built. Two whole songs are in, intensity comes in small rounds |
 | Hub, workshop | 3, 4, 9, 11, 34, 36, 96, 109 | Between runs | To build with the Fitting |
 | Story, theme, name | 2, 3, 4, 5, 6, 8, 9, 11, 96 | World and look | Set. The name is open |

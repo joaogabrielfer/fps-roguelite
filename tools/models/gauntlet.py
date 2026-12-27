@@ -76,7 +76,7 @@ def around(a, z):
     return v(math.sin(a) * r * 1.12, math.cos(a) * r * 0.98 - 0.004, z)
 
 
-def cuff(fine, weeps):
+def cuff(fine, weeps, hung=True):
     """A cuff that opens like a bell, with a mask on top and what is left of its ribbons."""
     k = n(fine, 18, 72)
     rows = n(fine, 6, 22)
@@ -94,7 +94,7 @@ def cuff(fine, weeps):
     # The buckle side: two straps below.
     for at in (0.100, 0.150):
         m = m + tube([around(q, at) * v(1.03, 1.03, 1) for q in np.linspace(math.radians(70), math.radians(290), n(fine, 9, 40))], 0.0075, n(fine, 4, 10), "leather2", flat=0.45, caps=False, smooth=60)
-    return m + face(fine, weeps) + ribbons(fine, weeps)
+    return m + face(fine, weeps) + (ribbons(fine, weeps) if hung else Mesh())
 
 
 def face(fine, weeps):
@@ -183,6 +183,6 @@ def laid_gauntlets():
     """Both on a table, one above the other, the backs of the hands towards you and the fists at -x."""
     out, both = [], [("hand", hand(True)), ("knuckles", knuckles(True))]
     for name, left, at, rot in (("right", False, (0.02, 0.118, 0), turn(x=-62) @ turn(z=-5)), ("left", True, (-0.02, -0.118, 0), turn(x=-62) @ turn(z=5))):
-        for k, m in both + [("cuff", cuff(True, left))]:
+        for k, m in both + [("cuff", cuff(True, left, False))]:
             out.append((f"{name}_{k}", (m.mirrored() if left else m).moved(rot=rot @ SIDE).moved(at)))
     return out

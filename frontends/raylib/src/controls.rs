@@ -122,7 +122,7 @@ impl Controls {
             waiting: 0,
             pushed: (0, 0),
             nudge: (0, 0),
-            mouse_scale: num("mouse", "degrees_per_dot", 0.05),
+            mouse_scale: num("mouse", "degrees_per_dot", 0.005555),
             stick: Stick {
                 dead: num("stick", "dead", 0.14),
                 curve: num("stick", "curve", 1.8),

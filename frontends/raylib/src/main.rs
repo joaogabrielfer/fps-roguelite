@@ -672,7 +672,7 @@ fn play() -> Result<(), String> {
             let mouse = unsafe { ffi::GetMouseDelta() };
             // A film has its own clock.
             let dt = if photo.film.is_some() { 1.0 / film::RATE } else { dt };
-            let scale = ((keys.mouse_scale * set.sensitivity).to_radians(), keys.stick.turn.to_radians() * 0.5 * set.stick, if set.invert { -1.0 } else { 1.0 });
+            let scale = ((keys.mouse_scale * set.mouse).to_radians(), keys.stick.turn.to_radians() * 0.5 * set.stick, if set.invert { -1.0 } else { 1.0 });
             let shown = photo.frame(&keys, (mouse.x, mouse.y), unsafe { ffi::GetMouseWheelMove() }, scale, &past, &mut view, &feel, &mut snd, dt);
             for name in ["wind", "scrape", "dread"] {
                 snd.hum(name, 0.0, 1.0, dt);
@@ -1037,7 +1037,7 @@ fn play() -> Result<(), String> {
             let up = if set.invert { -1.0 } else { 1.0 };
             // Slower while you look closer, so that it feels the same on the picture.
             let calm = view.calm_hand();
-            let k = (keys.mouse_scale * set.sensitivity).to_radians() * calm;
+            let k = (keys.mouse_scale * set.mouse).to_radians() * calm;
             yaw -= mx * k;
             pitch -= my * k * up;
             let (sx, sy) = if choosing || over { (0.0, 0.0) } else { keys.look() };

@@ -1805,3 +1805,13 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 147. Assets made in Bloodshot, 2026-12-27
 
 > Also, if you think it could be good, or just to try, you could try making assets in bloodshot itself, I think it also tries to be some sort of replacement for blender
+
+### 148. The aim of Both Barrels, and what's next, 2026-12-27
+
+> Remove the inner part of the double barrel aim. Ir should be something like this [Image: a drawing by hand, white on black. Two rough circles side by side, each one open on the side towards the other, with small hooks that turn inwards at the open ends. Nothing inside them or between them]  but way prettier of course. Give me some options.
+>
+> Besides that, what else should we do game wise?
+
+### 149. Mouse speed in Fortnite's scale, 2026-12-27
+
+> Also, make the sensibility be like Fortnite's one (in the sense of the scale, so I can port mine more easily)

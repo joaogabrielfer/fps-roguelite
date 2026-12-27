@@ -32,7 +32,11 @@ pub enum Verdict {
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub sensitivity: f32,
+    /// How fast the mouse turns you, in percent as in Fortnite: the same number there and here turns you the same.
+    pub mouse: f32,
+    /// How it was called before, when 1 was what is 9% now.
+    #[serde(rename = "sensitivity", skip_serializing)]
+    pub old_mouse: Option<f32>,
     pub stick: f32,
     pub fov: f32,
     pub volume: f32,
@@ -58,7 +62,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Settings {
         Settings {
-            sensitivity: 1.0,
+            mouse: 9.0,
+            old_mouse: None,
             stick: 1.0,
             fov: 0.0,
             volume: 0.6,
@@ -94,8 +99,11 @@ impl Settings {
         // An empty one was lost while it was written. No mouse speed at all can't be chosen, so that one was lost too.
         let read = |f: &Path| {
             let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
-            let set: Settings = toml::from_str(&text).map_err(|e| e.to_string())?;
-            if text.trim().is_empty() || set.sensitivity <= 0.0 || set.stick <= 0.0 { Err("it's empty".to_string()) } else { Ok((set, text)) }
+            let mut set: Settings = toml::from_str(&text).map_err(|e| e.to_string())?;
+            if let Some(old) = set.old_mouse.take() {
+                set.mouse = (old * 90.0).round() / 10.0;
+            }
+            if text.trim().is_empty() || set.mouse <= 0.0 || set.stick <= 0.0 { Err("it's empty".to_string()) } else { Ok((set, text)) }
         };
         match read(&file) {
             Ok((set, text)) => {
@@ -299,20 +307,20 @@ mod tests {
         let file = root.join("save/settings.toml");
         let _ = std::fs::remove_dir_all(&root);
         assert!(Settings::load(&root).volume > 0.0, "nothing there yet");
-        let mine = Settings { sensitivity: 1.7, volume: 0.3, ..Default::default() };
+        let mine = Settings { mouse: 6.4, volume: 0.3, ..Default::default() };
         mine.save(&root);
-        assert_eq!(Settings::load(&root).sensitivity, 1.7);
+        assert_eq!(Settings::load(&root).mouse, 6.4);
         // The computer went off, or an older game wrote zeros over it.
-        for bad in ["", "sensitivity = 0.0\nvolume = 0.0\n", "sensitivity = "] {
+        for bad in ["", "sensitivity = 0.0\nvolume = 0.0\n", "mouse = 0.0\nvolume = 0.0\n", "mouse = "] {
             std::fs::write(&file, bad).unwrap();
             let s = Settings::load(&root);
-            assert_eq!((s.sensitivity, s.volume), (1.7, 0.3), "{bad:?}");
+            assert_eq!((s.mouse, s.volume), (6.4, 0.3), "{bad:?}");
             s.save(&root);
         }
-        // Something it doesn't say is as in a new game.
+        // Something it doesn't say is as in a new game. One from before the percent turns you as fast as it did.
         std::fs::write(&file, "sensitivity = 2.0\n").unwrap();
         let s = Settings::load(&root);
-        assert!(s.sensitivity == 2.0 && s.volume > 0.0 && s.overlay && s.stick == 1.0);
+        assert!(s.mouse == 18.0 && s.volume > 0.0 && s.overlay && s.stick == 1.0);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::controls::Controls;
 use crate::feel::Feel;
-use crate::gfx::{Rgb, arc, rect, ring, stroke};
+use crate::gfx::{Rgb, arc, rect, ring, stroke, triangle};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
 use raylib::ffi;
@@ -11,6 +11,7 @@ use sim::replay::Ghost;
 use sim::run::{End, Phase, Stop};
 use sim::world::Timed;
 use sim::{DT, HZ, Sim};
+use std::f32::consts::PI;
 
 pub const PAPER: Rgb = [240, 226, 190];
 pub const INK: Rgb = [27, 15, 21];
@@ -267,7 +268,7 @@ impl<'a> Hud<'a> {
             if w.attack.head > 0.0 {
                 self.six(sim, view, w, c);
             } else if w.attack.apart > 0.0 {
-                self.twins(sim, view, &w.attack, w.magazine, w.reload, c);
+                self.twins(sim, feel, view, &w.attack, w.magazine, w.reload, c);
             } else if w.attack.pellets > 1 {
                 self.cloud(sim, view, &w.attack, w.magazine, w.reload, c);
             } else if let (Some(from), Some(a)) = (w.attack.sweet_from, aim) {
@@ -321,54 +322,38 @@ impl<'a> Hud<'a> {
         }
     }
 
-    /// For two barrels that meet ahead: each circle where its slug goes at what you look at, and the lens between them.
-    fn twins(&self, sim: &Sim, view: &View, w: &sim::data::Attack, magazine: u32, reload: f32, c: Rgb) {
+    /// For two barrels that meet ahead: a circle around where each slug goes at what you look at, open towards the
+    /// other one. Where they overlap nothing is drawn, so together they are one shape.
+    #[allow(clippy::too_many_arguments)]
+    fn twins(&self, sim: &Sim, feel: &Feel, view: &View, w: &sim::data::Attack, magazine: u32, reload: f32, c: Rgb) {
         let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
         let arms = &sim.arms;
         let d = view.sight.max(0.1);
-        let slope = sim::weapon::aside(w, d) / d;
-        let out = slope / view.half_view.max(0.1) * self.h * 0.5;
+        let out = sim::weapon::aside(w, d) / d / view.half_view.max(0.1) * self.h * 0.5;
         let jump = 1.0 + 0.45 * (-arms.since_attack * 9.0).exp();
         let off = (out * jump).clamp(-90.0 * u, 90.0 * u);
-        let r = 13.0 * u;
-        let strong = c == GOLD;
+        let (gap, r) = (off.abs(), 14.0 * u);
         let empty = arms.reloading > 0.0 || (magazine > 0 && arms.loaded == 0);
-        let gold = strong && !empty;
-        let (c, a) = if empty { (DIM, 0.55) } else if gold { (GOLD, 0.95) } else { (PAPER, 0.95) };
-        let thick = if gold { 3.0 } else { 2.0 } * u;
-        let (fill, alpha) = if gold { (GOLD, 0.55) } else { (PAPER, 0.10) };
-        let gap = off.abs();
-        if gap < 2.0 * r {
-            let step = u.max(1.0);
-            let mut yy = -r;
-            while yy < r {
-                let mid = yy + step * 0.5;
-                let hw = (r * r - mid * mid).max(0.0).sqrt();
-                if hw > gap {
-                    rect(x + gap - hw, y + yy, 2.0 * (hw - gap), step + 0.5, fill, alpha);
-                }
-                yy += step;
-            }
-        }
+        let gold = c == GOLD && !empty;
+        let (c, a) = if empty { (DIM, 0.6) } else if gold { (GOLD, 1.0) } else { (PAPER, 0.95) };
         let full = if arms.reloading > 0.0 { ((1.0 - arms.reloading / reload.max(0.01)) * magazine as f32) as u32 } else { arms.loaded };
-        let mark_r = r + 5.0 * u;
-        for (side, cx) in [x - off, x + off].into_iter().enumerate() {
-            let hr = r + thick * 0.5;
-            ring(cx, y, hr + u, thick + 2.0 * u, INK, 0.55);
-            ring(cx, y, hr, thick, c, a);
-            let count = if side == 0 { magazine.div_ceil(2) } else { magazine / 2 };
-            if count == 0 {
-                continue;
-            }
-            let at = if side == 0 { -off } else { off };
-            let outer = if at > 0.0 || at == 0.0 && side == 1 { 0.0 } else { 180.0 };
-            let step = 72.0 / count as f32;
+        let style = Twin::from(feel.get("two_barrels", "style"));
+        for (side, s) in [(0, -1.0f32), (1, 1.0)] {
+            let cx = x + s * gap;
+            let line = twin(style, gap / r, gold);
+            let line: Vec<_> = line.iter().map(|p| (cx + s * p.0 * r, y + p.1 * r, p.2 * u)).collect();
+            brush(&line, 2.0 * u, INK, 0.6);
+            brush(&line, 0.0, c, a);
+            // Past the point where they meet, the left barrel shoots to the right.
+            let barrel = if off < 0.0 { 1 - side } else { side };
+            let count = if barrel == 0 { magazine.div_ceil(2) } else { magazine / 2 };
+            let outer = if s > 0.0 { 0.0 } else { 180.0 };
+            let step = 72.0 / count.max(1) as f32;
             for j in 0..count {
                 let from = outer - 36.0 + j as f32 * step;
-                let shell = j * 2 + side as u32;
-                let on = shell < full;
-                arc(cx, y, mark_r, 4.0 * u, from + 1.5, from + step - 1.5, INK, 0.55);
-                arc(cx, y, mark_r, 2.0 * u, from + 2.5, from + step - 2.5, if on { RED } else { DIM }, if on { 1.0 } else { 0.25 });
+                let on = j * 2 + (barrel as u32) < full;
+                arc(cx, y, r + 6.0 * u, 4.0 * u, from + 1.5, from + step - 1.5, INK, 0.55);
+                arc(cx, y, r + 6.0 * u, 2.0 * u, from + 2.5, from + step - 2.5, if on { RED } else { DIM }, if on { 1.0 } else { 0.25 });
             }
         }
     }
@@ -996,3 +981,84 @@ impl<'a> Hud<'a> {
 pub fn minutes(ticks: u64) -> String {
     format!("{:.0} minutes", ticks as f32 / HZ as f32 / 60.0)
 }
+
+/// How the two circles of Both Barrels look.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Twin {
+    Open,
+    Joined,
+    Blades,
+    Iron,
+}
+
+impl From<f32> for Twin {
+    fn from(n: f32) -> Twin {
+        [Twin::Open, Twin::Joined, Twin::Blades, Twin::Iron][(n.max(0.0) as usize).min(3)]
+    }
+}
+
+/// The right one of the two circles as points and widths, in its own size and open towards the left. `gap` is how far
+/// its middle is from the middle of both. It never reaches over that middle.
+fn twin(style: Twin, gap: f32, gold: bool) -> Vec<(f32, f32, f32)> {
+    // Half of the angle that is drawn, from the outside. Where the circles overlap it ends where they cross.
+    let cut = if gap < 1.0 { (-gap).acos() } else { PI };
+    let want = match style {
+        Twin::Open => 2.27,
+        Twin::Joined => PI,
+        Twin::Blades => 2.55,
+        Twin::Iron => 1.95,
+    };
+    let half = want.min(cut - if style == Twin::Joined { 0.0 } else { 0.10 });
+    let bold = if gold { 1.4 } else { 1.0 };
+    let n = 28;
+    let mut line: Vec<(f32, f32, f32)> = (0..=n)
+        .map(|i| {
+            let k = i as f32 / n as f32 * 2.0 - 1.0;
+            let q = k * half;
+            let wide = match style {
+                Twin::Open => 2.4,
+                Twin::Joined => 2.2,
+                Twin::Blades => 0.5 + 4.4 * (1.0 - k * k).powf(1.1),
+                Twin::Iron => 1.6 + 1.8 * (1.0 - k * k),
+            };
+            (q.cos(), q.sin(), wide * bold)
+        })
+        .collect();
+    if style == Twin::Iron && gap > 0.08 {
+        // Both ends roll up, like the balconies.
+        let curl = |up: f32| {
+            // They get smaller as the circles close, and are gone when they are one.
+            let small = (gap * 0.5).min(0.24);
+            let (px, py) = (half.cos(), half.sin());
+            let (mx, my) = (px * (1.0 - small), py * (1.0 - small));
+            (1..=12).map(move |i| {
+                let k = i as f32 / 12.0;
+                let (q, r) = (half + k * 4.4, small * (1.0 - 0.45 * k));
+                (mx + q.cos() * r, (my + q.sin() * r) * up, (1.6 + 1.3 * (k - 0.6).max(0.0)) * bold)
+            })
+        };
+        let mut all: Vec<_> = curl(-1.0).collect();
+        all.reverse();
+        all.append(&mut line);
+        all.extend(curl(1.0));
+        return all;
+    }
+    line
+}
+
+/// A line that gets thicker and thinner, with round ends. `more` makes it wider all along, for what is under it.
+fn brush(line: &[(f32, f32, f32)], more: f32, c: Rgb, a: f32) {
+    let side = |i: usize| {
+        let (p, q) = (line[i.saturating_sub(1)], line[(i + 1).min(line.len() - 1)]);
+        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+        let l = (dx * dx + dy * dy).sqrt().max(0.001);
+        let h = (line[i].2 + more) * 0.5;
+        ((line[i].0 - dy / l * h, line[i].1 + dx / l * h), (line[i].0 + dy / l * h, line[i].1 - dx / l * h))
+    };
+    for i in 1..line.len() {
+        let ((p0, q0), (p1, q1)) = (side(i - 1), side(i));
+        triangle([p0, q0, q1], c, a);
+        triangle([p0, q1, p1], c, a);
+    }
+}
+

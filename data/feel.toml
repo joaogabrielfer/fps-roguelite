@@ -283,6 +283,18 @@ pick = "reach"
 2_cross = { dot = 0.0, cross = 1.0, reach = 0.0 }
 3_reach = { dot = 1.0, cross = 0.0, reach = 1.0 }
 
+[two_barrels]
+name = "Aim of Both Barrels"
+about = "Two circles, one for each barrel, open towards each other. They close when you stand where the two shots meet."
+group = "Speed"
+order = 64
+pick = "iron"
+[two_barrels.options]
+1_open = { style = 0.0 }
+2_joined = { style = 1.0 }
+3_blades = { style = 2.0 }
+4_iron = { style = 3.0 }
+
 [souls]
 name = "Light for your candle"
 about = "Everyone you kill gives a little light, and it flies into your candle. Brighter when kills follow each other."

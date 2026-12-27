@@ -348,7 +348,8 @@ João: "i want more diversity and better musics and sound". And after six clips:
 - **Message 143, the next build round** (27 December). João lets DeepSeek V4.1 Flash agents help with the code. 3D, sounds and design stay with Claude, and all their code is read before it goes in
   - [ ] **Both Barrels** first, as asked in message 133: "shoot 2 pellets side by side, with some convergence ... almost like 2 circle that meet on the center (a bit like a venn diagram)"
     - Built, waiting for João to play it. Bots do about as well with it as with the plain shotgun (749 and 773 kills in a night, 40 nights each). The first numbers made it weaker, so the longer wait between shots went and the slugs got thicker
-    - **Proposals:** two heavy slugs from two barrels, 0.84 m apart, that meet 12 metres ahead. Between two people each gets one, one person gets both. Where they meet they hit half again as hard. The two circles of the crosshair stand where the slugs go at the distance of what you look at, and what they share turns gold when both hit the same person there
+    - **Proposals:** two heavy slugs from two barrels, 0.84 m apart, that meet 12 metres ahead. Between two people each gets one, one person gets both. Where they meet they hit half again as hard. The two circles of the crosshair stand where the slugs go at the distance of what you look at, and they turn gold when both hit the same person there
+    - [~] **Its aim** (message 148): "Remove the inner part of the double barrel aim. ... way prettier of course. Give me some options". The filled middle is gone, and the circles are open towards each other as in João's drawing. Four to choose from in the settings: Open, Joined, Blades, Iron. Iron has the hooks of the drawing and is on until João picks one
   - [ ] **"start working on the new parts"**, read as the list of parts to redo from message 133. In small rounds. The first round:
     - [ ] Reverse Choke and Ejector Seat: new looks that change the outline. The chair goes, the spring stays
     - [ ] The small wishes: Spur spins and clicks, Ninth Chamber's last shot has its own sound, Long Nose is heard instead of shown, Bell Cord rings higher with every hit, Brass Horn shoots with its own sound, Needle doubles the damage of the strong part
@@ -363,6 +364,10 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - **Proposal:** same scenes, order and sound as the second teaser, so the two can be compared
   - [~] "you could try making assets in bloodshot itself, I think it also tries to be some sort of replacement for blender"
     - Tried with a melted candle (`wax_candle.blood`). It looks good: soft wax, 19 seconds for a picture. For the game itself Blender stays, because the game needs simple models with named materials and light baked into them, and Bloodshot only writes GLB. **Proposal:** use it for shots in films, not for the game's models
+- **Messages 148 and 149** (27 December)
+  - The aim of Both Barrels: see message 143 above
+  - [ ] "what else should we do game wise?" Answered in the chat with a proposal, waiting for João
+  - [x] "make the sensibility be like Fortnite's one (in the sense of the scale, so I can port mine more easily)". The first row of the settings is a percentage now, 0.1 at a time, and 1% turns you 0.005555 degrees for each dot of the mouse, as in Fortnite. The old 1.00 is 9.0%, so nothing feels different until it is changed. Fortnite has one number for left and right and one for up and down, here it is one for both
 - Not wanted: sounds that change with the ground, kills that change with the place, anything for under water
 
 **8. Things to wear, last**: see step 5.

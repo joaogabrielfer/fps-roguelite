@@ -2,7 +2,7 @@
 //! around your eyes. The rules never read any of this.
 
 use super::*;
-use crate::gfx::{rect, triangle};
+use crate::gfx::triangle;
 use sim::data::Shape;
 use sim::{Input, Vec3};
 
@@ -713,85 +713,48 @@ pub(crate) fn cover(progress: f32, w: f32, h: f32) {
     if m <= 0.0 || w <= 0.0 || h <= 0.0 {
         return;
     }
-    let g = m.powf(0.8);
-    let cx0 = w * 0.5;
-    let spread = w * (0.014 + 0.126 * g);
-    let (c1, c2) = (cx0 - spread, cx0 + spread);
-    let a = w * (0.018 + 0.70 * g);
-    let b = h * (0.026 + 0.92 * g);
-    let cy = h * 0.48;
-    let dark: Rgb = [0x2a, 0x17, 0x10];
-    let rim: Rgb = [0x4a, 0x2a, 0x1a];
-    let hole = |x: f32| -> Option<f32> {
-        let mut best: Option<f32> = None;
-        for cx in [c1, c2] {
-            let u = (x - cx) / a;
-            if u.abs() < 1.0 {
-                let hy = b * (1.0 - u * u);
-                best = Some(best.map_or(hy, |v: f32| v.max(hy)));
-            }
-        }
-        best
+    let middle = w * 0.5;
+    // The holes start small and far, and are wider than the picture when the mask sits on your face.
+    let size = h * (0.13 + 1.45 * m.powf(1.7));
+    let apart = size * (0.86 - 0.16 * m);
+    let cy = h * (0.47 - 0.03 * m);
+    let shade = |c: Rgb, k: f32| c.map(|v| (v as f32 * k).clamp(0.0, 255.0) as u8);
+    let quad = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32), col: Rgb| {
+        triangle([a, b, c], col, 1.0);
+        triangle([a, c, d], col, 1.0);
     };
-    let n = 64;
-    for i in 0..n {
-        let x0 = w * i as f32 / n as f32;
-        let x1 = w * (i + 1) as f32 / n as f32;
-        let (h0, h1) = (hole(x0).unwrap_or(0.0), hole(x1).unwrap_or(0.0));
-        if h0 <= 0.0 && h1 <= 0.0 {
-            rect(x0, 0.0, x1 - x0 + 0.5, h, dark, 1.0);
-            continue;
-        }
-        let r0 = (h0 * 0.14 + h * 0.007).min(h * 0.08);
-        let r1 = (h1 * 0.14 + h * 0.007).min(h * 0.08);
-        // The lighter rims just outside each eye hole.
-        let quad = |p: [(f32, f32); 4], c: Rgb| {
-            triangle([p[0], p[1], p[2]], c, 1.0);
-            triangle([p[0], p[2], p[3]], c, 1.0);
+    for side in [-1.0f32, 1.0] {
+        // Nothing of one half goes over the middle, so the holes grow into each other there.
+        let put = |x: f32, y: f32| {
+            let x = middle + side * (apart + x * size);
+            (if side < 0.0 { x.min(middle) } else { x.max(middle) }, cy + y * size)
         };
-        let yt0 = (cy - h0 - r0).max(0.0);
-        let yt1 = (cy - h1 - r1).max(0.0);
-        let yb0 = (cy + h0 + r0).min(h);
-        let yb1 = (cy + h1 + r1).min(h);
-        let ht0 = (cy - h0).max(0.0);
-        let ht1 = (cy - h1).max(0.0);
-        let hb0 = (cy + h0).min(h);
-        let hb1 = (cy + h1).min(h);
-        if yt0 > 0.0 || yt1 > 0.0 {
-            quad([(x0, 0.0), (x1, 0.0), (x1, yt1), (x0, yt0)], dark);
-        }
-        if yb0 < h || yb1 < h {
-            quad([(x0, yb0), (x1, yb1), (x1, h), (x0, h)], dark);
-        }
-        if ht0 > yt0 || ht1 > yt1 {
-            quad([(x0, yt0), (x1, yt1), (x1, ht1), (x0, ht0)], rim);
-        }
-        if hb0 < yb0 || hb1 < yb1 {
-            quad([(x0, hb0), (x1, hb1), (x1, yb1), (x0, yb0)], rim);
+        for i in 0..EYE.len() {
+            let (a, b) = (EYE[i], EYE[(i + 1) % EYE.len()]);
+            // Light falls through the holes onto their edges, most on the lower ones.
+            let low = (a.1 + b.1) * 0.5;
+            let edge = shade([0xD8, 0x96, 0x48], 0.42 + 0.62 * (low + 0.42).clamp(0.0, 0.9) + 0.07 * (i % 3) as f32);
+            let near = shade([0x4A, 0x26, 0x24], 0.80 + 0.13 * (i * 7 % 4) as f32);
+            let dark = shade([0x20, 0x11, 0x18], 0.80 + 0.12 * (i * 5 % 4) as f32);
+            let ring = |k: f32, p: (f32, f32)| put(p.0 * k, p.1 * k + 0.012 * (k - 1.0));
+            quad(ring(1.0, a), ring(1.0, b), ring(1.13, b), ring(1.13, a), edge);
+            quad(ring(1.13, a), ring(1.13, b), ring(1.62, b), ring(1.62, a), near);
+            quad(ring(1.62, a), ring(1.62, b), ring(40.0, b), ring(40.0, a), dark);
         }
     }
-    // Faint, uneven grain in the wood.
-    let mut seed = 0x9e37_79b9u32;
-    let mut next = || {
-        seed ^= seed << 13;
-        seed ^= seed >> 17;
-        seed ^= seed << 5;
-        seed as f32 / u32::MAX as f32
-    };
-    for k in 0..90 {
-        let x = next() * w;
-        let y = next() * h;
-        let tall = h * (0.025 + next() * 0.085);
-        let wide = w * (0.0015 + next() * 0.0025);
-        let hx = hole(x).unwrap_or(0.0);
-        let hy = hx + (hx * 0.14 + h * 0.007).min(h * 0.08);
-        if hy > 0.0 && (y > cy - hy && y < cy + hy) {
-            continue;
-        }
-        let c = if k % 3 == 0 { rim } else { [34, 18, 12] };
-        rect(x, y, wide, tall, c, 0.16 + next() * 0.10);
+    // The back of the nose, between the holes and below them.
+    let nose = |x: f32, y: f32| (middle + x * size, cy + y * size);
+    let gap = (apart / size - 0.62).max(0.0);
+    if gap > 0.0 {
+        let wide = gap * 0.75;
+        quad(nose(0.0, -0.34), nose(0.0, 0.62), nose(-wide * 1.7, 0.56), nose(-wide * 0.55, -0.22), [0x33, 0x1A, 0x1E]);
+        quad(nose(0.0, -0.34), nose(0.0, 0.62), nose(wide * 1.7, 0.56), nose(wide * 0.55, -0.22), [0x44, 0x23, 0x22]);
     }
 }
+
+/// One hole of the mask, the right one, in its own size: a cut-out almond that rises to the outside.
+const EYE: [(f32, f32); 11] =
+    [(-0.62, 0.10), (-0.44, -0.17), (-0.14, -0.34), (0.20, -0.42), (0.54, -0.38), (0.78, -0.22), (0.72, 0.02), (0.50, 0.22), (0.18, 0.34), (-0.16, 0.34), (-0.44, 0.25)];
 
 #[cfg(test)]
 mod tests {

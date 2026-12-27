@@ -175,6 +175,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Attack and slide stay held for about 0.15 s after letting go.
 - Aim slows near enemies and never snaps. Landing timing is the same on every device. Perfect landings rumble.
 - Back buttons and gyro through Steam. Every button can be changed.
+- The mouse speed uses Fortnite's scale, so a number from there works here.
 
 ## Maps
 
@@ -321,6 +322,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - **The weaponsmith stands in the shop.** There's no room with only a weaponsmith. He also buys parts.
   - **Secret parts:** Thirteenth Shell, Second Mouth, Same Face, Nameless, Heavy Heart, Applause from Below, The Drum, Gallows. The book shows an outline and a hint.
   - **Shotgun in:** Kickback, Reverse Choke, Long Tom, Both Barrels, Loose Screw, Widow Maker, Spur, Meat Grinder, Hair Trigger, Brass Horn, Nail Bag, Ejector Seat, Skid Plate. Maybe: Rubber Shot, Bruiser.
+  - **The aim of Both Barrels:** two circles side by side, open towards each other, with nothing filled in the middle.
   - **For slow builds:** Ball and Chain (whip, handle, Royal: a third slower, and the whip drags an iron ball that sweeps wide and stops for nobody).
   - **Whip in** (handle 5, cord 6, tip 4; movement parts in handle and cord work together): Riding Crop, Spinning Top, Lamp Post, Drover's Cord, Three Tails, Skipping Rope, Tailwhip, Bell Cord, Wet Leather, Fish Hooks, Needle, Lasso, Faster Than Sound. Secret: The Endless Cord, Old Grudge. Maybe: Horse Breaker.
   - **Revolver:** eight heavy exact shots, twice the damage to the head. While you slide there's no spread and no kick. Reloading takes a while, but shells you didn't fire stay in. Its first second attack is Fan the Hammer: the rest of the cylinder in a second, for as long as you hold the button. Let go and it stops. Every shot is wilder than the one before, so holding it all the time has a bad side.
@@ -643,3 +645,4 @@ Two on the way, then the King.
 | 2026-12-26 | The teaser's six scenes stay, with a second turn for another weapon and its name behind it. The turn ends with a shot into the next scene, and the parts play the drums. No sentences: the calendar, small part names, and words that slam onto the gameplay with low-poly blood. Not in it: losing once, three doors, one single camera turn, a second film of 10 seconds |
 | 2026-12-26 | The second teaser gets built. Weapon and part names and single words slam onto the picture, in bone with blood on top or all in blood. The masks are only on the workshop wall, and no word stands in the street. Its paper sounds are real recordings |
 | 2026-12-27 | Next: Both Barrels, the parts to redo, and the gauntlets. Some attacks and second attacks are seen from outside, with a cool animation on the way back |
+| 2026-12-27 | The aim of Both Barrels loses its inner part: two circles, open towards each other. The mouse speed uses Fortnite's scale |

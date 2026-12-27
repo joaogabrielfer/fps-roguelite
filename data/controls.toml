@@ -64,7 +64,7 @@ option_right = ["RIGHT"]
 photo_film = ["Y"]
 
 [mouse]
-degrees_per_dot = 0.05
+degrees_per_dot = 0.005555   # for each percent of mouse speed. The same as in Fortnite, so its number works here too
 
 [stick]
 dead = 0.14
