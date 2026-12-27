@@ -242,6 +242,42 @@ impl View {
         Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
     }
 
+    /// The whip while you spin: stretched out as far as it hits, bent back by the turn, with a streak behind its end.
+    #[allow(clippy::too_many_arguments)]
+    fn whirl<'a>(&'a self, (wear, parts): (&Weapon, &[String]), hand: Vec3, feet: Vec3, yaw: f32, far: f32, unit: f32, l: &mut Loose, set: &mut Set<'a>) {
+        let near = flat(hand - feet).length();
+        let at = |u: f32, late: f32| {
+            let out = near + (far - near).max(0.0) * u;
+            let wave = (u * 7.0 - self.time * 16.0).sin() * 0.10 * u;
+            feet + look_dir(yaw - 1.5 * u * u - late, 0.0) * out + Vec3::Y * (hand.y - feet.y + wave - 0.25 * u)
+        };
+        let tails = wear.cord(parts).tails.clamp(1, 3);
+        for tail in [0.0, 1.0, -1.0].into_iter().take(tails) {
+            let line: Vec<Vec3> = (0..=22)
+                .map(|i| {
+                    let u = i as f32 / 22.0;
+                    if i == 0 { hand } else { at(u, 0.0) + Vec3::Y * tail * 0.35 * (u - 0.6).max(0.0) }
+                })
+                .collect();
+            self.cord(wear, parts, if tail == 0.0 { &line } else { &line[13..] }, unit, 3.4, 2.2, Vec3::Y, l, set);
+        }
+        // A flat blade of light, widest at the end of the whip.
+        const STREAK: usize = 14;
+        let edge = |i: usize| {
+            let q = i as f32 / STREAK as f32;
+            let (tip, wide) = (at(1.0, q * 2.3), 0.42 * (1.0 - q) * (1.0 - q));
+            (tip, tip - flat(tip - feet).normalize_or_zero() * wide)
+        };
+        for i in 0..STREAK {
+            let ((a, b), (c, d)) = (edge(i), edge(i + 1));
+            let ink = hex(if i < 4 { "#ffe0a0" } else if i < 9 { "#c98a4a" } else { "#7a4a3a" });
+            for t in [[a, b, c], [b, d, c]] {
+                l.tri(t, ink, Paint::Glow);
+                l.tri([t[0], t[2], t[1]], ink, Paint::Glow);
+            }
+        }
+    }
+
     /// The cord of the whip along these points, with what hangs from it and what sits on its end.
     /// `unit` is a metre, and `big` makes the end larger when it's far away.
     #[allow(clippy::too_many_arguments)]
@@ -871,6 +907,7 @@ impl View {
         let pose = if posing { None } else { self.outside.pose() };
         let mut aim_yaw = None;
         let mut spin_yaw = 0.0;
+        let mut whirl = None;
         if let Some(p) = pose {
             let k = p.mix;
             match p.name {
@@ -914,6 +951,8 @@ impl View {
                 }
                 Name::SpinningTop => {
                     spin_yaw = p.spin * k;
+                    aim_yaw = Some(look.0 + spin_yaw);
+                    whirl = Some(k);
                     left = (left.0 * (1.0 - k), left.1 + (1.5 - left.1) * k);
                 }
             }
@@ -1053,7 +1092,7 @@ impl View {
             let end = super::movers::eye_of(b, feet + Vec3::Y);
             chain(&rope(muzzle, end, Vec3::Y, Vec3::X, -0.25, 0.0), (0.7, 1.0), loose);
         }
-        for &(to, q) in all.iter().filter(|_| whip && ball.is_none()) {
+        for &(to, q) in all.iter().filter(|_| whip && ball.is_none() && whirl.is_none()) {
             let end = muzzle.lerp(to, (q * 3.2).min(1.0));
             let wave = (1.0 - q * 2.0).max(0.0) * 0.5;
             let line: Vec<Vec3> = (0..=18)
@@ -1067,7 +1106,10 @@ impl View {
                 loose.cube(end, 0.12 * (1.0 - q), self.time * 9.0, hex("#ffe0a0"), Paint::Glow);
             }
         }
-        if whip && all.is_empty() && ball.is_none() && !(posing && wear.hides(parts, "cord")) {
+        if let Some(k) = whirl.filter(|_| whip) {
+            self.whirl((wear, parts), muzzle, feet, look.0 + spin_yaw, def.attack.range * 0.55 * k, unit, loose, &mut set);
+        }
+        if whip && whirl.is_none() && all.is_empty() && ball.is_none() && !(posing && wear.hides(parts, "cord")) {
             let c = wear.cord(parts);
             let start = wear.place(parts, "Cord", false).0;
             for tail in [0.0, 1.0, -1.0].into_iter().take(c.tails.clamp(1, 3)) {

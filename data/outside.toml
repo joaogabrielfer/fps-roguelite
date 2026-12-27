@@ -9,8 +9,8 @@ side = 0.5
 turn = 0.0
 
 [spinning_top]
-back = 3.0
-up = 0.9
+back = 4.0
+up = 1.7
 side = 0.0
 turn = 0.0
 

@@ -357,6 +357,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
     - **Proposals:** left and right take turns. Whoever you punch flies and hurts whoever they hit, that is how it reaches far. Somebody who is in the air already flies much harder, so Lift and then a punch is a cannon. The candle stands on the back of the left gauntlet
   - [ ] **"for some attacks (maybe weapons with parts) and secondary attacks we could have it in third person, with some cool animation going back"**
     - **Proposals:** only for what takes a moment, never for what you do all the time: the Wrecking Ball while somebody circles you, the Spinning Top, Stomp, and Both Feet in the air. You still aim at the same point. Going back, the camera flies into the back of your head and you see the inside of your mask close around your eyes. A setting with off, only the long ones, and all of them
+    - Built, waiting for João to play it. All four were seen in real attacks, in still pictures. In the Spinning Top the arm and the whip go round with you, and the end of the whip leaves a streak
 - **Messages 144 to 147, Bloodshot and the pictures** (27 December)
   - [x] "did we use bloodshot for the video?" No. Both teasers are the game's own pictures, Blender, our Python scripts and FFmpeg
   - [x] "how have you been generating the images? Like the gauntlet one". Modelled in code, drawn by Blender, no image AI. Answered in the chat
