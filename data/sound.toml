@@ -42,6 +42,17 @@ room = 0.35
 vary = 0.03
 rest = 0.04
 dip = 0.1
+[bell_row]         # Bell Cord: every hit in a row rings a note higher, at once
+vary = 0.0
+rest = 0.05
+climb = 10
+forget = 1.4
+dip = 0.1
+[bell_lost]        # Bell Cord: a row of hits ended with a miss
+loud = 0.6
+vary = 0.0
+rest = 0.2
+dip = 0.15
 [snap]
 [slugs]            # both barrels at once
 vary = 0.02

@@ -456,6 +456,25 @@ pub struct View {
 fn short_gun(sim: &Sim) -> bool {
     sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("short_goodbye"))
 }
+
+/// What a change in the Bell Cord's row does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Bell {
+    Ring,
+    ResetRing,
+    Lost,
+    Forget,
+}
+fn bell_change(before: u32, now: u32, missed: bool) -> Option<Bell> {
+    if now == before {
+        return None;
+    }
+    if now > 0 {
+        Some(if now == 1 && before > 1 { Bell::ResetRing } else { Bell::Ring })
+    } else {
+        Some(if missed && before >= 3 { Bell::Lost } else { Bell::Forget })
+    }
+}
 fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
 }
@@ -1290,6 +1309,7 @@ impl View {
             }
         }
         self.six_nose(snd);
+        self.bell(sim, snd);
         self.markers.truncate(40);
         let many = self.numbers.len().saturating_sub(48);
         self.numbers.drain(..many);
@@ -1301,6 +1321,33 @@ impl View {
         self.spur_steps = if self.time - self.spur_at <= 1.5 { (self.spur_steps + 1).min(5) } else { 0 };
         self.spur_at = self.time;
         snd.play("spur_spin", 0.9, 1.0 + 0.04 * self.spur_steps as f32);
+    }
+
+    /// The Bell Cord rings once for every crack that hits, a note higher in a row, and low when a miss ends one.
+    fn bell(&mut self, sim: &Sim, snd: &mut Sounds) {
+        let Some(r) = sim.run.as_ref().filter(|r| r.weapon == sim.arms.weapon && r.part("bell_cord")) else {
+            self.bell_row = 0;
+            return;
+        };
+        let now = r.row;
+        if now == self.bell_row {
+            return;
+        }
+        let missed = r.since_row < 1.4;
+        match bell_change(self.bell_row, now, missed) {
+            Some(Bell::Ring) => snd.play("bell_row", 1.0, 1.0),
+            Some(Bell::ResetRing) => {
+                snd.forget("bell_row");
+                snd.play("bell_row", 1.0, 1.0);
+            }
+            Some(Bell::Lost) => {
+                snd.play("bell_lost", 1.0, 1.0);
+                snd.forget("bell_row");
+            }
+            Some(Bell::Forget) => snd.forget("bell_row"),
+            None => {}
+        }
+        self.bell_row = now;
     }
 
     /// Dust that runs out over the ground until it's this wide.
@@ -2641,4 +2688,21 @@ fn aim(sim: &Sim) -> Option<Aim> {
     // The head, for a weapon that cares.
     let head = sim::revolver::along(sim, &sim.data, w, id, eye, look, far, 0).1;
     Some(Aim { id, far, strong: reached && (head || sim::weapon::strength(w, far).1), reached })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bell_row_ends_with_a_miss() {
+        assert_eq!(bell_change(0, 1, true), Some(Bell::Ring));
+        assert_eq!(bell_change(1, 2, true), Some(Bell::Ring));
+        assert_eq!(bell_change(2, 3, true), Some(Bell::Ring));
+        assert_eq!(bell_change(3, 0, true), Some(Bell::Lost));
+        assert_eq!(bell_change(2, 0, true), Some(Bell::Forget));
+        assert_eq!(bell_change(3, 0, false), Some(Bell::Forget));
+        assert_eq!(bell_change(3, 1, true), Some(Bell::ResetRing));
+        assert_eq!(bell_change(3, 3, true), None);
+    }
 }
