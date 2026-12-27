@@ -1779,3 +1779,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 >
 > The film now
 > - [o-order] Order and moves: Good, build it
+
+### 142. What's left to answer, and where the game stands, 2026-12-27
+
+> Do we have any design round left for me to respond? Also, how are we on the game dev side?
