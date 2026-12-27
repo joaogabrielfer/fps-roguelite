@@ -398,15 +398,6 @@ fn further(sim: &Sim, dist: f32) -> f32 {
     if part(sim, "long_nose") { 1.0 + ((dist - NOSE.0) * NOSE.1).clamp(0.0, NOSE.2) } else { 1.0 }
 }
 
-/// Long Nose rings from this far away to this far, and rises this many half steps.
-const NOSE_RING: (f32, f32, f32) = (6.0, 40.0, 7.0);
-
-/// How loud and how high Long Nose rings for a hit this far away.
-pub fn nose(dist: f32) -> (f32, f32) {
-    let k = ((dist - NOSE_RING.0) / (NOSE_RING.1 - NOSE_RING.0)).clamp(0.0, 1.0);
-    (k, 2f32.powf(NOSE_RING.2 * k / 12.0))
-}
-
 /// How much more a shot is worth for the one who is number `n` on its way, and whether it hit the head.
 pub fn along(sim: &Sim, data: &Data, def: &Attack, id: u32, from: Vec3, dir: Vec3, dist: f32, n: usize) -> (f32, bool) {
     let Some(e) = sim.enemy(id).filter(|_| def.head > 0.0) else { return (1.0, false) };

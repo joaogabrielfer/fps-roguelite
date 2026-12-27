@@ -439,6 +439,12 @@ pub struct View {
     blaze: blaze::Blaze,
     six: six::Six,
     fists: fists::Fists,
+    /// The wheel of the Spur: how far it turned and how fast, and the kicks in a row that raise its sound.
+    spur: crate::mounted::Spur,
+    spur_steps: u32,
+    spur_at: f32,
+    /// The Bell Cord's row count last time, so a miss can end it.
+    bell_row: u32,
     /// Jumps to 1 when a kill feeds the candle.
     flare: f32,
     /// How loud a heartbeat is that should sound now.
@@ -523,6 +529,10 @@ impl View {
             blaze: Default::default(),
             six: Default::default(),
             fists: Default::default(),
+            spur: Default::default(),
+            spur_steps: 0,
+            spur_at: -10.0,
+            bell_row: 0,
             souls: vec![],
             shared: vec![],
             rings: vec![],
@@ -691,6 +701,9 @@ impl View {
             }
         }
         for e in &sim.events {
+            if matches!(e, Event::Loaded) && sim.run.as_ref().is_some_and(|r| r.part("spur")) {
+                self.spur_kick(snd);
+            }
             if self.six_happens(e, sim, feel, snd) || self.fist_happens(e, sim, feel, snd) {
                 continue;
             }
@@ -769,13 +782,14 @@ impl View {
                             let horn = sim.run.as_ref().is_some_and(|r| r.part("brass_horn"));
                             let loud = if big { 1.3 } else { 1.0 } * if horn { 0.8 } else { 1.0 };
                             let pitch = if big { 0.68 } else { 1.0 };
-                            snd.play("shot", loud, pitch);
+                            let twin = sim.weapon().is_some_and(|w| w.attack.apart > 0.0);
+                            snd.play(if twin { "slugs" } else { "shot" }, loud, pitch);
                             if horn {
                                 snd.play("horn_shot", 1.0, pitch);
                             }
                             self.weapon_kick = feel.get("recoil", "weapon") * if big { 1.7 } else { 1.0 };
                             self.kick += feel.get("recoil", "view") * if big { 1.8 } else { 1.0 };
-                            self.shake = self.shake.max(0.7);
+                            self.shake = self.shake.max(if twin { 1.0 } else { 0.7 });
                             self.rumble = (0.8, 0.12);
                         }
                     }
@@ -1633,6 +1647,9 @@ impl View {
         self.burn(sim, feel, dt);
         self.blaze(sim, dt);
         self.six(sim, dt);
+        let full = (m.run.speed + m.slide.boost).max(0.1);
+        let push = if p.sliding && p.on_ground { speed / full } else { 0.0 };
+        self.spur.step(dt, push);
         self.fists(sim, dt);
         // A low candle brings the fog in, until people only appear at arm's length.
         let open = self.pic.air.far;

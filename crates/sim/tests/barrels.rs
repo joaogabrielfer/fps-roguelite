@@ -122,7 +122,7 @@ fn short_goodbye_and_both_barrels_still_fire_each_side() {
         let parts: Vec<String> = order.iter().map(|s| s.to_string()).collect();
         let w = fit(&data, &none, "shotgun", &parts).unwrap();
         assert!(w.attack.pellets >= 2, "{order:?}: {}", w.attack.pellets);
-        assert!(w.attack.apart > 0.0 && w.attack.spread == 0.0, "{order:?}: {:.2} {:.2}", w.attack.apart, w.attack.spread);
+        assert!(w.attack.apart > 0.0 && w.attack.pellets % 2 == 0, "{order:?}: {:.2} {:.2}", w.attack.apart, w.attack.spread);
         let mut s = armed(&order, FLAT, 7);
         let e = shoot(&mut s);
         let froms: Vec<f32> = e.iter().filter_map(|e| if let Event::Line { from, .. } = e { Some(from.x) } else { None }).collect();

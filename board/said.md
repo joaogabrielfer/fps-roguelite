@@ -1787,3 +1787,13 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 143. Both Barrels, the parts, the gauntlet, third person, 2026-12-27
 
 > yes, start with both barrels. Also start working on the new parts and the gauntlet. I think for some attacks (maybe weapons with parts) and secondary attacks we could have it in third person, with some cool animation going back. You can also spawn some deepseek v4.1 flash agents to help you on the code. Just make sure the quality is good and you do the 3d and design. You can spawn many of them and paralelize where it would help (while also ensuring quality code)
+
+### 144. Was Bloodshot used for the video, 2026-12-27
+
+> Also, did we use bloodshot for the video?
+
+### 145. How the pictures are made, and the trailer in Bloodshot, 2026-12-27
+
+> And just for curiosity, how have you been generating the images? Like the gauntlet one
+>
+> Also, spawn a subagent to create the trailer in bloodshot. Make sure it has the resources (like how to create the video in it) and assets it needs

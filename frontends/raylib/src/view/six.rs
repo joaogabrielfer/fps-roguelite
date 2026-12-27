@@ -69,6 +69,15 @@ pub(super) struct Six {
 /// How high it is held to look through the middle of the ring.
 const RING: f32 = -0.128;
 
+/// Long Nose rings from this far away to this far, and rises this many half steps.
+const NOSE_RING: (f32, f32, f32) = (6.0, 40.0, 7.0);
+
+/// How loud and how high Long Nose rings for a hit this far away.
+fn nose(dist: f32) -> (f32, f32) {
+    let k = ((dist - NOSE_RING.0) / (NOSE_RING.1 - NOSE_RING.0)).clamp(0.0, 1.0);
+    (k, 2f32.powf(NOSE_RING.2 * k / 12.0))
+}
+
 impl View {
     /// Moves it along. `dt` is real time.
     pub(super) fn six(&mut self, sim: &Sim, dt: f32) {
@@ -383,7 +392,7 @@ impl View {
     /// Long Nose rings once for the furthest hit of the shot.
     pub(super) fn six_nose(&mut self, snd: &mut Sounds) {
         if let Some(far) = self.six.nose.take().filter(|d| *d > 0.0) {
-            let (loud, pitch) = sim::revolver::nose(far);
+            let (loud, pitch) = nose(far);
             if loud > 0.0 {
                 snd.play("nose_ring", loud, pitch);
             }
@@ -442,4 +451,22 @@ impl Loosely {
 }
 pub(super) fn around(at: Vec3, m: Mat4) -> Mat4 {
     Mat4::from_translation(at) * m * Mat4::from_translation(-at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_nose_rings_clearer_and_higher_with_distance() {
+        let (close_loud, close_pitch) = nose(5.0);
+        let (far_loud, far_pitch) = nose(40.0);
+        let (mid_loud, mid_pitch) = nose(23.0);
+        assert_eq!((close_loud, close_pitch), (0.0, 1.0));
+        assert_eq!(far_loud, 1.0);
+        assert!((mid_loud - 0.5).abs() < 1e-6 && mid_pitch > 1.0 && mid_pitch < far_pitch);
+        let half_steps = 12.0 * far_pitch.log2();
+        assert!((half_steps - 7.0).abs() < 1e-4, "{half_steps}");
+        assert_eq!(nose(100.0).0, 1.0);
+    }
 }

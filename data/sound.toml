@@ -36,7 +36,7 @@ vary = 0.03
 dip = 0.15
 room = 0.55
 [horn_shot]        # on top of the shot with the Brass Horn, which plays quieter
-loud = 0.2
+loud = 0.75
 vary = 0.03
 dip = 0.15
 room = 0.55
@@ -54,7 +54,7 @@ climb = 10
 forget = 1.4
 dip = 0.1
 [bell_lost]        # Bell Cord: a row of hits ended with a miss
-loud = 0.6
+loud = 0.9
 vary = 0.0
 rest = 0.2
 dip = 0.15
@@ -120,7 +120,7 @@ vary = 0.0
 chord = 1
 dip = 0.2
 [ninth_ready]      # one shell left in the Ninth Chamber, and the hammer goes back for it
-loud = 0.55
+loud = 0.9
 vary = 0.0
 rest = 0.08
 dip = 0.1
