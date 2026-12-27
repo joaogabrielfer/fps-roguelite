@@ -427,7 +427,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - [ ] **Messages 157 to 167 (27 December)**
   - [x] "the kills give no health is a bit too harsh": Dry Mouth gives half now
   - [x] "improve on the animations for the tags on the whole screen into the patches on the corner (it should move into that direction) - and it should be a bit less time": you read it for 1.8 s, then it rolls up and flies into its corner
-  - [~] "the judges boss fight is way too unbalanced for melee weapons": taken as too hard. Their signs don't count for a second after you hit one from close, and weapons without shells may miss four times. **João has to say if that was meant**
+  - [ ] "the judges boss fight is way too unbalanced for melee weapons": I only made their signs kinder, and that was the wrong thing (message 180). What's wrong is that you can't reach them. On the design page
   - [x] "the lift should also throw the person higher": 4.5 m
   - [x] "increase a bit the health for the enemies in general, in special bosses and mini bosses": normal ones 15 to 25 % more, bosses 30 to 40 %, small bosses 55 to 65 %
   - [x] "i also got 2 shops in a row after the 1st boss fight": no door leads to a shop when the next street has one, or one of the last two had
@@ -438,6 +438,25 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "make C be candle now and gear goes back to SHIFT": sliding is only on Ctrl now
   - [x] "the old weapon images are still showing the candle on them": whip, shotgun and revolver printed again
   - [ ] "what does range on the revolver do?" Answer: almost nothing, it reaches 70 m already. Ask if it should stop coming up for the revolver
+
+- [ ] **Messages 168 to 180 (27 December)**
+  - [x] "a revolver with merry go round now has auto attack on m1": one press is one shot, for every revolver
+  - [x] "the umbrella (item that when holding space you fall slow) activate third person"
+  - [x] "a difficulty stat, that makes more enemies spawn, like in megabonk": 8, 14 or 22 % more people. The Royal one brings the next wave sooner. Name and numbers are mine
+  - [x] "a cool death animation, it could go in third person": 3 s, jump skips it, off in the settings. Killed and unmasked look different. `ending.rs`
+  - [x] "after clicking to enter a match, then you should be prompted to select your gun"
+  - [x] "wrecking ball should happen while i hold the button"
+  - [x] "candle blaze be for a short amount of time (like 1.5s) then you could also spam it to get a longer duration. then, it happens some noise everytime you press the button": 1.5 s a press, up to 6 s together, a ring of fire and a sound one step higher each time
+  - [x] "better sliding animation while in third person": the body bends at hips and knees. `models/bent.rs`
+  - [x] "some indication for bosses on the next door, like a small skull for a mini one and a big for normal boss"
+  - [x] "question marks should only be for special things": half the time the Gentleman comes, otherwise a fuller street with the reward at once. What's behind it is mine, asked on the page
+  - [x] "a faint fishing reel sound on snd attack with that part". Nobody has listened to it yet
+  - [x] "why is the gauntlet still uppercutting so weird? feels like my right arm is my left one": the fist was turned the wrong way round and went to the left
+  - [x] "the lift should also always push the enemy higher than me": 3 m above the highest point you reach yourself
+  - [ ] "lets do a design round now for the gauntlet parts and any other thing that still may be open and relevant for this sprint": `board/sprint.html`
+  - [x] "why did you write "as fortnite" on the sensibility? it makes no sense": it says "Mouse speed" now, with the same scale
+  - [x] "is the thing i asked for the gentleman in? because i dont feel like so": it was in, but he came in 9 % of the rooms and never in João's last night (played back). 25 % now, and `add gentleman` in the console calls him
+  - [ ] "the problem is i cant hit them with melee. lets talk about this on the next design document too": the Judges, on the page
 
 ## 8. Later, in this order
 

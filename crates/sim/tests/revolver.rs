@@ -114,15 +114,20 @@ fn quick_shots_get_wilder_but_not_in_a_slide() {
     let mut s = with(&[]);
     // Three shots.
     let between = s.weapon().unwrap().attack.cooldown;
-    go(&mut s, between * 2.0 + 0.05, Input::ATTACK);
+    for _ in 0..2 {
+        go(&mut s, 0.02, Input::ATTACK);
+        go(&mut s, between, 0);
+    }
+    go(&mut s, 0.02, Input::ATTACK);
     assert!(s.arms.six.bloom > 2.0);
     go(&mut s, 1.5, 0);
     assert_eq!(s.arms.six.bloom, 0.0);
     s.player.vel = Vec3::new(14.0, 0.0, 0.0);
     go(&mut s, 0.1, Input::SLIDE);
     assert!(s.player.sliding);
+    let before = s.arms.loaded;
     go(&mut s, 0.3, Input::SLIDE | Input::ATTACK);
-    assert!(s.player.sliding && s.arms.six.bloom == 0.0);
+    assert!(s.player.sliding && s.arms.six.bloom == 0.0 && s.arms.loaded < before);
 }
 
 #[test]
@@ -424,4 +429,18 @@ fn what_the_grip_does() {
     face(&mut s, Vec3::new(0.0, 60.0, -40.0));
     shoot(&mut s);
     assert_eq!(s.arms.six.hand, 0, "a miss starts again");
+}
+
+#[test]
+fn one_press_is_one_shot_with_the_merry_go_round_too() {
+    for on in [vec![], vec![part("merry_go_round")]] {
+        let mut s = with(&on);
+        let shots = |e: &[Event]| count(e, |e| matches!(e, Event::Line { .. }));
+        // Holding it does nothing more.
+        assert_eq!(shots(&go(&mut s, 2.0, Input::ATTACK)), 1, "{on:?}");
+        go(&mut s, 0.4, 0);
+        // Somebody who clicks loses none, also a bit too early.
+        let clicks = [0.29, 0.31, 0.29, 0.30, 0.29].iter().flat_map(|t| [go(&mut s, 0.05, Input::ATTACK), go(&mut s, t - 0.05, 0)].concat()).collect::<Vec<_>>();
+        assert_eq!(shots(&[clicks, go(&mut s, 0.3, 0)].concat()), 5, "{on:?}");
+    }
 }

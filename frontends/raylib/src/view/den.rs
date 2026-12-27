@@ -48,7 +48,7 @@ pub(super) struct Den {
 impl Den {
     pub(super) fn load(raw: &Table) -> Result<Den, String> {
         let file: File = raw.get(MAP).cloned().unwrap_or_else(|| Value::Table(Table::new())).try_into().map_err(|e| format!("workshop: {e}"))?;
-        if let Some(name) = ["go", "night", "practice", "settings", "leave"].iter().find(|n| !file.shots.contains_key(**n)) {
+        if let Some(name) = ["go", "take", "night", "practice", "settings", "leave"].iter().find(|n| !file.shots.contains_key(**n)) {
             return Err(format!("workshop: [shots.{name}] is missing"));
         }
         Ok(Den { file, age: 9.0, ..Default::default() })

@@ -151,7 +151,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
                 Some(DoorKind::Double | DoorKind::Mask) => 0.0,
                 Some(DoorKind::Part) => 6.0,
                 Some(DoorKind::Cursed) => 14.0,
-                Some(DoorKind::Question) => 8.0,
+                Some(DoorKind::Question | DoorKind::Small) => 8.0,
                 Some(DoorKind::Shop) => if run.teeth > 80 { 0.0 } else { 30.0 },
                 Some(DoorKind::Home) => if b.stays || !run.past_the_king(&s.data) { 90.0 } else { 0.0 },
                 Some(DoorKind::Ash) => 40.0,
@@ -177,6 +177,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
     let brawl = !gun && run.gear.attack.flings && run.gear.attack.air_push > 0.0;
     // With this one the second attack is exact, and much faster.
     let auto = run.part("merry_go_round") && run.gear.second.as_ref().is_some_and(|a| a.every > 0.0 && a.finds <= 0.0);
+    let clicks = run.gear.attack.each;
     let reach = run.gear.attack.range;
     let lift_range = run.gear.second.as_ref().map_or(reach, |a| a.range);
     let target_air = target.as_ref().is_some_and(|t| s.enemy(t.6).is_some_and(|e| e.thrown && !e.on_ground));
@@ -213,7 +214,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             } else if ram {
                 go = to;
                 slide = far < 6.0 && s.tick % 110 < 70;
-                grab = s.arms.holding.is_some_and(|_| s.arms.held_for < 0.25) || (far > 2.5 && s.tick % 240 < 20);
+                grab = s.arms.holding.is_some_and(|_| s.arms.held_for < if run.gear.second.as_ref().is_some_and(|a| a.orbit > 0.0) { 2.0 } else { 0.25 }) || (far > 2.5 && s.tick % 240 < 20);
             } else if far < want - 1.2 {
                 go = -to + side * 0.8;
             } else {
@@ -310,7 +311,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             _ => false,
         })
         || g.skill.think > 0.0 && g.sim.run.as_ref().and_then(|r| r.small.as_ref()).is_some_and(|s| s.twirl.is_some_and(|t| t > 0.5) && g.sim.enemy(s.id).is_some_and(|e| e.pos.distance(me) < 5.0));
-    g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { if auto { Input::SECOND } else { Input::ATTACK } } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck || lost && g.sim.tick % 50 < 20 { Input::JUMP } else { 0 };
+    g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { if auto { Input::SECOND } else if clicks && g.sim.tick % 24 >= 12 { 0 } else { Input::ATTACK } } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck || lost && g.sim.tick % 50 < 20 { Input::JUMP } else { 0 };
     // Burns some candle when the next ones are far away and there's plenty of it.
     let far = g.sim.enemies.iter().filter(|e| e.alive()).all(|e| e.pos.distance(me) > 12.0);
     let run = g.sim.run.as_ref();

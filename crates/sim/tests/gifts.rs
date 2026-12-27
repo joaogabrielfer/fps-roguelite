@@ -121,16 +121,39 @@ fn doors_show_what_they_give() {
     s.step(&Input::default(), &[Command::Pick(0)]);
     assert!(the(&s).cards.is_empty() && the(&s).masks.len() == 1);
 
-    // Behind a double door somebody has them, see small.rs. A question mark says nothing, and pays something.
+    // Behind a double door somebody has them, see small.rs. A small skull is always a small boss, and a question mark never
+    // is: it pays at once, or the one who walks by comes later.
     let mut some = [0, 0];
     for i in 0..40 {
         let mut s = cleared("whip", 1);
         s.rng = sim::Rng::new(i);
+        out(&mut s, DoorKind::Small);
+        assert!(the(&s).small.as_ref().is_some_and(|b| !b.calm) && the(&s).cards.is_empty());
+        let mut s = cleared("whip", 1);
+        s.rng = sim::Rng::new(i);
         out(&mut s, DoorKind::Question);
-        some[the(&s).small.is_some() as usize] += 1;
-        assert_eq!(the(&s).small.is_none(), the(&s).ask == Ask::Door(DoorKind::Cursed));
+        assert!(the(&s).small.is_none());
+        some[(the(&s).ask == Ask::Door(DoorKind::Cursed)) as usize] += 1;
     }
-    assert!(some[0] > 2 && some[1] > 20, "{some:?}");
+    assert!(some[0] > 10 && some[1] > 10, "{some:?}");
+}
+
+#[test]
+fn difficulty_brings_more_people_and_the_boss_shows_on_the_doors() {
+    let d = data();
+    let s = cleared("whip", 1);
+    let plain = the(&s).people(&d);
+    let mut s2 = s.clone();
+    s2.run.as_mut().unwrap().cards = vec![sim::gifts::Card { what: Thing::Stat(sim::data::Stat::Difficulty), rank: 0, price: 0 }];
+    s2.step(&Input { yaw: s2.player.yaw, ..Default::default() }, &[Command::Pick(0)]);
+    assert!(the(&s2).people(&d) > plain * 1.05, "{} and {plain}", the(&s2).people(&d));
+    // Nothing behind these doors, until the plan says so.
+    assert_eq!(the(&s).boss_next(), None);
+    let mut s = s;
+    let r = s.run.as_mut().unwrap();
+    r.plan.truncate(r.room as usize + 1);
+    r.plan.push(sim::run::Place { map: "the_stand".into(), act: 0, kind: sim::run::Stop::Boss, ash: false });
+    assert_eq!(the(&s).boss_next(), Some("the_stand"));
 }
 
 #[test]

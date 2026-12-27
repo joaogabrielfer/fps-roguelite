@@ -57,7 +57,7 @@ pub struct Word {
 const fn w(name: &'static str, args: &'static [Arg], least: usize, how: &'static str, about: &'static str, example: &'static str) -> Word {
     Word { name, args, least, how, about, example }
 }
-const DOORS: [&str; 10] = ["part", "mask", "vault", "wax", "double", "cursed", "question", "shop", "home", "ash"];
+const DOORS: [&str; 11] = ["part", "mask", "vault", "wax", "double", "cursed", "small", "question", "shop", "home", "ash"];
 const OFFERS: [&str; 5] = ["part", "mask", "vault", "cursed", "smith"];
 const SHELVES: [&str; 9] = ["masks", "stitches", "parts", "levels", "seconds", "enemies", "places", "doors", "effects"];
 const RANKS: [&str; 3] = ["worn", "fine", "royal"];

@@ -540,6 +540,14 @@ def pic_luck():
     return woodcut(m, 0, 4, lines=32, seed=23)
 
 
+def pic_difficulty():
+    """More of them than you want."""
+    m = Mesh()
+    for k, x, y, z, yaw, s in ((3, 0.0, 0.0, 0.0, 0, 0.62), (0, -0.50, -0.02, 0.30, 16, 0.95), (1, 0.52, -0.04, 0.32, -14, 0.95), (2, -0.28, 0.46, 0.62, 8, 0.80), (4, 0.34, 0.50, 0.66, -10, 0.80)):
+        m = m + read("head_%d" % k).moved((x, y, z), turn(y=yaw), s)
+    return woodcut(m, 0, 2, lines=38, seed=24, chips=130)
+
+
 def pic_won():
     face = [(ball((0, 0, 0), (0.40, 0.40, 0.20)), "trim", 0), (path(curve([(-0.17, -0.12, -0.17), (0, -0.19, -0.19), (0.17, -0.12, -0.17)], 5), 0.028), "red", 0.01), (stick((0, 0.06, -0.18), (0, -0.05, -0.24), 0.028, 0.045), "trim", 0.03)]
     for d in (-1, 1):

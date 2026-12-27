@@ -1,6 +1,7 @@
 //! Maps and houses are built here from code. People, weapons and the candle come from data/models,
 //! which tools/models/build.py makes with Blender.
 
+pub mod bent;
 mod den;
 
 use crate::crowd::{Corner, Many};
@@ -112,6 +113,10 @@ pub struct Person {
     pub body: Mesh,
     pub head: Mesh,
     pub arm: Mesh,
+    /// The body on its way to sliding, to its knees, and onto its back.
+    pub slides: bent::Moves,
+    pub kneels: bent::Moves,
+    pub lies: bent::Moves,
 }
 /// The same for everybody else, in several copies.
 pub struct Stranger {
@@ -169,7 +174,9 @@ pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
     }
     let p = palette(COLOURS);
     let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));
-    Ok((all, Person { body: mesh("body_0")?, head: mesh("head_0")?, arm: mesh("arm_0")? }))
+    let body = Model::read(files, "body_0")?;
+    let moves = |to, steps, winds| bent::Moves::new(&body, &p, to, steps, winds);
+    Ok((all, Person { body: body.mesh(&p), head: mesh("head_0")?, arm: mesh("arm_0")?, slides: moves(bent::SLIDES, 5, 3), kneels: moves(bent::KNEELS, 9, 0), lies: moves(bent::LIES, 9, 0) }))
 }
 
 /// What each material in the models looks like.

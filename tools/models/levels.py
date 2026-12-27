@@ -245,6 +245,15 @@ def scene(name):
         for i, x in enumerate(range(-30, w, 150)):
             house(c, x, ground + 6, 146, [170, 230, 140, 190, 150, 220][i % 6], INK, C, i)
             c.line([(x + 4, ground - 90), (x + 4, ground)], 3, PAPER)
+    elif name == "difficulty":
+        sun(16, long=1.4)
+        hill(c, ground - 120, 22, 180, INK, w, 1.6)
+        # Heads all along the hill.
+        for i, x in enumerate(range(18, w, 58)):
+            y = ground - 96 + 16 * math.sin(i * 1.9)
+            c.poly([(x - 22, ground), (x - 16, y + 18), (x + 16, y + 18), (x + 22, ground)], [PAPER, B][i % 2], 3)
+            c.disc(x, y, 19, [B, PAPER][i % 2], 4)
+            c.poly([(x - 15, y - 12), (x + (6 if i % 3 else -6), y - 56), (x + 15, y - 12)], C, 3)
     elif name == "luck":
         wave(c, ground - 120, 14, 200, PAPER, w, 1.0); wave(c, ground - 60, 12, 180, INK, w, 3.0)
         for x in (120, w - 120):
@@ -358,6 +367,7 @@ BLOCKS = {
     "handling": {"brass": C, "red": B, "sleeve": A, "lace": PAPER}, "reach": {"cloth0": A, "cloth1": B, "trim": C},
     "capacity": {"brass": C, "red": B}, "shove": {"cloth1": B, "trim": C, "brass": C},
     "wax": {"brass": C, "flame": C}, "luck": {"steel": PAPER, "trim": C},
+    "difficulty": {"skin": PAPER, "trim": C, "cloth0": B, "cloth1": A, "red": A, "nose": A, "lip": A, "horn": C, "gold": C, "brow": INK},
 }
 def figure(name, cuts):
     z = np.load(f"{cuts}/{name}.npz")

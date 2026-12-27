@@ -31,6 +31,7 @@ mod fists;
 mod hand;
 mod movers;
 mod outside;
+pub use hand::fallen::Fallen;
 pub(crate) use outside::cover;
 
 pub struct Picture {
@@ -376,6 +377,8 @@ pub struct View {
     step_up: f32,
     roll: f32,
     slide_roll: f32,
+    /// How far your body is into a slide, seen from outside.
+    slid: f32,
     slide_side: f32,
     turn_roll: f32,
     nod: f32,
@@ -442,6 +445,8 @@ pub struct View {
     /// How tall it can get, and how full it has to be for the Neighbour to go.
     most: f32,
     goes_at: Option<f32>,
+    /// How you lie there, once a night is over.
+    pub fallen: Option<Fallen>,
     blaze: blaze::Blaze,
     six: six::Six,
     fists: fists::Fists,
@@ -588,6 +593,8 @@ impl View {
             step_up: 0.0,
             roll: 0.0,
             slide_roll: 0.0,
+            slid: 0.0,
+            fallen: None,
             slide_side: 1.0,
             turn_roll: 0.0,
             nod: 0.0,
@@ -817,7 +824,12 @@ impl View {
                     }
                 }
                 // It starts with your click, so the crack in it comes with the hit.
-                Event::Attack { second } if whip => snd.play(if *second { "swing" } else { "whip" }, 1.0, 1.0),
+                Event::Attack { second } if whip => {
+                    snd.play(if *second { "swing" } else { "whip" }, 1.0, 1.0);
+                    if *second && self.weapon_parts(sim).iter().any(|p| p == "fishermans_reel") {
+                        snd.play("reel", 1.0, 1.0);
+                    }
+                }
                 Event::Attack { second: true } if sim.weapon().and_then(|w| w.second.as_ref()).is_some_and(|s| s.fuse > 0.0) => snd.play("rocket", 1.0, 1.0),
                 Event::Attack { second: true } => snd.play("swing", 1.2, 0.85),
                 Event::Caught { .. } => snd.play("caught", 1.0, 1.0),
@@ -1411,6 +1423,18 @@ impl View {
         }
     }
 
+    /// Somebody heavy comes down: dust all around.
+    pub fn thud(&mut self, at: Vec3, n: usize) {
+        self.shake = self.shake.max(1.0);
+        self.rumble = (1.0, 0.2);
+        for i in 0..n {
+            let a = i as f32 / n as f32 * TAU;
+            let out = Vec3::new(a.cos(), 0.0, a.sin());
+            self.puff(at + out * 0.7 + Vec3::Y * 0.08, 1.4);
+            let b = self.bits.last_mut().unwrap();
+            (b.vel, b.left) = (b.vel * 0.5 + out * 2.6 + Vec3::Y * 0.7, b.left * 1.7);
+        }
+    }
     fn puff(&mut self, at: Vec3, speed: f32) {
         let r = &mut self.rng;
         self.bits.push(Bit {
@@ -1511,6 +1535,16 @@ impl View {
             self.slide_side = side.signum();
         }
         let sr = if p.sliding { feel.get("slide_camera", "roll") * self.slide_side } else { 0.0 };
+        // Down at once, and up again a little slower.
+        self.slid = (self.slid + if p.sliding { dt * 9.0 } else { -dt * 6.0 }).clamp(0.0, 1.0);
+        if p.sliding && p.on_ground && speed > 6.0 && self.outside.seen() && self.rng.unit() < dt * 42.0 {
+            // Dust from your heels, and it stays behind.
+            let to = flat(p.vel).normalize_or_zero();
+            let aside = self.rng.range(-0.1, 0.5);
+            self.puff(p.pos + to * 0.85 + right * aside + Vec3::Y * 0.06, 1.0);
+            let b = self.bits.last_mut().unwrap();
+            b.vel = b.vel * 0.6 + flat(p.vel) * 0.35 + Vec3::Y * 0.8;
+        }
         self.slide_roll = ease(self.slide_roll, -sr, 11.0, dt);
         let turning = angle_diff(yaw, self.last_yaw) / dt.max(1e-4);
         let tr = (turning * 0.35).clamp(-1.0, 1.0) * (speed / 20.0).min(1.0) * feel.get("turn_tilt", "degrees");
@@ -1921,7 +1955,10 @@ impl View {
             }
             g.probe(&self.light_of(ME));
             if lens.is_some_and(|l| l.you) {
-                self.you(g, sim, feel, &sim.player, feet, look, &mut loose, false);
+                match &self.fallen {
+                    Some(f) => self.lying(g, sim, feel, f, &mut loose),
+                    None => self.you(g, sim, feel, &sim.player, feet, look, &mut loose, false),
+                }
             }
             if ashen(sim) > 0.0 {
                 self.ash(eye, ashen(sim), &mut loose);

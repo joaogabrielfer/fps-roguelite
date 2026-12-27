@@ -42,13 +42,14 @@ A weapon with `[[row]]` hits differently every time, like the gauntlets. Each en
 - `how` is what it looks like: `right`, `left`, `hook` or `smash`. A new one needs a new movement in `frontends/raylib/src/view/fists.rs`.
 - `damage`, `push`, `cooldown` and `range` are so many times the ones of `[attack]`. `windup`, `lift`, `angle`, `most`, `flings` and `topples` replace them. `across` pushes to the side.
 - `topples` is how many blows it counts as for somebody big. `footing` on an enemy is how many of them it takes until they fall. Until then they only stumble, and after a fall they stand firm for a while.
+- `above`: whoever a blow lifts goes this many metres higher than the highest place you'd reach yourself. The gauntlets' Lift has it.
 - `steps_in`: somebody just out of reach, and you go to them this fast with the blow.
 
 ## A weapon like the revolver
 
 What it does is in `crates/sim/src/revolver.rs`. Any weapon with `head` in its `[attack]` works like this:
 
-- `head`: this many times as much to the head. `bloom`: every shot makes the next one this many degrees wilder, and `calms` takes that away again, in degrees a second. `steady`: not while you slide.
+- `head`: this many times as much to the head. `bloom`: every shot makes the next one this many degrees wilder, and `calms` takes that away again, in degrees a second. `steady`: not while you slide. `each`: every shot needs its own press, holding the button does nothing more.
 - `by_one` (outside of `[attack]`): `reload` opens it, and then every missing shell takes this long. A shot closes it with whatever is in there.
 - A second attack with `every` goes on until the cylinder is empty, one shot every so many seconds.
 - With `aims` you hold it to look closer, for that many seconds. `rest` is how long until you can again, `slows` how fast time runs, `sliding` means time only slows in a slide, and `gives` adds seconds for every kill.
@@ -234,7 +235,7 @@ A map with `[room.boss]` is a boss's place, and `boss` of an act in `run.toml` s
 
 After you have beaten a boss `learns` times (`night.toml`), they know one more trick.
 
-A **small boss** is an enemy with `small = true`. They come in a normal room, at most one in each act: `[small]` in `night.toml` says who, how often and how strong. `quake` is a wave along the ground after a jump. What each of them does is in `crates/sim/src/small.rs`. `comes` is when in the fight the Gentleman walks by. What you see then is in `frontends/raylib/src/passing.rs`: look at it with `--first "add gentleman" --passing 1.4`.
+A **small boss** is an enemy with `small = true`. They come in a normal room, at most one in each act: `[small]` in `night.toml` says who, how often and how strong. `quake` is a wave along the ground after a jump. What each of them does is in `crates/sim/src/small.rs`. A door of the kind `small` leads to one (`small` in `[doors]` of `run.toml`), and `unknown` is how often the Gentleman is behind a question mark. `walks` is how often he comes by himself, and `comes` when in the fight. What you see then is in `frontends/raylib/src/passing.rs`: look at it with `--first "add gentleman" --passing 1.4`.
 
 `[[dress]]` on an enemy is what they wear from some act on: `model`, where it is (`on`), and what it changes.
 

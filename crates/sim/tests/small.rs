@@ -1,4 +1,4 @@
-//! Somebody big in a normal room: behind a double door, behind a question mark, or only walking by.
+//! Somebody big in a normal room: behind a double door, behind a small skull, or only walking by.
 
 use sim::data::DoorKind;
 use sim::enemy::Act;
@@ -136,7 +136,7 @@ fn behind_a_double_door_somebody_guards_both() {
     // And that was the only one in this act.
     for _ in 0..30 {
         sim::gifts::doors(&mut s);
-        assert!(!the(&s).doors.iter().any(|d| matches!(d, DoorKind::Double | DoorKind::Question)));
+        assert!(!the(&s).doors.iter().any(|d| matches!(d, DoorKind::Double | DoorKind::Small | DoorKind::Question)));
     }
 }
 

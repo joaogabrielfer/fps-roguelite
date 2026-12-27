@@ -62,8 +62,9 @@ part = { light = "#6fb4ff", name = "Gunsmith", line = "a part for your weapon" }
 mask = { light = "#4fe0b0", name = "Masks", line = "one more for your belt" }
 vault = { light = "#ffc02e", name = "Dentist", line = "{teeth} gold teeth" }
 wax = { light = "#ffd27a", name = "Candle maker", line = "a taller candle for the rest of the run" }
-double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "you get both of them", cost = "somebody big guards them" }
+double = { light = "#4fe0b0", light_right = "#6fb4ff", name = "Mask and part", line = "you get both of them", cost = "a small boss guards them" }
 cursed = { light = "#ff2a20", name = "Royal level-up", line = "choose 1 of 3, all of the rarest and strongest kind", cost = "{curse} until you leave {act}" }
+small = { light = "#ff8a3c", name = "Small boss", line = "beat it for a Royal level-up, and a mask or a part" }
 question = { light = "#ff2a20", name = "?", line = "nothing is written on it" }
 shop = { light = "#a878ff", name = "Shop and smith", line = "your next stop: a stall that takes gold teeth, and a weaponsmith who changes your parts" }
 # Only signs, for the two in the shop.
@@ -152,6 +153,7 @@ speed = ["blue", "orange"]
 health = ["green", "red"]
 wax = ["plum", "orange"]
 luck = ["green", "rose"]
+difficulty = ["red", "night"]
 
 # The inks they can be printed with: Colours of the level-ups, in the picture lab. `papers` are Worn, Fine and Royal,
 # `line` is the black block, `words` what the text is printed in and `number` how much.
@@ -293,3 +295,4 @@ beggar = { scene = "rings", colors = ["#5a5236", "#b8a878"], wave = 0.4 }
 runaway = { scene = "streaks", colors = ["#a8481e", "#f0c060"], wave = 0.4 }
 penitent = { scene = "rays", colors = ["#3a2c52", "#a08a6a"], turn = 3 }
 luck = { scene = "party", colors = ["#246a50", "#f0c45a"], turn = 2 }
+difficulty = { scene = "flames", colors = ["#5c1a2a", "#d8603a"], wave = 0.7 }

@@ -106,22 +106,27 @@ fn pad_code(n: &str) -> Option<Button> {
 /// What the button for burning the candle does.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Burns {
-    /// Press it and it burns, press it again and it stops.
+    /// Every press burns it for a moment, and the presses add up.
     #[default]
+    Burst,
+    /// Press it and it burns, press it again and it stops.
     Toggle,
     /// Press it once and it burns for a few seconds.
     Once,
     Hold,
 }
 impl Burns {
-    pub const ALL: [(Burns, &str, &str); 3] =
-        [(Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
+    pub const ALL: [(Burns, &str, &str); 4] =
+        [(Burns::Burst, "burst", "1.5 seconds each press, press again for more"), (Burns::Toggle, "toggle", "press on, press off"), (Burns::Once, "once", "press once, 4 seconds"), (Burns::Hold, "hold", "hold it")];
     pub fn of(name: &str) -> Burns {
-        Burns::ALL.iter().find(|b| b.1 == name).map_or(Burns::Toggle, |b| b.0)
+        Burns::ALL.iter().find(|b| b.1 == name).map_or(Burns::Burst, |b| b.0)
     }
 }
 /// How long it burns when one press is enough.
 const ONCE: f32 = 4.0;
+/// How long it burns for one press when presses add up, and the most that can be waiting.
+const BURST: f32 = 1.5;
+const MOST: f32 = 6.0;
 
 /// Keeps the button down for you. The rules only know a button that is held.
 #[derive(Default)]
@@ -133,6 +138,10 @@ struct Kept {
     burned: bool,
     age: f32,
     down: f32,
+    /// Seconds that are paid for.
+    left: f32,
+    /// This press made it longer.
+    fed: bool,
 }
 impl Kept {
     /// One tick of the rules. `raw` is the real button, `tap` how short a press has to be to mean something else.
@@ -143,18 +152,24 @@ impl Kept {
             *self = Kept { was: raw, ..Kept::default() };
             return raw;
         }
+        self.fed = false;
         self.down = if pressed { 0.0 } else if raw { self.down + sim::DT } else { self.down };
-        if pressed {
+        if pressed && how == Burns::Burst && self.on {
+            self.left = (self.left + BURST).min(MOST);
+            self.fed = burning;
+        } else if pressed {
             (self.on, self.spent) = (!self.on, self.on);
-            (self.age, self.burned) = (0.0, false);
+            (self.age, self.burned, self.left) = (0.0, false, BURST);
         }
         self.spent &= raw;
         if self.on {
             self.age += sim::DT;
             self.burned |= burning;
+            // The time that was paid for begins with the fire.
+            self.left -= if burning { sim::DT } else { 0.0 };
             // It went out by itself, or it never began. Or that was the short press for putting it out.
             let gone = if self.burned { !burning } else { self.age > 0.4 };
-            if gone || (!raw && self.down < tap && !self.burned) || (how == Burns::Once && self.age > ONCE) {
+            if gone || (!raw && self.down < tap && !self.burned) || (how == Burns::Once && self.age > ONCE) || (how == Burns::Burst && self.left <= 0.0) {
                 self.on = false;
             }
         }
@@ -259,6 +274,10 @@ impl Controls {
         let burns = self.kept.step(down & Input::BURN != 0, self.burns, run.is_some_and(|r| r.flame.burning), tap);
         if burns { down | Input::BURN } else { down & !Input::BURN }
     }
+    /// When every press adds a bit: how much is left, 0 to 1, and whether this press made it longer.
+    pub fn fuel(&mut self) -> Option<(f32, bool)> {
+        (self.burns == Burns::Burst && self.kept.on).then(|| (self.kept.left / MOST, std::mem::take(&mut self.kept.fed)))
+    }
     /// Forgets presses made in a menu.
     pub fn forget(&mut self) {
         self.waiting = 0;
@@ -356,6 +375,24 @@ mod tests {
         assert_eq!(play(Burns::Once, 0.0, &[(1.0, 1.1)], 9.0), [(1.0, true), (5.0, false)]);
         assert_eq!(play(Burns::Once, 0.0, &[(1.0, 1.1), (2.0, 2.1)], 9.0), [(1.0, true), (2.0, false)]);
         assert_eq!(play(Burns::Hold, 0.0, &[(1.0, 2.0)], 9.0), [(1.0, true), (2.0, false)]);
+    }
+
+    #[test]
+    fn every_press_burns_it_a_bit_longer() {
+        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 1.1)], 9.0), [(1.0, true), (2.5, false)]);
+        // Holding it isn't more than one press.
+        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 4.0)], 9.0), [(1.0, true), (2.5, false)]);
+        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 1.1), (1.3, 1.4), (2.0, 2.1)], 9.0), [(1.0, true), (5.5, false)]);
+        // After it went out it's a new one.
+        assert_eq!(play(Burns::Burst, 0.0, &[(1.0, 1.1), (3.0, 3.1)], 9.0), [(1.0, true), (2.5, false), (3.0, true), (4.5, false)]);
+        // Ten presses in a second never pay for more than six seconds.
+        let many: Vec<(f32, f32)> = (0..10).map(|i| (1.0 + i as f32 * 0.1, 1.05 + i as f32 * 0.1)).collect();
+        let last = play(Burns::Burst, 0.0, &many, 9.0);
+        assert!(last.len() == 2 && last[1].0 <= 8.0, "{last:?}");
+        // With the thing that puts it out, a short press still puts it out.
+        let mut k = Kept::default();
+        assert!(k.step(true, Burns::Burst, false, 0.16));
+        assert!(!k.step(false, Burns::Burst, false, 0.16));
     }
 
     #[test]

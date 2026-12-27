@@ -28,6 +28,7 @@ mod panel;
 mod parts;
 mod patterns;
 mod passing;
+mod ending;
 mod photo;
 mod preview;
 mod print;
@@ -52,6 +53,7 @@ use hud::{Hud, Meter};
 use parts::Parts;
 use menu::{Ask, Did, Menu, Page};
 use passing::Passing;
+use ending::Ending;
 use photo::{Past, Photo};
 use preview::Preview;
 use print::Print;
@@ -94,9 +96,10 @@ For tests, without showing a window:
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
   --meet 6                look at whoever is big in this room, from this close
   --buy 2                 with --talk: buys what lies in this place on the stall, counted from 1
+  --dying 1.0             you die, this many seconds after the last blow, with --end killed or unmasked
   --passing 1.2           the Gentleman walks by, this many seconds after everything stood still
   --over                  as if everyone in the room was dead
-  --doors mask,part       and these are the ways out
+  --doors mask,part       and these are the ways out. --boss-next: with a boss behind them
   --curse 0               with something bad on you, 0 to 2, and T=2 to see it start
   --weather storm         dry, rain or storm. Without it a picture has your own settings
   --open                  every night can be chosen
@@ -104,9 +107,9 @@ For tests, without showing a window:
   --take part             choosing what is behind such a door
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
-  --act attack:0.1        this long after pressing a button: attack, second, reload, jump, burn or gear,
+  --act attack:0.1        this long after pressing a button: attack, second, reload, jump, slide, burn or gear,
                           or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind
-  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp or both_feet, this long
+  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet or umbrella, this long
                           after it starts, also on the way back (held ones let go after 1 s)
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
@@ -133,6 +136,7 @@ struct Args {
     night: sim::night::Night,
     /// Every night can be chosen.
     open: bool,
+    boss_next: bool,
     replay: Option<PathBuf>,
     shots: Vec<(f32, String)>,
     /// Many pictures in a row, without anything written on them, and where they and the sound go.
@@ -147,6 +151,7 @@ struct Args {
     ahead: bool,
     meet: Option<f32>,
     passing: Option<f32>,
+    dying: Option<f32>,
     /// Buys what lies in this place on the stall.
     buy: Vec<usize>,
     back: bool,
@@ -256,6 +261,7 @@ fn args() -> Result<Args, String> {
                 a.take = Some(serde_json::from_value(k.as_str().into()).map_err(|_| format!("no door \"{k}\""))?);
             }
             "--open" => a.open = true,
+            "--boss-next" => a.boss_next = true,
             "--bolt" => a.bolt = true,
             "--see" => {
                 let t = v()?;
@@ -278,6 +284,7 @@ fn args() -> Result<Args, String> {
             }
             "--meet" => a.meet = v()?.parse().ok(),
             "--buy" => a.buy.push(v()?.parse::<usize>().map_err(|e| e.to_string())?),
+            "--dying" => a.dying = v()?.parse().ok(),
             "--passing" => a.passing = v()?.parse().ok(),
             "--tip" => a.tip = Some(v()?),
             "--cards" => {
@@ -301,7 +308,7 @@ fn args() -> Result<Args, String> {
                 // Several at once with a +, like burn+gear.
                 let mut b = 0;
                 for one in what.split('+') {
-                    b |= match one { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, "burn" => Input::BURN, "gear" => Input::GEAR, _ => return Err(format!("no button \"{one}\"")) };
+                    b |= match one { "attack" => Input::ATTACK, "second" => Input::SECOND, "reload" => Input::RELOAD, "jump" => Input::JUMP, "burn" => Input::BURN, "slide" => Input::SLIDE, "gear" => Input::GEAR, _ => return Err(format!("no button \"{one}\"")) };
                 }
                 a.act = Some((b, t.parse().map_err(|_| "--act wants BUTTON:SECONDS")?));
             }
@@ -638,6 +645,7 @@ fn play() -> Result<(), String> {
 
     let mut calm_rate = 0;
     let mut passing: Option<Passing> = None;
+    let mut ending: Option<Ending> = None;
     loop {
         if unsafe { ffi::WindowShouldClose() } {
             break;
@@ -911,6 +919,11 @@ fn play() -> Result<(), String> {
                     view.last_pos = sim.player.pos;
                 }
                 view.after_tick(&sim, &feel, &mut snd);
+                let fuel = keys.fuel().filter(|_| watching.is_none());
+                view.fuel(fuel.map(|f| f.0));
+                if let Some((full, true)) = fuel {
+                    view.feed(&mut snd, sim.player.pos, full);
+                }
                 panels.note(&sim);
                 if sim.events.iter().any(|e| matches!(e, Event::Small { calm: true, .. })) && feel.get("passing", "on") > 0.0 && watching.is_none() {
                     let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
@@ -1030,7 +1043,12 @@ fn play() -> Result<(), String> {
         // Choosing a card needs the mouse, and so does nothing else outside the menu.
         let choosing = sim.run.as_ref().is_some_and(|r| !r.cards.is_empty()) && watching.is_none();
         let over = sim.run.as_ref().is_some_and(|r| matches!(r.phase, Phase::Over(_)));
-        if (choosing || over) && !menu.open {
+        if !over && ending.take().is_some() {
+            view.fallen = None;
+        }
+        // First you see yourself fall, and then how it went.
+        let falling = ending.as_ref().is_some_and(|e| !e.done());
+        if (choosing || over && !falling) && !menu.open {
             if shown == 0.0 && choosing {
                 unsafe { ffi::EnableCursor() };
             }
@@ -1134,6 +1152,9 @@ fn play() -> Result<(), String> {
             }
             if !choosing && !over && keys.hit("talk") && (sim::gifts::at_stall(&sim) || sim::gifts::at_smith(&sim)) {
                 todo.push(Command::Talk);
+            }
+            if falling && (keys.hit("jump") || keys.hit("restart")) {
+                ending.iter_mut().for_each(Ending::skip);
             }
             if over && shown > 0.8 && (keys.hit("jump") || keys.hit("restart")) {
                 again = Some(sim.arms.weapon.clone());
@@ -1272,6 +1293,9 @@ fn play() -> Result<(), String> {
                     }
                 }
                 if sim.events.iter().any(|e| matches!(e, Event::Over { .. })) {
+                    if feel.get("death", "on") > 0.0 {
+                        ending = Ending::new(&sim, &view, (yaw, pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov });
+                    }
                     keep_run(&root, &sim, &record, data_changed, helped, &mut keeps);
                 }
                 // Somebody else's recording never becomes your best lap on disk.
@@ -1292,8 +1316,13 @@ fn play() -> Result<(), String> {
             if ran > 0 {
                 meter.rules_ms = meter.rules_ms * 0.95 + began.elapsed().as_secs_f32() * 1000.0 / ran as f32 * 0.05;
             }
-            // Everything stands still while you choose.
-            view.animate(&sim, &feel, yaw, pitch, walk.0, if choosing || over { 0.0 } else { dt * pace });
+            if let Some(e) = &mut ending {
+                e.step(&mut view, &mut snd, dt);
+                view.animate(&e.sim, &feel, yaw, pitch, 0.0, dt * e.pace());
+            } else {
+                // Everything stands still while you choose.
+                view.animate(&sim, &feel, yaw, pitch, walk.0, if choosing || over { 0.0 } else { dt * pace });
+            }
             let v = sim.player.vel.length();
             let k = ((v - 9.0) / 28.0).clamp(0.0, 1.0);
             snd.hum("wind", k * k.sqrt() * feel.get("wind", "volume"), 0.7 + k * 0.9, dt);
@@ -1374,8 +1403,11 @@ fn play() -> Result<(), String> {
         let mut finish = match den {
             Some(shot) => view.in_den(&mut g, &sim.data, &feel, window, shot, menu::words::known(&set.weapon), dt)?,
             None => {
-                view.draw(&mut g, &sim, &feel, &set, (yaw, pitch), (behind / DT).min(1.0), laps.best.as_ref(), window, None);
-                view.finish(&sim, &feel)
+                let (seen, lens) = ending.as_ref().map_or((&sim, None), |e| (&e.sim, Some(e.lens())));
+                view.draw(&mut g, seen, &feel, &set, (yaw, pitch), if lens.is_some() { 1.0 } else { (behind / DT).min(1.0) }, laps.best.as_ref(), window, lens.as_ref());
+                let mut finish = view.finish(seen, &feel);
+                ending.iter().for_each(|e| e.polish(&mut finish));
+                finish
             }
         };
         if menu.open || over {
@@ -1541,6 +1573,9 @@ fn play() -> Result<(), String> {
             }
             if !sim.run.as_ref().is_some_and(|r| r.waits()) {
                 panels.draw(&hud);
+            }
+            if let Some(e) = &ending {
+                e.draw(&hud);
             }
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), &fresh, shown);
             if let Some((what, age)) = tip {
@@ -2042,6 +2077,12 @@ fn shots(
             }
             if let Some(r) = sim.run.as_mut().filter(|r| r.phase == Phase::Clear && !args.doors.is_empty()) {
                 r.doors = args.doors.clone();
+                if args.boss_next {
+                    let act = r.place().act;
+                    let map = sim.data.run.act[act].boss[0].clone();
+                    r.plan.truncate(r.room as usize + 1);
+                    r.plan.push(sim::run::Place { map, act, kind: sim::run::Stop::Boss, ash: false });
+                }
             }
             if let (Some(r), Some(n)) = (sim.run.as_mut(), args.teeth) {
                 r.teeth = n;
@@ -2152,6 +2193,34 @@ fn shots(
             // With nothing after the last ; it stays closed.
             console.open = !last.is_empty() || !t.contains(';');
             console.typed(last);
+        }
+        if let Some(t) = args.dying {
+            let mut e = Ending::new(sim, view, (hands.yaw, hands.pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov }).ok_or("--dying needs --end killed or unmasked")?;
+            for _ in 0..(t * 60.0).round() as u32 {
+                e.step(view, snd, 1.0 / 60.0);
+                view.animate(&e.sim, feel, hands.yaw, hands.pitch, 0.0, e.pace() / 60.0);
+            }
+            print.letters(feel);
+            view.draw(g, &e.sim, feel, set, (hands.yaw, hands.pitch), 1.0, None, size, Some(&e.lens()));
+            let mut finish = view.finish(&e.sim, feel);
+            e.polish(&mut finish);
+            g.finish(&finish);
+            unsafe { ffi::BeginTextureMode(target) };
+            g.show(size, &finish);
+            let hud = Hud::new(size.0, size.1, print);
+            e.draw(&hud);
+            if e.done() {
+                hud.over(sim, keys, 5, &[], t - 3.0);
+            }
+            unsafe {
+                ffi::EndTextureMode();
+                let mut img = ffi::LoadImageFromTexture(target.texture);
+                ffi::ImageFlipVertical(&mut img);
+                gfx::save_png(img, Path::new(&file))?;
+            }
+            view.fallen = None;
+            println!("{file}: you die");
+            continue;
         }
         if let Some(t) = args.passing {
             let mut p = Passing::new(sim, view, (hands.yaw, hands.pitch), if set.fov > 0.0 { set.fov } else { view.pic.fov }).ok_or("the Gentleman isn't here")?;

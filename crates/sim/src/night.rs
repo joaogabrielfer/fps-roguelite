@@ -1,7 +1,7 @@
 //! The way through a night: which room comes next, when a boss is due, what makes a night harder, and the ash after the King.
 
 use crate::DT;
-use crate::data::{Data, DoorKind, Enemy as Def, StepDef};
+use crate::data::{Data, DoorKind, Enemy as Def, Stat, StepDef};
 use crate::run::{Place, Run, Stop};
 use crate::world::{Event, Sim};
 use serde::{Deserialize, Serialize};
@@ -82,6 +82,10 @@ impl Run {
         let seen = self.plan[..=(self.room as usize).min(self.plan.len() - 1)].iter().any(|p| p.act == place.act && p.kind == Stop::Boss);
         if self.ash > 0 || seen { None } else { data.run.act[place.act].boss.first().map(|m| m.as_str()) }
     }
+    /// The boss right behind these doors, by its map.
+    pub fn boss_next(&self) -> Option<&str> {
+        self.plan.get(self.room as usize + 1).filter(|p| p.kind == Stop::Boss).map(|p| p.map.as_str())
+    }
     /// How many times more health everybody has here, and how much harder they hit.
     pub fn tough(&self, data: &Data) -> f32 {
         let act = &data.run.act[self.place().act];
@@ -95,7 +99,7 @@ impl Run {
     pub fn people(&self, data: &Data) -> f32 {
         let place = self.place();
         let fuller = self.night.much(data, "fuller").filter(|_| place.act > 0).unwrap_or(1.0);
-        data.run.room.crowd(self.fights) * data.run.act[place.act].people * fuller * self.fuller
+        data.run.room.crowd(self.fights) * data.run.act[place.act].people * fuller * self.fuller * (1.0 + self.get(Stat::Difficulty))
     }
     /// How many times faster the candle burns because of where you are.
     pub fn draught(&self, data: &Data) -> f32 {

@@ -97,6 +97,9 @@ pub fn second_name<'a>(data: &'a Data, seconds: &'a std::collections::BTreeMap<S
     Some(other.unwrap_or(&w.second_name)).filter(|_| w.second.is_some()).map(String::as_str)
 }
 
+/// A press this many seconds too early still counts, for a gun where every shot has its own.
+const EARLY: f32 = 0.25;
+
 /// Runs the weapon for one step. `pressed` holds the buttons that went down just now.
 pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let data = sim.data.clone();
@@ -115,8 +118,8 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     a.since_attack = (a.since_attack + DT).min(9.0);
     a.since_second = (a.since_second + DT).min(9.0);
     for (i, b) in [Input::ATTACK, Input::SECOND].into_iter().enumerate() {
-        // The second attack needs a new press each time, the first repeats while held.
-        let on = if i == 0 { input.has(b) } else { pressed & b != 0 };
+        // The second attack needs a new press each time, and so does a gun with `each`. Other first attacks repeat while held.
+        let on = if i == 0 && !w.attack.each { input.has(b) } else { pressed & b != 0 };
         a.want[i] = if on { 0.0 } else { (a.want[i] + DT).min(9.0) };
     }
 
@@ -181,10 +184,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         return;
     }
     if sim.arms.holding.is_some() {
-        // The one that circles you needs nobody to hold a button. Another press lets go.
-        let circles = w.second.as_ref().is_some_and(|s| s.orbit > 0.0);
-        let on = if circles { pressed & (Input::SECOND | Input::ATTACK) == 0 } else { input.has(Input::SECOND) };
-        hold(sim, &data, on);
+        hold(sim, &data, input.has(Input::SECOND));
         return;
     }
 
@@ -227,7 +227,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         }
         // Something that needs no shells can be done while the other hand loads.
         let busy = a.reloading > 0.0 && (def.cost > 0 || !second);
-        if busy || a.want[second as usize] > grace || (w.magazine > 0 && a.loaded < def.cost.min(w.magazine)) {
+        if busy || a.want[second as usize] > if def.each { EARLY } else { grace } || (w.magazine > 0 && a.loaded < def.cost.min(w.magazine)) {
             continue;
         }
         a.want[second as usize] = 9.0;
@@ -435,6 +435,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
             // With a run-up it kicks harder.
             let mine = def.own_speed * sim.player.vel.dot(look).max(0.0);
+            let me = sim.player.clone();
             for (id, _, _) in hits {
                 let aloft = def.air_push > 0.0 && sim.enemy(id).is_some_and(|e| !e.on_ground);
                 let left = Vec3::new(look.z, 0.0, -look.x).normalize_or_zero();
@@ -449,6 +450,12 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                         (knock, push) = (false, crate::player::flat(push) * 0.6);
                     } else if def.flings || aloft && def.lift < 0.0 {
                         e.vel = Vec3::ZERO;
+                        if def.above > 0.0 {
+                            // Over you, also when you're in the air and they aren't.
+                            let g = data.movement.air.gravity;
+                            let top = me.pos.y + me.vel.y.max(0.0).powi(2) / (2.0 * g) + def.above;
+                            push.y = push.y.max((2.0 * g * (top - e.pos.y).max(0.0)).sqrt() * data.enemies[&e.kind].weight);
+                        }
                         e.down = e.down.max(1.3);
                         e.fling();
                         e.loads = def.loads;

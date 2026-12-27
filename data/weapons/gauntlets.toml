@@ -66,6 +66,7 @@ windup = 0.09
 cooldown = 0.5
 push = 1.0
 lift = 15.5             # about four and a half metres
+above = 3.0             # and always this far above the highest place you get to yourself, so also when you are in the air
 most = 1
 flings = true
 topples = 2.0

@@ -113,7 +113,7 @@ own_speed = 0.9
 run_up = 0.09
 run_up_most = 2.0
 [others.wrecking_ball]
-text = "The one you caught circles you. Press again to throw them where you look"
+text = "Hold, and the one you caught circles you. Let go to throw them where you look"
 shape = "grab"
 range = 11.0
 thickness = 0.9

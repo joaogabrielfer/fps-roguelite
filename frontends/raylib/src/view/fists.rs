@@ -134,18 +134,19 @@ fn both(blow: Blow, t: f32, w: f32, rest: Fist, outside: bool) -> [Fist; 2] {
             [one, one]
         }
         Blow::Lift => {
-            // From your hip, close past your body, and up. The arm stays under the fist.
+            // From your right hip and up, on the right all the way. The palm turns to you while it rises, as it does when you
+            // really do this: the thumb ends up on the outside. The other way round it looks like somebody's left arm.
             let mine = if outside {
-                go(&[(w * 0.6, fist(-0.02, -0.58, -0.20, -0.2, 0.1, 0.6), Slower), (w, fist(-0.16, -0.10, -0.74, 0.7, 0.05, 0.6), Faster), (w + 0.07, fist(-0.16, 0.62, -0.50, 1.55, 0.0, 0.6), Slower), (w + 0.20, fist(-0.16, 0.60, -0.48, 1.55, 0.0, 0.6), Soft), (w + 0.46, rest, Soft)])
+                go(&[(w * 0.6, fist(0.02, -0.58, -0.20, -0.2, 0.1, -1.3), Slower), (w, fist(-0.10, -0.10, -0.74, 0.7, 0.05, LIFT_ROLL), Faster), (w + 0.07, fist(-0.10, 0.62, -0.50, 1.55, 0.0, LIFT_ROLL), Slower), (w + 0.20, fist(-0.10, 0.60, -0.48, 1.55, 0.0, LIFT_ROLL), Soft), (w + 0.46, rest, Soft)])
             } else {
-                go(&[(w * 0.6, fist(0.17, -0.52, -0.72, 0.15, 0.10, LIFT_ROLL * 0.8), Slower), (w, fist(0.09, -0.14, -0.98, 0.95, 0.0, LIFT_ROLL), Faster), (w + 0.07, fist(0.055, 0.105, -0.94, 1.36, -0.05, LIFT_ROLL), Slower), (w + 0.20, fist(0.055, 0.095, -0.94, 1.36, -0.05, LIFT_ROLL), Soft), (w + 0.46, rest, Soft)])
+                go(&[(w * 0.6, fist(0.30, -0.50, -0.74, 0.20, 0.12, -1.5), Slower), (w, fist(0.20, -0.17, -1.00, 0.80, 0.10, LIFT_ROLL), Faster), (w + 0.07, fist(0.135, 0.085, -0.96, 1.22, 0.10, LIFT_ROLL), Slower), (w + 0.20, fist(0.135, 0.075, -0.96, 1.22, 0.10, LIFT_ROLL), Soft), (w + 0.46, rest, Soft)])
             };
             [mine, go(&[(w, off(0.05, -0.05, 0.06), Soft), (w + 0.2, off(0.05, -0.05, 0.06), Soft), (w + 0.42, rest, Soft)])]
         }
     }
 }
-/// How the fist is turned in a lift: you see its back, with the plates and the mask. From the palm it looks like a boot.
-const LIFT_ROLL: f32 = 0.6;
+/// How far the fist turns in a lift: nearly all the way round, so you see the fingers and the thumb.
+const LIFT_ROLL: f32 = -2.55;
 
 /// Where your head goes with it: up, to the left, and tipped, in degrees.
 fn head(blow: Blow, t: f32, w: f32) -> Vec3 {

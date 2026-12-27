@@ -69,7 +69,7 @@ fn pay(r: &Run, all: Vec<Gift>) -> Vec<Gift> {
     if r.item("thirteenth_chair") { all.iter().map(|_| Gift::Best).collect() } else { all }
 }
 
-/// You went through a double door, or one with a question mark. The next room is a normal one of the same act.
+/// You went through a double door, one with a small skull, or one with a question mark. The next room is a normal one of the same act.
 pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
     let data = sim.data.clone();
     let d = &data.night.small;
@@ -85,9 +85,12 @@ pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
         return;
     }
     let pays = vec![Gift::Royal, if half { Gift::Part } else { Gift::Mask }];
-    if somebody < d.unknown {
+    if door == DoorKind::Small {
         r.waits = Some(Waits { kind: d.who[any % d.who.len()].clone(), pays });
         r.fuller = d.people;
+    } else if somebody < d.unknown {
+        // Something special: the one who only walks by.
+        r.comes = true;
     } else {
         // Nobody big. Only everybody, and it's yours already.
         r.fuller = d.crowd;
@@ -114,15 +117,16 @@ pub(crate) fn enter(sim: &mut Sim) {
         place(sim, &w.kind, false, w.pays);
         return;
     }
-    if !may(r) || r.fights == 0 {
+    let comes = std::mem::take(&mut r.comes);
+    if !comes && (!may(r) || r.fights == 0) {
         return;
     }
     // Every act has one, if you brought the chair.
-    if r.item("thirteenth_chair") && !r.place().ash {
+    if !comes && r.item("thirteenth_chair") && !r.place().ash {
         r.small_acts.insert(now);
         let kind = d.who[now.min(d.who.len() - 1)].clone();
         place(sim, &kind, false, vec![Gift::Royal]);
-    } else if sim.rng.unit() < d.walks {
+    } else if comes || sim.rng.unit() < d.walks {
         // Not at once: he comes in the middle of the fight.
         let [soon, late] = d.comes;
         let after = soon + (late - soon) * sim.rng.unit();

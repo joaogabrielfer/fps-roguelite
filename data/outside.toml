@@ -25,3 +25,10 @@ back = 3.0
 up = 0.4
 side = 0.85
 turn = 0.0
+
+# Not an attack: falling slowly under the Paper Umbrella. Far to the side, so that it never covers what you aim at.
+[umbrella]
+back = 4.1
+up = 0.75
+side = 1.35
+turn = 0.0

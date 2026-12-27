@@ -72,7 +72,7 @@ These stay plain: part, movement gear (or just gear), perk, wildcard, luck, muta
 - **The rain can be heard,** very faintly.
 - **More for the weather, agreed:** splashes on the ground when it rains harder (small flat pictures), clouds in front of the moon in a storm, soft lightning far away, dirty water running down walls, and longer slides on wet ground. How often it changes stays as it is.
 - **What you don't know yet shows a question mark.** In menus: a black shape once you've seen it, only a question mark before.
-- **A red question mark over a door** is a room you know nothing about. It doesn't say whether somebody is in there. The first use is the person with a costume, and the same room can hold other things later, such as ash for a mutation. João has seen it and it's good.
+- **A red question mark over a door** is a room you know nothing about. It is only for special things, so a small boss never waits there any more. The first use is the person with a costume, and the same room can hold other things later, such as ash for a mutation. João has seen it and it's good.
 - **Every kind of thing is made of one material:** masks are carved wood, stitches thread on cloth, parts metal and leather on a leather roll, level-ups printed paper, gear iron and rope, magazines tins with a painted lid, mutations ash, money gold teeth, what hurts you a strip of red cloth, perks shiny metal badges. Money and the candle never are a card.
 - **Kills have a small sound of their own,** quiet and never tiring.
 - **Sounds are real recordings,** mixed for the game. A band plays some streets away, louder with the crowd and slower when your candle goes.
@@ -208,7 +208,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - Fairness rules: double refill when nearly out, paused at doors and on routes, drains faster each act, overflow becomes money, bosses refill it as they lose health. Maybe: tougher enemies refill more.
 - **The candle matters more than it did.** A tiny bit harder, never annoying. Light from the people you kill flies into it, brighter while kills follow each other, and a streak feeds it a little more.
 - **The candle is speed.** The more of it you have, the higher your top speed. 36 with a full candle to start with, because 41 is faster than any street was built for, and running speed with an empty one.
-- **Burning it on purpose.** Everyone has a button for it. You press it to start and press it again to stop. Burning for a fixed time and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
+- **Burning it on purpose.** Everyone has a button for it. One press burns for a short while, about a second and a half, and you can press it again and again to burn longer. Every press makes a sound and shows on your hands. Burning until you press again, for a fixed time, and holding the button are kept as options. While it burns the candle goes down much faster, and you run and speed up faster. It doesn't make you hit faster. You see clearly that it burns. The button is C, or Y on a controller. It works in the grey room too.
   - To be tried like this: you run half again as fast, pick up speed at once, and your top speed is the one of a full candle. It burns four times as fast. It stops by itself at the red quarter.
   - **How it looks:** the flame of the candle reaches out, gets warmer colours and wraps your arms and hands. Strong and bright, real flames and not strings. It leaves a trail behind you. Wax flies off, there are sparks where your feet touch the ground, and the candle drips a lot.
   - The view gets wider while you burn, never narrower. Wax drops stay on the ground as small flames, and the band plays faster.
@@ -228,6 +228,8 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **Three acts, then the King.** Going on after him is described below.
 - Health comes from aggression.
 - **Doors show their reward.** Kinds: Part, Magazine, Stitch, Vault (money), Double door (miniboss with two rewards), Cursed door, Shop and smith, and Mask (new masks if you have a hook free, and mask upgrades). Maybe: Training, Gear upgrade.
+- **Bosses show on the doors.** A small skull means a small boss is behind it. A big skull means the next room is a boss.
+- **Difficulty is one of the level-ups,** as in Megabonk: more enemies come.
 - **What a door costs you** is shown on a red strip, with its picture, before you go in and while you choose. When the choice closes, the strip turns into a small red patch with only the picture. The full text is in the inventory. The patch is as big as the mask signs and sits in a row above them.
 - **Rarer means stranger,** not just bigger numbers. Applies across the game.
 - A stall on the route sells masks for money you would otherwise take home.
@@ -306,7 +308,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
 
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
-  - **How the gauntlets hit.** One blow after the other, never the same twice: right, left, a hook, and at last both hands down on the head, which is much heavier. A bit slower and heavier than at first, with more impact. Lift is an uppercut and throws people high. They should feel a bit like the gauntlets in Hades. Some of their parts play with the row.
+  - **How the gauntlets hit.** One blow after the other, never the same twice: right, left, a hook, and at last both hands down on the head, which is much heavier. A bit slower and heavier than at first, with more impact. Lift is an uppercut with the right hand and throws people high. Whoever it hits always goes higher than you are, also when you're in the air. They should feel a bit like the gauntlets in Hades. Some of their parts play with the row.
 - **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy. How fast they fly afterwards decides how much it hurts them and whoever they hit, so speed takes out a row and standing still doesn't kill. What you do with them is still being tried, see [Not decided yet](#not-decided-yet). Cracking the floor while falling gives a small hop. It teaches distance.
 - **Second attacks that stay:** all three of the whip (*swing* them through the crowd and let go, *yank* so you fly at each other, *throw*), and only the *kick* of the shotgun. The firework and the shove with the stock go.
   - The whip starts with the *throw*. It's more than a weak swing.
@@ -351,8 +353,10 @@ Longer and harder nights are for people who have already won, like heat in Hades
 - **A weapon part has to feel different and look different.** Not a pin strapped to the gun, not a slightly different stock, nothing that doesn't alter much. João is very strict about this. Which of the 42 parts pass is being judged on `board/parts.html`.
 - **Short Goodbye takes the Widow Maker's place** (Royal, stock): the stock is sawn off, the barrel short and as wide as a pot. One huge shell that clears everything in front of you and throws you back. No reload: a kick that hits somebody loads it. Room for One More and Black Stitches come later, The Hearse doesn't come.
 - **A redone part replaces its piece and changes the outline of the whole weapon.** João went through all 42: which ones get a new look, a new effect or stay is in `board/todo.md`, message 133. Crits are almost useless on people who die from one shot anyway, so parts that only give crits get something better. The whip doesn't get two heavy metal balls.
-- **Some attacks are seen from outside** (third person): second attacks and maybe weapons with certain parts, with a cool animation on the way back into your own eyes. Which ones is being tried. João also wanted it for Merry Widow (hammer).
+- **Some attacks are seen from outside** (third person): second attacks and maybe weapons with certain parts, with a cool animation on the way back into your own eyes. Which ones is being tried. João also wanted it for Merry Widow (hammer), for the Paper Umbrella while you fall slowly, and for your own death. Sliding from outside needs its own good movement.
 - **Guns get better idle animations,** for when you aren't shooting, next to the reloads.
+- **One press is one shot with the revolver,** also with the Merry-Go-Round. That part only makes the second attack better and gives its special bullets.
+- **Wrecking Ball** goes on for as long as you hold the button. Fisherman's Reel has a faint sound of a fishing reel.
 - **The revolver is weaker than the others at first, on purpose, and has a higher ceiling.** With skill and good loot it is better than the shotgun and the whip. João's example: Merry-Go-Round with Fan the Hammer, and Needle's Eye if you like, makes it almost an automatic gun. Its good parts may be better than the whip.
 - **No card ever gives the revolver more bullets.** It has eight, and only a part changes that.
 - **Mutations** are late-game and must feel very strong, because they cost 3 pins and only come near the end: find the recipe page, bring ash to the run, collect the parts, and have the smith do it. The smith has different tents for the different jobs, see [The tents](#the-tents). One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
@@ -376,6 +380,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
 
 Black Ops 2's Pick 10, at a tailor's. **You wear a costume. The costume gives you pins. Everything you bring is pinned to it and uses up pins.** Any mix is allowed.
 
+- **It comes after "Go out" in the main menu.** For now you only choose your weapon there. Later the whole loadout is in that place.
 - The default costume, the Bedsheet, gives **10 pins,** and everyone has all 10 from the start.
 - A pin you don't spend becomes a reroll in the run.
 - The heart of any build costs 6 pins or less, so 4 are always free. Point costs must never make a kind of build too hard to put together.
@@ -547,6 +552,7 @@ Two on the way, then the King.
 - **One boss plays with the music,** even more than the Sirens in Hades II. Maybe a marching band or a bloco de carnaval. Which one is open.
 - **When the Gentleman walks by, the fight stops for him.** Your camera turns to him, his name comes up, the music changes, and the pictures are crooked.
 - After a boss there are never two shops in a row.
+- **The Judges have to be fair for melee.** What's wrong is that you can't reach them with a melee weapon. João finds the sign against missing senseless. How to change the fight is being asked on `board/sprint.html`.
 
 ## Technology
 
@@ -659,3 +665,7 @@ Two on the way, then the King.
 | 2026-12-27 | Dry Mouth takes half the health of kills, not all of it. The Judges get fairer for weapons that hit from close. Your level is on the screen. Never two shops in a row, and what's in the shop stays where it is |
 | 2026-12-27 | When the Gentleman walks by, the camera turns to him in the middle of the fight, with his name, his own music and crooked pictures |
 | 2026-12-27 | The candle is on C, and the gear is back on Shift |
+| 2026-12-27 | The revolver shoots once for each press, also with the Merry-Go-Round. The Paper Umbrella and your own death are seen from outside. Difficulty is a level-up. You choose your weapon after "Go out", where the loadout will be. Wrecking Ball goes on while you hold |
+| 2026-12-27 | The candle burns in short bursts you can add up by pressing again, instead of on and off |
+| 2026-12-27 | A small skull on a door is a small boss, a big one means a boss comes next, and question marks are only for special things |
+| 2026-12-27 | Lift always throws people higher than you are. The mouse row doesn't name Fortnite. The Judges are wrong for melee because you can't reach them: a design round, together with the gauntlet parts |

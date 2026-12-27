@@ -15,6 +15,8 @@ pub mod words;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
     Home,
+    /// What you take with you. Later the whole Fitting is here.
+    Take,
     /// The words behind "Settings".
     More,
     /// Which night.
@@ -30,6 +32,7 @@ impl Page {
     pub fn named(s: &str) -> Option<Page> {
         Some(match s {
             "home" => Page::Home,
+            "take" => Page::Take,
             "more" => Page::More,
             "tonight" => Page::Tonight,
             "feel" => Page::Feel,
@@ -219,15 +222,15 @@ impl Menu {
         self.time += d.dt;
         self.age += d.dt;
         self.in_den = feel.get("main_menu", "workshop") > 0.0;
-        if self.in_den && matches!(self.page, Page::Home | Page::More) {
-            if d.back && self.page == Page::More {
+        if self.in_den && matches!(self.page, Page::Home | Page::Take | Page::More) {
+            if d.back && self.page != Page::Home {
                 self.go(Page::Home);
                 return Ask::Sound;
             }
             let tonight = format!("Tonight: {}.", tonight::summed(data, &nights.next(data)));
-            return self.words(hud, d, set, &tonight);
+            return self.words(hud, d, set, &tonight, data);
         }
-        if self.page == Page::Home || self.page == Page::More {
+        if matches!(self.page, Page::Home | Page::Take | Page::More) {
             return self.home(hud, d, &format!("Tonight: {}.", tonight::summed(data, &nights.next(data))));
         }
         if self.page == Page::Tonight {
@@ -556,7 +559,7 @@ fn plain(i: usize, set: &mut Settings, base_fov: f32, by: i32) -> (&'static str,
     match i {
         0 => {
             step(&mut set.mouse, 0.1, 0.1, 100.0);
-            ("Mouse speed, as in Fortnite", format!("{:.1}%", set.mouse))
+            ("Mouse speed", format!("{:.1}%", set.mouse))
         }
         1 => {
             step(&mut set.stick, 0.05, 0.1, 4.0);

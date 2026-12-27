@@ -513,6 +513,32 @@ def iron_ball():
     return seconds.iron_ball(False)
 
 
+def open_umbrella():
+    """The small one for dancing frevo, open over your head. Your hand is at 0."""
+    n, m = 8, Mesh()
+    cols = ["red", "satin", "ribbon", "lace"]
+    at = lambda a, r, y: v(math.cos(a) * r, y, math.sin(a) * r)
+    prof = [(0.0, 1.40), (0.32, 1.33), (0.58, 1.16), (0.74, 0.92)]
+    for i in range(n):
+        a, b = i / n * TAU, (i + 1) / n * TAU
+        c = (a + b) / 2
+        for k in range(3):
+            (r0, y0), (r1, y1) = prof[k], prof[k + 1]
+            low = 0.05 if k == 2 else 0.0
+            pts = [at(a, r0, y0), at(b, r0, y0), at(c, r0 * 0.92, y0 - 0.01), at(a, r1, y1), at(b, r1, y1), at(c, r1 * 0.89, y1 + low - 0.01)]
+            tri = [(0, 2, 3), (2, 5, 3), (2, 1, 5), (1, 4, 5)]
+            # Paper, so it has an inside too.
+            m = m + Mesh(pts, tri, cols[i % 4], 10) + Mesh([p - v(0, 0.012, 0) for p in pts], [t[::-1] for t in tri], cols[i % 4], 10)
+        m = m + tube([at(a, r, y - 0.012) for r, y in prof], 0.009, 4, "wood") + tube([at(a, 0.42, 1.25), (0, 0.98, 0)], 0.007, 4, "wood")
+        m = m + sculpt([(ball(tuple(at(a, 0.75, 0.91)), 0.022), "gold", 0)], 0.014, 60)
+        # Ribbons on the rim.
+        for k in range(3):
+            q = a + (k + 0.5) / 3 * (b - a)
+            m = m + hull([at(q - 0.040, 0.70, 0.965), at(q + 0.040, 0.70, 0.965), at(q, 0.74, 0.78 - 0.06 * (k == 1)), at(q, 0.715, 0.965)], cols[(i + k + 1) % 4])
+    m = m + tube([(0, 1.50, 0), (0, -0.16, 0)], 0.014, 6, "wood") + sculpt([(ball((0, 1.50, 0), 0.034), "gold", 0)], 0.014, 60)
+    return m + tube([(0, -0.14, 0), (0, -0.24, 0), (0.05, -0.30, 0), (0.11, -0.27, 0), (0.12, -0.21, 0)], 0.022, 6, "red")
+
+
 def king_float():
     """What hangs on the King's float. The steps themselves are part of the map: 14 long, and it drives both ways."""
     m = Mesh()
@@ -636,7 +662,7 @@ MODELS = {
     "body_6": (body_6, 0.45), "head_6": (head_6, 0.24), "arm_6": (arm_6, 0.20), "hold_6": (hold_6, 0.15),
     "body_7": (body_7, 0.40), "head_7": (head_7, 0.24), "arm_7": (arm_7, 0.20),
     "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "judges_stand": (judges_stand, 0.6),
-    "iron_ball": (iron_ball, 0.3), "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
+    "iron_ball": (iron_ball, 0.3), "open_umbrella": (open_umbrella, 0.25), "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
     "dress_pot": (dress_pot, 0.15), "dress_nails": (dress_nails, 0.10), "dress_crackers": (dress_crackers, 0.12),
     "dress_torch": (lambda: dress_torches(1), 0.12), "dress_torches": (lambda: dress_torches(2), 0.12),
 }

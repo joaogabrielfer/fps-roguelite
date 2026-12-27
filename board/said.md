@@ -1887,3 +1887,55 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 167. What does range on the revolver do?, 2026-12-27
 
 > what does range on the revolver do?
+
+### 168. The Merry-Go-Round fires by itself, 2026-12-27
+
+> also, for some reason, a revolver with merry go round now has auto attack on m1. it should not be this way, it should only buff m2 and give that special round
+
+### 169. The umbrella in third person, 2026-12-27
+
+> have also the umbrella (item that when holding space you fall slow) activate third person
+
+### 170. A difficulty stat and a death animation, 2026-12-27
+
+> also lets have a difficulty stat, that makes more enemies spawn, like in megabonk. and then, also have a cool death animatino, it could go in third person
+
+### 171. Choose your weapon after you enter a night, 2026-12-27
+
+> on the main menu, after clicking to enter a match, then you should be prompted to select your gun (in reality would be where the place to select your loadout it)
+
+### 172. Wrecking Ball while you hold the button, 2026-12-27
+
+> wrecking ball should happen while i hold the button
+
+### 173. The candle blaze in short bursts, 2026-12-27
+
+> have also the candle blaze be for a short amount of time (like 1.5s, idk) then you could also spam it to get a longer duration for a while. then, it happens some noise everytieme you press the button, to have a visual indicator.
+
+### 174. The slide in third person, 2026-12-27
+
+> better sliding animation while in third person
+
+### 175. Skulls on the doors, 2026-12-27
+
+> and have also some indication for bosses on the next door, like a small skull for a mini one and a big for normal boss. question marks should only be for specila things
+
+### 176. The sound of the fishing reel, 2026-12-27
+
+> we can also have a faint fishing reel sound on snd attack with that part
+
+### 177. The uppercut still goes the wrong way, and a design round, 2026-12-27
+
+> why is the gauntlet still uppercutting so werid? fells like my right arm is my left one, its going on the wrong direction. lets do a design round now for the gauntlet parts and any other thing that still may be open and relevant for this sprint we are doing
+
+### 178. Go on, and the lift always goes above you, 2026-12-27
+
+> you may go on. i cancelled by mistake. the lift should also always push the enemy higher than me, so if im on the air, the enemy goes above me notheless
+
+### 179. The mouse words and the Gentleman, 2026-12-27
+
+> why did you write "as fortnite" on the sensibilty? it makes no sense. also, is the thing i asked for the gentleman in? because i dont feel like so
+
+### 180. The Judges and melee, 2026-12-27
+
+> wait, what did you do for the unbalanced judges fight? did you seriously just added one more no missing judge? this makes no sense. the problem is i cant hit them with melee. lets talk about this on the next design document too

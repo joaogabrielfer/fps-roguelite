@@ -51,7 +51,9 @@ pub struct Settings {
     pub seen: Vec<String>,
     /// Every night can be chosen, without winning the one before.
     pub all_open: bool,
-    /// What the button for the candle does: "toggle", "once" or "hold".
+    /// What the button for the candle does: "burst", "toggle", "once" or "hold". Older files have a `burns`, which nobody
+    /// had chosen, so it isn't read any more.
+    #[serde(rename = "candle")]
     pub burns: String,
     /// What you went out with last.
     pub weapon: String,
@@ -80,7 +82,7 @@ impl Default for Settings {
             no_tips: false,
             seen: vec![],
             all_open: false,
-            burns: "toggle".into(),
+            burns: "burst".into(),
             weapon: "whip".into(),
             seconds: BTreeMap::new(),
             choices: vec![],

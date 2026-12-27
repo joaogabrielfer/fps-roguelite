@@ -84,11 +84,11 @@ fn a_wrecking_ball_circles_you_and_hits_those_around() {
     let around: Vec<u32> = [(0.0, 3.6), (0.0, -3.6), (-3.6, 0.0)].iter().map(|(a, b)| put(&mut s, "dummy", *a, *b)).collect();
     let mut e = go(&mut s, 0.3, Input::SECOND);
     assert_eq!(s.arms.holding, Some(ball));
-    // Nobody has to hold the button.
-    e.extend(go(&mut s, 1.0, 0));
+    // For as long as you hold the button.
+    e.extend(go(&mut s, 1.0, Input::SECOND));
     assert!(s.arms.holding == Some(ball) && s.arms.turns >= 3, "{}", s.arms.turns);
     assert!(around.iter().all(|a| damage(&e, *a) > 15.0), "{:?}", around.iter().map(|a| damage(&e, *a)).collect::<Vec<_>>());
-    let e = go(&mut s, 0.1, Input::SECOND);
+    let e = go(&mut s, 0.1, 0);
     assert!(has(&e, |e| matches!(e, Event::Threw { .. })) && s.arms.holding.is_none());
 }
 

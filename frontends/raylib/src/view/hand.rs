@@ -8,6 +8,8 @@ use crate::models::Model;
 use super::six::Loosely;
 use super::outside::Name;
 
+pub mod fallen;
+
 /// Models that are drawn together, and where.
 type Set<'a> = Vec<(&'a Mesh, Mat4)>;
 
@@ -196,7 +198,7 @@ fn coil(c: &Cord, start: Vec3, tail: f32, lag: f32) -> Vec<Vec3> {
 }
 
 impl View {
-    fn weapon_parts<'a>(&self, sim: &'a Sim) -> &'a [String] {
+    pub(super) fn weapon_parts<'a>(&self, sim: &'a Sim) -> &'a [String] {
         sim.run.as_ref().map_or(&[], |r| &r.parts)
     }
 
@@ -347,7 +349,7 @@ impl View {
         g.draw(&self.held.cage, stand * Mat4::from_scale(Vec3::new(0.62 * wide, (0.010 + tall) * wide, 0.62 * wide)));
         self.cage_top(stand, tall * wide, wide, unit, loose);
         g.draw(&self.held.wax, stand * Mat4::from_scale(Vec3::new(fat, high, fat)));
-        let out = self.blaze.out;
+        let out = self.blaze.out.max(self.fallen.as_ref().map_or(0.0, |f| f.out));
         if full > 0.0 && out < 0.9 {
             // Fed, it leaps. Nearly out, it shrinks and grows with the light.
             let wild = (1.0 + self.flare * 0.9) * (1.0 - self.dying * 0.4) * (1.0 - out) * (1.0 + 0.95 * self.blaze.on * (1.0 + 0.12 * (self.time * 23.0).sin())) * (0.6 + 0.4 * breath.min(3.0));
@@ -908,9 +910,15 @@ impl View {
         let twist = if back { turned - PI * turned.signum() } else { turned };
         let mut lean = Vec3::new(0.0, twist.clamp(-0.9, 0.9) * 0.5, 0.0);
         let (mut lift, mut left) = (0.0, ((t * 1.6).sin() * 0.1 + 0.15, 0.1));
-        if p.sliding {
-            lean.x = 0.95;
-            lift = 0.12;
+        // A copy of you that stands somewhere else has no movement of its own.
+        let slid = if posing { 0.0 } else if std::ptr::eq(p, &sim.player) { self.slid } else { p.sliding as u8 as f32 };
+        let bent = who.slides.at(slid, (self.time * 11.0) as usize);
+        if bent.is_some() {
+            // The legs go where you go, and you lie down into the curve.
+            // Half on your side, so that whoever is behind you sees the legs too.
+            lean.y = twist.clamp(-1.3, 1.3) - 0.62 * slid;
+            lean.z = (-self.slide_roll * 2.2 - self.turn_roll * 1.5).to_radians().clamp(-0.30, 0.30) - 0.16 * slid + (t * 17.0).sin() * 0.012;
+            lift = (t * 23.0).sin().abs() * 0.012;
             left = (-0.4, 1.1);
         } else if p.slamming {
             lean.x = -0.5;
@@ -933,6 +941,7 @@ impl View {
         let mut aim_yaw = None;
         let mut spin_yaw = 0.0;
         let mut whirl = None;
+        let mut umbrella = 0.0;
         if let Some(p) = pose {
             let k = p.mix;
             match p.name {
@@ -950,6 +959,12 @@ impl View {
                     };
                     lift = lift + (up * end - lift) * k;
                     lean.x += (forward * end - lean.x) * k;
+                }
+                Name::Umbrella => {
+                    // Hangs from it, and the legs swing a little.
+                    umbrella = k;
+                    lean.x += (0.16 + (t * 2.6).sin() * 0.06 - lean.x) * k;
+                    lean.z += ((t * 2.1).sin() * 0.07 - lean.z) * k;
                 }
                 Name::BothFeet => {
                     let age = p.age;
@@ -988,7 +1003,9 @@ impl View {
             (lean.y, lean.x) = (lean.y + turns, lean.x + bends);
         }
         let base = Mat4::from_scale_rotation_translation(Vec3::splat(s), Quat::from_euler(EulerRot::YXZ, look.0 + lean.y + spin_yaw, lean.x, lean.z), feet + Vec3::Y * lift);
-        g.draw(&who.body, base);
+        g.draw(bent.as_ref().map_or(&who.body, |b| b.0), base);
+        // Everything else sits on the chest.
+        let base = bent.map_or(base, |b| base * b.1.top());
         self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
         // The head looks where you look, however the body leans.
         let neck = base.transform_point3(NECK);
@@ -1092,9 +1109,15 @@ impl View {
             self.holding(h, to_world, shoulder(1.0), elbow(1.0), unit, &mut set);
         }
         // The candle, in your other hand or on the weapon.
+        let mut over = None;
         let (foot, wide) = self.stand(wear, parts);
         if apart {
-            let resting = hold(-1.0, Vec3::new(0.02, -0.16, -0.60), Quat::from_rotation_y(look.0));
+            let up = Vec3::new(0.02, -0.16, -0.60).lerp(Vec3::new(-0.34, 0.24, -0.34), umbrella);
+            let resting = hold(-1.0, up, Quat::from_rotation_y(look.0));
+            if umbrella > 0.0 {
+                // In the same hand as the candle, which lights it from below.
+                over = Some(resting * Mat4::from_translation(Vec3::new(-0.055, 0.0, 0.055)));
+            }
             self.candle(g, feel, resting * Mat4::from_scale(Vec3::splat(0.95 / wide)), wide, unit, loose);
             set.push((&self.held.stick, resting));
             if let Some(h) = &self.kit.candle {
@@ -1112,6 +1135,17 @@ impl View {
             if let Some(h) = fit.and_then(|f| f.left.as_ref()) {
                 self.holding(h, to_world * Mat4::from_translation(Vec3::Z * slid), shoulder(-1.0), elbow(-1.0), unit, &mut set);
             }
+        }
+
+        if umbrella > 0.0
+            && let Some(m) = self.things.get("open_umbrella")
+        {
+            // With both hands full it stands in your belt, behind you.
+            let at = over.unwrap_or_else(|| base * Mat4::from_translation(Vec3::new(-0.34, 1.78, 0.30)) * Mat4::from_rotation_y(-lean.y));
+            let sway = Quat::from_euler(EulerRot::ZXY, 0.20 + (t * 2.1).sin() * 0.05, 0.08 + (t * 2.6).cos() * 0.04, (t * 1.3).sin() * 0.25);
+            let open = 0.18 + 0.82 * umbrella;
+            let (_, _, middle) = at.to_scale_rotation_translation();
+            set.push((m.first(), Mat4::from_scale_rotation_translation(Vec3::new(open, 1.0, open), Quat::from_rotation_y(look.0) * sway, middle)));
         }
 
         let muzzle = to_world.transform_point3(wear.place(parts, if whip { "Cord" } else { "Muzzle" }, false).0);

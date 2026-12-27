@@ -318,6 +318,12 @@ dip = 0.5
 [ignite]
 heat = 0.10
 rest = 0.08
+[reel]             # the Fisherman's Reel pulls you two together
+rest = 0.2
+[feed]             # another press while it burns
+vary = 0.0
+heat = 0.05
+rest = 0.05
 [hiss]
 [fizzle]
 rest = 0.15

@@ -19,22 +19,28 @@ const LIGHT: f32 = 1.0 / 1.8;
 const HELD: f32 = 1.0;
 /// How close the camera may get while you are still drawn.
 const NEAR: f32 = 0.9;
+/// How far the floor has to be for the umbrella: to go out, and to stay out.
+const HIGH: f32 = 1.9;
+const LANDS: f32 = 0.9;
+/// Seconds something may lift you before the umbrella ends.
+const GLIDE: f32 = 0.25;
 /// Room needed to go out at all.
 const ROOM: f32 = 1.1;
 /// Kept clear of walls, floors and ceilings.
 const MARGIN: f32 = 0.3;
 
-/// The four attacks that are seen from outside.
+/// What is seen from outside: four attacks, and falling under the Paper Umbrella.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Name {
     WreckingBall,
     SpinningTop,
     Stomp,
     BothFeet,
+    Umbrella,
 }
 
 impl Name {
-    const ALL: [Name; 4] = [Name::WreckingBall, Name::SpinningTop, Name::Stomp, Name::BothFeet];
+    const ALL: [Name; 5] = [Name::WreckingBall, Name::SpinningTop, Name::Stomp, Name::BothFeet, Name::Umbrella];
 
     fn word(self) -> &'static str {
         match self {
@@ -42,19 +48,20 @@ impl Name {
             Name::SpinningTop => "spinning_top",
             Name::Stomp => "stomp",
             Name::BothFeet => "both_feet",
+            Name::Umbrella => "umbrella",
         }
     }
     fn parse(s: &str) -> Option<Name> {
         Name::ALL.into_iter().find(|n| n.word() == s)
     }
     fn allowed(self, mode: f32) -> bool {
-        mode >= 1.5 || mode >= 0.5 && matches!(self, Name::WreckingBall | Name::SpinningTop)
+        mode >= 1.5 || mode >= 0.5 && matches!(self, Name::WreckingBall | Name::SpinningTop | Name::Umbrella)
     }
     fn duration(self) -> f32 {
         match self {
             Name::Stomp => 0.62,
             Name::BothFeet => 0.60,
-            Name::WreckingBall | Name::SpinningTop => HELD,
+            Name::WreckingBall | Name::SpinningTop | Name::Umbrella => HELD,
         }
     }
 }
@@ -109,7 +116,7 @@ pub(super) struct Pose {
 }
 
 pub(super) struct Outside {
-    params: [Params; 4],
+    params: [Params; 5],
     mode: f32,
     /// For pictures: a state at a fixed time after an attack starts.
     force: Option<(Name, f32)>,
@@ -118,6 +125,8 @@ pub(super) struct Outside {
     drift: f32,
     cover: f32,
     spin_grace: f32,
+    /// Falling under the umbrella: seconds it still counts after you let go or something lifts you.
+    glide: f32,
     last_second: f32,
     both_air: bool,
     hush: Option<Name>,
@@ -131,7 +140,7 @@ pub(super) struct Outside {
 }
 
 impl Outside {
-    fn new(params: [Params; 4]) -> Outside {
+    fn new(params: [Params; 5]) -> Outside {
         Outside {
             params,
             mode: 0.0,
@@ -141,6 +150,7 @@ impl Outside {
             drift: 0.0,
             cover: 0.0,
             spin_grace: 0.0,
+            glide: 0.0,
             last_second: 9.0,
             both_air: false,
             hush: None,
@@ -156,8 +166,8 @@ impl Outside {
 
     pub(super) fn load(raw: &Table) -> Result<Outside, String> {
         let t = raw.get("outside").and_then(Value::as_table).ok_or("data/outside.toml is missing")?;
-        let mut params = [Params::default(); 4];
-        let mut seen = [false; 4];
+        let mut params = [Params::default(); 5];
+        let mut seen = [false; 5];
         for (name, v) in t {
             let n = Name::parse(name).ok_or_else(|| format!("data/outside.toml: there is no attack called \"{name}\""))?;
             let table = v.as_table().ok_or_else(|| format!("outside: {name} has to be a table"))?;
@@ -185,13 +195,18 @@ impl Outside {
 
     /// For `--outside NAME:SECONDS`.
     pub(super) fn force(&mut self, name: &str, at: f32) -> Result<(), String> {
-        let n = Name::parse(name).ok_or_else(|| format!("--outside has no attack \"{name}\", only wrecking_ball, spinning_top, stomp and both_feet"))?;
+        let n = Name::parse(name).ok_or_else(|| format!("--outside has no attack \"{name}\", only wrecking_ball, spinning_top, stomp, both_feet and umbrella"))?;
         self.force = Some((n, at.max(0.0)));
         Ok(())
     }
 
     pub(super) fn cover(&self) -> f32 {
         self.cover
+    }
+
+    /// You're in the picture.
+    pub(super) fn seen(&self) -> bool {
+        !matches!(self.state, State::Off)
     }
 
     pub(super) fn pose(&self) -> Option<Pose> {
@@ -233,6 +248,7 @@ impl Outside {
         self.remember(sim);
         let spin = spins(sim);
         self.spin_grace = if spin { 0.25 } else { 0.0 };
+        self.glide = if glides(sim, false) { GLIDE } else { 0.0 };
         self.last_second = sim.arms.since_second;
         self.both_air = !sim.player.on_ground || sim.player.since_ground < self.last_second;
         if let Some((n, t)) = self.force {
@@ -299,6 +315,7 @@ impl Outside {
         }
         let spin = spins(sim);
         self.spin_grace = if spin { 0.25 } else { (self.spin_grace - dt).max(0.0) };
+        self.glide = if glides(sim, self.glide > 0.0) { GLIDE } else if sim.player.on_ground || sim.player.held & Input::JUMP == 0 { 0.0 } else { (self.glide - dt).max(0.0) };
         let sec = sim.arms.since_second;
         if sec < self.last_second - 1e-5 {
             self.both_air = !sim.player.on_ground || sim.player.since_ground < sec;
@@ -421,7 +438,7 @@ impl Outside {
         if sim.second_name().as_deref() == Some("both_feet") && sec < Name::BothFeet.duration() && self.both_air {
             return Some(Name::BothFeet);
         }
-        None
+        (self.glide > 0.0).then_some(Name::Umbrella)
     }
 
     fn fresh(&self, n: Name) -> (State, f32) {
@@ -434,7 +451,7 @@ impl Outside {
         let age = match n {
             Name::Stomp | Name::BothFeet => sim.arms.since_second,
             Name::WreckingBall => sim.arms.held_for,
-            Name::SpinningTop => 0.0,
+            Name::SpinningTop | Name::Umbrella => 0.0,
         };
         let age = age.clamp(0.0, n.duration().max(OUT));
         let state = if age >= OUT { State::Hold } else { State::Out(age) };
@@ -471,6 +488,9 @@ impl Outside {
         }
         if spins(sim) {
             return Some((Name::SpinningTop, State::Out(0.0), 0.0));
+        }
+        if self.glide > 0.0 {
+            return Some((Name::Umbrella, State::Out(0.0), 0.0));
         }
         None
     }
@@ -526,7 +546,7 @@ impl Outside {
             self.pose_age = match n {
                 Name::Stomp | Name::BothFeet => forced.unwrap_or(sim.arms.since_second),
                 Name::WreckingBall => forced.unwrap_or(sim.arms.held_for),
-                Name::SpinningTop => 0.0,
+                Name::SpinningTop | Name::Umbrella => 0.0,
             };
             if n == Name::SpinningTop {
                 self.pose_spin = forced.map_or(self.pose_spin + dt * 18.0, |t| t * 18.0);
@@ -547,7 +567,7 @@ impl Outside {
             self.pose_age = match n {
                 Name::Stomp | Name::BothFeet => forced.unwrap_or(sim.arms.since_second),
                 Name::WreckingBall => forced.unwrap_or(sim.arms.held_for),
-                Name::SpinningTop => 0.0,
+                Name::SpinningTop | Name::Umbrella => 0.0,
             };
             if n == Name::SpinningTop {
                 self.pose_spin = forced.map_or(0.0, |t| t * 18.0);
@@ -700,6 +720,17 @@ fn spins(sim: &Sim) -> bool {
         && !sim.player.slamming
         && sim.arms.holding.is_none()
         && sim.arms.meeting <= 0.0
+}
+
+/// Whether you fall under the Paper Umbrella with room below. A normal hop isn't enough, or the camera would fly out
+/// with every one of them, and it comes back a bit before you land.
+fn glides(sim: &Sim, already: bool) -> bool {
+    let p = &sim.player;
+    if p.on_ground || p.slamming || p.vel.y >= 0.0 || p.held & Input::JUMP == 0 || !sim.run.as_ref().is_some_and(|r| r.item("paper_umbrella")) {
+        return false;
+    }
+    let room = if already { LANDS } else { HIGH };
+    sim.solid.ray(p.pos + Vec3::Y * 0.3, Vec3::NEG_Y, room + 0.3).1.is_none()
 }
 
 fn ease_out(p: f32) -> f32 {
@@ -910,6 +941,45 @@ mod tests {
             checked += 1;
         }
         assert!(checked > 20);
+    }
+
+    #[test]
+    fn the_umbrella_is_for_real_falls_only() {
+        let (_data, mut sim, mut out) = open();
+        sim.step(&Input::default(), &[Command::Try { what: sim::gifts::Thing::Item("paper_umbrella".into()), rank: 0 }]);
+        let feel = Feel::load(&sim.data.raw, &crate::feel::Settings::default()).unwrap();
+        let mut fall = |sim: &mut Sim, high: f32, buttons: u8| {
+            sim.player.pos.y += high;
+            sim.player.on_ground = false;
+            sim.player.vel = Vec3::ZERO;
+            // Held since before, so it isn't a jump.
+            sim.player.held = buttons;
+            let (mut first, mut last, mut floor) = (None, 0.0, 0.0);
+            for i in 0..1200 {
+                sim.step(&Input { buttons, yaw: sim.player.yaw, ..Default::default() }, &[]);
+                out.animate(sim, &feel, sim::DT);
+                let t = i as f32 * sim::DT;
+                if out.name == Some(Name::Umbrella) {
+                    (first, last) = (first.or(Some(t)), t);
+                }
+                if sim.player.on_ground {
+                    floor = t;
+                    break;
+                }
+            }
+            for _ in 0..120 {
+                sim.step(&Input::default(), &[]);
+                out.animate(sim, &feel, sim::DT);
+            }
+            assert!(out.name.is_none() && matches!(out.state, State::Off));
+            (first, last, floor)
+        };
+        let (first, last, floor) = fall(&mut sim, 8.0, Input::JUMP);
+        assert!(first.is_some_and(|t| t < 0.1), "{first:?}");
+        // Back in your eyes about when you touch the ground.
+        assert!(last < floor && floor - last < 0.45, "{last} {floor}");
+        assert_eq!(fall(&mut sim, 1.5, Input::JUMP).0, None, "a hop");
+        assert_eq!(fall(&mut sim, 8.0, 0).0, None, "without the button");
     }
 
     #[test]

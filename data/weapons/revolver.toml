@@ -19,6 +19,7 @@ range = 70.0
 thickness = 0.10
 cost = 1
 cooldown = 0.29
+each = true             # one press, one shot. Only Fan the Hammer goes on while you hold it
 spread = 0.0
 bloom = 2.6             # every shot makes the next one this many degrees wilder
 calms = 7.5             # and that wears off by this many degrees a second

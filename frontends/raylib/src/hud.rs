@@ -545,11 +545,11 @@ impl<'a> Hud<'a> {
 
     /// A warm glow at both sides while you burn the candle. The flames in it are in `view/blaze.rs`.
     fn burning(&self, view: &View) {
-        let (k, since) = view.burning();
+        let (k, since, pulse) = view.burning();
         if k < 0.02 {
             return;
         }
-        let burst = (-since * 5.0).exp();
+        let burst = (-since * 5.0).exp().max(pulse * 0.8);
         let warm = [255, 120, 30];
         let wide = self.w * (0.10 + 0.16 * burst);
         crate::gfx::fade(0.0, 0.0, wide, self.h, warm, (0.20 + 0.35 * burst) * k, 0.0);
@@ -624,7 +624,7 @@ impl<'a> Hud<'a> {
         if r.phase == Phase::Clear && place.kind != Stop::Calm && view.arrived > 1.0 && !view.doors.read() {
             self.say_mid("The way out is open", mid, self.px(20.0) + under, 2, GOLD);
             if let Some(b) = r.plan.get(r.room as usize + 1).filter(|p| p.kind == Stop::Boss).and_then(|p| sim.data.maps[&p.map].room.as_ref()?.boss.as_ref()) {
-                self.say_mid(&format!("{} waits behind it", b.name), mid, self.px(47.0) + under, 1, PAPER);
+                self.say_mid(&format!("Behind it: {}", b.name), mid, self.px(47.0) + under, 1, PAPER);
             }
         } else if r.neighbour.is_some() {
             if view.pulled < 3.0 {
@@ -686,19 +686,26 @@ impl<'a> Hud<'a> {
         self.print.write(s, x - self.print.width(s, px, Face::Digits) * 0.5, y + (tall - px) * 0.5, px, Face::Digits, c, 1.0);
     }
 
+    /// The lines a text needs to stay this narrow.
+    pub fn broken(&self, text: &str, wide: f32) -> Vec<String> {
+        let mut all = vec![String::new()];
+        for w in text.split(' ') {
+            let longer = format!("{} {w}", all[all.len() - 1]).trim().to_string();
+            if !all[all.len() - 1].is_empty() && self.width(&longer, 1) > wide {
+                all.push(w.into());
+            } else {
+                *all.last_mut().unwrap() = longer;
+            }
+        }
+        all
+    }
     /// Text on as many lines as it needs. Gives the height after it.
     pub fn lines(&self, text: &str, x: f32, mut y: f32, wide: f32, c: Rgb) -> f32 {
-        let mut l = String::new();
-        for w in text.split(' ') {
-            if !l.is_empty() && self.width(&format!("{l} {w}"), 1) > wide {
-                self.write(&l, x, y, 1, c);
-                y += self.px(12.5);
-                l.clear();
-            }
-            l = format!("{l} {w}").trim().to_string();
+        for l in self.broken(text, wide) {
+            self.write(&l, x, y, 1, c);
+            y += self.px(12.5);
         }
-        self.write(&l, x, y, 1, c);
-        y + self.px(12.5)
+        y
     }
 
     /// How the run went, printed on one sheet.
@@ -785,6 +792,7 @@ impl<'a> Hud<'a> {
                 [
                     format!("{} {}: you pick up speed at once, and run half again as fast.", if c.burns == Burns::Hold { "Hold" } else { "Press" }, c.name("burn")),
                     match c.burns {
+                        Burns::Burst => "Each press lasts a moment. Press it again and again, and it burns on. Your candle goes four times as fast.",
                         Burns::Toggle => "Press it again to stop. Your candle goes four times as fast, and it stops by itself in the red part.",
                         Burns::Once => "It lasts four seconds. Your candle goes four times as fast, and it stops by itself in the red part.",
                         Burns::Hold => "Your candle goes four times as fast while you do. It stops by itself in the red part.",

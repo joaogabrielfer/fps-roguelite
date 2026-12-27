@@ -385,6 +385,8 @@ pub struct Attack {
     pub air_damage: f32,
     /// The push is multiplied by this for somebody who is in the air. 0 means no change.
     pub air_push: f32,
+    /// Whoever it hits goes at least this far above the highest place you will be, wherever you are now. 0 is only `lift`.
+    pub above: f32,
     /// Whoever it hits flies, and hurts those they hit.
     pub flings: bool,
     /// How many blows it counts as for somebody who only falls after a few. 0 is the same as 1.
@@ -407,6 +409,8 @@ pub struct Attack {
     pub bloom: f32,
     pub calms: f32,
     pub steady: bool,
+    /// Every shot needs a press of its own. Holding the button does nothing more.
+    pub each: bool,
     /// It goes on by itself with this many seconds between, until nothing is left. For `finds`, seconds for one more.
     pub every: f32,
     /// Hold to look closer for this many seconds, and wait `rest` afterwards. Time runs at `slows`, with `sliding` only then.
@@ -713,7 +717,9 @@ pub enum DoorKind {
     Vault,
     Double,
     Cursed,
-    /// Red, and nothing on it says who is in there.
+    /// A small boss, and what they leave.
+    Small,
+    /// Red, and nothing on it says what is in there. Something special, never a small boss.
     Question,
     /// The quiet room with the stall and the smith, instead of a reward.
     Shop,
@@ -738,6 +744,7 @@ pub struct DoorsDef {
     pub wax_most: f32,
     pub double: f32,
     pub cursed: f32,
+    pub small: f32,
     pub question: f32,
     pub fine: f32,
     pub royal: f32,
@@ -1022,6 +1029,8 @@ pub enum Stat {
     Health,
     Wax,
     Luck,
+    /// More enemies.
+    Difficulty,
 }
 
 #[derive(Clone, Debug, Deserialize)]

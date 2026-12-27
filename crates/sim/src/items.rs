@@ -243,7 +243,7 @@ pub(crate) fn behind(sim: &mut Sim, door: DoorKind) {
         r.quirks.past.push(door);
     }
     let had = sim.run.as_ref().is_some_and(|r| r.items.iter().any(|i| sim.data.items.get(i).is_some_and(|d| d.kind == ItemKind::Single)));
-    let single = matches!(door, DoorKind::Double | DoorKind::Cursed | DoorKind::Question) && !had && sim.rng.unit() < d.single;
+    let single = matches!(door, DoorKind::Double | DoorKind::Small | DoorKind::Cursed | DoorKind::Question) && !had && sim.rng.unit() < d.single;
     if !single && sim.rng.unit() >= d.relic {
         return;
     }
@@ -263,7 +263,7 @@ fn again(r: &mut Run, data: &Data, door: DoorKind) -> u32 {
         DoorKind::Part => r.gifts.push_back(Gift::Part),
         DoorKind::Mask => r.gifts.push_back(Gift::Mask),
         DoorKind::Double => r.gifts.extend([Gift::Part, Gift::Mask]),
-        DoorKind::Cursed | DoorKind::Question => r.gifts.push_back(Gift::Royal),
+        DoorKind::Cursed | DoorKind::Small | DoorKind::Question => r.gifts.push_back(Gift::Royal),
         DoorKind::Vault => return vault,
         DoorKind::Wax => gifts::taller(r, data),
         DoorKind::Onward | DoorKind::Shop | DoorKind::Home | DoorKind::Ash => {}

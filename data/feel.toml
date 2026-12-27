@@ -72,6 +72,16 @@ pick = "film"
 1_off = { on = 0.0 }
 2_film = { on = 1.0 }
 
+[death]
+name = "When you die"
+about = "The camera leaves your eyes and flies around you while you fall. Jump skips it."
+group = "Camera"
+order = 12
+pick = "film"
+[death.options]
+1_off = { on = 0.0 }
+2_film = { on = 1.0 }
+
 [burn_view]
 name = "Wider view while you burn the candle"
 about = "Holding the button for burning opens the view, on top of what speed does."
@@ -131,7 +141,7 @@ pick = "light"
 
 [outside]
 name = "Seen from outside"
-about = "Some attacks are shown from behind you, and then the camera flies back into your mask."
+about = "Some attacks, and falling under the umbrella, are shown from behind you. Then the camera flies back into your mask."
 group = "Camera"
 order = 10
 pick = "all"

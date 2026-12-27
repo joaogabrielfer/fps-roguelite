@@ -30,6 +30,8 @@ const BACK: f32 = 3.35;
 const TALL: f32 = 3.45;
 /// The middle of the sign.
 const SIGN: Vec3 = Vec3::new(0.0, 5.45, 0.95);
+/// Where the skulls hang, the small one and the big one: on the arch of the door.
+const SKULL: [Vec3; 2] = [Vec3::new(0.0, 3.56, 0.36), Vec3::new(0.0, 3.50, 0.44)];
 /// From this close you can read what a door gives even if its sign is behind something.
 const READ: f32 = 10.0;
 /// From further away a small note says where a door is. Closer than this, and with its sign in sight,
@@ -302,20 +304,29 @@ impl Kind {
     /// Its sign, printed on a patch of its own colour.
     fn stamp(&self, hud: &Hud, x: f32, y: f32, side: f32, a: f32) {
         hud.print.surface("block", x - side * 0.5, y - side * 0.5, side, side, side * 0.10, shade(self.color, 0.42), a);
-        let t = self.picture.texture;
-        let s = side * 0.92;
-        let d = (side * 0.022).max(1.0);
-        let part = (a * 255.0) as u8;
-        let (ink, own) = (ffi::Color { r: 0, g: 0, b: 0, a: part }, ffi::Color { r: part, g: part, b: part, a: part });
-        unsafe {
-            // Its colours are already multiplied by how solid they are.
-            ffi::BeginBlendMode(5);
-            for (dx, dy, c) in [(d, 0.0, ink), (-d, 0.0, ink), (0.0, d, ink), (0.0, -d, ink), (d, d * 1.6, ink), (0.0, 0.0, own)] {
-                let to = ffi::Rectangle { x: x - s * 0.5 + dx, y: y - s * 0.5 + dy, width: s, height: s };
-                ffi::DrawTexturePro(t, ffi::Rectangle { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, c);
-            }
-            ffi::EndBlendMode();
+        printed(&self.picture, x, y, side, a);
+    }
+}
+/// Something from `portrait`, with a line of ink around it.
+fn printed(picture: &ffi::RenderTexture2D, x: f32, y: f32, side: f32, a: f32) {
+    let t = picture.texture;
+    let s = side * 0.92;
+    let d = (side * 0.022).max(1.0);
+    let part = (a * 255.0) as u8;
+    let (ink, own) = (ffi::Color { r: 0, g: 0, b: 0, a: part }, ffi::Color { r: part, g: part, b: part, a: part });
+    unsafe {
+        // Its colours are already multiplied by how solid they are.
+        ffi::BeginBlendMode(5);
+        for (dx, dy, c) in [(d, 0.0, ink), (-d, 0.0, ink), (0.0, d, ink), (0.0, -d, ink), (d, d * 1.6, ink), (0.0, 0.0, own)] {
+            let to = ffi::Rectangle { x: x - s * 0.5 + dx, y: y - s * 0.5 + dy, width: s, height: s };
+            ffi::DrawTexturePro(t, ffi::Rectangle { x: 0.0, y: 0.0, width: t.width as f32, height: -t.height as f32 }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, c);
         }
+        ffi::EndBlendMode();
+    }
+}
+impl Drop for Doors {
+    fn drop(&mut self) {
+        self.skulls.iter().for_each(|s| unsafe { ffi::UnloadRenderTexture(s.1) });
     }
 }
 impl Drop for Kind {
@@ -328,6 +339,8 @@ pub struct Doors {
     kinds: BTreeMap<String, Kind>,
     wings: [Mesh; 2],
     cover: Mesh,
+    /// The small skull and the big one, over a door with somebody behind it, and how they look on paper.
+    skulls: [(Mesh, ffi::RenderTexture2D); 2],
     /// Seconds since they opened. Nothing while they are shut.
     open: Option<f32>,
     /// The light of the street at each door of this map.
@@ -381,7 +394,13 @@ impl Doors {
         if !kinds.contains_key("onward") {
             return Err("look: [doors.onward] is missing".into());
         }
-        Ok(Doors { kinds, wings: [wing(false), wing(true)], cover: cover(), open: None, lit: vec![], stand: vec![], far: vec![], near: (0, 0.0), said: None, thrown: None })
+        let skull = |n: &str| {
+            let m = models::thing(files, n)?;
+            let p = portrait(&program, &m, Mat4::from_rotation_y(-0.35));
+            Ok::<_, String>((m, p))
+        };
+        let skulls = [skull("mark_small")?, skull("mark_big")?];
+        Ok(Doors { kinds, skulls, wings: [wing(false), wing(true)], cover: cover(), open: None, lit: vec![], stand: vec![], far: vec![], near: (0, 0.0), said: None, thrown: None })
     }
 
     /// Another map, or new light on it.
@@ -447,6 +466,16 @@ impl Doors {
         self.kinds.get(&named(kind)).unwrap_or(&self.kinds["onward"])
     }
 
+    /// Which skull hangs over this door: 0 is a small boss, 1 a real one. A stall comes before whoever is next.
+    fn skull(&self, sim: &Sim, i: usize) -> Option<usize> {
+        let r = sim.run.as_ref()?;
+        match r.doors.get(i).copied().unwrap_or(DoorKind::Onward) {
+            DoorKind::Double | DoorKind::Small => Some(0),
+            DoorKind::Shop | DoorKind::Home => None,
+            _ => r.boss_next().map(|_| 1),
+        }
+    }
+
     /// The light that comes out of them now.
     pub fn ways(&self, sim: &Sim) -> Vec<Way> {
         let (Some(t), Some(room)) = (self.open, &sim.map_def().room) else { return vec![] };
@@ -500,6 +529,13 @@ impl Doors {
                 let k = self.kind(sim, i);
                 g.draw(&k.sign, sign);
                 g.draw(&k.glass, to);
+                // Its own sign is one already.
+                let small = sim.run.as_ref().and_then(|r| r.doors.get(i)) == Some(&DoorKind::Small);
+                if let Some(n) = self.skull(sim, i).filter(|_| !small) {
+                    // It comes out of the wall with the doors, a bit too far, and settles.
+                    let out = settle((self.open.unwrap_or(0.0) - 0.35) / 0.45);
+                    g.draw(&self.skulls[n].0, to * Mat4::from_translation(SKULL[n] + Vec3::Z * (out - 1.0) * 0.9) * Mat4::from_scale(Vec3::splat(out.max(0.01))));
+                }
                 if (eye - f.at).dot(f.out) > 0.0 {
                     g.draw(&k.inside, to);
                 }
@@ -554,6 +590,11 @@ impl Doors {
                     hud.print.write(COSTS, x - hud.width(COSTS, 1) * 0.5, y + high * 0.5 - strip + hud.px(1.0), hud.size(1), Face::Text, PALE, a);
                 }
                 k.stamp(hud, x, y - high * 0.5 + hud.px(5.0) + side * 0.5, side, a);
+                if let Some(n) = self.skull(sim, i).filter(|_| r.doors.get(i) != Some(&DoorKind::Small)) {
+                    // Stuck on the corner of the paper.
+                    let s = side * [0.52, 0.80][n];
+                    printed(&self.skulls[n].1, x + wide * 0.5 - s * 0.12, y - high * 0.5 + s * 0.16, s, a);
+                }
                 hud.print.write(&k.name, x - hud.width(&k.name, 1) * 0.5, y + high * 0.5 - strip - hud.px(17.0), hud.size(1), Face::Text, INK, a);
             });
         }
@@ -567,7 +608,12 @@ impl Doors {
         let fill = |s: &str| {
             s.replace("{teeth}", &d.teeth.vault.to_string()).replace("{curse}", r.offered_curse.words().1).replace("{act}", &d.act[r.place().act].name)
         };
-        let (line, cost) = (fill(&k.line), fill(&k.cost));
+        let (mut line, cost) = (fill(&k.line), fill(&k.cost));
+        let skull = self.skull(sim, self.near.0);
+        if let Some(b) = r.boss_next().filter(|_| skull == Some(1)).and_then(|m| sim.data.maps.get(m)?.room.as_ref()?.boss.as_ref()) {
+            line = format!("{line}{}behind it: {}", if line.is_empty() { "" } else { ", and " }, b.name);
+        }
+        let skull = skull.filter(|_| r.doors.get(self.near.0) != Some(&DoorKind::Small));
         let (px, small) = (hud.px(25.0), hud.px(13.5));
         let lines = if line.is_empty() { vec![] } else { wrapped(hud.print, &line, small, hud.px(190.0)) };
         let text = lines.iter().map(|l| hud.print.width(l, small, Face::Text)).fold(hud.print.width(&k.name, px, Face::Title), f32::max);
@@ -588,6 +634,10 @@ impl Doors {
                 for (i, l) in costs.iter().enumerate() {
                     hud.print.write(l, x + pad, y + top + pad * 0.5 + small * 1.12 * i as f32, small, Face::Text, PALE, a);
                 }
+            }
+            if let Some(n) = skull {
+                let s = side * [0.50, 0.92][n];
+                printed(&self.skulls[n].1, x + wide - s * 0.10, y + s * 0.10, s, a);
             }
             let tx = x + pad * 2.2 + side;
             let step = small * 1.12;

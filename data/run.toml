@@ -41,7 +41,8 @@ wax_more = 0.25         # this much of a normal one more,
 wax_most = 0.75         # up to this much in one run
 double = 0.35           # two rewards, and a small boss who guards them
 cursed = 0.35           # three Royal cards, and something bad until the act is over
-question = 0.3          # nobody knows who is in there. Mostly a small boss
+small = 0.24            # a small skull: a small boss, and what they leave
+question = 0.09         # nobody knows what is in there. Something special, and never a small boss
 fine = 0.36             # chance of each rarity for a part
 royal = 0.1
 
@@ -223,3 +224,8 @@ amounts = [5.0, 9.0, 15.0]
 text = "luck, for rarer cards"
 royal = "The next level-up has five cards"
 whole = true
+[cards.difficulty]
+name = "Difficulty"
+amounts = [0.08, 0.14, 0.22]
+text = "more enemies, so more of everything they give"
+royal = "The next ones come out before the last ones are gone"

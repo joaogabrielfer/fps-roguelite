@@ -210,6 +210,76 @@ def sign_cursed():
     return m.moved((0, 0.05, -0.05), None, 1.55)
 
 
+def calavera(big, faces=1500):
+    """Somebody's head, long after. The big one has candles in its eyes, gold in its mouth and a paper crown."""
+    g = [(ball((0, 0.20, -0.06), (0.44, 0.42, 0.46)), "bone", 0), (ball((0, 0.12, 0.16), (0.36, 0.28, 0.25)), "bone", 0.10), (box((0, -0.24, 0.17), (0.215, 0.13, 0.16), 0.07), "bone", 0.09)]
+    for d in (-1, 1):
+        g += [(path(curve([(d * 0.10, 0.27, 0.37), (d * 0.24, 0.27, 0.34), (d * 0.36, 0.15, 0.22)], 3), 0.060), "bone", 0.04),
+              (path(curve([(d * 0.14, -0.07, 0.34), (d * 0.29, -0.05, 0.27), (d * 0.38, 0.02, 0.06)], 3), 0.062), "bone", 0.04)]
+    for d in (-1, 1):
+        g += [(ball((d * 0.175, 0.10, 0.36), (0.112, 0.105, 0.17), turn(z=d * -10)), "ink", 0.014, "cut"), (ball((d * 0.032, -0.08, 0.42), (0.034, 0.075, 0.09), turn(z=d * 16)), "ink", 0.008, "cut")]
+    m = sculpt(g, 0.018, faces, smooth=40, deep=1)
+    # The jaw hangs open, and a tooth is missing.
+    j = [(path(curve([(-0.33, -0.16, 0.0), (-0.30, -0.46, 0.10), (-0.15, -0.60, 0.29), (0.15, -0.60, 0.29), (0.30, -0.46, 0.10), (0.33, -0.16, 0.0)], 4), 0.066), "bone", 0), (ball((0, -0.60, 0.29), (0.17, 0.085, 0.08)), "bone", 0.05)]
+    m = m + sculpt(j, 0.018, 420, smooth=40, deep=1)
+    for i in range(7):
+        a = (i - 3) * 0.30
+        at = v(math.sin(a) * 0.205, 0, 0.155 + math.cos(a) * 0.175)
+        if i != 4:
+            m = m + block(at + v(0, -0.375, 0), (0.054, 0.12, 0.05), "gold" if big and i in (1, 2, 5) else "teeth", turn(y=math.degrees(a)), 0.012)
+        if i != 1:
+            m = m + block(at + v(0, -0.525, 0.005), (0.050, 0.09, 0.05), "gold" if big and i in (3, 4) else "teeth", turn(y=math.degrees(a)), 0.012)
+    if big:
+        for d in (-1, 1):
+            m = m + sculpt([(ball((d * 0.175, 0.09, 0.27), 0.055), "eye", 0)], 0.014, 90)
+        n = 11
+        for i in range(n):
+            a = (i / (n - 1) - 0.5) * 2.7
+            at, way = v(math.sin(a) * 0.40, 0.42, -0.05 + math.cos(a) * 0.36), v(math.sin(a) * 0.35, 1.0, math.cos(a) * 0.35)
+            w = v(math.cos(a), 0, -math.sin(a)) * 0.075
+            l = 0.46 if i % 2 == 0 else 0.28
+            m = m + hull([at - w, at + w, at + v(0, 0.05, 0.05), at + way * l, at - v(0, 0.02, 0.06)], ["red", "gold"][i % 2])
+    return m
+
+
+def mark_small():
+    """Over a door where a small boss waits."""
+    return calavera(False).moved((0, 0.02, 0), turn(z=-5), 0.62)
+
+
+def mark_big():
+    """Over every door when the next room is a boss."""
+    return calavera(True, 2200).moved((0, 0.02, 0), turn(x=8), 1.42)
+
+
+def sign_small():
+    """The small skull on two crossed bones."""
+    m = calavera(False).moved((0, 0.20, 0.14), turn(z=-4), 1.55)
+    for d in (-1, 1):
+        a, b = v(d * -1.02, 0.42, -0.12), v(d * 1.02, -0.86, -0.12)
+        w = (b - a) / np.linalg.norm(b - a)
+        s = v(-w[1], w[0], 0)
+        g = [(stick(a, b, 0.095, 0.095), "bone", 0)] + [(ball(e + s * k * 0.10 + w * o * 0.05, 0.145), "bone", 0.05) for e, o in ((a, -1), (b, 1)) for k in (-1, 1)]
+        m = m + sculpt(g, 0.024, 420, smooth=45)
+    return m + chain(-0.92, 0.46, 1.55, -0.12) + chain(0.92, 0.46, 1.55, -0.12)
+
+
+def inside_small():
+    # Gnawed bones, and something with a very large chair.
+    r = random.Random(5)
+    m = block((0, 0.62, -2.45), (1.75, 0.16, 1.1), "wood", None, 0.03) + block((0, 1.75, -2.98), (1.75, 2.3, 0.14), "wood", turn(x=5), 0.03)
+    for x in (-0.78, 0.78):
+        m = m + block((x, 0.30, -2.05), (0.17, 0.62, 0.17), "wood", None, 0.02) + block((x, 0.30, -2.85), (0.17, 0.62, 0.17), "wood", None, 0.02) + block((x, 1.10, -2.45), (0.16, 0.13, 1.1), "wood", None, 0.02)
+    m = m + calavera(False, 700).moved((0.10, 0.96, -2.30), turn(y=-14), 0.62)
+    for i in range(9):
+        x, z = r.uniform(-1.35, 1.35), r.uniform(-1.9, -0.7)
+        a = r.uniform(0, TAU)
+        d = v(math.cos(a), 0, math.sin(a)) * r.uniform(0.16, 0.30)
+        c = v(x, 0.075, z)
+        m = m + tube([c - d, c + d], 0.036, 5, "bone") + sculpt([(ball(c - d, 0.062), "bone", 0), (ball(c + d, 0.062), "bone", 0)], 0.02, 60)
+    return m + light(-1.35, 0.0, -2.2, 0.55) + light(1.40, 0.0, -2.5, 0.42) + light(1.18, 0.0, -2.2, 0.22)
+
+
 def sign_double():
     """The mask over the gun, like the bones under a skull."""
     return big_mask(1100).moved((0, 0.46, 0.10), None, 1.20) + gun().moved((0.16, -0.76, 0.05), turn(z=6), 1.16) + chain(-1.15, -0.50, 1.55, -0.05) + chain(1.15, -0.50, 1.55, -0.05)
@@ -483,7 +553,7 @@ def inside_ash():
     return m
 
 
-MODELS = {k: f for k, f in list(globals().items()) if k.startswith(("sign_", "inside_"))}
+MODELS = {k: f for k, f in list(globals().items()) if k.startswith(("sign_", "inside_", "mark_"))}
 
 if __name__ == "__main__":
     for name, make in MODELS.items():

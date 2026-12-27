@@ -18,6 +18,11 @@ pub(super) struct Blaze {
     pub out: f32,
     /// Seconds since you began.
     since: f32,
+    /// How much is still paid for, 0 to 1, when every press adds a bit. The fire is as large as that.
+    fuel: Option<f32>,
+    size: f32,
+    /// You just pressed again: 1, and gone in a moment.
+    pulse: f32,
     trail: VecDeque<(Vec3, f32, u32)>,
     steps: u32,
     drops: Vec<(Vec3, f32, f32)>,
@@ -56,6 +61,8 @@ impl View {
         let b = &mut self.blaze;
         b.on = ease(b.on, burning as u8 as f32, if burning { 13.0 } else { 6.0 }, dt);
         b.since = if burning || b.on > 0.05 { b.since + dt } else { 0.0 };
+        b.pulse *= (-dt * 6.0).exp();
+        b.size = ease(b.size, b.fuel.map_or(1.0, |f| 0.80 + 0.75 * f), 14.0, dt);
         b.out = ease(b.out, out as u8 as f32, 16.0, dt);
         b.shows = ease(b.shows, (light >= good) as u8 as f32, 5.0, dt);
         b.wave = b.wave.map(|w| (w.0, w.1 + dt)).filter(|w| w.1 < 0.5);
@@ -128,6 +135,31 @@ impl View {
             self.bits.push(Bit { at: at + Vec3::Y * 0.5 + vel * 0.05, vel, size: r.range(0.02, 0.05), color, left: r.range(0.3, 0.6), spin: 0.0, wet: false, dust: false, glow: true });
         }
     }
+    /// You pressed again while it burned: another ring, sparks all around, and more fire on you. `full` is how much is paid
+    /// for now, and every press sounds a step higher.
+    pub fn feed(&mut self, snd: &mut Sounds, at: Vec3, full: f32) {
+        snd.play("feed", 0.85 + 0.15 * full, [1.0, 1.122, 1.26, 1.335, 1.498][((full * 4.0 - 0.6).max(0.0) as usize).min(4)]);
+        self.flare = self.flare.max(0.8 + 0.5 * full);
+        self.rumble = (0.5, 0.10);
+        self.shake = self.shake.max(0.35);
+        self.fov_extra += 3.0;
+        self.blaze.pulse = 1.0;
+        self.blaze.wave = Some((at, 0.10));
+        for i in 0..26 {
+            let r = &mut self.rng;
+            let a = i as f32 / 26.0 * TAU + r.range(-0.1, 0.1);
+            let vel = Vec3::new(a.cos(), 0.0, a.sin()) * r.range(6.0, 12.0) + Vec3::Y * r.range(1.5, 6.0);
+            let color = HOT[r.next_u32() as usize % 3];
+            self.bits.push(Bit { at: at + Vec3::Y * 0.6 + vel * 0.06, vel, size: r.range(0.02, 0.045), color, left: r.range(0.25, 0.5), spin: 0.0, wet: false, dust: false, glow: true });
+        }
+    }
+    pub fn fuel(&mut self, left: Option<f32>) {
+        self.blaze.fuel = left;
+    }
+    /// How large the fire on you is.
+    fn large(&self) -> f32 {
+        self.blaze.size * (1.0 + 0.45 * self.blaze.pulse)
+    }
     /// And it's a candle again: smoke, and nothing at the sides any more.
     pub(super) fn quench(&mut self, sim: &Sim) {
         let p = &sim.player;
@@ -138,9 +170,9 @@ impl View {
             (b.vel, b.color, b.left) = (b.vel + flat(p.vel) * 0.8 + Vec3::Y * 1.2, hex(if i % 2 == 0 { "#6a606c" } else { "#453d48" }), b.left * 1.6);
         }
     }
-    /// How much it burns, and for how long already.
-    pub fn burning(&self) -> (f32, f32) {
-        (self.blaze.on, self.blaze.since)
+    /// How much it burns, for how long already, and whether it just got more.
+    pub fn burning(&self) -> (f32, f32, f32) {
+        (self.blaze.on, self.blaze.since, self.blaze.pulse)
     }
 
     pub(super) fn calm(&mut self) {
@@ -240,6 +272,7 @@ impl View {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn wrapped(&self, line: &[Vec3], from: f32, thick: (f32, f32), size: f32, eye: Vec3, up: Vec3, f: &mut Fire) {
         let k = self.blaze.on;
+        let size = size * self.large();
         if k < 0.02 || line.len() < 2 {
             return;
         }
@@ -294,6 +327,7 @@ impl View {
     /// What the flame of the candle becomes: tall, wide and warm, and leaning over the hand that holds it.
     pub(super) fn torch(&self, foot: Vec3, size: f32, eye: Vec3, up: Vec3, right: Vec3, f: &mut Fire) {
         let k = self.blaze.on;
+        let size = size * self.large();
         if k < 0.02 {
             return;
         }
@@ -315,7 +349,7 @@ impl View {
             return;
         }
         // It jumps up when you light it, and then stands lower.
-        let burst = (-self.blaze.since * 4.0).exp();
+        let burst = (-self.blaze.since * 4.0).exp().max(self.blaze.pulse);
         for side in [-1.0f32, 1.0] {
             for i in 0..26 {
                 let beat = self.time * (1.1 + 0.5 * (i as f32 * 0.618).fract()) + i as f32 * 0.31 + side;

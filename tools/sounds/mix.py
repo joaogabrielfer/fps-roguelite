@@ -150,6 +150,19 @@ def weapons():
 
 # ---------- bodies ----------
 
+def reel():
+    """The Fisherman's Reel on the whip: the ratchet of a small brass reel, fast, then slower, and the line that sings a little."""
+    tick = lambda k, name="metal_05.ogg": fall(band(pitch(rec(name, 0, 0.12), k), 1800, 9000), 70)
+    all, at, i = [], 0.0, 0
+    while at < 0.62:
+        all.append((tick(2.1 + 0.22 * (i % 2) + 0.5 * at), -4 - 9 * at - 2 * (i % 2), at))
+        at += 0.017 + 0.050 * (at / 0.62) ** 2.2
+        i += 1
+    line = swell(band(noise("line", 0.62), 2600, 5200), 0.05, 0.45)
+    a = mix(*all, (line, -15, 0.0), (tone(0.5, 1500, 900, 5, 5), -28, 0.0))
+    save("reel", a, -27)
+
+
 def bodies():
     thuds = ["bfh1_hit_06.ogg", "hit_03.ogg", "slam_06.ogg", "bfh1_hit_08.ogg", "slam_04.ogg"]
     wet = ["squish_01_0.mp3", "squish_02.mp3", "squish_04.mp3", "squish_06.mp3", "squishpop.mp3"]
@@ -497,6 +510,9 @@ def burning():
     # It catches: a breath of air, then the flame stands up, with a low push under it.
     a = mix((swell(band(noise("draw", 0.22), 300, 2600), 0.16, 0.04), -8, 0), (swell(fire("spell_fire_03.ogg", 0.75), 0.02, 0.5), 0, 0.10), (tone(0.5, 60, 150, 6, 6), -1, 0.09), (fall(tom(15), 9), -5, 0.10), (run_up("tines", (50, 57, 62, 69), six / 2, 6), -10, 0.12))
     save("ignite", room(a, "ignite", 0.5, 4200, -17), -15)
+    # Another press while it burns: a bellows, a tongue of flame and one struck note. The game plays it a step higher each time.
+    a = mix((swell(band(noise("bellows", 0.16), 500, 4200), 0.05, 0.05), -5, 0), (swell(fire("spell_fire_03.ogg", 1.25), 0.004, 0.22), 0, 0.03), (tone(0.22, 110, 230, 12, 9), -4, 0.03), (fall(note("tines", 62, 0.8), 6), -7, 0.03), (fall(tom(18), 14), -9, 0.03))
+    save("feed", room(a, "ignite", 0.35, 4200, -19), -17)
     # Let go: wax runs over the wick.
     a = mix((fall(band(noise("wet", 0.8), 2400, 9000), 5.5), 0, 0), (fall(band(noise("wet2", 0.5), 700, 2400), 10), -5, 0), (tone(0.18, 170, 70, 20, 18), -4, 0))
     save("hiss", a, -23)
@@ -771,6 +787,6 @@ def level(name, a, db):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (weapons, bodies, crashes, moving, others, run, paper, carried, burning, revolver, worn, nights, loops):
+    for part in (weapons, reel, bodies, crashes, moving, others, run, paper, carried, burning, revolver, worn, nights, loops):
         part()
     print("from:", *sorted(USED))

@@ -105,8 +105,8 @@ pub struct Bag {
     pub rustle: bool,
 }
 
-const STATS: [Stat; 12] = [
-    Stat::Damage, Stat::Rate, Stat::CritChance, Stat::CritDamage, Stat::Reach, Stat::Shove, Stat::Handling, Stat::Capacity, Stat::Speed, Stat::Health, Stat::Wax, Stat::Luck,
+const STATS: [Stat; 13] = [
+    Stat::Damage, Stat::Rate, Stat::CritChance, Stat::CritDamage, Stat::Reach, Stat::Shove, Stat::Handling, Stat::Capacity, Stat::Speed, Stat::Health, Stat::Wax, Stat::Luck, Stat::Difficulty,
 ];
 /// Better and worse, on paper.
 const LEAF: Rgb = [44, 104, 62];
@@ -1027,6 +1027,7 @@ fn sign(name: &str) -> &'static str {
         "Wax left" | "Full candle lasts" | "Wax per kill" => "wax",
         "Luck" | "Royal card chance" => "luck",
         "Mask hooks" => "hook",
+        "Enemies" => "difficulty",
         _ => "health",
     }
 }

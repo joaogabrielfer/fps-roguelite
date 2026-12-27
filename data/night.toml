@@ -11,14 +11,14 @@ ahead = 0.35                    # a boss also comes when only so many minutes ar
 
 learns = 3                      # a boss you've beaten this often knows one more trick
 
-# Somebody big in a normal room: behind a double door, behind a red question mark, or only walking by. At most one an act.
+# Somebody big in a normal room: behind a double door, behind a small skull, or only walking by. At most one an act.
 [small]
 who = ["big_mouth", "godmother", "triplets"]    # one for each act
 stroller = "gentleman"          # walks by. Leave him alone and he leaves. Hit him and he fights
-walks = 0.09                    # how likely that is in a room
+walks = 0.25                    # how likely that is in a room, so most nights have him
 comes = [5.0, 11.0]             # so many seconds into the fight, somewhere between the two
 pace = 2.4                      # metres a second
-unknown = 0.75                  # how often somebody is behind a question mark. If not, there are
+unknown = 0.5                   # how often the stroller is behind a question mark. If not, there are
 crowd = 1.5                     # this many times more people, and what's there is yours at once
 tougher = [1.0, 1.6, 2.2]       # their health in each act, besides what everybody gets
 people = 0.6                    # this many people come besides somebody big

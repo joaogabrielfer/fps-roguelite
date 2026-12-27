@@ -114,6 +114,31 @@ fn lift_takes_exactly_one_person_up_to_at_least_two_and_a_half_metres() {
 }
 
 #[test]
+fn lift_always_sends_them_above_you() {
+    // You stand, jump up, or come down from high, and they are on the ground, light and heavy.
+    for (high, rises) in [(0.0, 0.0), (0.4, 9.5), (2.0, 7.0), (2.2, -4.0)] {
+        for kind in ["dummy", "fire_eater"] {
+            let mut s = with();
+            (s.player.yaw, s.player.pitch) = (0.0, 0.0);
+            let id = put(&mut s, 1.5, 0.0);
+            let e = s.enemy_mut(id).unwrap();
+            (e.kind, e.health) = (kind.into(), 5000.0);
+            s.player.pos.y += high;
+            (s.player.vel.y, s.player.on_ground) = (rises, false);
+            let there = at(&s, id, 0.9);
+            face(&mut s, there);
+            assert_eq!(hits(&lift(&mut s)).len(), 1, "{kind} from {high}");
+            let (mut top, mut mine) = (0.0f32, 0.0f32);
+            for _ in 0..HZ {
+                go(&mut s, 1.0 / HZ as f32, 0);
+                (top, mine) = (top.max(s.enemy(id).unwrap().pos.y), mine.max(s.player.pos.y));
+            }
+            assert!(top > mine + 1.9, "{kind} from {high}: {top} and you {mine}");
+        }
+    }
+}
+
+#[test]
 fn a_punch_on_somebody_in_the_air_pushes_them_clearly_further() {
     let run = |aloft: bool| {
         let mut s = with();
@@ -194,6 +219,13 @@ fn a_run_with_gauntlets_offers_doors_and_level_ups_for_twelve_rooms() {
     let mut s = Sim::new(data(), "grey_room", 7).unwrap();
     s.step(&Input::default(), &[Command::Run("gauntlets".into())]);
     for room in 0..12u32 {
+        // Whatever somebody big in the last room left. Time waits until you've chosen.
+        go(&mut s, 0.05, 0);
+        for _ in 0..10 {
+            if !s.run.as_ref().unwrap().cards.is_empty() {
+                s.step(&Input::default(), &[Command::Pick(0)]);
+            }
+        }
         go(&mut s, 0.9, 0);
         sim::run::empty(&mut s);
         s.enemies.clear();

@@ -490,6 +490,7 @@ pub fn doors(sim: &mut Sim) {
         (DoorKind::Wax, if r.flame.taller + 0.01 < d.wax_most { d.wax } else { 0.0 }),
         (DoorKind::Double, if masks && !plain && big { d.double } else { 0.0 }),
         (DoorKind::Cursed, if r.curse.is_none() && !plain { d.cursed } else { 0.0 }),
+        (DoorKind::Small, if !plain && big { d.small } else { 0.0 }),
         (DoorKind::Question, if !plain && big { d.question } else { 0.0 }),
     ];
     // The first doors of a run teach what there is.
@@ -567,13 +568,13 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
             r.plan.insert(r.room as usize + 1, here);
         }
         // Somebody guards what is there.
-        DoorKind::Double | DoorKind::Question | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
+        DoorKind::Double | DoorKind::Small | DoorKind::Question | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
     }
     if paid > 0 {
         paid = (paid as f32 * r.pays(&data)).round() as u32;
     }
     sim.events.push(Event::Door { kind: door });
-    if matches!(door, DoorKind::Double | DoorKind::Question) {
+    if matches!(door, DoorKind::Double | DoorKind::Small | DoorKind::Question) {
         crate::small::behind(sim, door);
     }
     crate::items::behind(sim, door);
@@ -1175,6 +1176,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     add("Luck", "Luck", r.get(Stat::Luck), "");
     add("Luck", "Royal card chance", (data.run.level.royal * (1.0 + luck)).min(1.0) * 100.0, "%");
     add("Luck", "Mask hooks", r.hooks as f32, "");
+    add("Street", "Enemies", (1.0 + r.get(Stat::Difficulty)) * 100.0, "%");
     for m in &mut out {
         m.more = m.name != "Reload time";
         if m.name == "Health" {
@@ -1617,6 +1619,7 @@ fn stat_name(s: Stat) -> String {
         Stat::Health => "health",
         Stat::Wax => "wax",
         Stat::Luck => "luck",
+        Stat::Difficulty => "difficulty",
     }
     .into()
 }
