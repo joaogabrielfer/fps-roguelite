@@ -347,6 +347,7 @@ João: "i want more diversity and better musics and sound". And after six clips:
   - Cut: the word that stands in the street, and the masks between the shots. The masks are only on the workshop wall
 - **Message 143, the next build round** (27 December). João lets DeepSeek V4.1 Flash agents help with the code. 3D, sounds and design stay with Claude, and all their code is read before it goes in
   - [ ] **Both Barrels** first, as asked in message 133: "shoot 2 pellets side by side, with some convergence ... almost like 2 circle that meet on the center (a bit like a venn diagram)"
+    - Built, waiting for João to play it. Bots do about as well with it as with the plain shotgun (749 and 773 kills in a night, 40 nights each). The first numbers made it weaker, so the longer wait between shots went and the slugs got thicker
     - **Proposals:** two heavy slugs from two barrels, 0.84 m apart, that meet 12 metres ahead. Between two people each gets one, one person gets both. Where they meet they hit half again as hard. The two circles of the crosshair stand where the slugs go at the distance of what you look at, and what they share turns gold when both hit the same person there
   - [ ] **"start working on the new parts"**, read as the list of parts to redo from message 133. In small rounds. The first round:
     - [ ] Reverse Choke and Ejector Seat: new looks that change the outline. The chair goes, the spring stays
