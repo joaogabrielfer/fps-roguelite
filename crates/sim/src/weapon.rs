@@ -273,6 +273,15 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     }
 }
 
+/// How fast you jump up to somebody at most, in m/s, and how much of that is left going up after the blow.
+const LEAP: f32 = 24.0;
+const HANGS: f32 = 6.0;
+
+/// Somebody threw them, and they haven't come down.
+fn flies(e: &crate::enemy::Enemy) -> bool {
+    e.thrown && !e.on_ground
+}
+
 /// Somebody is just too far away, right in front of you: you go to them with the blow.
 fn step_in(sim: &mut Sim, data: &Data, def: &Attack) {
     if def.steps_in <= 0.0 {
@@ -283,9 +292,21 @@ fn step_in(sim: &mut Sim, data: &Data, def: &Attack) {
         let d = &data.enemies[&e.kind];
         let to = e.middle(d) - eye;
         let far = to.length() - d.width * 0.5;
-        (far > def.range * 0.55 && far < def.range + 1.3 && to.dot(look) > to.length() * 0.86 && sim.solid.ray(eye, to.normalize_or_zero(), to.length()).1.is_none()).then_some((far, to))
+        let more = if flies(e) { def.leaps.max(1.3) } else { 1.3 };
+        (far > def.range * 0.55 && far < def.range + more && to.dot(look) > to.length() * 0.86 && sim.solid.ray(eye, to.normalize_or_zero(), to.length()).1.is_none()).then_some((far, to, flies(e)))
     });
-    let Some((_, to)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else { return };
+    let Some((far, to, up)) = near.min_by(|a, b| a.0.total_cmp(&b.0)) else { return };
+    if up && def.leaps > 0.0 {
+        // Up to them, and there when the blow lands.
+        let fast = ((far - def.range * 0.6) / def.windup.max(0.07)).clamp(7.0, LEAP);
+        let dir = to.normalize_or_zero();
+        let more = fast - sim.player.vel.dot(dir);
+        if more > 0.0 {
+            sim.player.vel += dir * more;
+            sim.player.on_ground &= sim.player.vel.y <= 0.0;
+        }
+        return;
+    }
     let dir = crate::player::flat(to).normalize_or_zero();
     let more = def.steps_in - sim.player.vel.dot(dir);
     if more > 0.0 {
@@ -421,7 +442,8 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     let d = &data.enemies[&e.kind];
                     let to = e.middle(d) - eye;
                     let l = to.length();
-                    (l < def.range + d.width * 0.5
+                    let more = if flies(e) { def.leaps * 0.5 } else { 0.0 };
+                    (l < def.range + more + d.width * 0.5
                         && (l < 1.0 || to.dot(look) / l > cos)
                         && sim.solid.ray(eye, to / l.max(0.01), l).1.is_none())
                     .then(|| (e.id, l, to.dot(look) / l.max(0.01)))
@@ -435,6 +457,10 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
             let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
             // With a run-up it kicks harder.
             let mine = def.own_speed * sim.player.vel.dot(look).max(0.0);
+            // Only after jumping up to somebody, so a big bounce of your own stays as high as it is.
+            if def.leaps > 0.0 && !second && hits.iter().any(|h| sim.enemy(h.0).is_some_and(flies)) {
+                sim.player.vel.y = sim.player.vel.y.min(HANGS);
+            }
             let me = sim.player.clone();
             for (id, _, _) in hits {
                 let aloft = def.air_push > 0.0 && sim.enemy(id).is_some_and(|e| !e.on_ground);
@@ -451,10 +477,11 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     } else if def.flings || aloft && def.lift < 0.0 {
                         e.vel = Vec3::ZERO;
                         if def.above > 0.0 {
-                            // Over you, also when you're in the air and they aren't.
+                            // Over you, also when you're in the air and they aren't. Heavy ones only just.
                             let g = data.movement.air.gravity;
-                            let top = me.pos.y + me.vel.y.max(0.0).powi(2) / (2.0 * g) + def.above;
-                            push.y = push.y.max((2.0 * g * (top - e.pos.y).max(0.0)).sqrt() * data.enemies[&e.kind].weight);
+                            let weight = data.enemies[&e.kind].weight;
+                            let top = me.pos.y + me.vel.y.max(0.0).powi(2) / (2.0 * g) + def.above / weight.max(1.0);
+                            push.y = push.y.max((2.0 * g * (top - e.pos.y).max(0.0)).sqrt() * weight);
                         }
                         e.down = e.down.max(1.3);
                         e.fling();

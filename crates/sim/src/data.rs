@@ -385,7 +385,8 @@ pub struct Attack {
     pub air_damage: f32,
     /// The push is multiplied by this for somebody who is in the air. 0 means no change.
     pub air_push: f32,
-    /// Whoever it hits goes at least this far above the highest place you will be, wherever you are now. 0 is only `lift`.
+    /// Whoever it hits goes at least this far above the highest place you will be, wherever you are now. Heavy ones that
+    /// many times less. 0 is only `lift`.
     pub above: f32,
     /// Whoever it hits flies, and hurts those they hit.
     pub flings: bool,
@@ -393,6 +394,8 @@ pub struct Attack {
     pub topples: f32,
     /// Somebody just out of reach in front of you: you step in this fast.
     pub steps_in: f32,
+    /// Somebody you threw into the air may be this much further away: you jump up to them with the blow.
+    pub leaps: f32,
     /// This part of the push goes to your left. For blows in a row.
     pub across: f32,
     /// Shells loaded for everyone that somebody it sent flying hits.

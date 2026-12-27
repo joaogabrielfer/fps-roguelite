@@ -1939,3 +1939,11 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 180. The Judges and melee, 2026-12-27
 
 > wait, what did you do for the unbalanced judges fight? did you seriously just added one more no missing judge? this makes no sense. the problem is i cant hit them with melee. lets talk about this on the next design document too
+
+### 181. Hitting people in the air, 2026-12-27
+
+> i should also be able to hit enemies i throw in the air
+
+### 182. Heavy ones get lifted less, 2026-12-27
+
+> heavy enemies should get lifted less

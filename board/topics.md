@@ -2,7 +2,7 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 180.
+Up to message 182.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Up to message 180.
 | Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143, 151, 168, 172, 176 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133, 172, 176 | Weapon | Built |
 | Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143, 148 | Weapon | Built |
-| Gauntlets | 1, 3, 4, 109, 143, 151, 152, 158, 159, 177, 178 | Weapon | Built without parts, hits in a row of four |
+| Gauntlets | 1, 3, 4, 109, 143, 151, 152, 158, 159, 177, 178, 181, 182 | Weapon | Built without parts, hits in a row of four |
 | Revolver | 3, 11, 96, 106, 108, 109, 111, 128, 130, 131, 132, 133, 167, 168 | Weapon | Set, to be built |
 | Mutations and ash | 3, 4, 9, 11, 106, 108, 109 | Weapon | Set, to be built |
 | Smith, shop, stall | 3, 4, 64, 65, 88, 90, 91, 96, 99, 103, 106, 108, 109, 161, 164 | Inside a run | Set, to be built |

@@ -42,7 +42,8 @@ A weapon with `[[row]]` hits differently every time, like the gauntlets. Each en
 - `how` is what it looks like: `right`, `left`, `hook` or `smash`. A new one needs a new movement in `frontends/raylib/src/view/fists.rs`.
 - `damage`, `push`, `cooldown` and `range` are so many times the ones of `[attack]`. `windup`, `lift`, `angle`, `most`, `flings` and `topples` replace them. `across` pushes to the side.
 - `topples` is how many blows it counts as for somebody big. `footing` on an enemy is how many of them it takes until they fall. Until then they only stumble, and after a fall they stand firm for a while.
-- `above`: whoever a blow lifts goes this many metres higher than the highest place you'd reach yourself. The gauntlets' Lift has it.
+- `above`: whoever a blow lifts goes this many metres higher than the highest place you'd reach yourself. Divided by their weight, so heavy ones only just. The gauntlets' Lift has it.
+- `leaps`: somebody you threw into the air may be this many metres further away, and you jump up to them with the blow.
 - `steps_in`: somebody just out of reach, and you go to them this fast with the blow.
 
 ## A weapon like the revolver

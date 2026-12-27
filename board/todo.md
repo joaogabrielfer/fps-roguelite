@@ -439,7 +439,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "the old weapon images are still showing the candle on them": whip, shotgun and revolver printed again
   - [ ] "what does range on the revolver do?" Answer: almost nothing, it reaches 70 m already. Ask if it should stop coming up for the revolver
 
-- [ ] **Messages 168 to 180 (27 December)**
+- [ ] **Messages 168 to 182 (27 December)**
   - [x] "a revolver with merry go round now has auto attack on m1": one press is one shot, for every revolver
   - [x] "the umbrella (item that when holding space you fall slow) activate third person"
   - [x] "a difficulty stat, that makes more enemies spawn, like in megabonk": 8, 14 or 22 % more people. The Royal one brings the next wave sooner. Name and numbers are mine
@@ -457,6 +457,8 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "why did you write "as fortnite" on the sensibility? it makes no sense": it says "Mouse speed" now, with the same scale
   - [x] "is the thing i asked for the gentleman in? because i dont feel like so": it was in, but he came in 9 % of the rooms and never in João's last night (played back). 25 % now, and `add gentleman` in the console calls him
   - [ ] "the problem is i cant hit them with melee. lets talk about this on the next design document too": the Judges, on the page
+  - [x] "i should also be able to hit enemies i throw in the air": after a Lift they were out of reach most of the time. A punch jumps up to them now, from up to 3 m further away
+  - [x] "heavy enemies should get lifted less": the height is divided by their weight. A huddle goes 1.2 m up, a big head 0.9 m, everybody normal at least 3 m
 
 ## 8. Later, in this order
 

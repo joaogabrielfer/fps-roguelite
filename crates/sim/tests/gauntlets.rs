@@ -139,6 +139,63 @@ fn lift_always_sends_them_above_you() {
 }
 
 #[test]
+fn heavy_ones_go_up_less_but_still_over_you() {
+    for high in [0.0, 1.5] {
+        let up = |kind: &str| {
+            let mut s = with();
+            (s.player.yaw, s.player.pitch) = (0.0, 0.0);
+            let id = put(&mut s, 2.6, 0.0);
+            let e = s.enemy_mut(id).unwrap();
+            // It has just stumbled as often as it can.
+            (e.kind, e.health, e.shaken, e.since_hurt) = (kind.into(), 5000.0, 9.0, 0.1);
+            s.player.pos.y += high;
+            s.player.on_ground = high <= 0.0;
+            let there = at(&s, id, 1.0);
+            face(&mut s, there);
+            assert_eq!(hits(&lift(&mut s)).len(), 1, "{kind} from {high}");
+            let (mut top, mut mine) = (0.0f32, 0.0f32);
+            for _ in 0..HZ {
+                go(&mut s, 1.0 / HZ as f32, 0);
+                (top, mine) = (top.max(s.enemy(id).unwrap().pos.y), mine.max(s.player.pos.y));
+            }
+            (top - mine, high)
+        };
+        let (light, huddle, head) = (up("dummy"), up("huddle"), up("big_head"));
+        assert!(light.0 > huddle.0 + 1.0 && huddle.0 > head.0 && head.0 > 0.3, "{light:?} {huddle:?} {head:?}");
+    }
+}
+
+#[test]
+fn whoever_you_lift_can_be_punched_the_whole_time_they_are_up() {
+    // You stay on the ground or jump after them, and punch early, at the top, or when they come down.
+    for jumps in [false, true] {
+        for wait in [0.35, 0.5, 0.65, 0.8] {
+            let mut s = with();
+            (s.player.yaw, s.player.pitch) = (0.0, 0.0);
+            let id = put(&mut s, 1.6, 0.0);
+            s.enemy_mut(id).unwrap().health = 5000.0;
+            let there = at(&s, id, 0.9);
+            face(&mut s, there);
+            assert_eq!(hits(&lift(&mut s)).len(), 1);
+            go(&mut s, wait, if jumps { Input::JUMP } else { 0 });
+            assert!(!s.enemy(id).unwrap().on_ground, "down already after {wait}");
+            let there = at(&s, id, 0.9);
+            face(&mut s, there);
+            let (from, far) = (s.player.pos.y, there.distance(s.player.eye(&s.data.movement)));
+            let e = punch(&mut s);
+            assert!(hits(&e).iter().any(|h| h.0 == id), "jumps {jumps}, {wait} s: {far} m away");
+            // And you don't end up on the roofs.
+            let mut top = from;
+            for _ in 0..HZ {
+                go(&mut s, 1.0 / HZ as f32, 0);
+                top = top.max(s.player.pos.y);
+            }
+            assert!(top - from < 4.0, "{}", top - from);
+        }
+    }
+}
+
+#[test]
 fn a_punch_on_somebody_in_the_air_pushes_them_clearly_further() {
     let run = |aloft: bool| {
         let mut s = with();

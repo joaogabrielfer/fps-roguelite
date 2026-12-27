@@ -308,7 +308,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
 
 - One per run.
 - **First six:** whip (the default), shotgun, facão, gauntlets, war hammer, revolver. Each melee weapon has a way to hit at range. The facão is the katana with a new name and the same parts.
-  - **How the gauntlets hit.** One blow after the other, never the same twice: right, left, a hook, and at last both hands down on the head, which is much heavier. A bit slower and heavier than at first, with more impact. Lift is an uppercut with the right hand and throws people high. Whoever it hits always goes higher than you are, also when you're in the air. They should feel a bit like the gauntlets in Hades. Some of their parts play with the row.
+  - **How the gauntlets hit.** One blow after the other, never the same twice: right, left, a hook, and at last both hands down on the head, which is much heavier. A bit slower and heavier than at first, with more impact. Lift is an uppercut with the right hand and throws people high. Whoever it hits always goes higher than you are, also when you're in the air. Heavy ones go up less. You can hit whoever you threw into the air: a punch jumps up to them. They should feel a bit like the gauntlets in Hades. Some of their parts play with the row.
 - **The whip:** a crack in a straight line, 9 metres long. The last three metres hurt two and a half times as much and also hurt everyone next to the one you hit, and the crosshair shows when someone is in them. It's weak up close. The second attack catches an enemy. How fast they fly afterwards decides how much it hurts them and whoever they hit, so speed takes out a row and standing still doesn't kill. What you do with them is still being tried, see [Not decided yet](#not-decided-yet). Cracking the floor while falling gives a small hop. It teaches distance.
 - **Second attacks that stay:** all three of the whip (*swing* them through the crowd and let go, *yank* so you fly at each other, *throw*), and only the *kick* of the shotgun. The firework and the shove with the stock go.
   - The whip starts with the *throw*. It's more than a weak swing.
@@ -669,3 +669,4 @@ Two on the way, then the King.
 | 2026-12-27 | The candle burns in short bursts you can add up by pressing again, instead of on and off |
 | 2026-12-27 | A small skull on a door is a small boss, a big one means a boss comes next, and question marks are only for special things |
 | 2026-12-27 | Lift always throws people higher than you are. The mouse row doesn't name Fortnite. The Judges are wrong for melee because you can't reach them: a design round, together with the gauntlet parts |
+| 2026-12-27 | People you throw into the air can be hit there. Heavy ones get lifted less |
