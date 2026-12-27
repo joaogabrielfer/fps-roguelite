@@ -454,14 +454,20 @@ def kickback():
 
 
 def reverse_choke():
-    p = curve([(-0.62, 0.30, 0), (-0.10, 0.34, 0), (0.22, 0.24, 0), (0.32, 0.0, 0), (0.22, -0.24, 0), (-0.10, -0.34, 0), (-0.62, -0.30, 0)], 8)
-    m = tube(p, 0.125, 16, "red", flat=0.8)
-    for y in (0.305, -0.305):
-        m = m + tube([(-0.60, y, 0), (-0.86, y * 0.97, 0)], 0.130, 16, "bone", flat=0.8)
-    for y in (0.40, 0.0, -0.40):
-        o = v(-1.02 - (0.14 if y == 0 else 0), y * 0.45, 0)
-        m = m + mark(lambda: tube([o - v(0.22, 0, 0), o], 0.018, 6, "ink") + hull([o + v(0, 0.055, 0), o - v(0, 0.055, 0), o + v(0.11, 0, 0), o + v(0, 0, -0.03)], "ink"))
-    return m + tube([(0.30, 0, 0), (0.70, 0, 0)], [0.10, 0.13], 18, "steel") + tube([(0.66, 0, 0), (0.74, 0, 0)], 0.15, 18, "brass")
+    """A grapnel, thrown: four hooks that bend back, a ring, and the rope behind it."""
+    m = tube([(-0.02, -0.30, 0), (-0.02, 0.42, 0)], [0.085, 0.060], 18, "steel") + tube([(-0.02, 0.02, 0), (-0.02, 0.09, 0)], 0.110, 20, "brass")
+    for i in range(4):
+        a = math.radians(24 + 90 * i)
+        out, t = v(math.cos(a), 0, math.sin(a)), v(-math.sin(a), 0, math.cos(a))
+        at = lambda r, y: v(-0.02, y, 0) + out * r
+        p = curve([at(0.03, -0.26), at(0.16, -0.50), at(0.40, -0.52), at(0.58, -0.30), at(0.62, -0.04)], 8)
+        m = m + tube(p, list(np.linspace(0.075, 0.046, len(p))), 14, "steel", flat=1.2)
+        c = at(0.62, -0.06)
+        m = m + hull([c + t * 0.12, c - t * 0.12, c + out * 0.04, c - out * 0.05, c - v(0, 0.12, 0), at(0.60, 0.22)], "steel2", 25)
+    ring = [v(-0.02 + math.cos(a) * 0.10, 0.52 + math.sin(a) * 0.10, 0) for a in np.linspace(0, TAU, 28)]
+    m = m + tube(ring, 0.030, 10, "brass", caps=False)
+    rope = curve([(-0.02, 0.44, -0.05), (0.06, 0.62, -0.06), (0.24, 0.66, 0.0), (0.40, 0.56, 0.04), (0.58, 0.62, 0), (0.70, 0.82, 0)], 9)
+    return (m + tube(rope, [0.045 + 0.008 * (i % 2) for i in range(len(rope))], 9, "rope") + sculpt([(ball((0.05, 0.60, -0.05), 0.080), "rope", 0)], 0.016, 120)).moved(rot=turn(z=24))
 
 
 def brass_horn():
@@ -1084,8 +1090,9 @@ def ball_and_chain():
 
 PARTS += seconds.CARDS["whip"] + seconds.CARDS["shotgun"] + [ball_and_chain]
 # And so has the revolver, with everything that goes on it.
+import gauntlet
 import revolver
 PARTS += revolver.CARDS
 
 # What fine.py makes besides the masks.
-FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver]}
+FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver, gauntlet.laid_gauntlets]}

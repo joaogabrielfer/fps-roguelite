@@ -73,15 +73,28 @@ def kickback():
 
 
 def reverse_choke():
-    p = curve([(-0.112, 0.000, -0.20), (-0.116, 0.004, -0.06), (-0.108, 0.026, 0.055), (-0.060, 0.062, 0.125), (0, 0.072, 0.145), (0.060, 0.062, 0.125), (0.108, 0.026, 0.055), (0.116, 0.004, -0.06), (0.112, 0.000, -0.20)], many(2, 8))
-    m = tube(p, 0.036, many(7, 24), "red", smooth=60)
-    for d in (-1, 1):
-        x = d * 0.112
-        m = m + tube([(x, 0, -0.195), (x, 0, -0.200), (x, 0, -0.282), (x, 0, -0.290)], [0.036, 0.0385, 0.0385, 0.034], many(8, 24), "bone", smooth=40)
-        m = m + tube([(x, 0, -0.190), (x, 0, -0.203)], 0.0405, many(8, 24), "steel2", smooth=40)
-        # What holds it.
-        m = m + block((d * 0.072, 0, -0.020), (0.060, 0.022, 0.030), "steel2", bevel=0.004) + knob((d * 0.118, 0.034, -0.020), 0.011, "brass")
-    return m + ahead([(0.010, 0.074), (0.006, 0.080), (-0.036, 0.080), (-0.040, 0.074), (-0.041, 0.060)], many(10, 36), "steel2", smooth=30)
+    """A grapnel from a fishing boat: four hooks that open around the muzzle and bend back, and the rope it hung from."""
+    n = many(12, 48)
+    m = ahead([(0.062, 0.070), (0.058, 0.082), (0.044, 0.084), (0.040, 0.078), (-0.020, 0.078), (-0.024, 0.088), (-0.044, 0.088), (-0.050, 0.080), (-0.050, 0.070)], n, ["brass"] * 3 + ["steel"] * 2 + ["steel2"] * 4, smooth=35)
+    for i in range(4):
+        a = math.radians(45 + 90 * i)
+        out, t = v(math.cos(a), math.sin(a), 0), v(-math.sin(a), math.cos(a), 0)
+        at = lambda r, z: out * r + v(0, 0, z)
+        line = curve([at(0.076, 0.010), at(0.082, -0.060), at(0.104, -0.124), at(0.150, -0.146), at(0.188, -0.112), at(0.196, -0.056)], many(2, 8))
+        m = m + tube(line, list(np.linspace(0.0165, 0.0100, len(line))), many(6, 18), "steel", flat=1.25, smooth=60)
+        # The flat end that bites, and its point.
+        c = at(0.196, -0.062)
+        m = m + hull([c + t * 0.030 + v(0, 0, 0.006), c - t * 0.030 + v(0, 0, 0.006), c + out * 0.008, c - out * 0.008, c + v(0, 0, -0.030), at(0.186, 0.022)], "steel2", 25)
+        m = m + knob(at(0.090, -0.034), 0.0105, "brass")
+    # The rope, wound around the barrels and tied off below.
+    turns = 4
+    k = many(9, 36)
+    rope = [v(math.sin(q) * 0.080, math.cos(q) * 0.064, 0.078 + q / TAU * 0.0215) for q in np.arange(turns * k + 1) / k * TAU]
+    m = m + tube(rope, 0.0125, many(5, 12), "rope", smooth=60)
+    s = side()
+    end = v(s * 0.040, -0.062, 0.150)
+    m = m + tube(curve([end, end + v(s * 0.024, -0.030, 0.010), end + v(s * 0.014, -0.078, 0.018), end + v(s * 0.030, -0.118, 0.010)], many(2, 7)), 0.0105, many(5, 12), "rope", smooth=60) + knob(end + v(s * 0.018, -0.060, 0.016), 0.0190, "rope")
+    return m
 
 
 def brass_horn():
@@ -267,20 +280,6 @@ def short_shell():
     return ahead([(-0.1480, 0.0), (-0.1480, 0.012), (-0.1500, 0.013), (-0.1500, 0.036), (-0.1470, 0.037), (-0.1470, 0.045), (-0.156, 0.0455)], many(12, 40), ["steel2", "brass", "brass", "red", "brass", "brass"], v(0, 0.036, 0), 40)
 
 
-def seat(c, s, back=1):
-    """A small chair of red leather with brass tacks."""
-    c = v(*c)
-    m = Mesh()
-    r = 0.012 * s
-    for at, size, rot in ((v(0, 0, 0), (0.100, 0.026, 0.088), None), (v(0, 0.056, back * 0.046), (0.100, 0.096, 0.022), turn(x=back * 12))):
-        m = m + (sculpt([(box(c + at * s, v(*size) * s * 0.5, r * 0.9, rot), "red", 0)], 0.006 * s, 400) if FINE else block(c + at * s, v(*size) * s, "red", rot, r))
-    m = m + block(c + v(0, -0.018, 0) * s, v(0.108, 0.012, 0.096) * s, "wood", None, 0.003)
-    for x in (-0.030, 0, 0.030):
-        for y in (0.040, 0.076):
-            m = m + knob(c + v(x, y, back * (0.046 + (y - 0.056) * 0.21) - 0.0125) * s, 0.0062 * s, "brass")
-    return m
-
-
 def spring(a, b, r, thick, turns, mat="steel"):
     a, b = v(*a), v(*b)
     d = b - a
@@ -293,20 +292,17 @@ def spring(a, b, r, thick, turns, mat="steel"):
 
 
 def ejector_seat():
-    e = v(0, -0.092, 0.300)
+    """No wood at all: a spring from a truck, as thick as your arm, with something to sit on at the end."""
+    e = v(0, -0.100, 0.330)
     way = turn(x=17)
-    m = tube([(0, 0.010, -0.010), e], 0.016, many(6, 20), "steel2") + spring((0, 0.002, 0.020), e, 0.046, 0.0105, 5)
-    m = m + tube([(0, 0.006, -0.004), (0, -0.002, 0.020)], 0.052, many(8, 32), "brass")
-    m = m + block(e + v(0, -0.002, 0.012), (0.080, 0.190, 0.020), "wood", way, 0.005)
-    m = m + (sculpt([(box(e + v(0, -0.004, 0.040), (0.040, 0.092, 0.026), 0.022, way), "red", 0)], 0.004, 700) if FINE else block(e + v(0, -0.004, 0.040), (0.080, 0.184, 0.048), "red", way, 0.018))
-    for y in (-0.055, 0.0, 0.055):
-        m = m + knob(e + way @ v(0.0405, y, 0.030), 0.0075, "brass") + knob(e + way @ v(-0.0405, y, 0.030), 0.0075, "brass")
+    m = tube([(0, 0.010, -0.010), e], 0.017, many(6, 20), "steel2") + spring((0, 0.000, 0.030), e, 0.066, 0.0150, 5)
+    m = m + tube([(0, 0.008, -0.006), (0, -0.004, 0.030)], 0.066, many(9, 32), "brass")
+    m = m + tube([e - way @ v(0, 0, 0.012), e + way @ v(0, 0, 0.006)], 0.076, many(10, 36), "brass")
+    m = m + block(e + v(0, -0.002, 0.014), (0.094, 0.210, 0.020), "wood", way, 0.005)
+    m = m + (sculpt([(box(e + v(0, -0.004, 0.044), (0.047, 0.102, 0.028), 0.024, way), "red", 0)], 0.004, 700) if FINE else block(e + v(0, -0.004, 0.044), (0.094, 0.204, 0.052), "red", way, 0.020))
+    for y in (-0.062, 0.0, 0.062):
+        m = m + knob(e + way @ v(0.0475, y, 0.034), 0.0080, "brass") + knob(e + way @ v(-0.0475, y, 0.034), 0.0080, "brass")
     return m
-
-
-def ejector_chair():
-    """The seat itself. It stands on the barrels, and jumps when you reload."""
-    return seat((0, 0, 0), 1.0)
 
 
 # ---------- shotgun: underside. From the middle of the wood that slides ----------
@@ -607,7 +603,7 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
-HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, short_goodbye, short_pot, short_shell, ejector_seat, ejector_chair, spur, spur_wheel, skid_plate,
+HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel, skid_plate,
                                        riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, ball_and_chain, coat_hook, both_feet, stomp)}
 
 # The parts of the revolver have a file of their own, together with it.
