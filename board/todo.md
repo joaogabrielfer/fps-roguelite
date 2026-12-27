@@ -529,6 +529,10 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] The end of a night: "Change it"
     - [ ] The sign for a slam: "make it almost like some dirt is displaced from the ground. no particles going up, just a tiny spiked raise on what is now that dotted line"
 
+- [ ] **Message 191 (27 December)**
+  - [~] "on the implementation round, lets also do more things at once. you can spawn many subagents"
+  - [ ] "for this next design, start talking about the fittin and gear"
+
 ## 8. Later, in this order
 
 - The Judges (branch `judges`), the menu as a place with fixed cameras, the map editor

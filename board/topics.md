@@ -2,12 +2,12 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 190.
+Up to message 191.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
 | Candle, wax, the Neighbour | 4, 9, 11, 14, 16, 26, 28, 46, 66, 75, 81, 96, 99, 106, 108, 109, 110, 111, 153, 165, 166, 173, 185, 190 | Inside a run | Set, to be built |
-| Pins and the Fitting | 1, 2, 3, 4, 9, 11, 96, 106, 109, 171 | Before a run | Set, to be built |
+| Pins and the Fitting | 1, 2, 3, 4, 9, 11, 96, 106, 109, 171, 191 | Before a run | Set, to be built |
 | Perks | 1, 3, 4, 9, 11, 65, 106, 108, 109 | Perks | Set, nine |
 | Costumes and wildcards | 3, 4, 6, 8, 9, 11, 96, 106, 108, 109 | Costumes, Wildcards | Set, to be built |
 | Items and relics | 1, 2, 3, 4, 5, 6, 9, 11, 31, 32, 34, 37, 39, 55, 56, 87, 92, 94, 96, 99, 106, 108, 109, 169, 184, 190 | Items | Set, to be built |
@@ -25,7 +25,7 @@ Up to message 190.
 | Bosses | 2, 3, 4, 9, 11, 14, 99, 106, 109, 130, 154, 155, 158, 160, 175, 177, 179, 180, 184, 190 | Bosses | The Judges half built on branch `judges` |
 | Maps and rooms | 1, 2, 3, 7, 9, 11, 14, 24, 28, 58, 64, 65, 66, 90, 94, 96, 99, 100, 103, 105, 106, 184, 190 | Maps | Cemetery Hill is next |
 | Weather | 3, 5, 9, 66, 96, 99, 106 | World and look | Built. Splashes, clouds and lightning to do |
-| Movement and gear | 1, 2, 3, 4, 5, 9, 11, 14, 26, 28, 66, 96, 99, 106, 108, 109, 110, 111, 149, 165, 174, 179, 189, 190 | Movement | Built |
+| Movement and gear | 1, 2, 3, 4, 5, 9, 11, 14, 26, 28, 66, 96, 99, 106, 108, 109, 110, 111, 149, 165, 174, 179, 189, 190, 191 | Movement | Built |
 | Slow builds | 96, 106, 108, 109 | Not decided yet, Items, Masks | All four built |
 | Enemies | 2, 3, 4, 9, 11, 14, 16, 19, 20, 28, 55, 66, 96, 99, 106, 128, 130, 132, 152, 154, 160, 162, 170, 175, 179, 184, 190 | Enemies and bosses | Built for three acts, with three bosses and four small ones |
 | The picture, dirt, fonts | 5, 9, 11, 14, 15, 26, 28, 38, 66, 99, 106, 108, 109, 169, 170, 174 | World and look | Built. New item models to do |

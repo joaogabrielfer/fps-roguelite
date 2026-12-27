@@ -2087,3 +2087,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > - [l-slam] The new sign for a slam: Change it. make it almost like some dirt is displaced from the ground. no particles going up, just a tiny spiked raise on what is now that dotted line
 > - [l-kick] Both Feet from outside: Good
 > - [l-gent] The Gentleman's moment and the sound of C: Good
+
+### 191. More at once, and the Fitting and gear in the next design, 2026-12-27
+
+> on the implementation round, lets also do more things at once. you can spawn many subagents. also, for this next design, start talking about the fittin and gear.
