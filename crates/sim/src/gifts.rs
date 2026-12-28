@@ -574,6 +574,9 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         paid = (paid as f32 * r.pays(&data)).round() as u32;
     }
     sim.events.push(Event::Door { kind: door });
+    if let Some(other) = other_door(sim, door) {
+        grant_door(sim, other);
+    }
     if matches!(door, DoorKind::Double | DoorKind::Small | DoorKind::Question) {
         crate::small::behind(sim, door);
     }
@@ -581,6 +584,43 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
     if paid > 0 {
         take_teeth(sim, paid);
     }
+}
+
+/// What the Church Key gives you at a door: one of the other doors this room offered, if it still can in this act.
+fn other_door(sim: &mut Sim, taken: DoorKind) -> Option<DoorKind> {
+    let r = sim.run.as_ref()?;
+    if !r.item("church_key") || r.quirks.key_act == Some(r.place().act) {
+        return None;
+    }
+    let other = r.doors.iter().copied().find(|d| *d != taken && crate::items::door_words(*d).is_some())?;
+    if let Some(r) = sim.run.as_mut() {
+        r.quirks.key_act = Some(r.place().act);
+    }
+    Some(other)
+}
+
+/// What was behind another door, without going through it or meeting whoever guards it.
+fn grant_door(sim: &mut Sim, door: DoorKind) {
+    let data = sim.data.clone();
+    let mut paid = 0;
+    if let Some(r) = &mut sim.run {
+        match door {
+            DoorKind::Part => r.gifts.push_back(Gift::Part),
+            DoorKind::Mask => r.gifts.push_back(Gift::Mask),
+            DoorKind::Double => r.gifts.extend([Gift::Part, Gift::Mask]),
+            DoorKind::Cursed | DoorKind::Small | DoorKind::Question => r.gifts.push_back(Gift::Royal),
+            DoorKind::Vault => paid = data.run.teeth.vault,
+            DoorKind::Wax => taller(r, &data),
+            DoorKind::Shop | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
+        }
+        if paid > 0 {
+            paid = (paid as f32 * r.pays(&data)).round() as u32;
+        }
+    }
+    if paid > 0 {
+        take_teeth(sim, paid);
+    }
+    sim.events.push(Event::ChurchKey { kind: door });
 }
 
 /// The candle grows for the rest of the run, and is full.

@@ -234,6 +234,8 @@ pub enum Event {
     /// Not enough teeth for that.
     Poor,
     Door { kind: crate::data::DoorKind },
+    /// Church Key: what was behind a door you didn't take.
+    ChurchKey { kind: crate::data::DoorKind },
     Teeth { got: u32 },
     /// A mask reached a new level.
     Grew { mask: String, level: u32 },

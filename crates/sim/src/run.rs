@@ -221,7 +221,7 @@ impl Run {
     pub fn heal(&mut self, by: f32) {
         let over = (self.health + by - self.most_health).max(0.0);
         self.health = (self.health + by).min(self.most_health);
-        if self.has(Stat::Health) || self.stitched("overfull") {
+        if self.has(Stat::Health) {
             self.shield = (self.shield + over).min(self.most_health * 0.3);
         }
     }
@@ -792,19 +792,25 @@ pub fn step(sim: &mut Sim) {
         }
     }
     let walks = crate::heavy::walks(sim);
+    let me = sim.player.pos;
+    let overfull = data.masks.get("butcher").and_then(|m| m.stitch.get("overfull")).and_then(|s| s.much.first()).copied().unwrap_or(1.0);
     let Some(r) = &mut sim.run else { return };
     r.walks = walks;
     let vigil = walks && r.stitched("vigil");
     let high = r.stitched("high_flame") && !sim.player.on_ground;
     let glove = if r.item("left_glove") { crate::items::much(&data, "left_glove", 0) } else { 1.0 };
-    for (crash, second, worth) in kills {
+    for ((crash, second, worth), at) in kills.into_iter().zip(places.iter().copied()) {
         let many = worth as f32;
         r.kills += 1;
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
         let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
-        r.wax = (r.wax + many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
+        let mut feed = many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k;
+        if r.stitched("overfull") && r.health + 0.001 >= r.most_health && at.distance(me) < 4.0 {
+            feed += many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * overfull;
+        }
+        r.wax = (r.wax + feed).min(r.most_wax);
         r.heal(many * d.body.kill * if r.curse == Some(Curse::DryMouth) { 0.5 } else { 1.0 });
         r.got += if r.practice { 0 } else { worth };
         if r.got >= r.need {

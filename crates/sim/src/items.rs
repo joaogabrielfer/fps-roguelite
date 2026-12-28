@@ -24,8 +24,8 @@ pub struct Grave {
 #[derive(Clone, Debug)]
 pub struct Quirks {
     pub kills: u32,
-    /// The Church Key has a hit left in this room.
-    pub(crate) knock: bool,
+    /// The Church Key was used in this act.
+    pub(crate) key_act: Option<usize>,
     /// Seconds the Candle Stub still burns, and whether it was used here.
     pub stub: f32,
     pub(crate) stubbed: bool,
@@ -66,7 +66,7 @@ impl Default for Quirks {
     fn default() -> Self {
         Quirks {
             kills: 0,
-            knock: true,
+            key_act: None,
             stub: 0.0,
             stubbed: false,
             blood: 0,
@@ -105,6 +105,19 @@ impl Run {
 /// One of the numbers an item works with.
 pub(crate) fn much(data: &Data, id: &str, i: usize) -> f32 {
     data.items.get(id).and_then(|d| d.much.get(i)).copied().unwrap_or(1.0)
+}
+
+/// What lies behind a door, in a few words. None for the ones with nothing to give.
+pub fn door_words(kind: DoorKind) -> Option<&'static str> {
+    match kind {
+        DoorKind::Part => Some("a part for your weapon"),
+        DoorKind::Mask => Some("a mask"),
+        DoorKind::Vault => Some("gold teeth"),
+        DoorKind::Wax => Some("a taller candle"),
+        DoorKind::Double => Some("a part and a mask"),
+        DoorKind::Cursed | DoorKind::Small | DoorKind::Question => Some("a Royal level-up"),
+        DoorKind::Shop | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => None,
+    }
 }
 
 /// The second attacks as they are now: what a part brings goes first, then the last item, then the one you chose.
@@ -168,7 +181,7 @@ pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
     Some(match id {
         "firecracker_string" | "drowned_rosary" => left(id),
         "marching_drum" => format!("{} of {} hits in time", q.drum, much(data, id, 0) as u32),
-        "church_key" => if q.knock { "Ready for your first hit" } else { "Used in this room" }.into(),
+        "church_key" => if q.key_act != Some(r.place().act) { "Ready for a door you don't take" } else { "Used in this act" }.into(),
         "candle_stub" => if q.stubbed { "Used in this room" } else { "Still here if your candle goes out" }.into(),
         "spare_spring" => if q.spring { "Wound up" } else { "Winding up" }.into(),
         "snuffer" if r.flame.out > 0.0 => "Your candle is out. Nobody sees you".into(),
@@ -279,6 +292,7 @@ pub(crate) fn take(sim: &mut Sim, id: &str) {
     let Some(r) = sim.run.as_mut().filter(|r| data.items.contains_key(id) && !r.item(id)) else { return };
     r.items.push(id.into());
     match id {
+        "church_key" => r.quirks.key_act = None,
         "rewound" => {
             let n = r.quirks.past.len().saturating_sub(much(&data, id, 0) as usize);
             let teeth: u32 = r.quirks.past.clone()[n..].iter().map(|d| again(r, &data, *d)).sum();
@@ -343,7 +357,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
-    (q.knock, q.stub, q.stubbed, q.pair, q.letter, q.crow) = (true, 0.0, false, None, None, 0.0);
+    (q.stub, q.stubbed, q.pair, q.letter, q.crow) = (0.0, false, None, None, 0.0);
     (q.sways, q.blood, q.corked) = (false, 0, false);
     if fight {
         q.sways = std::mem::take(&mut q.cake);
@@ -412,12 +426,6 @@ pub(crate) fn instead(sim: &mut Sim, kind: String) -> String {
 /// What they do to a hit, before anything that masks do. The bool says it's surely critical.
 pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
     let mut k = 1.0;
-    if r.quirks.knock {
-        r.quirks.knock = false;
-        if r.item("church_key") {
-            k *= much(data, "church_key", 0);
-        }
-    }
     k *= crate::candle::strong(data, Some(r));
     if r.item("lead_sash") {
         k *= 1.0 + much(data, "lead_sash", 0) * r.quirks.sash;

@@ -15,8 +15,7 @@ much = [10, 4.5, 45]            # every so many kills, this wide, this much dama
 [church_key]
 kind = "item"
 name = "Church Key"
-text = "The first hit after you enter a room counts twice"
-much = [2]
+text = "Once in every act, a door you didn't take gives you what was behind it"
 [paper_umbrella]
 kind = "item"
 name = "Paper Umbrella"

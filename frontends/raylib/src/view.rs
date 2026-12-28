@@ -1062,6 +1062,7 @@ impl View {
                         snd.play("curse", 1.0, 1.0);
                     }
                 }
+                Event::ChurchKey { .. } => snd.play("letter", 0.7, 1.2),
                 Event::Teeth { got } => {
                     if *got > 5 {
                         snd.play("paid", 1.0, 1.0);

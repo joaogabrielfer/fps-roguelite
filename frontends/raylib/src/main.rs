@@ -1618,6 +1618,7 @@ fn news(sim: &Sim) -> Option<(String, bool)> {
     sim.run.as_ref()?;
     sim.events.iter().rev().find_map(|e| match e {
         Event::Poor => Some(("You don't have enough teeth for that".into(), true)),
+        Event::ChurchKey { kind } => sim::items::door_words(*kind).map(|w| (format!("Church Key: {w} from the door you didn't take"), false)),
         Event::Neighbour { .. } => None,
         _ => None,
     })

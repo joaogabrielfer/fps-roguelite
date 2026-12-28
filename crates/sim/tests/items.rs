@@ -4,7 +4,7 @@ use sim::data::{DoorKind, ItemKind};
 use sim::enemy::Enemy;
 use sim::gifts::{Ask, Thing, fit};
 use sim::items::Grave;
-use sim::run::{Card, Run};
+use sim::run::{Card, Phase, Run};
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -432,6 +432,69 @@ fn censer_and_yo_yo_do_not_come_up_for_the_whip_and_stage_fright_waits() {
         assert!(!seen.iter().any(|i| i == "censer" || i == "yo_yo"), "{weapon}: {seen:?}");
         assert!(!seen.iter().any(|i| i == "stage_fright"), "{weapon}: stage fright came up");
     }
+}
+
+#[test]
+fn the_church_key_gives_what_another_door_had_once_in_an_act() {
+    let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Give(item("church_key"))]);
+    // It doesn't double the first hit any more.
+    let mut plain = with("whip", &[]);
+    let (a, b) = (put(&mut s, "dummy", 5.0, 0.0), put(&mut plain, "dummy", 5.0, 0.0));
+    s.enemy_mut(a).unwrap().health = 999.0;
+    plain.enemy_mut(b).unwrap().health = 999.0;
+    let (ea, eb) = (go(&mut s, 0.3, Input::ATTACK), go(&mut plain, 0.3, Input::ATTACK));
+    assert!((damage(&ea, a) - damage(&eb, b)).abs() < 0.01 && damage(&ea, a) > 0.0);
+    // The door you took, then another one you didn't.
+    s.events.clear();
+    let r = s.run.as_mut().unwrap();
+    r.doors = vec![DoorKind::Part, DoorKind::Mask];
+    r.gifts.clear();
+    sim::gifts::through(&mut s, DoorKind::Part);
+    assert_eq!(s.events.iter().filter(|e| matches!(e, Event::ChurchKey { .. })).count(), 1);
+    assert!(s.events.contains(&Event::ChurchKey { kind: DoorKind::Mask }));
+    let gifts: Vec<_> = the(&s).gifts.iter().cloned().collect();
+    assert!(gifts.contains(&sim::gifts::Gift::Part) && gifts.contains(&sim::gifts::Gift::Mask));
+    // Not a second time in the same act.
+    s.events.clear();
+    s.run.as_mut().unwrap().gifts.clear();
+    sim::gifts::through(&mut s, DoorKind::Mask);
+    assert!(!s.events.iter().any(|e| matches!(e, Event::ChurchKey { .. })));
+    // And again in the next act.
+    s.step(&Input::default(), &[Command::Visit("long_stairs".into())]);
+    s.events.clear();
+    let r = s.run.as_mut().unwrap();
+    r.doors = vec![DoorKind::Part, DoorKind::Mask];
+    r.gifts.clear();
+    sim::gifts::through(&mut s, DoorKind::Part);
+    assert!(s.events.contains(&Event::ChurchKey { kind: DoorKind::Mask }));
+}
+
+#[test]
+fn overfull_feeds_the_candle_at_full_health_instead_of_a_shield() {
+    let wax = |overfull: bool| {
+        let mut all = vec![Thing::Mask("butcher".into())];
+        if overfull {
+            all.push(Thing::Stitch { mask: "butcher".into(), name: "overfull".into() });
+        }
+        let mut s = with("whip", &all);
+        let r = s.run.as_mut().unwrap();
+        (r.practice, r.phase, r.health, r.wax) = (false, Phase::Fight, r.most_health, 0.5);
+        s.enemies.clear();
+        let id = put(&mut s, "dummy", 2.0, 0.0);
+        s.enemy_mut(id).unwrap().health = 1.0;
+        go(&mut s, 0.5, Input::ATTACK);
+        assert!(!s.enemy(id).unwrap().alive());
+        the(&s).wax
+    };
+    let gain = wax(true) - wax(false);
+    let want = 0.028;
+    assert!((gain - want).abs() < 0.002, "{gain} instead of {want}");
+    let mut s = with("whip", &[Thing::Mask("butcher".into()), Thing::Stitch { mask: "butcher".into(), name: "overfull".into() }]);
+    let r = s.run.as_mut().unwrap();
+    r.health = r.most_health;
+    r.heal(10.0);
+    assert_eq!(r.shield, 0.0);
 }
 
 #[test]
