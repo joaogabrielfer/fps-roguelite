@@ -756,6 +756,7 @@ impl Sim {
         // In the grey room it hurts, but that's all.
         r.health = (r.health - (damage - blocked)).max(if r.practice { 1.0 } else { 0.0 });
         r.since_hurt = 0.0;
+        r.quirks.close_row = 0;
         self.events.push(Event::Harmed { damage, from });
         if r.health <= 0.0 {
             r.phase = Phase::Over(End::Killed);

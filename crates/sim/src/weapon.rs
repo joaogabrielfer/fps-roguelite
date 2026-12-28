@@ -197,6 +197,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         return;
     }
 
+    let beggar = sim.run.as_ref().map_or(1.0, |r| if r.gear.reloads() { 1.0 } else { 1.0 + r.power("beggar") });
     let a = &mut sim.arms;
     if let Some((left, second)) = a.windup {
         let left = left - DT;
@@ -232,8 +233,8 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         }
         a.want[second as usize] = 9.0;
         a.loaded -= if free { 0 } else { def.cost.min(a.loaded) };
-        a.cooldown = def.cooldown / rate;
-        let normal = a.cooldown;
+        let normal = def.cooldown / rate;
+        a.cooldown = if second { normal / beggar } else { normal };
         a.windup = Some((def.windup, second));
         if second {
             a.since_second = 0.0;
@@ -244,7 +245,8 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         if second {
             // Whoever is caught is waited for when you let go.
             if def.shape != Shape::Grab {
-                sim.arms.cooldown = crate::items::wait(sim, normal);
+                let cooled = normal / beggar;
+                sim.arms.cooldown = crate::items::wait(sim, cooled);
             }
             crate::items::used_second(sim);
         }
@@ -377,6 +379,7 @@ pub(crate) fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     blow(sim, data, def, second);
     if sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. } | Event::Caught { .. })) {
         crate::items::landed(sim);
+        crate::items::close_hit(sim);
         if second && short(sim) && sim.arms.loaded == 0 {
             // The only way a shell gets in. And the shot may follow at once.
             sim.arms.loaded = 1;
@@ -742,7 +745,8 @@ fn meet(sim: &mut Sim, data: &Data) {
     let done = |sim: &mut Sim| {
         sim.arms.meeting = 0.0;
         sim.arms.holding = None;
-        sim.arms.cooldown = crate::items::wait(sim, def.cooldown);
+        let cooled = crate::items::second_time(sim, def.cooldown);
+        sim.arms.cooldown = crate::items::wait(sim, cooled);
     };
     let Some(id) = sim.arms.holding else { return done(sim) };
     let me = sim.player.middle(&data.movement);
@@ -872,7 +876,8 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
         e.fling();
         e.loads = def.loads;
         sim.arms.holding = None;
-        sim.arms.cooldown = crate::items::wait(sim, def.cooldown);
+        let cooled = crate::items::second_time(sim, def.cooldown);
+        sim.arms.cooldown = crate::items::wait(sim, cooled);
         sim.events.push(Event::Threw { enemy: id });
         let (damage, crit) = crate::run::worth(sim, id, def.damage * harder);
         sim.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: false, burn: false });

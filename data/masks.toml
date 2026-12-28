@@ -141,22 +141,25 @@ text = "A kill up close pulls the next one in"
 [beggar]
 name = "The Beggar"
 text = "faster reload"
+close = { text = "faster second attack", grows = "Grows when you finish a row of hits without being hit", by = "close_rows", row = 4 }
 crowd = "attack twice as often"
 grows = "Grows when you reload an empty gun"
 by = "empty_reloads"
 first = 7
 more = 6.0
 amounts = [0.1, 0.7]
-magazine = true
 [beggar.stitch.full_pockets]
 name = "Full Pockets"
 text = "The first shot after a reload fires twice"
+magazine = true
 [beggar.stitch.hang_time]
 name = "Hang Time"
 text = "You hang in the air while you reload"
+magazine = true
 [beggar.stitch.last_shell]
 name = "The Last Shell"
 text = "Reloading an empty gun bursts around you"
+magazine = true
 
 [runaway]
 name = "The Runaway"

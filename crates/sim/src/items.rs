@@ -32,6 +32,8 @@ pub struct Quirks {
     /// Who died in this room, and whether the Cork was used in it.
     pub blood: u32,
     pub(crate) corked: bool,
+    /// Hits in a row for the Beggar, for weapons that don't reload.
+    pub(crate) close_row: u32,
     /// Hits in time, up to the one that pushes.
     pub drum: u32,
     pub(crate) crow: f32,
@@ -71,6 +73,7 @@ impl Default for Quirks {
             stubbed: false,
             blood: 0,
             corked: false,
+            close_row: 0,
             drum: 0,
             crow: 0.0,
             cake: false,
@@ -357,7 +360,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
-    (q.stub, q.stubbed, q.pair, q.letter, q.crow) = (0.0, false, None, None, 0.0);
+    (q.stub, q.stubbed, q.pair, q.letter, q.crow, q.close_row) = (0.0, false, None, None, 0.0, 0);
     (q.sways, q.blood, q.corked) = (false, 0, false);
     if fight {
         q.sways = std::mem::take(&mut q.cake);
@@ -437,11 +440,34 @@ pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
     (k, crit)
 }
 
-/// How long you wait after a second attack.
+/// How long you wait after a second attack, with the Spare Spring.
 pub(crate) fn wait(sim: &mut Sim, normal: f32) -> f32 {
     let data = sim.data.clone();
     let Some(r) = sim.run.as_mut().filter(|r| r.item("spare_spring")) else { return normal };
     if std::mem::take(&mut r.quirks.spring) { normal.min(much(&data, "spare_spring", 0)) } else { normal }
+}
+
+/// How long a second attack takes to come back. For weapons that don't reload, the Beggar makes it shorter.
+pub(crate) fn second_time(sim: &Sim, normal: f32) -> f32 {
+    let Some(r) = &sim.run else { return normal };
+    if r.gear.reloads() { normal } else { normal / (1.0 + r.power("beggar")) }
+}
+
+/// A hit landed with the weapon. For weapons that don't reload, a row of them grows the Beggar.
+pub(crate) fn close_hit(sim: &mut Sim) {
+    let data = sim.data.clone();
+    let Some(r) = &mut sim.run else { return };
+    if r.gear.reloads() || r.mask("beggar").is_none() {
+        return;
+    }
+    let Some(close) = data.masks.get("beggar").and_then(|m| m.close.as_ref()) else { return };
+    r.quirks.close_row += 1;
+    if r.quirks.close_row < close.row.max(1) {
+        return;
+    }
+    r.quirks.close_row = 0;
+    let by = close.by.clone();
+    crate::gifts::grow(sim, &by, 1.0);
 }
 
 /// A second attack was started.

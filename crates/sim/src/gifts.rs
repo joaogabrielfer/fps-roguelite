@@ -276,10 +276,11 @@ pub fn grow(sim: &mut Sim, by: &str, amount: f32) {
     }
     let data = sim.data.clone();
     let Some(r) = &mut sim.run else { return };
+    let loads = r.gear.reloads();
     let mut up = None;
     for i in 0..r.masks.len() {
         let m = &r.masks[i];
-        if m.level >= data.run.masks.levels || data.masks.get(&m.id).is_none_or(|d| d.by != by) {
+        if m.level >= data.run.masks.levels || data.masks.get(&m.id).is_none_or(|d| d.says(loads).2 != by) {
             continue;
         }
         let needs = r.needs(&data, m);
@@ -375,6 +376,7 @@ pub fn clocks(sim: &mut Sim) {
     r.since_bang = (r.since_bang + DT).min(99.0);
     if r.since_row > 1.4 {
         r.row = 0;
+        r.quirks.close_row = 0;
     }
     // The first landing of a slam makes the second wave.
     let slam = sim.events.iter().find_map(|e| match e {
@@ -1476,17 +1478,20 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
         }
         Thing::Mask(id) => {
             let Some(m) = data.masks.get(id) else { return out };
+            let loads = run.gear.reloads();
+            let (text, _, _) = m.says(loads);
             let level = run.mask(id).map_or(1, |w| w.level);
-            out.push(line(&format!("Level {level}"), format!("{} {}", much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole), m.text)));
-            out.push(Detail { head: format!("Level {}", data.run.masks.levels), text: format!("{} {}", much(m.amounts[1], m.whole), m.text), good: Some(true) });
-            out.extend(m.stitch.values().map(|s| line(&s.name, s.text.clone())));
+            out.push(line(&format!("Level {level}"), format!("{} {}", much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole), text)));
+            out.push(Detail { head: format!("Level {}", data.run.masks.levels), text: format!("{} {}", much(m.amounts[1], m.whole), text), good: Some(true) });
+            out.extend(m.stitch.iter().filter(|(_, s)| loads || !s.magazine).map(|(_, s)| line(&s.name, s.text.clone())));
         }
         Thing::Stitch { mask, .. } => {
             let Some(m) = data.masks.get(mask) else { return out };
+            let (text, grows, _) = m.says(run.gear.reloads());
             let worn = run.mask(mask);
             let now = worn.map_or(m.amounts[0], |_| run.power(mask));
-            out.push(line(&m.name, format!("{} {}", much(now, m.whole), m.text)));
-            out.push(line("Level", format!("{}. {}", worn.map_or(1, |w| w.level), m.grows)));
+            out.push(line(&m.name, format!("{} {}", much(now, m.whole), text)));
+            out.push(line("Level", format!("{}. {}", worn.map_or(1, |w| w.level), grows)));
             let on: Vec<&str> = worn.iter().flat_map(|w| &w.stitches).filter_map(|s| Some(m.stitch.get(s)?.name.as_str())).collect();
             out.push(line("Sewn on it", if on.is_empty() { "nothing yet".into() } else { on.join(", ") }));
         }
@@ -1585,13 +1590,16 @@ fn plain_words(data: &Data, run: &Run, c: &Card) -> Words {
                 rank: RANKS[c.rank],
             }
         }
-        Thing::Mask(id) => data.masks.get(id).map_or_else(Words::default, |m| Words {
-            art: id.clone(),
-            name: m.name.clone(),
-            much: much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole),
-            text: m.text.clone(),
-            more: m.grows.clone(),
-            rank: "Mask",
+        Thing::Mask(id) => data.masks.get(id).map_or_else(Words::default, |m| {
+            let (text, grows, _) = m.says(run.gear.reloads());
+            Words {
+                art: id.clone(),
+                name: m.name.clone(),
+                much: much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole),
+                text: text.to_string(),
+                more: grows.to_string(),
+                rank: "Mask",
+            }
         }),
         Thing::Stitch { mask, name } => data.masks.get(mask).and_then(|m| Some((m, m.stitch.get(name)?))).map_or_else(Words::default, |(m, s)| Words {
             art: mask.clone(),
