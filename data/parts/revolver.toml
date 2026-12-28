@@ -71,7 +71,7 @@ text = "Shoot at the ground and you go up"
 name = "Glass Eye"
 place = "Grip"
 rank = 1
-text = "Every shot you aim in the air is critical"
+text = "The eye stares at one enemy and marks a glowing spot. Hit the spot for three times the damage, and the eye jumps to the next one"
 [dead_mans_hand]
 name = "Dead Man's Hand"
 place = "Grip"

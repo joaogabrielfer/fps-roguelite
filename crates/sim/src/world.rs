@@ -263,6 +263,14 @@ pub enum Event {
     Bell { at: Vec3 },
     /// So loud that everybody stops.
     Bang { at: Vec3 },
+    /// The Bell Cord rings the next note of the tune, counted from 0.
+    BellNote { note: u32 },
+    /// The Tailwhip swept from one yaw to another, both in radians.
+    Tail { from: f32, to: f32, range: f32 },
+    /// A Fish Hook tore out.
+    Torn { enemy: u32, at: Vec3 },
+    /// A shot went through the Glass Eye's glowing spot.
+    Glass { enemy: u32, at: Vec3 },
     Neighbour { here: bool },
     /// They reached you and pulled at the mask. Now they come again from far away.
     Pulled,
@@ -575,6 +583,7 @@ impl Sim {
         crate::stilt::fall(self);
         self.thrown();
         self.fuses();
+        crate::weapon::hooks(self);
         crate::revolver::killed(self);
         self.make_room();
         self.course();
@@ -897,6 +906,7 @@ impl Sim {
             e.health = 0.0;
             e.dead_for = 0.0;
             e.grabbed = false;
+            e.hooked = None;
             e.stuck = 0.0;
             e.act = enemy::Act::None;
             self.events.push(Event::Kill { enemy: id, at, push: h.push, crash: h.crash, thrown });
@@ -1167,22 +1177,6 @@ impl Sim {
             let Some(e) = self.enemy(id) else { continue };
             let at = e.middle(&self.data.enemies[&e.kind]);
             run::blast(self, at, wide, damage);
-        }
-        let mut torn = vec![];
-        for e in self.enemies.iter_mut().filter(|e| e.alive()) {
-            if let Some((left, damage)) = &mut e.hooked {
-                *left -= DT;
-                if *left <= 0.0 {
-                    torn.push((e.id, *damage));
-                    e.hooked = None;
-                }
-            }
-        }
-        let me = self.player.pos;
-        for (id, damage) in torn {
-            let Some(e) = self.enemy(id) else { continue };
-            let push = flat(me - e.pos).normalize_or_zero() * 5.0 + Vec3::Y * 1.5;
-            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: false, crash: false, burn: false });
         }
     }
 

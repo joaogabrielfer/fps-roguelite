@@ -109,7 +109,8 @@ For tests, without showing a window:
   --shop                  in the room with the stall and the smith
   --talk                  after talking to one of them, with --shop and --from
   --act attack:0.1        this long after pressing a button: attack, second, reload, jump, slide, burn or gear,
-                          or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind
+                          or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind,
+                          --turn 180 turns that far in the first 0.3 seconds
   --drop 12,-40           with --act: from this high in the air, looking this far up or down
   --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet or umbrella, this long
                           after it starts, also on the way back (held ones let go after 1 s)
@@ -151,6 +152,8 @@ struct Args {
     hold: bool,
     /// Running from the button on, and looking back in the picture.
     ahead: bool,
+    /// With --act: turns this far in the first 0.3 seconds.
+    turn: f32,
     meet: Option<f32>,
     passing: Option<f32>,
     dying: Option<f32>,
@@ -298,6 +301,7 @@ fn args() -> Result<Args, String> {
             "--hold" => a.hold = true,
             "--ahead" => a.ahead = true,
             "--back" => a.back = true,
+            "--turn" => a.turn = v()?.parse::<f32>().map_err(|_| "--turn wants degrees")?.to_radians(),
             "--grew-age" => a.grew_age = v()?.parse().ok(),
             "--grew" => a.grew = v()?.split_once(':').and_then(|(m, l)| Some((m.into(), l.parse().ok()?))),
             "--mouse" => a.mouse = v()?.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))).ok_or("--mouse wants X,Y")?,
@@ -2033,6 +2037,9 @@ fn shots(
                         hands.pitch = pitch.to_radians();
                     }
                     hands.z = (args.ahead && left <= ago + 0.5) as u8 as f32;
+                    if left <= ago && left > ago - 0.3 {
+                        hands.yaw += args.turn * DT / 0.3;
+                    }
                     if button == Input::RELOAD && left > ago {
                         sim.arms.loaded = sim.arms.loaded.min(1);
                     }

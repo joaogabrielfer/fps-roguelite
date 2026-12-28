@@ -459,12 +459,10 @@ def jingle(at, s, way=(0, -1, 0)):
 
 
 def bell_cord():
-    p = [(-0.62, 0.46, 0), (-0.34, 0.20, 0), (0.0, 0.12, 0), (0.34, 0.24, 0), (0.62, 0.52, 0)]
-    m = plait(p, 0.040, 9)
-    for x, y, s in ((-0.44, 0.06, 0.13), (-0.15, -0.13, 0.17), (0.18, -0.10, 0.15), (0.46, 0.13, 0.12)):
-        top = v(x, y + s * 1.25, 0)
-        m = m + jingle((x, y, -0.02), s) + tube([top, v(x * 0.98, y + s * 1.25 + 0.10, 0)], 0.014, 5, "red")
-    return m
+    """The cord comes down from the top, goes once around, and ends in one big bell."""
+    from mounted import bell
+    m = plait([(0.62, 0.86, 0.02), (0.30, 0.66, 0.0), (-0.22, 0.74, -0.02), (-0.50, 0.56, 0.0), (-0.30, 0.36, 0.05), (-0.04, 0.42, 0.02), (0.0, 0.20, 0.0)], 0.044, 9)
+    return m + bell().moved((0.0, 0.16, 0.0), turn(x=-68, z=-9), 7.4)
 
 
 def three_tails():

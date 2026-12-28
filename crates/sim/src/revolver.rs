@@ -62,6 +62,8 @@ pub struct Six {
     last: bool,
     /// This shot is a bounce or an echo, so it isn't one of yours any more.
     loose: bool,
+    /// Glass Eye: whom the eye stares at.
+    pub eye: Option<u32>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 struct Again {
@@ -87,6 +89,14 @@ pub fn pace(sim: &Sim) -> f32 {
 pub(crate) fn step(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, pressed: u8) -> bool {
     if w.attack.head <= 0.0 {
         return false;
+    }
+    if part(sim, "glass_eye") {
+        let live = sim.arms.six.eye.is_some_and(|id| glass_in_front(sim, data, id));
+        if !live {
+            sim.arms.six.eye = next_target(sim, data, None);
+        }
+    } else {
+        sim.arms.six.eye = None;
     }
     let six = &mut sim.arms.six;
     six.bloom = (six.bloom - w.attack.calms * DT).max(0.0);
@@ -333,11 +343,16 @@ fn sure(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
     let Some(at) = sim.enemy(id).map(|e| e.middle(&data.enemies[&e.kind])) else { return };
     sim.arms.now_second = true;
     sim.events.push(Event::Line { from: eye, to: at, wall: None, enemy: true, second: true });
-    let (mut damage, crit) = crate::run::worth(sim, id, def.damage * further(sim, eye.distance(at)));
+    let dir = (at - eye).normalize_or_zero();
+    let glass = glass_on(sim, id, eye, dir);
+    let (mut damage, crit) = crate::run::worth(sim, id, def.damage * further(sim, eye.distance(at)) * if glass { GLASS_DAMAGE } else { 1.0 });
     let before = sim.events.len();
     damage = hand(sim, data, id, damage);
-    let push = (at - eye).normalize_or_zero() * def.push + Vec3::Y * def.lift;
+    let push = dir * def.push + Vec3::Y * def.lift;
     sim.hurt(id, Hurt { damage, push, crit, knock: true, ..Default::default() });
+    if glass {
+        glass_taken(sim, data, id);
+    }
     crate::items::landed(sim);
     counted(sim, before, true);
 }
@@ -417,9 +432,91 @@ pub fn last_shot(sim: &Sim) -> bool {
 }
 
 /// Whether this shot is critical whatever the luck says.
-pub(crate) fn sure_crit(sim: &Sim, def: &Attack, second: bool) -> bool {
-    let six = &sim.arms.six;
-    def.head > 0.0 && (last_shot(sim) || !six.loose && !second && !sim.player.on_ground && part(sim, "glass_eye"))
+pub(crate) fn sure_crit(sim: &Sim, def: &Attack) -> bool {
+    def.head > 0.0 && last_shot(sim)
+}
+
+/// Glass Eye: how much harder a hit on the glowing spot is, and how big the spot is.
+pub const GLASS_DAMAGE: f32 = 3.0;
+pub const GLASS_SPOT: f32 = 0.40;
+
+/// Whether this one can be seen in front of you, so the spot is on the screen.
+fn glass_in_front(sim: &Sim, data: &Data, id: u32) -> bool {
+    let Some(e) = sim.enemy(id).filter(|e| e.alive() && !e.calm()) else { return false };
+    let eye = sim.player.eye(&data.movement);
+    let to = e.middle(&data.enemies[&e.kind]) - eye;
+    let far = to.length();
+    far >= 0.5 && far <= 70.0 && to.normalize_or_zero().dot(sim.player.look()) > 0.0 && sim.solid.ray(eye, to / far, far).1.is_none()
+}
+
+/// Whom the Glass Eye stares at now: somebody you see, close to where you look and not too far away.
+fn next_target(sim: &Sim, data: &Data, skip: Option<u32>) -> Option<u32> {
+    let eye = sim.player.eye(&data.movement);
+    let look = sim.player.look();
+    let seen: Vec<(u32, f32, f32)> = sim
+        .enemies
+        .iter()
+        .filter(|e| e.alive() && !e.calm() && Some(e.id) != skip)
+        .filter_map(|e| {
+            let mid = e.middle(&data.enemies[&e.kind]);
+            let to = mid - eye;
+            let far = to.length();
+            if far < 0.5 || far > 70.0 {
+                return None;
+            }
+            if sim.solid.ray(eye, to / far, far).1.is_some() {
+                return None;
+            }
+            let dot = to.normalize_or_zero().dot(look);
+            Some((e.id, (1.0 - dot) * 12.0 + far * 0.08, dot))
+        })
+        .collect();
+    // In front of you first, so the spot is on the screen.
+    let front: Vec<_> = seen.iter().copied().filter(|s| s.2 > 0.05).collect();
+    let pool = if front.is_empty() { seen } else { front };
+    pool.into_iter().min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))).map(|x| x.0)
+}
+
+/// Where the glowing spot is on the one the eye stares at, on the side you can see. It moves with time.
+pub fn glass_spot(sim: &Sim, id: u32) -> Option<Vec3> {
+    if sim.arms.six.eye != Some(id) || !part(sim, "glass_eye") {
+        return None;
+    }
+    let e = sim.enemy(id).filter(|e| e.alive())?;
+    let d = &sim.data.enemies[&e.kind];
+    let mid = e.middle(d);
+    let to = crate::player::flat(sim.player.pos - e.pos).normalize_or(Vec3::NEG_Z);
+    let side = Vec3::new(to.z, 0.0, -to.x);
+    let t = sim.tick as f32 * DT;
+    let a = (t * 1.6 + e.id as f32 * 0.7).sin();
+    let b = (t * 1.15 + e.id as f32 * 1.3 + 1.0).sin();
+    let w = d.width.max(0.5);
+    let h = d.height.max(0.8);
+    Some(mid + to * (w * 0.46) + side * (a * w * 0.24) + Vec3::Y * (b * h * 0.22))
+}
+
+/// Whether a shot from here goes through the glowing spot of this one.
+pub(crate) fn glass_on(sim: &Sim, id: u32, from: Vec3, dir: Vec3) -> bool {
+    if sim.arms.six.loose || sim.arms.six.eye != Some(id) {
+        return false;
+    }
+    let Some(spot) = glass_spot(sim, id) else { return false };
+    let to = spot - from;
+    let along = to.dot(dir);
+    if along < 0.0 || along > 80.0 {
+        return false;
+    }
+    (from + dir * along).distance(spot) <= GLASS_SPOT
+}
+
+/// A shot went through the spot: the eye jumps to the next one.
+pub(crate) fn glass_taken(sim: &mut Sim, data: &Data, id: u32) {
+    if sim.arms.six.eye != Some(id) {
+        return;
+    }
+    let at = glass_spot(sim, id).unwrap_or_else(|| sim.enemy(id).map_or(sim.player.eye(&data.movement), |e| e.middle(&data.enemies[&e.kind])));
+    sim.arms.six.eye = next_target(sim, data, Some(id));
+    sim.events.push(Event::Glass { enemy: id, at });
 }
 
 /// Dead Man's Hand.

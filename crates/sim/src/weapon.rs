@@ -38,8 +38,26 @@ pub struct Arms {
     pub idle: f32,
     pub around: f32,
     pub(crate) want: [f32; 2],
+    /// The Tailwhip's sweep, while it is going around.
+    pub tail: Option<Tail>,
+    /// Loose Screw: how many turns out the screw is, 0 to 7. The eighth goes off in your face.
+    pub screw: u32,
     /// Only for a gun with a cylinder.
     pub six: crate::revolver::Six,
+}
+
+/// The Tailwhip going around you as you turn.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Tail {
+    /// Where the sweep has got to.
+    pub last: f32,
+    /// How long it still goes on. It starts with the crack.
+    pub left: f32,
+    /// The crack it goes on from. None before it lands.
+    #[serde(skip)]
+    pub def: Option<Box<Attack>>,
+    /// Whom it has hit already, with the crack too.
+    pub hit: Vec<u32>,
 }
 
 impl Arms {
@@ -64,6 +82,8 @@ impl Arms {
             idle: 9.0,
             around: 0.0,
             want: [9.0; 2],
+            tail: None,
+            screw: 0,
             six: Default::default(),
         }
     }
@@ -76,7 +96,7 @@ impl Arms {
     /// What stays of a weapon while it's on your back: its shells and its cooldown. A reload has to start again.
     pub fn put_away(mut self, data: &Data) -> Self {
         let fresh = Arms::new(&self.weapon, data);
-        self = Arms { loaded: self.loaded.min(fresh.loaded), cooldown: self.cooldown, hopped: self.hopped, ..fresh };
+        self = Arms { loaded: self.loaded.min(fresh.loaded), cooldown: self.cooldown, hopped: self.hopped, screw: self.screw, ..fresh };
         self
     }
 }
@@ -110,6 +130,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let free = sim.run.as_ref().is_some_and(|r| r.has(Stat::Capacity)) && sim.rng.unit() < 0.1;
     let grace = data.movement.slide.hold_grace;
     let landed = sim.player.on_ground;
+    tail_step(sim, &data);
     let a = &mut sim.arms;
     a.now_second = false;
     a.hopped &= !landed;
@@ -153,6 +174,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         if a.reloading <= 0.0 && !matches!(sim.events.last(), Some(Event::Closed)) {
             a.reloading = 0.0;
             a.loaded = w.magazine;
+            a.screw = 0;
             if let Some(r) = sim.run.as_mut().filter(|_| full) {
                 r.twice = true;
             }
@@ -251,6 +273,10 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             crate::items::used_second(sim);
         }
         if !second {
+            if sim.run.as_ref().is_some_and(|r| r.part("tailwhip")) {
+                tail_ends(sim);
+                sim.arms.tail = Some(Tail { last: sim.player.yaw, left: TAIL_TIME, def: None, hit: vec![] });
+            }
             let a = &mut sim.arms;
             a.fist += 1;
             a.blow = a.next;
@@ -346,14 +372,9 @@ fn moved(sim: &mut Sim, data: &Data, def: &Attack) -> Attack {
     let mut d = def.clone();
     let speed = sim.player.speed();
     let Some(r) = &mut sim.run else { return d };
-    if r.part("tailwhip") {
-        let k = 1.0 + (0.025 * (speed - 8.0)).clamp(0.0, 0.7);
-        d.range *= k;
-        d.damage *= k;
-    }
     if r.part("bell_cord") {
         let n = r.row.min(10) as f32;
-        d.damage *= 1.0 + 0.07 * n;
+        d.damage *= 1.0 + 0.1 * n;
         d.push *= 1.0 + 0.2 * n;
     }
     if r.part("faster_than_sound") && speed > 16.0 && r.since_bang > 4.0 {
@@ -365,6 +386,177 @@ fn moved(sim: &mut Sim, data: &Data, def: &Attack) -> Attack {
         sim.events.push(Event::Bang { at });
     }
     d
+}
+
+/// The Bell Cord: how many hits in a row finish the tune, and how near you everybody stops then, for how long.
+const BELL_NOTES: u32 = 8;
+const BELL_NEAR: f32 = 8.0;
+const BELL_STILL: f32 = 1.0;
+
+/// An attack with the Bell Cord hit somebody and rings the next note of the song, or it hit nobody and the tune starts again.
+pub(crate) fn bell_hit(sim: &mut Sim, hit: bool) {
+    // As long as the tail goes around, nobody knows yet.
+    if !hit && sim.arms.tail.is_some() {
+        return;
+    }
+    let Some(r) = sim.run.as_mut().filter(|r| r.part("bell_cord")) else { return };
+    r.since_row = 0.0;
+    if !hit {
+        r.row = 0;
+        return;
+    }
+    let note = r.row.min(BELL_NOTES - 1);
+    r.row = (note + 1) % BELL_NOTES;
+    sim.events.push(Event::BellNote { note });
+    if r.row > 0 {
+        return;
+    }
+    let me = sim.player.pos;
+    sim.events.push(Event::Bell { at: me + Vec3::Y * 0.5 });
+    // The big ones don't care about bells.
+    let data = sim.data.clone();
+    for e in sim.enemies.iter_mut().filter(|e| e.alive() && !e.grabbed && e.pos.distance(me) <= BELL_NEAR && !data.enemies[&e.kind].lasts()) {
+        e.still = BELL_STILL;
+        if e.on_ground && !e.thrown {
+            e.vel = Vec3::ZERO;
+        }
+    }
+}
+
+/// How long the Tailwhip goes on after the crack, and how far above and below your aim it reaches, in radians.
+const TAIL_TIME: f32 = 0.24;
+const TAIL_HIGH: f32 = 0.7;
+
+/// The Tailwhip has gone around. If it hit nobody at all, that was a miss.
+fn tail_ends(sim: &mut Sim) {
+    if sim.arms.tail.take().is_some_and(|t| t.def.is_some() && t.hit.is_empty()) {
+        bell_hit(sim, false);
+    }
+}
+
+/// The Tailwhip goes the way you turn, and hits everybody on that side once.
+fn tail_step(sim: &mut Sim, data: &Data) {
+    let Some(Tail { last, left, def: Some(def), hit }) = &mut sim.arms.tail else { return };
+    *left -= DT;
+    if *left < 0.0 {
+        return tail_ends(sim);
+    }
+    let to = sim.player.yaw;
+    let from = std::mem::replace(last, to);
+    let (def, mut hit) = (def.clone(), hit.clone());
+    let turn = crate::angle_diff(to, from);
+    if turn.abs() < 0.01 {
+        return;
+    }
+    sim.events.push(Event::Tail { from, to: from + turn, range: def.range });
+    let eye = sim.player.eye(&data.movement);
+    let pitch = sim.player.pitch;
+    let found: Vec<(u32, Vec3)> = sim
+        .enemies
+        .iter()
+        .filter(|e| e.alive() && !e.grabbed && !hit.contains(&e.id))
+        .filter_map(|e| {
+            let d = &data.enemies[&e.kind];
+            let off = e.middle(d) - eye;
+            let (far, flat) = (off.length(), crate::player::flat(off).length());
+            let (yaw, high) = crate::angles_to(off);
+            let more = libm::atan2f(d.width * 0.5 + def.thickness, flat.max(0.2));
+            // How far along the turn they are, whichever way it goes.
+            let along = crate::angle_diff(yaw, from) * turn.signum();
+            (far < def.range + d.width * 0.5
+                && along > -more
+                && along < turn.abs() + more
+                && (high - pitch).abs() < TAIL_HIGH + more
+                && sim.solid.ray(eye, off.normalize_or_zero(), far).1.is_none())
+            .then_some((e.id, off))
+        })
+        .collect();
+    if found.is_empty() {
+        return;
+    }
+    let first = hit.is_empty();
+    let hooks = sim.run.as_ref().is_some_and(|r| r.part("fish_hooks"));
+    let mut snapped = vec![];
+    for (id, off) in found {
+        let (k, sweet) = strength(&def, off.length());
+        let (damage, crit) = crate::run::worth(sim, id, def.damage * k);
+        if hooks {
+            hook(sim, id, damage);
+        }
+        let push = crate::player::flat(off).normalize_or_zero() * def.push + Vec3::Y * def.lift;
+        sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false, burn: false });
+        hit.push(id);
+        if sweet && def.snap > 0.0 {
+            snapped.push(eye + off);
+        }
+    }
+    snap(sim, data, &def, &hit, &snapped);
+    if let Some(t) = &mut sim.arms.tail {
+        t.hit = hit;
+    }
+    if first {
+        crate::items::landed(sim);
+        crate::items::close_hit(sim);
+        bell_hit(sim, true);
+    }
+}
+
+/// How long the line of a Fish Hook is at least, and how much further than now you always have to go.
+const LINE: f32 = 6.0;
+const LINE_MORE: f32 = 3.0;
+
+/// A Fish Hook goes into somebody and stays there.
+pub(crate) fn hook(sim: &mut Sim, id: u32, damage: f32) {
+    let me = sim.player.pos;
+    if let Some(e) = sim.enemy_mut(id) {
+        let far = e.pos.distance(me) + LINE_MORE;
+        let (before, line) = e.hooked.unwrap_or((0.0, far.max(LINE)));
+        e.hooked = Some((damage.max(before), line));
+    }
+}
+
+/// As soon as one line is at its end, all of the hooks tear out. The faster you go, the more it hurts.
+pub(crate) fn hooks(sim: &mut Sim) {
+    let me = sim.player.pos;
+    for e in &mut sim.enemies {
+        // Whoever flies away from you takes more line with them. Only your own steps pull on it.
+        if let Some((_, line)) = &mut e.hooked {
+            *line += crate::player::flat(e.vel).dot(crate::player::flat(e.pos - me).normalize_or_zero()).max(0.0) * DT;
+        }
+    }
+    if !sim.enemies.iter().any(|e| e.alive() && e.hooked.is_some_and(|(_, line)| e.pos.distance(me) > line)) {
+        return;
+    }
+    let k = (0.3 + 0.06 * sim.player.speed()).min(1.8);
+    let data = sim.data.clone();
+    let torn: Vec<_> = sim.enemies.iter_mut().filter(|e| e.alive()).filter_map(|e| Some((e.id, e.hooked.take()?.0, e.pos, e.middle(&data.enemies[&e.kind])))).collect();
+    for (id, damage, pos, at) in torn {
+        let push = crate::player::flat(me - pos).normalize_or_zero() * 5.0 + Vec3::Y * 1.5;
+        sim.events.push(Event::Torn { enemy: id, at });
+        sim.hurt(id, Hurt { damage: damage * k, push, sweet: false, crit: false, knock: false, crash: false, burn: false });
+    }
+}
+
+/// The Loose Screw goes off in your face with this shot. Until then every turn makes it stronger, up to this much.
+const SCREW_BURSTS: u32 = 8;
+const SCREW_MOST: f32 = 2.5;
+
+/// The screw comes out one more turn. How much harder this shot is, or None if it went off in your face.
+fn screw(sim: &mut Sim, data: &Data) -> Option<f32> {
+    sim.arms.screw += 1;
+    let turns = sim.arms.screw;
+    if turns < SCREW_BURSTS {
+        return Some(1.0 + (SCREW_MOST - 1.0) * (turns - 1) as f32 / (SCREW_BURSTS - 2) as f32);
+    }
+    sim.arms.screw = 0;
+    let look = sim.player.look();
+    let ahead = crate::player::flat(look).normalize_or_zero();
+    sim.events.push(Event::Burst { at: sim.player.eye(&data.movement) + look * 0.8, wide: 1.1, yours: false });
+    sim.player.push(Vec3::Y * 4.0 - ahead * 11.0, 22.0);
+    sim.player.on_ground = false;
+    let from = sim.player.pos + ahead;
+    sim.harm_spare(12.0, from);
+    None
 }
 
 /// How many times harder something hits because you're fast. Falling counts too.
@@ -401,11 +593,10 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         return hit(sim, data, &def, second);
     }
     let part = |sim: &Sim, id: &str| sim.run.as_ref().is_some_and(|r| r.part(id));
-    if part(sim, "loose_screw") && sim.rng.unit() < 1.0 / 12.0 {
-        let from = sim.player.pos + crate::player::flat(sim.player.look());
-        sim.events.push(Event::Burst { at: sim.player.eye(&data.movement) + sim.player.look() * 0.8, wide: 0.6, yours: false });
-        sim.harm(10.0, from);
-        return;
+    let mut def = def;
+    if part(sim, "loose_screw") {
+        let Some(k) = screw(sim, data) else { return };
+        def.damage *= k;
     }
     let def = moved(sim, data, &def);
     if part(sim, "brass_horn") {
@@ -414,11 +605,17 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         hit(sim, data, &gust, false);
     }
     if crate::heavy::swing(sim, &def) {
+        sim.arms.tail = None;
         return;
     }
+    let before = sim.events.len();
     hit(sim, data, &def, false);
     if sim.run.as_mut().is_some_and(|r| std::mem::take(&mut r.twice)) {
         hit(sim, data, &def, false);
+    }
+    let already = sim.events[before..].iter().filter_map(|e| if let Event::Hit { enemy, .. } = e { Some(*enemy) } else { None }).collect();
+    if let Some(t) = &mut sim.arms.tail {
+        (t.def, t.hit) = (Some(Box::new(def)), already);
     }
 }
 
@@ -558,7 +755,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
 /// Straight lines from here, that way: the whip, bullets and pellets.
 pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: Vec3, look: Vec3) {
     let before = sim.events.len();
-    let mut hits: Vec<(u32, f32, bool, f32)> = vec![];
+    let mut hits: Vec<(u32, f32, bool, f32, bool)> = vec![];
     // Whom each of two barrels hit, and if that was where they meet.
     let mut barrels: Vec<(u32, u8, bool)> = vec![];
     let n = def.pellets.max(1);
@@ -602,17 +799,20 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
             let (k, sweet) = strength(def, dist);
             let (more, head) = crate::revolver::along(sim, data, def, id, eye, dir, dist, n);
             let (k, sweet) = (k * more, sweet | head);
+            let glass = crate::revolver::glass_on(sim, id, from, dir);
+            let damage = def.damage * k * if glass { crate::revolver::GLASS_DAMAGE } else { 1.0 };
             if def.apart > 0.0 {
                 let ahead = (from + dir * dist - eye).dot(look);
                 barrels.push((id, 1 << (i & 1), together(def, ahead)));
             }
             match hits.iter_mut().find(|h| h.0 == id) {
                 Some(h) => {
-                    h.1 += def.damage * k;
+                    h.1 += damage;
                     h.2 |= sweet;
                     h.3 += k;
+                    h.4 |= glass;
                 }
-                None => hits.push((id, def.damage * k, sweet, k)),
+                None => hits.push((id, damage, sweet, k, glass)),
             }
         }
     }
@@ -620,36 +820,38 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
     let hurt: Vec<u32> = hits.iter().map(|h| h.0).collect();
     let part = |id: &str| !second && sim.run.as_ref().is_some_and(|r| r.part(id));
-    let (hooks, choke, bell) = (part("fish_hooks"), part("reverse_choke"), part("bell_cord"));
-    if let Some(r) = sim.run.as_mut().filter(|_| bell) {
-        r.row = if hurt.is_empty() { 0 } else { r.row + 1 };
-        r.since_row = 0.0;
+    let (hooks, choke) = (part("fish_hooks"), part("reverse_choke"));
+    if !second {
+        bell_hit(sim, !hurt.is_empty());
     }
     if choke && !hurt.is_empty() {
         sim.player.push(look * 13.0, 22.0);
         sim.player.slamming = false;
     }
     let mut snapped = vec![];
-    for (id, damage, sweet, k) in hits {
+    for (id, damage, sweet, k, glass) in hits {
         let both = barrels.iter().filter(|b| b.0 == id && b.2).fold(0, |all, b| all | b.1) == 3;
         let (damage, sweet) = if both { (damage * def.meets_damage, true) } else { (damage, sweet) };
         let force = k / def.pellets.max(1) as f32;
         let damage = damage * air(sim, def, id);
-        if crate::revolver::sure_crit(sim, def, second)
+        if crate::revolver::sure_crit(sim, def)
             && let Some(r) = &mut sim.run
         {
             r.sure_crit = true;
         }
         let (damage, crit) = crate::run::worth(sim, id, damage);
         let damage = crate::revolver::hand(sim, data, id, damage);
-        if hooks && let Some(e) = sim.enemy_mut(id) {
-            e.hooked = Some((0.55, damage * 0.45));
+        if hooks {
+            hook(sim, id, damage);
         }
         let mut push = look * def.push * force + Vec3::Y * def.lift * force;
         if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {
             push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);
         }
         sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false, burn: false });
+        if glass {
+            crate::revolver::glass_taken(sim, data, id);
+        }
         bowl(sim, id, bowls && force > 0.4);
         if def.fuse > 0.0
             && let Some(e) = sim.enemy_mut(id).filter(|e| e.alive())

@@ -312,7 +312,7 @@ pub enum Shape {
     Ring,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Attack {
     /// What it does, in one sentence. Second attacks have one.

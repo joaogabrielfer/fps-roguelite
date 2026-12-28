@@ -342,15 +342,17 @@ def spinning_top():
 # ---------- whip: what is on the cord ----------
 
 def bell():
-    """Hangs along the cord from the origin, and down is -y."""
-    if FINE:
-        m = sculpt([(ball((0, -0.040, 0), 0.0260), "brass", 0), (box((0, -0.052, 0.020), (0.0150, 0.0026, 0.022)), "ink", 0, "cut"), (ball((-0.015, -0.052, 0.022), 0.0046), "ink", 0, "cut"), (ball((0.015, -0.052, 0.022), 0.0046), "ink", 0, "cut")], 0.0030, 420, smooth=60)
-        m = m + tube([v(0, -0.040, 0) + v(math.cos(a), 0, math.sin(a)) * 0.0262 for a in np.arange(33) / 32 * TAU], 0.0022, 7, "trim", caps=False)
-    else:
-        m = lathe([(-0.010, 0.0), (-0.012, 0.012), (-0.026, 0.026), (-0.040, 0.030), (-0.054, 0.025), (-0.064, 0.012), (-0.066, 0.0)], 8, "brass", smooth=60) + block((0, -0.056, 0), (0.054, 0.007, 0.010), "ink")
-    m = m + ring((0, -0.006, 0), 0.0100, 0.0032, many(6, 20), "brass", many(3, 7))
-    for d in (-1, 1):
-        m = m + hull([v(0, 0.004, 0), v(d * 0.032, 0.018, 0.004), v(d * 0.034, -0.008, 0.004), v(d * 0.018, 0.004, 0.012)], "red", 40)
+    """One big street bell. It hangs on the cord at the origin, and its mouth looks along -z."""
+    n = many(14, 56)
+    out = [(0.004, 0.0), (0.002, 0.010), (-0.010, 0.022), (-0.020, 0.034), (-0.046, 0.041), (-0.050, 0.044), (-0.054, 0.041), (-0.078, 0.046), (-0.094, 0.056), (-0.102, 0.070), (-0.108, 0.071)]
+    m = lathe(out, n, ["brass"] * 4 + ["trimmed"] * 2 + ["brass"] * 4, "z", smooth=50)
+    # Dark inside, with the clapper.
+    m = m + lathe([(-0.108, 0.071), (-0.100, 0.062), (-0.080, 0.042), (-0.040, 0.030), (-0.030, 0.0)], n, "ink", "z", smooth=50)
+    m = m + tube([v(0.004, 0.002, -0.030), v(0.010, 0.004, -0.096)], many(0.0050, 0.0042), many(4, 10), "steel") + knob((0.0115, 0.005, -0.108), (0.0150, 0.0150, 0.0165), "steel")
+    # The yoke it hangs from, tied with a red rag.
+    m = m + tube([v(math.cos(a) * 0.016, 0, 0.006 + math.sin(a) * 0.022) for a in np.linspace(-0.3, math.pi + 0.3, many(7, 25))], 0.0052, many(5, 12), "steel", smooth=60)
+    for d, y in ((-1, 0.004), (1, -0.003)):
+        m = m + hull([v(0, 0.004, 0.012), v(0, -0.006, 0.012), v(d * 0.034, y + 0.010, 0.020), v(d * 0.040, y - 0.006, 0.006), v(d * 0.022, y, 0.022)], "red", 40)
     return m
 
 
@@ -453,11 +455,9 @@ def skipping_rope():
 def bell_cord():
     p = laid_line(turns=2.27)
     t = np.linspace(0, 1, len(p))
-    m = strung(p, 0.0185 * (1 - 0.55 * t), ["red", "leather2", "red", "leather"])
-    for f, s in ((0.115, 0.9), (0.375, 1.25), (0.465, 1.35), (0.555, 1.15), (0.665, 1.3), (0.86, 1.2), (0.955, 0.95)):
-        o = p[int(f * (len(p) - 1))]
-        m = m + bell().moved(tuple(o + v(0, -0.004, -0.014)), turn(y=180, z=10 * math.sin(f * 40)), s * 1.35)
-    return m
+    m = strung(p, 0.0205 * (1 - 0.35 * t), ["red", "leather2", "red", "leather"])
+    # One bell, and it lies on its side where the cord ends.
+    return m + bell().moved(tuple(p[-1]), turn(y=62, z=0), 2.5)
 
 
 def three_tails():

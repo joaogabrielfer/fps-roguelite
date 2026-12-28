@@ -216,8 +216,24 @@ impl View {
                 continue;
             }
             let moves = w.loosely.moves(wear, on.piece.with.as_ref().unwrap_or(&wear.parts[on.part].place), true);
+            let mut pose = moves * self.sits(&on, w.reload, sim);
+            if on.piece.file == "on_glass_eye_ball"
+                && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("glass_eye"))
+                && let Some(id) = sim.arms.six.eye
+                && let Some(e) = sim.enemy(id).filter(|e| e.alive())
+            {
+                // The ball looks to -z when it isn't turned: turn it to the one the eye watches.
+                let mid = e.middle(&sim.data.enemies[&e.kind]);
+                let local = w.to_world.inverse().transform_point3(mid);
+                let (scale, rot, at) = pose.to_scale_rotation_translation();
+                let to = local - at;
+                if to.length_squared() > 1e-8 {
+                    let delta = Quat::from_rotation_arc(rot * Vec3::NEG_Z, to.normalize());
+                    pose = Mat4::from_scale_rotation_translation(scale, delta * rot, at);
+                }
+            }
             for (_, m) in self.kit.models.get(&on.piece.file).into_iter().flatten() {
-                set.push((m, w.to_world * moves * self.sits(&on, w.reload, sim)));
+                set.push((m, w.to_world * pose));
             }
         }
     }
@@ -241,7 +257,19 @@ impl View {
         let turn = |speed: f32| if speed == 0.0 { 0.0 } else { (self.time * speed + more * speed.signum()) * TAU };
         let leap = on.piece.jump * (-(reload * 5.0)).exp() * (reload * 40.0).min(1.0) * (1.0 + 0.35 * (reload * 34.0).cos()) * (reload > 0.0) as u8 as f32;
         let roll = if on.piece.driven == "spur" { self.spur.turn * TAU } else { turn(on.piece.roll) };
-        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
+        let mut face = on.turn;
+        let mut at = on.at + Vec3::Y * leap;
+        if on.piece.file == "on_claw_finger" {
+            // Positive turns a finger out from the middle: open when nothing is caught, shut when it is.
+            face = face * Quat::from_rotation_x(-0.30 + 0.85 * self.claw);
+        } else if on.piece.file == "on_giant_screw" {
+            // It turns around its own y and comes out along it as the shots go on.
+            let out = self.screw_show;
+            let rattle = (self.time * (36.0 + 10.0 * out)).sin() * 0.0018 * out;
+            at += on.turn * Vec3::Y * (0.0085 * out) + on.turn * Vec3::X * rattle;
+            face = on.turn * Quat::from_rotation_y(out * 1.15);
+        }
+        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), face, at) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
     }
 
     /// The whip while you spin: stretched out as far as it hits, bent back by the turn, with a streak behind its end.
@@ -516,6 +544,17 @@ impl View {
                 }
             }
         }
+        // The Loose Screw rattles more the further it is out.
+        if sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
+            let out = self.screw_show;
+            let rattle = (self.time * (27.0 + 6.0 * out)).sin() * 0.0016 * out;
+            at.x += rattle;
+            at.y += rattle * 0.4;
+            turn.z += rattle * 2.2;
+            if out > 4.0 {
+                at.x += (self.time * 43.0).sin() * 0.0007 * (out - 4.0);
+            }
+        }
         // The boot comes from below, straight ahead, and goes back.
         let kick = !pair && def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
         let leg = kick.then(|| {
@@ -644,7 +683,7 @@ impl View {
             } else if let Some(age) = newest {
                 let q = age / time;
                 let reach = (q * 3.2).min(1.0);
-                for c in self.cracks.iter().filter(|c| c.whip && c.age == age) {
+                for c in self.cracks.iter().filter(|c| c.whip && c.age == age && self.tails.is_calm()) {
                     let end = muzzle.lerp(self.near(eye, c.to, fwd, up), reach);
                     let bend = (1.0 - q * 2.2).max(0.0) * curl * 0.045;
                     let line = rope(muzzle, end, up, right, bend, c.side);
@@ -652,6 +691,11 @@ impl View {
                     if reach >= 1.0 && feel.get("whip_trail", "tip") > 0.0 {
                         star(&mut loose, end, up, right, q);
                     }
+                }
+                if let Some((to, turn)) = self.tails.end(eye) {
+                    // Dragged behind the turn, so it bends the other way.
+                    let line = rope(muzzle, self.near(eye, to, fwd, up), right * turn, right, 0.030, 0.0);
+                    self.cord(wear, parts, &line, TINY, thick, big, up, &mut loose, &mut set);
                 }
             } else {
                 // Coiled at your side.
@@ -662,6 +706,23 @@ impl View {
                     // The tails only part where they leave the coil.
                     let line = if tail == 0.0 { &line[..] } else { &line[line.len().saturating_sub(9)..] };
                     self.cord(wear, parts, line, TINY, thick, 1.0, up, &mut loose, &mut set);
+                }
+            }
+            for (to, tight) in hooks::ends(sim) {
+                let z = (to - eye).dot(fwd);
+                if z < 0.4 {
+                    continue;
+                }
+                let end = self.near(eye, to, fwd, up);
+                let line = rope(muzzle, end, up, right, -0.012 * (1.0 - tight), 0.0);
+                let ink = hex(if tight > 0.75 { "#e8b050" } else { "#b8a684" });
+                for w in line.windows(2) {
+                    loose.stick(w[0], w[1], 0.00016, 0.00016, ink, Paint::Plain);
+                }
+                // The hook sits in them, as large as things are out there.
+                if let Some((_, m)) = self.kit.models.get("on_fish_hooks").and_then(|m| m.first()) {
+                    let size = 2.6 * self.lens * (end - eye).dot(fwd) / z;
+                    set.push((m, Mat4::from_translation(end) * along((end - muzzle).normalize_or(fwd), up) * Mat4::from_scale(Vec3::splat(size))));
                 }
             }
         } else {
@@ -679,6 +740,9 @@ impl View {
                     loose.tri([muzzle, muzzle + s, muzzle + t], hex("#ffd070"), Paint::Glow);
                 }
             }
+        }
+        if !pair && self.screw_show > 0.2 && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
+            self.steam(gun.transform_point3(Vec3::new(-0.012, 0.092, -0.024)), eye, right, self.screw_show / 7.0, TINY, &mut loose);
         }
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(self.pic.weapon_fov, aspect) };
         // Everything here is tiny, so the flame's light is the same strength on all of it.
@@ -706,6 +770,22 @@ impl View {
             g.loose(&loose);
             g.fire(&fire);
         });
+    }
+
+    /// Steam that hisses out from under the Loose Screw: thin jets to both sides. `much` goes from 0 to 1.
+    fn steam(&self, at: Vec3, eye: Vec3, right: Vec3, much: f32, unit: f32, l: &mut Loose) {
+        for i in 0..(2.0 + much * 10.0) as usize {
+            let t = (self.time * (1.5 + much) + i as f32 * 0.381).fract();
+            let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let way = (right * side + Vec3::Y * (0.35 + 0.25 * (i as f32 * 1.7).sin())).normalize();
+            // Fast at first, and then it only rises. Drawn as one long wisp that gets thinner to both ends.
+            let go = |t: f32| at + (way * (1.0 - (1.0 - t).powi(3)) * 0.085 + Vec3::Y * t * t * 0.05) * unit * (0.5 + much);
+            for k in 0..6 {
+                let (a, b) = (t + k as f32 * 0.05, t + (k + 1) as f32 * 0.05);
+                let thick = ((k as f32 + 0.5) / 6.0 * PI).sin();
+                l.thread(go(a), go(b), unit * (0.002 + 0.006 * t) * thick, eye, hex("#cfc4bc"), (1.0 - t) * (0.15 + 0.30 * much));
+            }
+        }
     }
 
     /// A point in the world, moved close to the eye and to where the weapon's narrower view needs it,

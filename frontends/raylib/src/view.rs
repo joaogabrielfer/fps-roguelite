@@ -27,6 +27,9 @@ use toml::{Table, Value};
 mod blaze;
 mod den;
 mod six;
+mod tail;
+mod hooks;
+mod glass;
 mod fists;
 mod hand;
 mod judges;
@@ -463,6 +466,11 @@ pub struct View {
     pub fallen: Option<Fallen>,
     blaze: blaze::Blaze,
     six: six::Six,
+    tails: tail::Tails,
+    /// The Wrecking Ball's claw opens to 1 and closes to 0.
+    claw: f32,
+    /// How far the Loose Screw is turned out in the picture.
+    screw_show: f32,
     fists: fists::Fists,
     /// The wheel of the Spur: how far it turned and how fast, and the kicks in a row that raise its sound.
     spur: crate::mounted::Spur,
@@ -491,23 +499,17 @@ fn short_gun(sim: &Sim) -> bool {
     sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("short_goodbye"))
 }
 
-/// What a change in the Bell Cord's row does.
+/// What a change in the Bell Cord's row does. The notes come from the rules; only a miss is heard here.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Bell {
-    Ring,
-    ResetRing,
     Lost,
     Forget,
 }
 fn bell_change(before: u32, now: u32, missed: bool) -> Option<Bell> {
-    if now == before {
+    if now != 0 || before == 0 {
         return None;
     }
-    if now > 0 {
-        Some(if now == 1 && before > 1 { Bell::ResetRing } else { Bell::Ring })
-    } else {
-        Some(if missed && before >= 3 { Bell::Lost } else { Bell::Forget })
-    }
+    Some(if missed && before >= 3 { Bell::Lost } else { Bell::Forget })
 }
 fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
@@ -560,6 +562,9 @@ impl View {
             goes_at: None,
             blaze: Default::default(),
             six: Default::default(),
+            tails: Default::default(),
+            claw: 1.0,
+            screw_show: 0.0,
             fists: Default::default(),
             spur: Default::default(),
             spur_steps: 0,
@@ -841,6 +846,15 @@ impl View {
                             self.kick += feel.get("recoil", "view") * if big { 1.8 } else { 1.0 };
                             self.shake = self.shake.max(if twin { 1.0 } else { 0.7 });
                             self.rumble = (0.8, 0.12);
+                            if sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
+                                let turns = sim.arms.screw as f32;
+                                if turns > 0.0 {
+                                    snd.play("spur_spin", 0.66 + 0.03 * turns, 0.84 + 0.09 * turns);
+                                    if turns >= 2.0 {
+                                        snd.play("hiss", 0.10 + 0.03 * turns, 0.95 + 0.06 * turns);
+                                    }
+                                }
+                            }
                         }
                     }
                     if let Some(n) = wall {
@@ -1323,6 +1337,34 @@ impl View {
                     self.shake = self.shake.max(0.5 * loud);
                 }
                 Event::Borrowed { .. } => snd.play("borrowed", 1.0, 1.0),
+                Event::BellNote { note } => {
+                    if !snd.bell_note(*note as usize, 1.0) {
+                        snd.play("bell_row", 1.0, 1.0);
+                    }
+                }
+                Event::Tail { from, to, range } => {
+                    self.tails.add(*from, *to, *range);
+                    snd.play("swing", 0.8, 1.12);
+                }
+                Event::Torn { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("snap", 0.55 + 0.45 * loud, 1.25, side * 0.5);
+                    self.shake = self.shake.max(0.35);
+                    for _ in 0..7 {
+                        self.puff(*at, 3.6);
+                    }
+                }
+                Event::Glass { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("sweet", 0.7 + 0.3 * loud, 1.35, side * 0.5);
+                    self.shake = self.shake.max(0.5);
+                    self.freeze = self.freeze.max(0.015);
+                    for i in 0..12 {
+                        self.puff(*at, 4.2);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow, b.size) = (hex(if i % 2 == 0 { "#ff4050" } else { "#ffe6c0" }), true, b.size * 1.4);
+                    }
+                }
                 Event::Bell { at } | Event::Bang { at } => {
                     snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
                     self.shake = self.shake.max(1.0);
@@ -1532,13 +1574,8 @@ impl View {
         if now == self.bell_row {
             return;
         }
-        let missed = r.since_row < 1.4;
+        let missed = r.since_row < 1.4 && !sim.events.iter().any(|e| matches!(e, Event::Bell { .. }));
         match bell_change(self.bell_row, now, missed) {
-            Some(Bell::Ring) => snd.play("bell_row", 1.0, 1.0),
-            Some(Bell::ResetRing) => {
-                snd.forget("bell_row");
-                snd.play("bell_row", 1.0, 1.0);
-            }
             Some(Bell::Lost) => {
                 snd.play("bell_lost", 1.0, 1.0);
                 snd.forget("bell_row");
@@ -1924,6 +1961,9 @@ impl View {
         self.burn(sim, feel, dt);
         self.blaze(sim, dt);
         self.six(sim, dt);
+        let holding = sim.arms.holding.is_some() && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("wrecking_ball"));
+        self.claw = ease(self.claw, if holding { 0.0 } else { 1.0 }, if holding { 22.0 } else { 13.0 }, dt);
+        self.screw_show = ease(self.screw_show, sim.arms.screw as f32, 22.0, dt);
         let full = (m.run.speed + m.slide.boost).max(0.1);
         let push = if p.sliding && p.on_ground { speed / full } else { 0.0 };
         self.spur.step(dt, push);
@@ -1958,6 +1998,7 @@ impl View {
             c.age += dt;
         }
         self.cracks.retain(|c| c.age < 0.4);
+        self.tails.animate(dt);
         for k in &mut self.markers {
             k.age += dt;
         }
@@ -2012,6 +2053,7 @@ impl View {
         self.markers.clear();
         self.hurts.clear();
         self.cracks.clear();
+        self.tails.clear();
         (self.freeze, self.flare, self.edge, self.kick, self.shake, self.weapon_kick) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         // Everything that follows slowly gets there at once.
         (self.last_yaw, self.last_pitch) = look;
@@ -2201,6 +2243,8 @@ impl View {
             let mut fire = Fire::default();
             self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
             self.streaks(eye, &mut loose);
+            self.tails.draw(eye, &mut loose);
+            glass::draw(sim, self.time, eye, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);
@@ -3207,13 +3251,12 @@ mod tests {
 
     #[test]
     fn the_bell_row_ends_with_a_miss() {
-        assert_eq!(bell_change(0, 1, true), Some(Bell::Ring));
-        assert_eq!(bell_change(1, 2, true), Some(Bell::Ring));
-        assert_eq!(bell_change(2, 3, true), Some(Bell::Ring));
+        assert_eq!(bell_change(0, 1, true), None);
+        assert_eq!(bell_change(1, 2, true), None);
         assert_eq!(bell_change(3, 0, true), Some(Bell::Lost));
         assert_eq!(bell_change(2, 0, true), Some(Bell::Forget));
         assert_eq!(bell_change(3, 0, false), Some(Bell::Forget));
-        assert_eq!(bell_change(3, 1, true), Some(Bell::ResetRing));
+        assert_eq!(bell_change(3, 1, true), None);
         assert_eq!(bell_change(3, 3, true), None);
     }
 }

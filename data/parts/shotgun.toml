@@ -34,8 +34,8 @@ set = { pellets = 2, spread = 0.6, thickness = 0.24, cost = 2, apart = 0.42, mee
 name = "Loose Screw"
 place = "Trigger"
 rank = 2
-text = "Everything hurts twice as much. One shot in twelve goes off in your face"
-times = { damage = 2.0 }
+text = "Two more shells. Every shot turns the screw out and hits harder, up to two and a half times. The eighth goes off in your face. A reload screws it back in"
+weapon = { magazine = 8 }
 [hair_trigger]
 name = "Hair Trigger"
 place = "Trigger"
