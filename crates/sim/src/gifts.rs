@@ -312,7 +312,7 @@ pub fn notice(sim: &mut Sim, kills: &[Vec3]) {
     let slammed = sim.events.iter().any(|e| matches!(e, Event::Land { slam: true, .. } | Event::Bounce { .. }));
     let slams = if slammed { sim.events.iter().filter(|e| matches!(e, Event::Ram { .. } | Event::Bounce { .. })).count() } else { 0 };
     let crits = sim.events.iter().filter(|e| matches!(e, Event::Hit { crit: true, .. })).count();
-    let empty = sim.events.iter().any(|e| matches!(e, Event::Reloading)) && sim.arms.loaded == 0;
+    let empty = sim.events.iter().any(|e| matches!(e, Event::Reloading)) && r.gear.empty(sim.arms.loaded);
     let hurt: f32 = sim.events.iter().filter_map(|e| if let Event::Hit { damage, .. } = e { Some(*damage) } else { None }).sum();
     let low = r.health < r.most_health * 0.5;
     let fast = if p.speed() > 11.0 { p.speed() * DT } else { 0.0 };

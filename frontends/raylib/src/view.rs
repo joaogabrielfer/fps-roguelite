@@ -444,6 +444,8 @@ pub struct View {
     far: f32,
     /// Seconds since you came into this room, or since something in it changed.
     pub arrived: f32,
+    /// Seconds in which you saw none of those who are left.
+    pub alone: f32,
     /// The clock everybody but the Gentleman keeps while the picture stands still for him.
     pub still: Option<f32>,
     pub opened: f32,
@@ -549,6 +551,7 @@ impl View {
             far: pic.air.far,
             hurts: vec![],
             arrived: 9.0,
+            alone: 0.0,
             still: None,
             opened: 9.0,
             pulled: 9.0,
@@ -1955,6 +1958,13 @@ impl View {
         }
         self.hurts.retain(|h| h.1 < 1.0);
         self.arrived += dt;
+        let (eye, still) = (self.lens_at.0, sim.run.as_ref().is_some_and(|r| r.phase == sim::run::Phase::Fight && r.coming() == 0));
+        let seen = still && sim.enemies.iter().filter(|e| e.alive()).any(|e| {
+            let to = e.middle(&sim.data.enemies[&e.kind]) - eye;
+            self.on_screen(eye + to).is_some_and(|(x, y, far)| x.abs() < 1.0 && y.abs() < 1.0 && far < 40.0)
+                && sim.solid.ray(eye, to.normalize_or_zero(), to.length()).1.is_none()
+        });
+        self.alone = if still && !seen { self.alone + dt } else { 0.0 };
         self.opened += dt;
         self.doors.animate(sim, dt);
         self.pulled += dt;

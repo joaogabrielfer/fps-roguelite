@@ -160,6 +160,7 @@ dressed = 0.3           # the part of them who wear something from the second ac
 
 [intro]
 seconds = 2.6           # how long the short intro before a boss or a small boss holds everything still
+hold = 0.6              # seconds you hold jump or the menu key to end it sooner. The same for the other short films
 
 [level]
 first = 7               # kills for the first level-up

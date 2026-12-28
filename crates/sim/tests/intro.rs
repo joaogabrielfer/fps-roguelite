@@ -36,6 +36,16 @@ fn stage(who: Who) -> Sim {
     }
 }
 
+/// Holds jump for this long, or until the intro is over.
+fn hold(s: &mut Sim, seconds: f32) {
+    for _ in 0..(seconds * HZ as f32) as u32 {
+        if the(s).intro.is_none() {
+            break;
+        }
+        s.step(&Input { buttons: Input::JUMP, ..Default::default() }, &[]);
+    }
+}
+
 const ALL: [Who; 6] = [Who::Judges, Who::Entrudo, Who::King, Who::BigMouth, Who::Godmother, Who::Triplets];
 
 #[test]
@@ -87,12 +97,13 @@ fn nothing_moves_or_hurts_during_an_intro() {
 }
 
 #[test]
-fn jump_ends_the_intro_and_the_fight_begins_at_once() {
+fn holding_jump_ends_the_intro_and_the_fight_begins_at_once() {
     for who in ALL {
         let mut s = stage(who);
         let name = the(&s).intro.as_ref().unwrap().name.clone();
-        s.step(&Input { buttons: Input::JUMP, ..Default::default() }, &[]);
-        assert!(the(&s).intro.is_none(), "{who:?} ({name}): jump didn't end the intro");
+        s.step(&Input::default(), &[]);
+        hold(&mut s, 1.0);
+        assert!(the(&s).intro.is_none(), "{who:?} ({name}): holding jump didn't end the intro");
         assert_eq!(the(&s).phase, Phase::Fight, "{who:?}");
         // The jump only ended the intro, it didn't throw the player up.
         assert!(s.player.vel.y <= 0.0, "{who:?}");
@@ -138,15 +149,38 @@ fn an_intro_ends_by_itself_and_then_the_fight_begins_at_once() {
 }
 
 #[test]
-fn whoever_comes_in_holding_jump_can_still_end_it() {
+fn it_doesnt_end_by_accident() {
+    // Still jumping and running from the room before.
+    let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+    s.step(&Input { buttons: Input::JUMP, ..Default::default() }, &[Command::Run("whip".into()), Command::Visit("the_stand".into())]);
+    hold(&mut s, 1.5);
+    assert!(the(&s).intro.is_some(), "what was down before it began doesn't count");
     let mut s = stage(Who::Judges);
-    s.player.held = Input::JUMP;
-    let jump = Input { buttons: Input::JUMP, ..Default::default() };
-    for _ in 0..20 {
-        s.step(&jump, &[]);
+    for t in 0..HZ * 2 {
+        let buttons = if t % 24 < 14 { Input::JUMP } else { 0 };
+        s.step(&Input { z: 1.0, buttons, ..Default::default() }, &[]);
     }
-    assert!(the(&s).intro.is_some(), "holding it is no press");
+    assert!(the(&s).intro.is_some(), "nor do short presses, or walking");
+    hold(&mut s, 0.5);
+    assert!(the(&s).intro.is_some());
     s.step(&Input::default(), &[]);
-    s.step(&jump, &[]);
-    assert!(the(&s).intro.is_none());
+    hold(&mut s, 0.1);
+    assert!(the(&s).intro.is_some(), "letting go starts it over");
+}
+
+#[test]
+fn whoever_waits_here_comes_in_only_after_you_have_chosen() {
+    let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("the_stand".into()), Command::LevelUp]);
+    assert!(the(&s).waits(), "there are cards on the table");
+    let held = Input { buttons: Input::JUMP, ..Default::default() };
+    for _ in 0..HZ * 4 {
+        s.step(&held, &[]);
+        assert!(!sim::intro::on(the(&s)) && the(&s).intro.as_ref().is_some_and(|i| i.age == 0.0), "it began behind the cards");
+    }
+    while the(&s).waits() {
+        s.step(&held, &[Command::Pick(0)]);
+    }
+    s.step(&held, &[]);
+    assert!(sim::intro::on(the(&s)), "now they come in, and the key you chose with didn't skip them");
 }

@@ -1,5 +1,5 @@
 //! The short intro before a boss or a small boss. Nothing moves and nothing hurts until it ends on its own or
-//! somebody jumps. All of it is in the rules, so bots and recordings see the same pause.
+//! somebody holds jump for a moment. A press alone does nothing: whoever runs in is still jumping. All of it is in the rules, so bots and recordings see the same pause.
 
 use crate::boss::Kind;
 use crate::run::{Phase, Run};
@@ -24,8 +24,11 @@ pub struct Intro {
     pub name: String,
     /// Seconds since it began.
     pub age: f32,
-    /// How long it lasts without a jump.
+    /// How long it lasts if you let it.
     pub seconds: f32,
+    /// How much of the holding is done, 0 to 1. Only counts once jump was up.
+    pub skip: f32,
+    pub(crate) free: bool,
 }
 
 /// Starts the intro for whoever just came into this room. False if there is nobody with one, or it is already on.
@@ -57,7 +60,7 @@ pub fn start(sim: &mut Sim) -> bool {
         return false;
     };
     if let Some(r) = &mut sim.run {
-        r.intro = Some(Intro { who, name, age: 0.0, seconds });
+        r.intro = Some(Intro { who, name, age: 0.0, seconds, skip: 0.0, free: false });
         // No waiting after it: the fight begins as soon as the intro is over.
         r.phase = Phase::Fight;
     }
@@ -66,17 +69,20 @@ pub fn start(sim: &mut Sim) -> bool {
 
 /// One step of an intro. Everything else stands still while it lasts.
 pub fn step(sim: &mut Sim, input: &Input) {
+    let hold = sim.data.run.intro.hold.max(DT);
     let Some(r) = &mut sim.run else { return };
     let Some(mut i) = r.intro.clone() else { return };
     i.age += DT;
-    let jump = input.has(Input::JUMP) && sim.player.held & Input::JUMP == 0;
-    if jump || i.age >= i.seconds {
+    let down = input.has(Input::JUMP);
+    i.free |= !down;
+    i.skip = if down && i.free { i.skip + DT / hold } else { 0.0 };
+    if i.skip >= 1.0 || i.age >= i.seconds {
         r.intro = None;
         r.phase = Phase::Fight;
     } else {
         r.intro = Some(i);
     }
-    // Letting go counts too: who came in holding jump can press it again. And the press that ends it is no jump in the fight.
+    // What ends it is no jump in the fight.
     sim.player.held = input.buttons;
 }
 
@@ -88,7 +94,7 @@ pub fn skip(sim: &mut Sim) {
     }
 }
 
-/// Whether an intro is holding the fight.
+/// Whether an intro is holding the fight. Before you have chosen your cards it hasn't begun.
 pub fn on(r: &Run) -> bool {
-    r.intro.is_some()
+    r.intro.is_some() && !r.waits()
 }

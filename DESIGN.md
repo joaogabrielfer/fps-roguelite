@@ -711,3 +711,6 @@ Two on the way, then the King.
 | 2026-12-27 | The sign of a slam is a low, jagged lip of dirt in a ring, without particles. When health is low the edges go red and a heart beats |
 | 2026-12-28 | A kick in the air only throws you back when it hits somebody, so nobody can fly by kicking the air |
 | 2026-12-28 | Reverse Choke has to be felt and seen every time it works |
+| 2026-12-28 | More people in the Judges' fight, because the candle went out there too often. A few more ideas for that fight come in the next round |
+| 2026-12-28 | With two shells a shot, one shell left reloads like none |
+| 2026-12-28 | You have to hold Space or Esc to end an animation. A press alone does nothing |

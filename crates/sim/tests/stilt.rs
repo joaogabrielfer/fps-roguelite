@@ -97,8 +97,8 @@ fn what_the_whip_catches_falls_where_you_pull_it_and_crushes_who_is_there() {
     assert!(s.enemy(id).unwrap().tip.unwrap().dir.dot(way) > 0.8, "the way it was pulled: {:?} and {way:?}", s.enemy(id).unwrap().tip);
     assert!(s.enemy(ids[0]).unwrap().health < 500.0, "who stood there is under it");
     assert_eq!(s.enemy(ids[1]).unwrap().health, 500.0, "and nobody on the other side");
-    // It stays there.
-    go(&mut s, 4.0, 0);
+    // It stays there for a while.
+    go(&mut s, 2.0, 0);
     assert!(s.enemy(id).unwrap().tip.unwrap().landed && s.enemy(id).unwrap().alive());
 }
 
@@ -274,4 +274,89 @@ size = [8.0, 1.4, 0.4]
         }
     }
     assert!(warned, "it came over the wall to you");
+}
+
+#[test]
+fn on_a_ledge_right_above_it_you_are_not_safe() {
+    // Two places where a night once stood still, because it waited down there and never did anything.
+    for (me, it) in [((1.92, 5.36, 2.49), (1.63, 2.8, 1.12)), ((-12.96, 9.33, -21.56), (-13.72, 5.61, -21.72))] {
+        let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+        s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("long_stairs".into()), Command::Safe(true)]);
+        sim::run::empty(&mut s);
+        s.enemies.clear();
+        s.player.pos = Vec3::new(me.0, me.1 + 0.02, me.2);
+        s.player.vel = Vec3::ZERO;
+        let mut e = Enemy::new(2000, "stilt_walker", &s.data.enemies["stilt_walker"], Vec3::new(it.0, it.1 + 0.02, it.2), 0.0);
+        e.on_ground = true;
+        s.enemies.push(e);
+        let warned = (0..HZ * 8).any(|_| {
+            s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[]);
+            s.events.iter().any(|e| matches!(e, Event::Warn { enemy: 2000, .. }))
+        });
+        assert!(warned, "it never did anything, you at {me:?}");
+    }
+}
+
+#[test]
+fn the_last_one_still_attacks_somebody_at_its_feet() {
+    let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("grey_room".into()), Command::Safe(true)]);
+    sim::run::empty(&mut s);
+    s.enemies.clear();
+    let mut e = Enemy::new(2000, "stilt_walker", &s.data.enemies["stilt_walker"], s.player.pos + Vec3::new(0.0, 0.02, -1.3), 0.0);
+    e.on_ground = true;
+    s.enemies.push(e);
+    let warned = (0..HZ * 5).any(|_| {
+        s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[]);
+        s.events.iter().any(|e| matches!(e, Event::Warn { enemy: 2000, .. }))
+    });
+    assert!(warned, "it only stood there");
+}
+
+#[test]
+fn it_gets_up_again_and_comes_for_you() {
+    // In a run, or nobody attacks.
+    let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("grey_room".into()), Command::Safe(true)]);
+    sim::run::empty(&mut s);
+    s.enemies.clear();
+    let id = stilt(&mut s, 5.0);
+    let at = s.enemy(id).unwrap().pos;
+    sim::run::blast(&mut s, at + Vec3::new(1.0, 1.0, 0.0), 4.0, 5.0);
+    assert!(fallen(&mut s, id));
+    let mut up = 0;
+    while s.enemy(id).unwrap().tip.is_some() && up < HZ * 8 {
+        go(&mut s, sim::DT, 0);
+        up += 1;
+    }
+    let up = up as f32 / HZ as f32;
+    assert!((2.5..5.0).contains(&up), "on its feet after {up} s");
+    let events = go(&mut s, 5.0, 0);
+    assert!(events.iter().any(|e| matches!(e, Event::Warn { enemy, .. } if *enemy == id)), "and it attacks again");
+}
+
+#[test]
+fn on_a_hill_it_lies_along_the_hill() {
+    // Up the ramp of the Long Stairs, where a whole night once ended with six of them lying inside of the steps.
+    let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("long_stairs".into()), Command::Safe(true)]);
+    sim::run::empty(&mut s);
+    s.enemies.clear();
+    let def = s.data.enemies["stilt_walker"].clone();
+    for way in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
+        let (_, from) = s.solid.ray(Vec3::new(5.7, 6.5, 3.8), Vec3::NEG_Y, 6.0);
+        assert!(from.is_some());
+        let at = Vec3::new(5.7, 6.5 - s.solid.ray(Vec3::new(5.7, 6.5, 3.8), Vec3::NEG_Y, 6.0).0 + 0.02, 3.8);
+        s.enemies.clear();
+        let mut e = Enemy::new(2000, "stilt_walker", &def, at, 0.0);
+        (e.on_ground, e.thrown, e.vel) = (true, true, way * 5.0);
+        s.enemies.push(e);
+        assert!(fallen(&mut s, 2000));
+        let e = s.enemy(2000).unwrap();
+        for k in [0.5, 0.75, 1.0] {
+            let p = e.pos + e.up(&def) * def.height * k;
+            let over = s.solid.ray(p + Vec3::Y * 2.0, Vec3::NEG_Y, 8.0).0 - 2.0;
+            assert!(over > -0.25, "{way}: {k} of the way up it is {over} m over the ground");
+        }
+    }
 }

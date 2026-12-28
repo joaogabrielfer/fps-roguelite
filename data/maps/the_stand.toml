@@ -22,9 +22,9 @@ who = { reveller = 4 }
 name = "The Judges"
 face = "head_5"
 wax = 1.6                       # full candles you get for killing all of them, bit by bit
-keep = 5                        # about this many others are always there
-every = 1.6
-who = { reveller = 2 }
+keep = 9                        # about this many others are always there
+every = 1.2
+who = { reveller = 3 }
 drop = ["sign_claw", "sign_rush", "sign_spit"]      # you take one
 rounds = 3                      # a fight has three rounds
 free = 1.5                      # seconds it breaks free between them

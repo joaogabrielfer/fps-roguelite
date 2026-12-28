@@ -89,7 +89,7 @@ impl Hud<'_> {
     /// Somebody big in a normal room. A shorter bar than for the ones at the end of an act.
     fn small(&self, sim: &Sim, view: &View, s: &sim::small::Small) -> f32 {
         let mid = self.w * 0.5;
-        if view.arrived < 2.4 || s.over.is_some_and(|t| t > 1.2) {
+        if view.arrived < 2.4 || sim.run.as_ref().is_some_and(|r| r.intro.is_some()) || s.over.is_some_and(|t| t > 1.2) {
             return 0.0;
         }
         if s.calm {
@@ -118,7 +118,7 @@ impl Hud<'_> {
         }
         let Some((r, b)) = sim.run.as_ref().and_then(|r| Some((r, r.boss.as_ref()?))) else { return 0.0 };
         // First comes their name, large, in the middle.
-        if view.arrived < 2.4 || b.over.is_some_and(|t| t > 1.2) || !matches!(r.phase, Phase::Fight | Phase::Clear) {
+        if view.arrived < 2.4 || r.intro.is_some() || b.over.is_some_and(|t| t > 1.2) || !matches!(r.phase, Phase::Fight | Phase::Clear) {
             return 0.0;
         }
         let mid = self.w * 0.5;

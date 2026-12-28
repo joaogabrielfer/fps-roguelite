@@ -166,7 +166,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
                 sim.events.push(Event::Loaded);
             }
             // Shooting closes it, with what's in there.
-            if a.loaded > 0 && pressed & Input::ATTACK != 0 && a.reloading > 0.0 {
+            if !w.empty(a.loaded) && pressed & Input::ATTACK != 0 && a.reloading > 0.0 {
                 a.reloading = 0.0;
                 sim.events.push(Event::Closed);
             }
@@ -186,10 +186,10 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         && a.windup.is_none()
         && a.six.pick.is_none()
         && a.six.fan.is_none()
-        && (a.loaded == 0 || pressed & Input::RELOAD != 0 && a.loaded < w.magazine)
+        && (w.empty(a.loaded) || pressed & Input::RELOAD != 0 && a.loaded < w.magazine)
     {
         a.reloading = w.reload + w.by_one * (w.magazine - a.loaded.min(w.magazine)) as f32;
-        bursts = last && a.loaded == 0;
+        bursts = last && w.empty(a.loaded);
         if seat && !landed {
             sim.player.vel.y = sim.player.vel.y.max(8.5);
             sim.player.slamming = false;

@@ -6,7 +6,7 @@ Up to message 195.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
-| Candle, wax, the Neighbour | 4, 9, 11, 14, 16, 26, 28, 46, 66, 75, 81, 96, 99, 106, 108, 109, 110, 111, 153, 165, 166, 173, 185, 190 | Inside a run | Set, to be built |
+| Candle, wax, the Neighbour | 4, 9, 11, 14, 16, 26, 28, 46, 66, 75, 81, 96, 99, 106, 108, 109, 110, 111, 153, 165, 166, 173, 185, 190, 199 | Inside a run | Set, to be built |
 | Pins and the Fitting | 1, 2, 3, 4, 9, 11, 96, 106, 109, 171, 191 | Before a run | Set, to be built |
 | Perks | 1, 3, 4, 9, 11, 65, 106, 108, 109 | Perks | Set, nine |
 | Costumes and wildcards | 3, 4, 6, 8, 9, 11, 96, 106, 108, 109 | Costumes, Wildcards | Set, to be built |
@@ -22,7 +22,7 @@ Up to message 195.
 | Smith, shop, stall | 3, 4, 64, 65, 88, 90, 91, 96, 99, 103, 106, 108, 109, 161, 164 | Inside a run | Set, to be built |
 | Doors | 2, 3, 4, 9, 14, 32, 62, 64, 86, 89, 96, 106, 130, 157, 161, 175 | Inside a run | Built, looks being settled |
 | Length of a run, endless, handicaps, daily | 3, 4, 9, 11, 99, 106, 108, 109, 183 | After the first win, After the King | Set, to be built |
-| Bosses | 2, 3, 4, 9, 11, 14, 99, 106, 109, 130, 154, 155, 158, 160, 175, 177, 179, 180, 184, 190 | Bosses | The Judges half built on branch `judges` |
+| Bosses | 2, 3, 4, 9, 11, 14, 99, 106, 109, 130, 154, 155, 158, 160, 175, 177, 179, 180, 184, 190, 199, 202 | Bosses | The Judges half built on branch `judges` |
 | Maps and rooms | 1, 2, 3, 7, 9, 11, 14, 24, 28, 58, 64, 65, 66, 90, 94, 96, 99, 100, 103, 105, 106, 184, 190 | Maps | Cemetery Hill is next |
 | Weather | 3, 5, 9, 66, 96, 99, 106 | World and look | Built. Splashes, clouds and lightning to do |
 | Movement and gear | 1, 2, 3, 4, 5, 9, 11, 14, 26, 28, 66, 96, 99, 106, 108, 109, 110, 111, 149, 165, 174, 179, 189, 190, 191 | Movement | Built |
@@ -56,3 +56,6 @@ Up to message 195.
 | 128 | The game was broken, and every part has to look and feel different | `parts.html` |
 | 192, 193 | Helpers: DeepSeek for code, Opus only for models and design | |
 | 197, 198 | Reverse Choke: its card had the old picture, and the effect is hard to notice | |
+| 200 | One shell left in the double barrel: it has to reload like none | |
+| 201 | A fight that goes on with nobody there: Stilt Walkers that never got up | |
+| 203 | Short films end only when you hold Space or Esc | |

@@ -524,11 +524,16 @@ impl Sim {
                 (input.yaw, input.pitch) = (self.player.yaw, 0.0);
             }
         }
-        if self.run.as_ref().is_some_and(|r| r.intro.is_some()) {
+        // First you choose, then whoever waits here comes in.
+        if self.run.as_ref().is_some_and(|r| r.intro.is_some() && !r.waits()) {
             crate::intro::step(self, &input);
             return;
         }
         if self.run.as_ref().is_some_and(Run::waits) {
+            if self.run.as_ref().is_some_and(|r| r.intro.is_some()) {
+                // The key you chose with doesn't skip who comes in.
+                self.player.held = input.buttons;
+            }
             return;
         }
         let data = self.data.clone();

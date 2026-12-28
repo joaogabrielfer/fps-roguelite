@@ -653,6 +653,7 @@ fn play() -> Result<(), String> {
 
     let mut calm_rate = 0;
     let mut passing: Option<Passing> = None;
+    let mut skip = controls::Skip::default();
     let mut ending: Option<Ending> = None;
     loop {
         if unsafe { ffi::WindowShouldClose() } {
@@ -716,7 +717,7 @@ fn play() -> Result<(), String> {
         }
         // Everything waits while the Gentleman walks by, and longer if you're somewhere else.
         if let Some(p) = passing.as_mut().filter(|_| !menu.open && !photo.on && unsafe { ffi::IsWindowFocused() }) {
-            if keys.hit("jump") || keys.hit("menu") {
+            if skip.step(true, keys.skips(), sim.data.run.intro.hold, dt) {
                 p.skip();
             }
             let goes_on = p.step(&mut view, dt);
@@ -737,6 +738,7 @@ fn play() -> Result<(), String> {
             }
             g.show(window, &finish);
             p.draw(&Hud::new(window.0, window.1, &print));
+            Hud::new(window.0, window.1, &print).skip(&keys, &skip);
             if keys.hit("picture") {
                 toast = save_picture(&root);
             }
@@ -1074,7 +1076,9 @@ fn play() -> Result<(), String> {
         let back = keys.hit("menu") && menu.open && menu.page != Page::Home;
         // On the first page of the workshop there is no game to go back to.
         let stays = menu.shot(&feel).is_some();
-        if keys.hit("menu") && !back && !left && !stays {
+        // The same key ends a short film, so it opens nothing meanwhile.
+        let film = !menu.open && watching.is_none() && (falling || intro::active(&sim).is_some());
+        if keys.hit("menu") && !back && !left && !stays && !film {
             if menu.open {
                 menu.open = false;
                 menu.playing = true;
@@ -1086,6 +1090,9 @@ fn play() -> Result<(), String> {
             feel.keep(&mut set);
             set.save(&root);
             meter.clear();
+        }
+        if skip.step(film, keys.skips(), sim.data.run.intro.hold, dt) && falling {
+            ending.iter_mut().for_each(Ending::skip);
         }
         if !unsafe { ffi::IsWindowFocused() } && !menu.open && args.really.is_none() {
             menu.show();
@@ -1150,9 +1157,6 @@ fn play() -> Result<(), String> {
             }
             if !choosing && !over && keys.hit("talk") && (sim::gifts::at_stall(&sim) || sim::gifts::at_smith(&sim)) {
                 todo.push(Command::Talk);
-            }
-            if falling && (keys.hit("jump") || keys.hit("restart")) {
-                ending.iter_mut().for_each(Ending::skip);
             }
             if over && shown > 0.8 && (keys.hit("jump") || keys.hit("restart")) {
                 again = Some(sim.arms.weapon.clone());
@@ -1254,7 +1258,7 @@ fn play() -> Result<(), String> {
                         continue;
                     }
                     None => {
-                        let i = Input { x: walk.0, z: walk.1, yaw, pitch, buttons: keys.buttons(&sim) };
+                        let i = Input { x: walk.0, z: walk.1, yaw, pitch, buttons: keys.buttons(&sim) | if film && keys.held("menu") { Input::JUMP } else { 0 } };
                         (i, std::mem::take(&mut todo))
                     }
                 };
@@ -1582,6 +1586,7 @@ fn play() -> Result<(), String> {
             if let Some(e) = &ending {
                 e.draw(&hud);
             }
+            hud.skip(&keys, &skip);
             hud.over(&sim, &keys, runs.iter().map(|r| r.room).max().unwrap_or(0), &fresh, shown);
             if let Some((what, age)) = tip {
                 hud.tip(&keys, what, age);
@@ -1589,6 +1594,7 @@ fn play() -> Result<(), String> {
             hud.effect(&feel, effect, effect_age);
         } else {
             view_hud(&hud, &sim, &feel, &view, laps.best.as_ref(), &meter, &set, Some(&keys));
+            hud.skip(&keys, &skip);
             hud.hints(&keys, if played < 14.0 && watching.is_none() && !table.open { 1.0 } else { 0.0 });
             hud.effect(&feel, effect, effect_age);
         }

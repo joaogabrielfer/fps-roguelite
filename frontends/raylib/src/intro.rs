@@ -17,7 +17,7 @@ fn soft(x: f32) -> f32 {
 }
 
 pub fn active(sim: &Sim) -> Option<&Intro> {
-    sim.run.as_ref()?.intro.as_ref()
+    sim.run.as_ref().filter(|r| sim::intro::on(r))?.intro.as_ref()
 }
 
 fn actor<'a>(sim: &'a Sim, who: Who) -> Option<&'a Enemy> {

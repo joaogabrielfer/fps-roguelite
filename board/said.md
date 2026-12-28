@@ -2123,3 +2123,23 @@ With a picture: the card shows the red magnet, the weapon below it the grappling
 ### 198. Reverse Choke is hard to notice, 2026-12-28
 
 > and also the reverse choke feels too unnoticable, both on the effect per se and a visual indicator that i proc-ed
+
+### 199. The candle in the Judges' fight, 2026-12-28
+
+> judges fight is still a bit annoying, most often than not i have issues with the candle. maybe should throw more people into there. give me a few more ideas on the next round
+
+### 200. One shell left in the double barrel, 2026-12-28
+
+> and the double barrel is a bit weird, because sometime there is only one shell loaded and neither i can shoot, nor it reloads for me. make it so that if i have only 1 shell, it reloads as if i had 0
+
+### 201. The fight goes on with nobody there, 2026-12-28
+
+> i also just had happen to me all the enemies were gone and nothing else spawned (but was still in the combat). it also didnt even appear the last enemies indicator, but there were nobody else there
+
+### 202. The boss shows up while choosing a weapon, 2026-12-28
+
+> also the bosses thing appear while im selecting a weapon
+
+### 203. The entrance ends by accident, 2026-12-28
+
+> and i just had the animation cancel because i was pressing W. make it so having to hold space or esc to cancel

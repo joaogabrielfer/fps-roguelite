@@ -195,6 +195,32 @@ impl Kept {
     }
 }
 
+/// Holding a key to end a short film. A press alone does nothing, and what was down before it began doesn't count.
+#[derive(Default)]
+pub struct Skip {
+    pub part: f32,
+    free: bool,
+    /// Seconds since you pressed anything for it, to show how it works.
+    since: Option<f32>,
+}
+impl Skip {
+    /// True once it was held long enough. `film` is whether there is one at all.
+    pub fn step(&mut self, film: bool, down: bool, hold: f32, dt: f32) -> bool {
+        if !film {
+            *self = Skip::default();
+            return false;
+        }
+        self.free |= !down;
+        self.part = if down && self.free { (self.part + dt / hold.max(0.01)).min(1.0) } else { 0.0 };
+        self.since = if down { Some(0.0) } else { self.since.map(|s| s + dt) };
+        self.part >= 1.0
+    }
+    /// How strongly the note about it shows.
+    pub fn shows(&self) -> f32 {
+        self.since.map_or(0.0, |s| ((1.4 - s) / 0.3).clamp(0.0, 1.0))
+    }
+}
+
 impl Controls {
     pub fn load(raw: &Table) -> Result<Controls, String> {
         let t = raw.get("controls").and_then(Value::as_table).ok_or("data/controls.toml is missing")?;
@@ -292,6 +318,10 @@ impl Controls {
 
     pub fn held(&self, a: &str) -> bool {
         self.held.get(a).copied().unwrap_or(false)
+    }
+    /// Whether you hold what ends a short film.
+    pub fn skips(&self) -> bool {
+        self.held("jump") || self.held("menu")
     }
     pub fn hit(&self, a: &str) -> bool {
         self.hit.get(a).copied().unwrap_or(false)

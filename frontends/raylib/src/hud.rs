@@ -140,6 +140,17 @@ impl<'a> Hud<'a> {
     pub fn say_mid(&self, s: &str, x: f32, y: f32, k: i32, c: Rgb) {
         self.say(s, x - self.width(s, k) * 0.5, y, k, c);
     }
+    /// How to end a short film, and how much of the holding is done. Only after you pressed something for it.
+    pub fn skip(&self, keys: &Controls, skip: &crate::controls::Skip) {
+        if skip.shows() <= 0.0 {
+            return;
+        }
+        let what = format!("Hold {} or {} to skip", keys.name("jump"), keys.name("menu"));
+        let (wide, y) = (self.width(&what, 1), self.h - self.px(44.0));
+        let x = self.w - wide - self.px(28.0);
+        self.say(&what, x, y, 1, PAPER);
+        self.bar(x, y + self.px(21.0), wide, self.px(4.0), skip.part, GOLD);
+    }
     /// A strip of ink with rough edges.
     pub fn block(&self, x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32) {
         self.print.surface("block", x, y, w, h, self.px(7.0).min(h * 0.30), c, a);
@@ -271,9 +282,9 @@ impl<'a> Hud<'a> {
             if w.attack.head > 0.0 {
                 self.six(sim, view, w, c);
             } else if w.attack.apart > 0.0 {
-                self.twins(sim, feel, view, &w.attack, w.magazine, w.reload, c);
+                self.twins(sim, feel, view, w, c);
             } else if w.attack.pellets > 1 {
-                self.cloud(sim, view, &w.attack, w.magazine, w.reload, c);
+                self.cloud(sim, view, w, c);
             } else if let (Some(from), Some(a)) = (w.attack.sweet_from, aim) {
                 self.distance(&w.attack, from, &a);
             }
@@ -297,14 +308,15 @@ impl<'a> Hud<'a> {
     }
 
     /// For weapons that shoot many pellets: a ring exactly as large as the cloud. The bottom shows what is loaded.
-    fn cloud(&self, sim: &Sim, view: &View, w: &sim::data::Attack, magazine: u32, reload: f32, c: Rgb) {
+    fn cloud(&self, sim: &Sim, view: &View, gun: &sim::data::Weapon, c: Rgb) {
+        let (w, magazine, reload) = (&gun.attack, gun.magazine, gun.reload);
         let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
         let real = (w.spread * 0.5).to_radians().tan() / view.half_view.max(0.1) * self.h * 0.5;
         let arms = &sim.arms;
         // Jumps outwards with a shot and settles.
         let r = real.max(8.0 * u) * (1.0 + 0.45 * (-arms.since_attack * 9.0).exp());
         let strong = c == GOLD;
-        let empty = arms.reloading > 0.0 || (magazine > 0 && arms.loaded == 0);
+        let empty = arms.reloading > 0.0 || gun.empty(arms.loaded);
         let (c, a) = if empty { (DIM, 0.55) } else { (c, 0.95) };
         let thick = if strong && !empty { 3.0 } else { 2.0 } * u;
         for (from, to) in [(-42.0, 42.0), (138.0, 222.0)] {
@@ -327,8 +339,8 @@ impl<'a> Hud<'a> {
 
     /// For two barrels that meet ahead: a circle around where each slug goes at what you look at, open towards the
     /// other one. Where they overlap nothing is drawn, so together they are one shape.
-    #[allow(clippy::too_many_arguments)]
-    fn twins(&self, sim: &Sim, feel: &Feel, view: &View, w: &sim::data::Attack, magazine: u32, reload: f32, c: Rgb) {
+    fn twins(&self, sim: &Sim, feel: &Feel, view: &View, gun: &sim::data::Weapon, c: Rgb) {
+        let (w, magazine, reload) = (&gun.attack, gun.magazine, gun.reload);
         let (x, y, u) = (self.w * 0.5, self.h * 0.5, self.u as f32);
         let arms = &sim.arms;
         let d = view.sight.max(0.1);
@@ -336,7 +348,7 @@ impl<'a> Hud<'a> {
         let jump = 1.0 + 0.45 * (-arms.since_attack * 9.0).exp();
         let off = (out * jump).clamp(-90.0 * u, 90.0 * u);
         let (gap, r) = (off.abs(), 14.0 * u);
-        let empty = arms.reloading > 0.0 || (magazine > 0 && arms.loaded == 0);
+        let empty = arms.reloading > 0.0 || gun.empty(arms.loaded);
         let gold = c == GOLD && !empty;
         let (c, a) = if empty { (DIM, 0.6) } else if gold { (GOLD, 1.0) } else { (PAPER, 0.95) };
         let full = if arms.reloading > 0.0 { ((1.0 - arms.reloading / reload.max(0.01)) * magazine as f32) as u32 } else { arms.loaded };
@@ -637,8 +649,8 @@ impl<'a> Hud<'a> {
             let way = if r.goes_at(&sim.data).is_some() { "Feed your candle up to the bright ring and they go" } else { "They know the way now. Only leaving this room helps" };
             self.say_mid(way, mid, self.h * 0.24 + self.px(27.0), 1, PAPER);
         }
-        // Where the last ones are, unless you're looking at them.
-        if r.phase == Phase::Fight && left <= sim.data.run.room.last && r.coming() == 0 && r.wave_is_last(sim) {
+        // Where the last ones are, unless you're looking at them. Or all of them, when you can't find anybody.
+        if r.phase == Phase::Fight && (left <= sim.data.run.room.last || view.alone > 4.0) && r.coming() == 0 && r.wave_is_last(sim) {
             for e in sim.enemies.iter().filter(|e| e.alive()) {
                 let seen = view.on_screen(e.pos + sim::Vec3::Y).is_some_and(|(x, y, far)| x.abs() < 0.8 && y.abs() < 0.9 && far < 13.0);
                 if !seen {

@@ -292,6 +292,10 @@ impl Weapon {
     pub fn reloads(&self) -> bool {
         self.magazine > 0 && self.reload > 0.0
     }
+    /// Not enough in there for one shot. With two shells a shot, a single one is as good as none.
+    pub fn empty(&self, loaded: u32) -> bool {
+        self.magazine > 0 && loaded < self.attack.cost.clamp(1, self.magazine)
+    }
     /// Seconds from empty to full.
     pub fn whole_reload(&self) -> f32 {
         self.reload + self.by_one * self.magazine as f32
@@ -560,6 +564,9 @@ pub struct Fall {
     pub wide: f32,
     /// Seconds to fall like a tree.
     pub time: f32,
+    /// Seconds it lies there, and seconds to get up.
+    pub lies: f32,
+    pub rises: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
@@ -626,6 +633,8 @@ pub struct RunDef {
 #[serde(deny_unknown_fields)]
 pub struct IntroDef {
     pub seconds: f32,
+    /// How long you hold jump to end it sooner.
+    pub hold: f32,
 }
 /// What everybody in an act is dipped in.
 #[derive(Clone, Debug, Deserialize)]

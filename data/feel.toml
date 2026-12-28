@@ -74,7 +74,7 @@ pick = "film"
 
 [death]
 name = "When you die"
-about = "The camera leaves your eyes and flies around you while you fall. Jump skips it."
+about = "The camera leaves your eyes and flies around you while you fall. Hold jump to skip it."
 group = "Camera"
 order = 12
 pick = "film"

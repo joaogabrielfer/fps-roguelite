@@ -40,18 +40,24 @@ pub struct Hunt<'a> {
     pub slow: f32,
 }
 
-/// A Stilt Walker falling like a tree: the way it falls, how long it has been falling, and whether it landed.
+/// A Stilt Walker falling like a tree: the way it falls, how long ago that was, whether it landed, and how far over it
+/// is once it lies. On a hill that is along the hill, or it would be inside of it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Tip {
     pub dir: Vec3,
     pub age: f32,
     pub landed: bool,
+    pub flat: f32,
 }
 impl Tip {
-    /// How far over it is, as an angle. Slow at first, like a tree.
+    /// How far over it is, as an angle. Slow at first, like a tree. And after a while it gets up again.
     pub fn lean(&self, def: &Def) -> f32 {
-        let q = if self.landed { 1.0 } else { (self.age / def.fall.map_or(0.45, |f| f.time)).min(1.0) };
-        q * q * 1.5
+        let f = def.fall.unwrap_or_default();
+        if !self.landed {
+            return (self.age / f.time.max(0.01)).min(1.0).powi(2) * self.flat;
+        }
+        let up = ((self.age - f.time - f.lies) / f.rises.max(0.01)).clamp(0.0, 1.0);
+        (1.0 - up * up * (3.0 - 2.0 * up)) * self.flat
     }
 }
 
@@ -339,12 +345,16 @@ pub fn step_all(
                     let claw = def.attack.as_ref().is_some_and(|a| matches!(a.kind, BlowKind::Claw | BlowKind::Stab));
                     let shoots = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Spit);
                     if h.last {
-                        stop_at = stop_at.min(2.0);
+                        // But never so close that they can't start their own attack.
+                        let room = def.attack.as_ref().filter(|a| a.kind == BlowKind::Stab).map_or(0.0, |a| a.from + 1.2);
+                        stop_at = stop_at.min(room.max(2.0));
                     } else if h.full && claw && !def.small && e.act == Act::None {
                         // Waits for a turn, just out of reach.
                         stop_at = 3.6;
                     }
-                    let level = (player.y - e.pos.y).abs() < 1.2;
+                    // Somebody tall also reaches you on a ledge.
+                    let tall = if def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Stab) { def.height * 0.8 } else { 1.2 };
+                    let level = player.y - e.pos.y > -1.2 && player.y - e.pos.y < tall;
                     // Around things unless you're right there. Someone who shoots stops only where they can see you.
                     let eye = e.pos + Vec3::Y * def.height * 0.8;
                     let look = player + Vec3::Y - eye;
@@ -605,11 +615,13 @@ pub fn fight(sim: &mut Sim) {
             let (high, low) = if a.kind == BlowKind::Stab { (def.height * 0.9, -2.6) } else { (def.height * 0.85, -1.7) };
             far < reach + longer && rise < high && rise > low
         };
+        // Right above it there is nowhere to back off to, and nothing in the way of the umbrella.
+        let from = if a.kind == BlowKind::Stab && rise > 1.2 { 0.0 } else { a.from };
         let rest = |t: f32| if begs { t * 0.5 } else { t };
         let next = match e.act {
             Act::None => {
                 let never = def.fixed() || no_rush && a.kind == BlowKind::Rush || no_spit && a.kind == BlowKind::Spit;
-                let start = !never && (busy < limit || def.small) && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
+                let start = !never && (busy < limit || def.small) && !away && e.on_ground && e.hop.is_none() && far >= from && far <= match a.kind {
                     BlowKind::Claw | BlowKind::Stab => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),

@@ -130,3 +130,24 @@ fn short_goodbye_and_both_barrels_still_fire_each_side() {
         assert!(froms.iter().any(|x| *x < -0.1) && froms.iter().any(|x| *x > 0.1), "{order:?}: {froms:?}");
     }
 }
+
+#[test]
+fn one_shell_left_reloads_like_none() {
+    let mut s = armed(&["both_barrels"], FLAT, 7);
+    s.arms.loaded = 1;
+    s.step(&Input::default(), &[]);
+    assert!(s.arms.reloading > 0.0, "it loads by itself");
+    // Shooting closes it, but only once a whole shot is in there.
+    let full = s.weapon().unwrap().magazine;
+    for _ in 0..HZ * 6 {
+        let button = if s.tick % 8 == 0 { Input::ATTACK } else { 0 };
+        s.step(&Input { buttons: button, yaw: s.player.yaw, ..Default::default() }, &[]);
+        assert!(s.arms.reloading > 0.0 || s.arms.loaded != 1 || s.events.iter().any(|e| matches!(e, Event::Attack { .. })), "stuck with one shell of {full}");
+    }
+    // Any other shotgun still shoots its last one.
+    let mut s = armed(&[], FLAT, 7);
+    s.arms.loaded = 1;
+    s.step(&Input::default(), &[]);
+    assert_eq!(s.arms.reloading, 0.0);
+    assert!(shoot(&mut s).iter().any(|e| matches!(e, Event::Attack { second: false })));
+}

@@ -30,3 +30,5 @@ lead = 1.0
 damage = 55.0           # what the falling body does to whoever it lands on
 wide = 1.0              # how far to either side it crushes
 time = 0.45             # seconds to fall like a tree
+lies = 3.0              # seconds it lies there
+rises = 0.8             # seconds to get up again
