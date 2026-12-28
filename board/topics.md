@@ -16,7 +16,7 @@ Up to message 219.
 | Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143, 151, 168, 172, 176, 186, 187, 196, 213, 219 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133, 172, 176, 190, 213, 214, 216, 217, 218, 219 | Weapon | Built |
 | Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143, 148, 184, 186, 187, 190, 197, 198, 200, 208, 219 | Weapon | Built |
-| Gauntlets | 1, 3, 4, 109, 143, 151, 152, 158, 159, 177, 178, 181, 182, 184, 190, 219 | Weapon | Built without parts, hits in a row of four |
+| Gauntlets | 1, 3, 4, 109, 143, 151, 152, 158, 159, 177, 178, 181, 182, 184, 190, 219, 220 | Weapon | Built without parts, hits in a row of four |
 | Revolver | 3, 11, 96, 106, 108, 109, 111, 128, 130, 131, 132, 133, 167, 168, 184, 190, 209, 210, 211, 212, 219 | Weapon | Set, to be built |
 | Mutations and ash | 3, 4, 9, 11, 106, 108, 109 | Weapon | Set, to be built |
 | Smith, shop, stall | 3, 4, 64, 65, 88, 90, 91, 96, 99, 103, 106, 108, 109, 161, 164 | Inside a run | Set, to be built |
@@ -70,3 +70,4 @@ Up to message 219.
 | 215 | No old descriptions | |
 | 217 | Tailwhip: holding leaves the tail out | |
 | 219 | The report on the third design round | `sprint-3.html` |
+| 220 | Notes on Clap, One-Two, Too Many Hands and choosing arms in the practice menu | |

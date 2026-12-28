@@ -2,7 +2,7 @@
 
 Read `CLAUDE.md` first, then this and `todo.md`. Main is clean, tested and built in João's folder.
 
-**ON HOLD since 28 December 2026.** João: "lets put things on a hold for now. check to see with the subagents and start wrapping up". Start nothing until João says so. Messages up to 219 are sorted. João may answer `board/sprint-4.html` ("SPRINT REPORT 4") at any time: put it into `said.md` as message 220 first.
+**ON HOLD since 28 December 2026.** João: "lets put things on a hold for now. check to see with the subagents and start wrapping up". Start nothing until João says so. Messages up to 220 are sorted (220 is four notes on the gauntlets, only written down in `todo.md`, to do together with the gauntlets' branch). João may answer `board/sprint-4.html` ("SPRINT REPORT 4") at any time: put it into `said.md` as the next message first.
 
 In the game: everything up to message 218, four parts on a weapon, and from message 219 the Ballast wave, the new Coffin Springs, the longer False Step and hold H to see yourself.
 

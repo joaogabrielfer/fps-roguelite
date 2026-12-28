@@ -2272,3 +2272,11 @@ With a picture: the Long Stairs from above, Revellers and Stilt Walkers all in o
 >
 >
 > updated report also
+
+### 220. Notes on the gauntlet parts, 2026-12-28
+
+few updates, no need to change now, only take note of it: 
+clap gauntlets should basically clap with the drums things
+one two should make attack speed faster, not speed
+too many hands attack are a bit weird
+and the menu for choosing the gauntlet parts on the practise is wrong also, i can choose 2 rigth arms. though i know this is mid implementation

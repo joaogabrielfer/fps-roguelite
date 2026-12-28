@@ -359,6 +359,7 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - **Gauntlets in:** Bowling, Brass, Clap, Uppercut, Winch, Piston, Bare Bones, Too Many Hands, Pickpocket, Slingshot, Handstand, One-Two, Tug of War. Maybe: Grab, Borrowed Face.
   - **What each gauntlet part does to the row of blows is agreed as on `board/sprint.html`,** except Piston. Bowling: both fists almost together, into the chest. First come Clap, One-Two, Too Many Hands, Handstand and the new Piston.
   - **The fists have four places, and it's closed:** both fists, right arm, left arm, and the cuffs. An arm part fits either arm, and the same part never goes on both. The cuffs were called masks, João wanted another name so nobody mixes them up with the masks on your belt ("Cuffs" is a proposal). The full list of parts is on `board/sprint-3.html`. **New ones that are in:** Grindstone, Balloon Man (arms) and Loud Mouth (cuffs). Borrowed Face wasn't chosen.
+  - **Clap really claps** the two cymbals on your palms together (message 220, "clap with the drums things", our reading). **One-Two makes your attack speed faster, never your running.** The blows of Too Many Hands look a bit weird and need another look.
   - **Piston is pressure:** every hit builds up steam, and at the whistle your next Lift is a launch. It has nothing to do with where you are in the row.
   - **Attacks should move like real ones,** less like a cartoon.
   - **New effects, agreed as on `board/sprint-2.html`:** Bell Cord (rings the song, and still hurts more with every hit), Tailwhip, Fish Hooks, Wrecking Ball (a claw, no ball), Loose Screw, Glass Eye. **Dead Man's Hand is being worked on:** every critical hit gives you a card, and you can see the cards. With five of them your next shot is special: bigger, or more shots, or something like that. More damage alone is too weak. The black ace is turned down, too close to the Ninth Chamber. All new looks are good.
@@ -757,3 +758,4 @@ Two on the way, then the King.
 | 2026-12-28 | Critical hits come from skill only, one card, and the Cheat lets normal hits be critical. Eight new level-ups |
 | 2026-12-28 | The end of a night stays simple, like Megabonk. No scene of coming home |
 | 2026-12-28 | Snuffer: the next hit blows out your candle instead of hurting you. In the dark you're slow until you kill somebody. It can save you again when the candle is half full |
+| 2026-12-28 | Notes on the gauntlets, for later: Clap bangs its cymbals together, One-Two is about attack speed, Too Many Hands needs another look |
