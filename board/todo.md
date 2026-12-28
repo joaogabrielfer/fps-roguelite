@@ -475,7 +475,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] The rules on the page: yes. "they should be balanced for all types of weapons. do this also for the other bosses we dont talk about here and come back to me on the next report"
     - [ ] The Big Mouth, the Godmother, the Triplets, the Gentleman: "Good, build it". The Gentleman first
     - [x] The Gentleman: "make it 15% and he can only appear once per match"
-    - [ ] "we should have these sort of small intros for every boss ... a bit of a zoom in, they do something, etc. sort of like how hades does it too"
+    - [x] Built 2026-12-27, 2.6 seconds, jump ends them, no new sounds yet: "we should have these sort of small intros for every boss ... a bit of a zoom in, they do something, etc. sort of like how hades does it too"
   - The boss that plays with the music
     - [ ] A, the Block is the band. The Conductor: yes, later. The sound truck: no
   - Open things
@@ -502,7 +502,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] The ways between acts, "with the acts"
   - The band
     - [ ] A calm version of every song. One song for each act
-    - [ ] It reacts to: burning (a wild solo), kills in a row without being hit (one more player each, a hit sends one home), the candle nearly out (only the bass and one voice)
+    - [x] Built, but the recordings for the solo are missing: It reacts to: burning (a wild solo), kills in a row without being hit (one more player each, a hit sends one home), the candle nearly out (only the bass and one voice)
   - Bosses
     - [ ] Three rounds, small ones two. 60 seconds, small ones 25. Close and far both fair
     - [ ] The Entrudo and the King as on the page. All intros, always
@@ -513,14 +513,14 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - Parts that feel new
     - [ ] Bell Cord ("it should still be hurting more"), Tailwhip, Fish Hooks, Wrecking Ball, Loose Screw, Glass Eye: "Build it"
     - [ ] Dead Man's Hand: "Change it. too much"
-    - [ ] Range on the revolver: thicker bullets
+    - [x] Range on the revolver: thicker bullets
   - What doesn't fit
-    - [ ] Comet Tail: yes. "lets also make blaze burns be 1s/5s max" (the 1 s and 5 s are built, Comet Tail is not)
+    - [x] Comet Tail: yes. "lets also make blaze burns be 1s/5s max". Never faster than one hard throw at top speed (62 m/s), and only the first press in the air lifts you
     - [ ] Snuffer: "Change it"
-    - [ ] Stage Fright waits. Held Breath of the Buzzard becomes Long Drop. Church Key, Overfull, Censer and Yo-Yo, the Beggar for whip and fists: yes
+    - [x] Stage Fright waits. Held Breath of the Buzzard becomes Long Drop. Church Key, Overfull, Censer and Yo-Yo, the Beggar for whip and fists: yes
     - [ ] Critical hits: yes, "but now i dont think we need crit chance anymore, since those special attacks are already crit. the card now does only damage and the mask allows for normal attacks to crit maybe? lets think this one through next round also"
     - [ ] "think of more level ups for the melees and the guns also. i would also like them to be almost the same amount"
-    - [ ] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope
+    - [~] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope. They work. Their models and pictures, and the picture of Long Drop, are still borrowed from others
     - [ ] "think of more weapon parts too, i feel like there are too little. maybe we have more slots?"
   - What João looked at
     - [x] Main menu, choosing a weapon, which night, cards, Both Feet, the Gentleman, the sound of C: good

@@ -150,13 +150,18 @@ pub fn lens(sim: &Sim, look: (f32, f32), base_fov: f32) -> Option<Lens> {
     let yaw = look.0 + angle_diff(yaw, look.0) * q;
     let pitch = look.1 + (pitch - look.1) * q;
     let fov = base_fov + (shot_fov - base_fov) * q - shake * 40.0;
+    // Those who stand in a dark corner get more light on them.
+    let bright = match intro.who {
+        Who::Judges | Who::King | Who::BigMouth => 0.38,
+        Who::Entrudo | Who::Godmother | Who::Triplets => 1.3,
+    };
     Some(Lens {
         at,
         yaw,
         pitch,
         tilt: (0.018 * (intro.age * 1.9).sin() + 0.010 * (intro.age * 3.1).cos()) * q,
         fov,
-        light: 1.0 + 0.38 * q,
+        light: 1.0 + bright * q,
         fog: 1.0,
         you: false,
     })
@@ -434,16 +439,16 @@ fn judges_lamps(sim: &Sim, age: f32, loose: &mut Loose) {
 }
 
 fn entrudo_water(sim: &Sim, age: f32, eye: Vec3, loose: &mut Loose) {
-    let Some(room) = sim.data.maps.get(&sim.map).and_then(|m| m.room.as_ref()) else { return };
-    let Some(d) = room.boss.as_ref().and_then(|b| b.flood.as_ref()) else { return };
     let Some(e) = actor(sim, Who::Entrudo) else { return };
+    // Around the barrel, wherever it stands.
+    let mid = e.pos;
     let water = 0.055;
     let boil = 0.35 + 0.65 * soft(age / 0.7);
     // The square fills with dark, sluggish water that starts to boil.
     let n = 14;
     let half = 8.5;
     let wave = |x: f32, z: f32| 0.035 * (x * 0.7 + age * 2.6).sin() + 0.025 * (z * 0.9 - age * 2.1).sin();
-    let pt = |i: usize, j: usize| d.at + Vec3::new(-half + i as f32 / n as f32 * half * 2.0, wave(-half + i as f32 / n as f32 * half * 2.0, -half + j as f32 / n as f32 * half * 2.0), -half + j as f32 / n as f32 * half * 2.0);
+    let pt = |i: usize, j: usize| mid + Vec3::new(-half + i as f32 / n as f32 * half * 2.0, wave(-half + i as f32 / n as f32 * half * 2.0, -half + j as f32 / n as f32 * half * 2.0), -half + j as f32 / n as f32 * half * 2.0);
     for j in 0..n {
         for i in 0..n {
             let q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
@@ -460,7 +465,7 @@ fn entrudo_water(sim: &Sim, age: f32, eye: Vec3, loose: &mut Loose) {
         let cycle = (age * speed + k as f32 * 0.137).fract();
         let grow = (cycle / 0.82).min(1.0);
         let rise = cycle * 0.36;
-        let at = Vec3::new(d.at.x + a.cos() * far, water + 0.04 + rise, d.at.z + a.sin() * far);
+        let at = Vec3::new(mid.x + a.cos() * far, water + 0.04 + rise, mid.z + a.sin() * far);
         let r = (0.05 + ((k * 13) % 4) as f32 * 0.03) * (0.35 + 0.9 * grow) * boil;
         loose.orb(at, r, age * 3.0 + k as f32, hex("#a8d2de"), Paint::Glow);
     }
@@ -476,8 +481,8 @@ fn entrudo_water(sim: &Sim, age: f32, eye: Vec3, loose: &mut Loose) {
             for m in 0..n {
                 let a0 = m as f32 / n as f32 * std::f32::consts::TAU + k as f32;
                 let a1 = (m + 1) as f32 / n as f32 * std::f32::consts::TAU + k as f32;
-                let p0 = Vec3::new(d.at.x + a0.cos() * rad, water + 0.06, d.at.z + a0.sin() * rad);
-                let p1 = Vec3::new(d.at.x + a1.cos() * rad, water + 0.06, d.at.z + a1.sin() * rad);
+                let p0 = Vec3::new(mid.x + a0.cos() * rad, water + 0.06, mid.z + a0.sin() * rad);
+                let p1 = Vec3::new(mid.x + a1.cos() * rad, water + 0.06, mid.z + a1.sin() * rad);
                 loose.thread(p0, p1, 0.035 + 0.03 * (1.0 - t), eye, hex("#d7ecf0"), alpha);
             }
         }

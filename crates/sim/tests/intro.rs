@@ -136,3 +136,17 @@ fn an_intro_ends_by_itself_and_then_the_fight_begins_at_once() {
         }
     }
 }
+
+#[test]
+fn whoever_comes_in_holding_jump_can_still_end_it() {
+    let mut s = stage(Who::Judges);
+    s.player.held = Input::JUMP;
+    let jump = Input { buttons: Input::JUMP, ..Default::default() };
+    for _ in 0..20 {
+        s.step(&jump, &[]);
+    }
+    assert!(the(&s).intro.is_some(), "holding it is no press");
+    s.step(&Input::default(), &[]);
+    s.step(&jump, &[]);
+    assert!(the(&s).intro.is_none());
+}

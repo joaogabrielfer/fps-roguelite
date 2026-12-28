@@ -76,10 +76,8 @@ pub fn step(sim: &mut Sim, input: &Input) {
     } else {
         r.intro = Some(i);
     }
-    if jump {
-        // The press was for ending the intro, not for a jump in the fight.
-        sim.player.held = input.buttons;
-    }
+    // Letting go counts too: who came in holding jump can press it again. And the press that ends it is no jump in the fight.
+    sim.player.held = input.buttons;
 }
 
 /// Ends an intro now, for tests and trying things out.
