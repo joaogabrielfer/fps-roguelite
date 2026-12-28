@@ -499,7 +499,19 @@ fn ground(sim: &mut Sim, d: &JudgesDef, b: &mut Judges, round: u32) {
                     (e.pos, e.vel, e.on_ground) = (at, Vec3::ZERO, false);
                 }
                 if q >= 1.0 {
-                    continue;
+                    if b.fallen.is_some() {
+                        // The stand is gone, so it stays in the street.
+                        g.phase = Down::Ground;
+                        g.t = 0.0;
+                        g.watch = false;
+                        g.left = 9999.0;
+                        g.at = g.from;
+                        if let Some(e) = sim.enemy_mut(g.id) {
+                            e.pos = g.from;
+                        }
+                    } else {
+                        continue;
+                    }
                 }
             }
         }
