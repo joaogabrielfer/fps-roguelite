@@ -33,6 +33,8 @@ fn wait(s: &mut Sim, seconds: f32) -> Vec<Event> {
 }
 fn add(s: &mut Sim, kind: &str) -> u32 {
     s.step(&Input::default(), &[Command::Add { kind: kind.into(), count: 1 }]);
+    // The short intro is tested in intro.rs; here the fight can begin.
+    sim::intro::skip(s);
     the(s).small.as_ref().unwrap().id
 }
 fn hit(s: &mut Sim, id: u32, damage: f32) {
@@ -123,6 +125,7 @@ fn behind_a_double_door_somebody_guards_both() {
     s.run.as_mut().unwrap().doors[0] = DoorKind::Double;
     s.player.pos = at;
     s.step(&Input::default(), &[]);
+    sim::intro::skip(&mut s);
     let small = the(&s).small.clone().expect("somebody guards it");
     assert_eq!(small.kind, "big_mouth");
     assert!(the(&s).gifts.is_empty() && the(&s).cards.is_empty(), "nothing before that");
@@ -157,6 +160,7 @@ fn the_breath_goes_down_the_wrong_way() {
 fn the_chair_brings_somebody_and_only_royal() {
     let mut s = room("bandstand");
     s.step(&Input::default(), &[Command::Give(Thing::Item("thirteenth_chair".into())), Command::Visit("fish_quay".into())]);
+    sim::intro::skip(&mut s);
     let id = the(&s).small.as_ref().expect("in every act").id;
     sim::run::empty(&mut s);
     hit(&mut s, id, 1e6);

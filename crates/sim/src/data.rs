@@ -595,9 +595,17 @@ pub struct RunDef {
     pub body: RunBody,
     pub neighbour: NeighbourDef,
     pub room: RoomRules,
+    pub intro: IntroDef,
     pub level: LevelDef,
     pub cards: BTreeMap<Stat, CardDef>,
 }
+/// How long the short intro before a boss or a small boss holds everything still.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntroDef {
+    pub seconds: f32,
+}
+
 /// A part of the night: some rooms, somebody at the end, and a quiet place.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1515,8 +1523,8 @@ impl Data {
         if let Some(w) = s.who.iter().chain([&s.stroller]).find(|w| self.enemies.get(*w).is_none_or(|e| !e.small || e.mind != Mind::Chase)) {
             return Err(format!("night: \"{w}\" has to be an enemy with small = true and mind = \"chase\""));
         }
-        if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 {
-            return Err("run: it needs a room, three cards and a candle that lasts more than 0 seconds".into());
+        if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 || self.run.intro.seconds <= 0.0 {
+            return Err("run: it needs a room, three cards, a candle that lasts more than 0 seconds and an intro that lasts more than 0".into());
         }
         Ok(())
     }
