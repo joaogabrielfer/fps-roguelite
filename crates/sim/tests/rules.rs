@@ -907,3 +907,16 @@ fn slides_are_longer_on_wet_ground() {
     println!("{dry} m on dry ground, {wet} m in the rain");
     assert!(wet > dry * 1.08 && wet < dry * 1.4);
 }
+
+#[test]
+fn many_pushes_in_the_air_have_a_top_speed() {
+    let mut s = Sim::new(Arc::new(Data::load(root()).unwrap()), "grey_room", 1).unwrap();
+    s.step(&Input::default(), &[Command::Add { kind: "dummy".into(), count: 1 }]);
+    let id = s.enemies[0].id;
+    for _ in 0..20 {
+        let e = s.enemy_mut(id).unwrap();
+        (e.vel, e.on_ground) = (e.vel + Vec3::new(0.0, 20.0, 0.0), false);
+        s.step(&Input::default(), &[]);
+        s.check().unwrap();
+    }
+}

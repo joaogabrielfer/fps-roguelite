@@ -201,7 +201,7 @@ text = "Kills while you walk feed the candle twice as much"
 
 [lantern]
 name = "The Lantern"
-text = "wider fire around you while you burn"
+text = "wider fire while you burn, and the ring from C hurts"
 grows = "Grows with everyone who dies while you burn"
 by = "burn_kills"
 first = 11

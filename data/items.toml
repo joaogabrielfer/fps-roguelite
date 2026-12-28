@@ -187,8 +187,8 @@ text = "In the red part of your candle you are as fast as with a full one"
 [lamp_oil]
 kind = "item"
 name = "Lamp Oil"
-text = "The ring of fire from C gets wider with every press in a row"
-much = [3.0, 1.0, 6.0]          # first ring width, more for every press after, and the most
+text = "The ring of fire from C hurts, and gets wider with every press in a row"
+much = [5.0, 1.0, 8.0]          # first ring width, more for every press after, and the most
 
 # --- What a boss leaves -----------------------------------------------------------
 # Relics that lie nowhere else.
@@ -242,7 +242,7 @@ much = [0.78, 21, 1.07, 4.2, 34] # part of the fall, the most, jumping, how wide
 kind = "gear"
 name = "Comet Tail"
 text = "Every press of C throws you the way you're going, and each press in a row throws harder"
-much = [6.5, 5.0, 26, 1.1, 5]   # first throw, more for every press after, the most, steering in the air, and how many presses count in a row
+much = [6.5, 5.0, 26, 1.1]      # first throw, more for every press after, the most, and steering in the air
 
 [ballast]
 kind = "gear"

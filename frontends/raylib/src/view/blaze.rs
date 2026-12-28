@@ -32,6 +32,8 @@ pub(super) struct Blaze {
     pub shows: f32,
     /// Where you lit it, and how long ago: a ring of fire runs away from there.
     wave: Option<(Vec3, f32)>,
+    /// How wide the last one was that hurt.
+    pub(super) wide: f32,
     ember: f32,
 }
 
@@ -201,10 +203,11 @@ impl View {
                 fire.leaf(foot, Vec3::Y * high, eye, 0.34 * (0.5 + 0.5 * left), (0.12, seed + self.time * 8.0), 0.35 + 0.65 * left, left.sqrt() * near * 0.8);
             }
         }
-        // The ring that runs away from where you lit it. With Lamp Oil the rules draw the ring, as wide as it hurts.
-        if let Some((at, age)) = self.blaze.wave.filter(|_| sim.run.as_ref().is_none_or(|r| !r.item("lamp_oil"))) {
+        // The ring that runs away from where you lit it. One that hurts goes exactly as far as it hurts.
+        if let Some((at, age)) = self.blaze.wave {
+            let far = if sim.run.as_ref().is_some_and(|r| r.fire_ring()) { self.blaze.wide.max(2.0) } else { 8.3 };
             let q = age / 0.5;
-            let r = 0.8 + 7.5 * (1.0 - (1.0 - q) * (1.0 - q));
+            let r = 0.8 + (far - 0.8) * (1.0 - (1.0 - q) * (1.0 - q));
             for i in 0..46 {
                 let a = i as f32 / 46.0 * TAU;
                 let foot = at + Vec3::new(a.cos() * r, 0.02, a.sin() * r);

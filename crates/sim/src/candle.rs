@@ -61,11 +61,15 @@ pub enum Flare {
     Bellows,
     Springs,
     Relit,
-    /// The ring that jumps out when you press the button.
+    /// The ring that jumps out when you press the button, if it hurts.
     Burn,
 }
 
 impl Run {
+    /// Whether the ring of fire from the button for burning hurts people: with Lamp Oil or the Lantern.
+    pub fn fire_ring(&self) -> bool {
+        self.item("lamp_oil") || self.mask("lantern").is_some()
+    }
     /// How full it is for everything that asks for light, from 0 to 1. A taller candle only lasts longer.
     pub fn light(&self) -> f32 {
         if self.flame.out > 0.0 { 0.0 } else { self.wax.min(1.0) }
@@ -227,7 +231,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
         m.jump.from_slide *= much(&data, "coffin_springs", 2);
     }
     if r.item("comet_tail") {
-        m.air.turn *= much(&data, "comet_tail", 2);
+        m.air.turn *= much(&data, "comet_tail", 3);
     }
     m.run.soft_cap = top(&data, r, m.run.soft_cap, m.run.speed).max(1.0);
     if burning {
@@ -268,15 +272,26 @@ fn press(sim: &mut Sim, data: &Data, row: u32) {
     }
     let comet = r.item("comet_tail");
     let oil = r.item("lamp_oil");
+    let lit = r.fire_ring();
     let wildfire = r.stitched("wildfire");
     if comet {
         let hard = (much(data, "comet_tail", 0) + much(data, "comet_tail", 1) * (row.saturating_sub(1)) as f32).min(much(data, "comet_tail", 2));
         let p = &mut sim.player;
         let dir = flat(p.vel).normalize_or(look_dir(p.yaw, 0.0));
-        p.vel += dir * hard;
-        p.vel.y = p.vel.y.max(hard * 0.25);
+        // Never faster than one hard throw at top speed, however often you press.
+        let most = (data.movement.run.soft_cap + much(data, "comet_tail", 2)).max(flat(p.vel).length());
+        let along = (flat(p.vel) + dir * hard).clamp_length_max(most);
+        (p.vel.x, p.vel.z) = (along.x, along.z);
+        // It lifts you off the ground, but pressing on and on is no flying.
+        if p.on_ground || row == 1 {
+            p.vel.y = p.vel.y.max(hard * 0.25);
+        }
         (p.on_ground, p.sliding, p.slamming) = (false, false, false);
         sim.events.push(Event::Comet { hard });
+    }
+    // For everybody else the ring is only a picture.
+    if !lit {
+        return;
     }
     let base = if oil {
         (much(data, "lamp_oil", 0) + much(data, "lamp_oil", 1) * (row.saturating_sub(1)) as f32).min(much(data, "lamp_oil", 2))

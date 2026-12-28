@@ -142,6 +142,7 @@ pub struct Crash {
     pub keeps: f32,
     pub passes: f32,
     pub most: f32,
+    pub flies: f32,
     pub bounce: f32,
 }
 

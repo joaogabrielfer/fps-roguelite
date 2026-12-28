@@ -1326,6 +1326,11 @@ impl View {
                         (b.color, b.glow) = (hex(["#ffd070", "#ff8a30"][i % 2]), true);
                     }
                 }
+                // Its picture is the ring in blaze.rs.
+                Event::Flare { wide, what: sim::candle::Flare::Burn, .. } => {
+                    self.blaze.wide = *wide;
+                    snd.play("ring", 0.5, 1.1);
+                }
                 Event::Flare { at, wide, what } => {
                     let big = !matches!(what, sim::candle::Flare::Bellows);
                     snd.play("ring", if big { 1.0 } else { 0.75 }, if big { 1.0 } else { 1.2 });

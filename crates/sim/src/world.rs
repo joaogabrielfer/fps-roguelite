@@ -563,6 +563,10 @@ impl Sim {
             self.events.push(Event::Fell);
         }
         run::step(self);
+        let flies = self.data.movement.crash.flies;
+        for e in &mut self.enemies {
+            e.vel = e.vel.clamp_length_max(flies);
+        }
     }
 
     fn command(&mut self, c: &Command) {
@@ -848,7 +852,9 @@ impl Sim {
         let at = e.middle(d);
         self.events.push(if h.burn { Event::Singed { enemy: id, damage, at } } else { Event::Hit { enemy: id, damage, sweet: h.sweet, crit: h.crit, at } });
         if e.health <= 0.0 {
-            let thrown = e.thrown || h.crash;
+            // Running into somebody isn't throwing them. What they hit after that is.
+            let rammed = h.crash && e.since_ram == 0.0;
+            let thrown = (e.thrown || h.crash) && !rammed;
             e.health = 0.0;
             e.dead_for = 0.0;
             e.grabbed = false;
