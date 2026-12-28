@@ -136,7 +136,7 @@ much = [10, 1.3]
 [third_arm]
 kind = "single"
 name = "Third Arm"
-text = "Your weapon takes a fourth part, in any place, even one that is taken"
+text = "Your weapon takes one more part, in any place, even one that is taken"
 [understudy]
 kind = "single"
 name = "The Understudy"

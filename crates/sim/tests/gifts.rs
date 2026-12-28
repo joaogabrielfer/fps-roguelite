@@ -215,17 +215,17 @@ fn a_part_for_a_taken_place_waits_in_the_sack_for_a_smith() {
 }
 
 #[test]
-fn a_fourth_part_asks_what_comes_off() {
+fn one_part_too_many_asks_what_comes_off() {
     let mut s = cleared("shotgun", 0);
-    for p in ["kickback", "long_tom", "hair_trigger"] {
+    for p in ["kickback", "long_tom", "hair_trigger", "coat_hook"] {
         give(&mut s, Thing::Part(p.into()));
     }
     give(&mut s, Thing::Part("spur".into()));
-    assert_eq!((the(&s).parts.len(), the(&s).sack.clone()), (3, vec!["spur".to_string()]));
+    assert_eq!((the(&s).parts.len(), the(&s).sack.clone()), (4, vec!["spur".to_string()]));
     s = at_the_smiths(s);
-    s.step(&Input::default(), &[Command::Pick(3)]);
+    s.step(&Input::default(), &[Command::Pick(4)]);
     wait(&mut s, 0.05);
-    assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Swap("spur".into()), 3));
+    assert_eq!((&the(&s).ask, the(&s).cards.len()), (&Ask::Swap("spur".into()), 4));
     s.step(&Input::default(), &[Command::Pick(1)]);
     assert!(the(&s).part("spur") && !the(&s).part("long_tom") && the(&s).sack == ["long_tom"]);
     // And the smith still has time for you, until you go.
@@ -452,7 +452,7 @@ fn the_smith_moves_your_parts_until_you_leave() {
 
 #[test]
 fn a_full_weapon_and_a_full_sack_say_so() {
-    let all = ["kickback", "long_tom", "hair_trigger"];
+    let all = ["kickback", "long_tom", "hair_trigger", "coat_hook"];
     let mut s = at_the_smith("shotgun", &all);
     s.step(&Input::default(), &[Command::Leave]);
     // One that has a place of its own, so nothing is in its way.
@@ -462,15 +462,15 @@ fn a_full_weapon_and_a_full_sack_say_so() {
     put_on(&mut s, "spur", None);
     assert!(s.events.contains(&Event::NoRoom { sack: false }) && !the(&s).part("spur"));
     put_on(&mut s, "spur", Some("long_tom"));
-    assert!(the(&s).part("spur") && the(&s).sack == ["long_tom"] && the(&s).parts.len() == 3);
+    assert!(the(&s).part("spur") && the(&s).sack == ["long_tom"] && the(&s).parts.len() == 4);
     // Choosing its card asks what comes off, and then the table is back.
-    s.step(&Input::default(), &[Command::Pick(3)]);
+    s.step(&Input::default(), &[Command::Pick(4)]);
     assert_eq!(the(&s).ask, Ask::Swap("long_tom".into()));
     s.step(&Input::default(), &[Command::Leave]);
     assert_eq!((&the(&s).ask, the(&s).sack.as_slice()), (&Ask::Smith, &["long_tom".to_string()][..]));
-    s.step(&Input::default(), &[Command::Pick(3)]);
+    s.step(&Input::default(), &[Command::Pick(4)]);
     s.step(&Input::default(), &[Command::Pick(0)]);
-    assert!(the(&s).part("long_tom") && the(&s).ask == Ask::Smith && the(&s).cards.len() == 4);
+    assert!(the(&s).part("long_tom") && the(&s).ask == Ask::Smith && the(&s).cards.len() == 5);
 
     let room = s.data.run.parts.sack;
     let more: Vec<String> = s.data.parts["shotgun"].keys().filter(|p| !the(&s).part(p) && !the(&s).sack.contains(p)).take(room - 1).cloned().collect();

@@ -363,13 +363,13 @@ impl Bag {
             let mut all: Vec<(String, f32)> = d.stage.iter().map(|(n, p)| (n.clone(), across(p).0)).collect();
             all.sort_by(|a, b| a.1.total_cmp(&b.1));
             let wide: Vec<f32> = all.iter().map(|a| long(&a.0)).collect();
-            // Up to where the sack begins.
-            let edges = (q(16.0), (half + sheet - q(18.0)) * 0.5 - spares as f32 * q(28.0) - q(14.0));
+            // Up to the candle you hold, or to where the sack begins.
+            let edges = (q(16.0), ((half + sheet - q(18.0)) * 0.5 - spares as f32 * q(28.0) - q(14.0)).min(q(344.0)));
             let room = edges.1 - edges.0;
             let sum: f32 = wide.iter().sum();
-            self.squeeze = ((room - q(6.0) * all.len() as f32) / sum.max(1.0)).min(1.0);
+            self.squeeze = ((room - q(11.0) * all.len() as f32) / sum.max(1.0)).min(1.0);
             let wide: Vec<f32> = wide.iter().map(|w| w * self.squeeze).collect();
-            let gap = ((room - sum * self.squeeze) / all.len().max(2) as f32).clamp(q(4.0), q(20.0));
+            let gap = ((room - sum * self.squeeze) / all.len().max(2) as f32).clamp(q(9.0), q(20.0));
             let mut at: Vec<f32> = all.iter().map(|a| a.1).collect();
             spread(&mut at, &wide, gap, edges);
             all.iter_mut().zip(at).for_each(|(a, x)| a.1 = x);

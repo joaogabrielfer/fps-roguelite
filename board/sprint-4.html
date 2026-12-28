@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Things worth a pin</title>
+<meta name="claude:search" content="The fourth design round for a dark carnival first-person roguelite: stronger perks and more to spend ten pins on, a hand of five cards for the revolver, strange new revolver parts, stylish weapon animations and ideas for the fight with the judges. You mark answers, write notes, build loadouts and copy a report. A feedback page or design survey.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:wght@400;700&family=Londrina+Solid:wght@400;900&display=swap" rel="stylesheet">
+<style>
+/* The game's own night, fonts and seams, as on the pages before. The titles use the calendar's letters, because they are up for a decision here.
+   One dark theme on purpose: it has to sit next to pictures of a dark game. */
+:root {
+  --night: #1b1024; --cloth: #2b1a37; --seam: #5b4267; --paper: #ece0c2; --print: #2a1b1e;
+  --soft: #c9b5c4; --candle: #f4b83a; --red: #d8433c; --teal: #6cc3b0;
+  --title: "Londrina Solid", "Impact", sans-serif; --text: "Averia Serif Libre", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 70px; background: var(--night); }
+body { margin: 0; background: var(--night); color: var(--paper); font: 400 1.0625rem/1.55 var(--text); padding-bottom: 110px; }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--title); line-height: 1.08; }
+h1 { font-size: clamp(2.3rem, 6vw, 4rem); }
+h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+h3 { font: 700 1.24rem/1.25 var(--text); }
+p { margin: 0; max-width: 68ch; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; width: 100%; height: auto; }
+:focus-visible { outline: 3px solid var(--candle); outline-offset: 3px; }
+.wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+.soft { color: var(--soft); }
+
+header { padding: 44px 0 34px; }
+header .wrap { display: grid; gap: 16px; }
+nav { position: sticky; top: 0; z-index: 5; background: var(--cloth); border-block: 1px solid var(--seam); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding: 7px 0; scrollbar-width: thin; }
+nav a { color: inherit; text-decoration: none; white-space: nowrap; padding: 6px 12px; border-radius: 3px; }
+nav a:hover { background: var(--paper); color: var(--print); }
+
+section { padding-top: 76px; }
+.head { display: grid; gap: 10px; margin-bottom: 26px; }
+.q { padding: 28px 0; border-top: 1px solid var(--seam); display: grid; gap: 14px; }
+.head + .q { border-top: 0; padding-top: 0; }
+.q > div:first-child { display: grid; gap: 7px; }
+.pick { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick button, .all button { background: none; border: 1px solid var(--seam); border-radius: 3px; padding: 6px 13px; text-align: left; min-height: 38px; }
+.pick button:hover, .all button:hover { border-color: var(--paper); }
+.pick button[aria-pressed="true"] { background: var(--candle); border-color: var(--candle); color: var(--print); font-weight: 700; }
+.pick button.bad[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+textarea { width: 100%; max-width: 700px; min-height: 42px; field-sizing: content; resize: vertical; background: var(--cloth); border: 1px solid var(--seam); border-radius: 3px; padding: 8px 12px; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+
+footer { position: fixed; inset: auto 0 0 0; z-index: 6; background: var(--cloth); border-top: 1px solid var(--seam); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 11px 0; } footer p { flex: 1 1 160px; }
+.main { background: var(--candle); color: var(--print); border: 0; border-radius: 3px; font-weight: 700; padding: 10px 20px; } .main:hover { background: var(--paper); }
+#out { display: none; max-width: none; height: 300px; } #out.open { display: block; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px 36px; align-items: center; }
+.hero > div { display: grid; gap: 16px; }
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 36px; margin-bottom: 30px; }
+.ways > div { display: grid; gap: 10px; align-content: start; }
+.ways svg { width: 100%; height: auto; display: block; background: var(--cloth); }
+.ways text { font: 400 14px var(--text); fill: var(--paper); }
+.part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 40px; padding: 28px 0; border-top: 1px solid var(--seam); align-items: start; }
+.part > div { display: grid; gap: 11px; align-content: start; }
+.part .rare { color: var(--soft); font-weight: 400; font-size: 1rem; }
+.row { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.row li { border: 1px solid var(--seam); padding: 4px 11px; color: var(--soft); }
+.row li.big { padding-inline: 20px; } .row li.new { background: var(--teal); border-color: var(--teal); color: var(--print); font-weight: 700; }
+.boss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px 36px; padding: 32px 0; border-top: 1px solid var(--seam); align-items: start; }
+.boss > div { display: grid; gap: 12px; }
+.boss ul, .rules { margin: 0; padding-left: 1.15em; display: grid; gap: 8px; } .rules { max-width: 68ch; margin-bottom: 28px; }
+.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 28px; margin-bottom: 34px; }
+.acts > div { display: grid; gap: 11px; align-content: start; }
+.acts dl { margin: 0; display: grid; gap: 9px; } .acts dt { color: var(--candle); font-weight: 700; } .acts dd { margin: 0; }
+.scroll { overflow-x: auto; margin-bottom: 14px; } table { border-collapse: collapse; width: 100%; min-width: 660px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--seam); vertical-align: top; } thead th { color: var(--soft); font-weight: 400; } tbody th { font-weight: 700; }
+td small { color: var(--soft); font-size: .92em; display: block; }
+.menus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px 36px; padding: 28px 0; border-top: 1px solid var(--seam); align-items: start; } .menus > div { display: grid; gap: 12px; }
+.menus .q { border: 0; padding: 0; }
+.sub { padding: 34px 0 6px; font: 400 1.7rem/1.1 var(--title); }
+a { color: var(--candle); } nav a { color: inherit; }
+.try { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0; background: var(--cloth); margin-bottom: 34px; align-items: stretch; }
+.try .left { padding: 22px 24px 26px; display: grid; gap: 18px; align-content: start; }
+.try .right { position: relative; min-height: 420px; background: #1a0f12 url(looks/sprint3/take.webp) 81% 0 / auto 100% no-repeat; display: grid; align-content: end; }
+.try .worn { background: linear-gradient(transparent, #140b16e6 26%); padding: 70px 20px 20px; display: grid; gap: 10px; }
+.try .worn ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; } .try .worn li { display: flex; justify-content: space-between; gap: 14px; }
+.try .worn li span:last-child { color: var(--candle); white-space: nowrap; }
+.pins { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; } .pins i { width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--candle); } .pins i.used { background: var(--candle); }
+.pins b { margin-left: 6px; }
+.group { display: grid; gap: 7px; } .group h3 { font-size: 1.05rem; } .group .pick button { padding: 5px 11px; min-height: 34px; } .pick button small { opacity: .75; font-size: .88em; } .pick button:disabled { opacity: .38; cursor: not-allowed; }
+.hint { min-height: 3.1em; color: var(--soft); }
+.kept { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; } .kept button { background: none; border: 0; color: var(--candle); text-decoration: underline; padding: 0 4px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px 14px; margin-bottom: 22px; } .shots figure { margin: 0; } .shots figcaption { padding-top: 5px; }
+.list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 40px; margin: 0 0 20px; } .list dt { font-weight: 700; } .list dt span { color: var(--soft); font-weight: 400; } .list dd { margin: 2px 0 0; }
+.home { position: relative; background: #1b1024; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 26px; padding: 26px 28px; border: 1px solid var(--seam); margin-bottom: 26px; }
+.home h4 { margin: 0; font: 400 2.1rem/1.05 var(--title); color: var(--candle); } .home .col { display: grid; gap: 13px; align-content: start; }
+.road { display: flex; gap: 0; align-items: center; } .road i { width: 13px; height: 13px; border-radius: 50%; background: var(--candle); flex: none; } .road i.no { background: none; border: 2px solid var(--seam); } .road i.b { width: 22px; height: 22px; } .road i.x { background: var(--red); } .road u { height: 2px; background: var(--seam); flex: 1; }
+@media (max-width: 860px) { .try, .list, .home { grid-template-columns: minmax(0, 1fr); } .try .right { min-height: 380px; } }
+@media (max-width: 860px) { .hero, .ways, .part, .boss, .acts, .menus { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header</style>
+</head>
+<body>
+<header><div class="wrap hero">
+  <div>
+  <h1>Things worth a pin</h1>
+  <p>The fourth design round: what you asked for more ideas on. Nothing here is built yet. What you agreed to in the last report is being built right now, next to this.</p>
+  <p class="soft">These help me most: the loadouts in the first part, and what the five cards do. The rest can stay empty.</p>
+  </div>
+  <img src="looks/sprint3/revolver-dead_mans_hand.webp" alt="The revolver with a dead man's hand as its grip" width="960" height="540">
+</div></header>
+<nav aria-label="Parts of the page"><div class="wrap">
+  <a href="#pins">Pins and perks</a><a href="#hand">Five cards</a><a href="#sights">Revolver</a><a href="#moves">Guns with style</a><a href="#judges">The Judges</a><a href="#rest">Small things</a>
+</div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">
+  <p id="count" role="status">Nothing marked yet</p>
+  <button class="main" id="copy" type="button">Copy the report</button>
+  <textarea id="out" readonly aria-label="The report"></textarea>
+</div></footer>
+<script>
+const KEY = "carnival-sprint-4"; let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a)) n === "html" ? e.innerHTML = v : n in e && typeof v === "function" ? e[n] = v : v == null ? 0 : e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const now = id => st[id] || {}, on = (id, v) => [].concat(now(id).v || []).includes(v), has = s => s && ((Array.isArray(s.v) ? s.v.length : s.v) || s.n);
+const LIST = [], PAINT = {}; let SEC = "";
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} const n = LIST.filter(l => has(st[l[1]])).length; document.getElementById("count").textContent = n ? `${n} marked` : "Nothing marked yet"; }
+const set = (id, o) => { st[id] = { ...st[id], ...o }; keep(); };
+function choices(id, opts, multi) {
+  const box = $("div", { class: "pick", role: "group", "aria-label": multi ? "Choose any" : "Choose one" });
+  const paint = PAINT[id] = () => [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", on(id, opts[i])));
+  for (const v of opts) box.append($("button", { type: "button", class: ["No", "None of them"].includes(v) ? "bad" : "", onclick: () => {
+    if (multi) set(id, { v: on(id, v) ? [].concat(now(id).v || []).filter(x => x !== v) : [...[].concat(now(id).v || []), v] });
+    else set(id, { v: on(id, v) ? "" : v });
+    paint(); } }, v));
+  paint(); return box;
+}
+function note(id, name) { const t = $("textarea", { id: "n-" + id, rows: 1, placeholder: "Note", "aria-label": "Note on " + name }); t.value = now(id).n || ""; t.oninput = () => set(id, { n: t.value }); return t; }
+function q(id, name, html, opts, multi) { LIST.push([SEC, id, name]); return $("div", { class: "q" }, $("div", {}, $("h3", {}, name), html && $("p", { html })), opts && choices(id, opts, multi), note(id, name)); }
+const main = document.getElementById("main");
+function section(id, title, lead, make) { SEC = title; main.append($("section", { id }, $("div", { class: "head" }, $("h2", {}, title), $("p", { class: "soft" }, lead)), ...make())); }
+const P = "looks/sprint3/", YES = ["Yes", "Change it", "No"], sub = t => $("h3", { class: "sub" }, t), para = t => $("p", { style: "margin-bottom: 18px", html: t });
+const list = rows => $("dl", { class: "list" }, rows.map(([n, r, t]) => $("div", {}, $("dt", { html: `${n} <span>${r}</span>` }), $("dd", { html: t }))));
+const GEAR = [["Meat Hook", 3, "Pulls you to a point 25 metres away. Let go and you keep the speed."], ["False Step", 2, "A dash that gets longer the faster you are."], ["Dead Man's Leap", 2, "A second jump in the air."], ["Flayed Kite", 2, "You glide. Diving gives speed."], ["Cat Nails", 2, "Kick off walls, or hang there for a second."], ["Greased Soles", 2, "Hardly any friction."], ["Comet Tail", 2, "Every time you start to burn your candle, it throws you."], ["Thin Blood", 1, "You go through people."], ["Coffin Springs", 1, "Bounce, and a slam throws you twice as high."], ["Bone Stilts", 1, "A head taller, no slide, slams twice as hard."], ["Pallbearers", 1, "The crowd carries you."], ["Ballast", 1, "Heavy. Slams send out a shockwave."]];
+const PERKS = [["Born on Tuesday", 1, "In every act, one level-up of your choice turns Royal."], ["Not Yet", 2, "The first time you'd die, 5 seconds to make a kill and live. In them, every normal person dies from one hit."], ["Soft Knees", 1, "More generous perfect landings, and the next hit after one is critical."], ["Magpie", 2, "The first part of each act offers 5, and you take two of them."], ["Take a Bow", 2, "Enemies drop no health. Perfect landings heal you, also past full."], ["First in Line", 1, "The first door of each act has a second reward."], ["Swallowed Teeth", 1, "Where you died last time lie all the teeth you had."], ["Empty Pockets", 1, "The fewer teeth you carry, the faster. With none, nothing limits your speed."], ["Needle and Thread", 1, "Swap parts with your sack between two fights, without a smith."], ["Grand Entrance", 1, "In the first 6 seconds of every fight, everything you do hits twice as hard."], ["Two Left Hands", 3, "Your second attack is ready twice."], ["They Owe You", 2, "A small boss you beat fights for you once, in a room you choose."], ["Bad Company", 2, "Twice as many special enemies. Each one you kill gives half a level."], ["Side Bet", 1, "Before every fight a bet: win it, and the door pays twice."], ["Last One Out", 1, "When three are left, one hit drops all of them."], ["Head Start", 2, "Start with five levels, one after the other."]];
+const HOOKS = [["1 hook", 0, "Everybody has one."], ["2 hooks", 1, "Room for two masks."], ["4 hooks", 2, "Room for four masks."], ["6 hooks", 4, "Room for six masks."]];
+const MORE = [["Start with a mask", 1, "A mask you choose hangs there from the start."], ["Start with a part", 2, "A part you've found before is on the weapon from the start."], ["Second level for a perk", 2, "One of your perks gets its second level."], ["Second level for your gear", 2, "Your gear gets something new, see below."], ["Another second attack", 1, "You choose which one the weapon starts with."], ["An item you know", 3, "An item you've found before is in your bag from the start."], ["Ash", 3, "The sure way to a mutation."], ["Ban", 1, "One thing never comes up tonight."], ["Second ban", 1, "Another one."]];
+const WILD = [["Two Gears", 1, "A second piece of movement gear. It costs its own pins."], ["Gunsmith", 1, "A fifth part, but at most three hooks."], ["Akimbo", 1, "Two weapons that share four parts. You can't burn your candle."], ["Deep Ink", 1, "Masks take three stitches, but you wear only two."], ["All In", 1, "No way home, twice the money."], ["One Road", 1, "Level-ups offer one card, never a Worn one."], ["Origami", 1, "A hit gives you two seconds of double speed."], ["Short Candle", 1, "Half a candle, and kills refill twice as much."]];
+const L = Object.assign({ weapon: "Whip", gear: "", perks: [], hooks: "1 hook", more: [], wild: [] }, now("pin-build").live);
+const cost = (t, n) => t.find(x => x[0] === n)?.[1] || 0, sum = (t, k) => L[k].reduce((a, p) => a + cost(t, p), 0);
+const spent = () => 1 + cost(GEAR, L.gear) + sum(PERKS, "perks") + cost(HOOKS, L.hooks) + sum(MORE, "more") + sum(WILD, "wild");
+const say = () => [L.weapon, L.gear || "no gear", ...L.perks, L.hooks, ...L.more, ...L.wild].join(", ") + ` (${spent()} pins, ${10 - spent()} ${10 - spent() === 1 ? "reroll" : "rerolls"})`;
+function tryout() {
+  LIST.push([SEC, "pin-build", "Loadouts I'd take now"]);
+  const box = $("div", { class: "try" }), hint = $("p", { class: "hint", role: "status" }, "Point at something to read what it does."), kept = $("ol", { class: "kept" });
+  const left = $("div", { class: "left" }), worn = $("div", { class: "worn" });
+  const btn = (n, p, text, isOn, press, free) => { const b = $("button", { type: "button", "aria-pressed": isOn, onclick: () => { press(); set("pin-build", { live: L }); draw(n); } }, n, " ", $("small", {}, p === 1 ? "1 pin" : p ? p + " pins" : "free")); b.disabled = !isOn && free < 0; b.onmouseenter = b.onfocus = () => hint.textContent = `${n}. ${text}`; b.dataset.n = n; return b; };
+  const flip = (k, n) => () => L[k] = L[k].includes(n) ? L[k].filter(x => x !== n) : [...L[k], n];
+  function draw(focus) {
+    const s = spent(), rest = 10 - s, g = (t, ...k) => $("div", { class: "group" }, $("h3", {}, t), $("div", { class: "pick", role: "group", "aria-label": t }, ...k));
+    const many = (t, table, k) => g(t, table.map(([n, p, x]) => btn(n, p, x, L[k].includes(n), flip(k, n), rest - p)));
+    left.replaceChildren(
+      $("div", { class: "pins", role: "img", "aria-label": `${s} of 10 pins used` }, [...Array(10)].map((_, i) => $("i", { class: i < s ? "used" : "" })), $("b", {}, rest === 1 ? "1 left" : `${rest} left`)), hint,
+      g("Weapon", ["Whip", "Shotgun", "Revolver", "Gauntlets"].map(w => btn(w, 1, "One weapon for the whole night.", L.weapon === w, () => L.weapon = w, 0))),
+      g("Movement gear, one piece", GEAR.map(([n, p, t]) => btn(n, p, t, L.gear === n, () => L.gear = L.gear === n ? "" : n, rest + cost(GEAR, L.gear) - p))),
+      many("Perks", PERKS, "perks"),
+      g("Mask hooks", HOOKS.map(([n, p, t]) => btn(n, p, t, L.hooks === n, () => L.hooks = n, rest + cost(HOOKS, L.hooks) - p))),
+      many("Wildcards", WILD, "wild"), many("More", MORE, "more"));
+    const row = (a, b) => $("li", {}, $("span", {}, a), $("span", {}, b));
+    worn.replaceChildren($("h3", {}, "On you tonight"), $("ul", {}, row(L.weapon, "1"), L.gear ? row(L.gear, cost(GEAR, L.gear)) : row("No gear", "10% faster"), L.perks.map(p => row(p, cost(PERKS, p))), !L.perks.length && row("No perks", "a free ban"), row(L.hooks, cost(HOOKS, L.hooks) || "free"), L.wild.map(p => row(p, 1)), L.more.map(p => row(p, cost(MORE, p))), rest > 0 && row(rest === 1 ? "1 pin left" : rest + " pins left", rest === 1 ? "1 reroll" : rest + " rerolls")),
+      $("button", { class: "main", type: "button", onclick: () => { set("pin-build", { v: [...new Set([...[].concat(now("pin-build").v || []), say()])] }); keepers(); } }, "Put it in the report"));
+    if (focus) [...left.querySelectorAll("button")].find(b => b.dataset.n === focus)?.focus();
+  }
+  function keepers() { kept.replaceChildren(...[].concat(now("pin-build").v || []).map(t => $("li", {}, t, $("button", { type: "button", onclick: () => { set("pin-build", { v: now("pin-build").v.filter(x => x !== t) }); keepers(); } }, "Remove")))); }
+  draw(); keepers(); box.append(left, $("div", { class: "right" }, worn));
+  return [box, $("div", { class: "q", style: "border: 0; padding-top: 0" }, $("h3", {}, "Your loadouts"), $("p", {}, "Make the same two as last time, or new ones. If something hurts to leave at home, it works."), kept, note("pin-build", "your loadouts"))];
+}
+const names = t => t.map(x => x[0]);
+
+section("pins", "Pins and perks", "You had pins left because half of the list was missing on the last page. Wildcards, ash and second levels were agreed long ago, and I left them out. They're in here now, the nine perks are stronger, and there are seven new ones. The second level of each perk gets stronger too, once you've said which ones stay. A loadout you'd love should cost about 14, so you always leave something at home.", () => [
+  ...tryout(),
+  sub("The nine perks, stronger"),
+  para("Each one should change how you play, not only a number. What's new in bold."),
+  list([["Born on Tuesday", "1 pin", "Was: 20 luck. <b>In every act, one level-up of your choice turns Royal.</b>"], ["Not Yet", "2 pins", "5 seconds to make a kill and live. <b>In those seconds every normal person dies from one hit.</b>"], ["Soft Knees", "1 pin", "Perfect landings are easier. <b>And the next hit after one is critical.</b>"], ["Magpie", "2 pins", "The first part of each act offers five. <b>You take two of them.</b>"], ["Take a Bow", "2 pins", "No health from enemies, perfect landings heal. <b>Also past full, as a shield.</b>"], ["Swallowed Teeth", "1 pin", "Was: keep 20% more. <b>Where you died last time lie all the teeth you had.</b>"], ["Empty Pockets", "1 pin", "Faster the fewer teeth you carry. <b>With none, nothing limits your speed.</b>"], ["First in Line, Needle and Thread", "1 pin each", "Stay as they are."]]),
+  q("pin-nine", "The nine, stronger", "Say in the note which one is still boring.", ["Yes, all of them", "Almost, see the note", "No"]),
+  sub("Seven new perks"),
+  list([["Grand Entrance", "1 pin", "In the first 6 seconds of every fight, everything you do hits twice as hard. The doors fly open and people near them fall over."], ["Two Left Hands", "3 pins", "Your second attack is ready twice. Kick, and kick again."], ["They Owe You", "2 pins", "A small boss you beat comes back once and fights for you. You call them when you want, also against the big boss."], ["Bad Company", "2 pins", "Twice as many special enemies. Each one you kill gives half a level."], ["Side Bet", "1 pin", "Before every fight somebody at the door offers a bet: without being hit, in under a minute, only from the air. Win, and the door pays twice."], ["Last One Out", "1 pin", "When three people are left, one hit drops all of them. No more looking for the last one."], ["Head Start", "2 pins", "You start with five levels, one after the other."]]),
+  q("pin-new", "Which new ones", "", ["Grand Entrance", "Two Left Hands", "They Owe You", "Bad Company", "Side Bet", "Last One Out", "Head Start", "None of them"], true),
+  sub("Second levels for gear"),
+  para("You liked second levels for more than perks, but later. Maybe now is the time. For 2 more pins your gear gets something new:"),
+  list([["Meat Hook", "", "Two hooks. Hang from one while the other flies."], ["False Step", "", "It goes through people, and whoever you go through falls."], ["Dead Man's Leap", "", "The hand throws you where you look."], ["Cat Nails", "", "You run along walls, as long as you're fast."], ["Coffin Springs", "", "Bounce off walls too."], ["Ballast", "", "The shockwave of a slam comes back to you, and hits everybody again."]]),
+  q("pin-gear", "Second levels for gear", "", ["Yes, like this", "Only perks have them", "Later"]),
+  q("pin-wild", "Wildcards already now", "They were meant to come from winning with a costume. Costumes aren't built, so all of them could be open for now, like everything else.", ["Yes, all in the list above", "Some, see the note", "Wait for the costumes"]),
+  q("pin-ash", "Ash", "It costs 3 pins and gives you a mutation late in the night. That needs the mutations first, two for each weapon. They're agreed, and big. Should they come right after this sprint?", ["Yes, next", "Later"]),
+  q("pin-else", "What would you want to spend pins on", "Anything you miss.", null),
+]);
+
+const pic = (id, name, does, look, opts) => (LIST.push([SEC, id, name.replace(/ <.*/, "")]), $("div", { class: "part" }, $("div", {}, $("h3", { html: name }), $("p", {}, does)), $("div", {}, look && $("p", { class: "soft" }, look), choices(id, opts || ["Build it", "Change it", "No"]), note(id, name.replace(/ <.*/, "")))));
+
+section("hand", "Five cards", "Your idea: every critical hit gives you a card, you see them, and with five the next shot is special. The dead man's hand under the gun holds them like now, and his thumb pushes each new one into the fan. A card stays until you use it, so you never lose a hand by missing. The question is what the fifth card does.", () => [
+  pic("hand-fan", "The whole hand", "The shot throws all five cards at once. They fly out in a wide fan, as big as doors, cut through everybody and come back to your hand, cutting again.", "My pick. You see it, it clears a street, and you can aim it twice: out and back.", ["This one", "Change it", "No"]),
+  pic("hand-four", "Four to one", "One bullet, as thick as a barrel. It goes through everybody and through thin walls, and throws you ten metres back.", "The simplest one. In the air it's also a way to fly.", ["This one", "Change it", "No"]),
+  pic("hand-deal", "The deal", "Your cards fly to the five closest people and stick to their heads. Your next shot hits all five of them.", "Good against a crowd. On a boss all five stick to him.", ["This one", "Change it", "No"]),
+  pic("hand-ghost", "The dead man plays", "For six seconds a second hand with a second gun floats next to you and shoots whenever you shoot.", "Not one shot but a short time in which you're twice as strong. Goes well with Fan the Hammer.", ["This one", "Change it", "No"]),
+  q("hand-when", "When does it happen", "", ["By itself, the next shot after the fifth card", "When I want, with a longer press", "Something else"]),
+]);
+
+section("sights", "More for the revolver", "You took Night Light and Upside Down and wanted more of those: parts that do something strange to the gun itself. Six new ones.", () => [
+  pic("rv-vane", "Weathercock <span class='rare'>Sight, Rare</span>", "Turn while you shoot, and the bullet flies a curve. Around a corner, around a shield, or through three people who stand in a bow.", "A tin rooster on the barrel that turns with the wind. The bullet leaves a thin line of smoke, so you see the curve."),
+  pic("rv-mirror", "Cracked Mirror <span class='rare'>Sight, Common</span>", "You see what's behind you in it. Whoever is in the mirror when you shoot gets a bullet too.", "A piece of a real mirror, broken once through the middle."),
+  pic("rv-keyhole", "Keyhole <span class='rare'>Sight, Royal</span>", "Bullets go through one wall. Through the keyhole you see who's behind it, as a red shape.", "The brass plate of an old door lock, and you aim through its hole."),
+  pic("rv-throw", "Hot Cylinder <span class='rare'>Cylinder, Royal</span>", "You don't reload any more: you throw the whole cylinder. It goes off where it lands, and every bullet still in it makes it bigger. A new one is on the gun at once.", "The cylinder glows more with every shot, and it hisses as it flies."),
+  pic("rv-twin", "The Twin <span class='rare'>Grip, Royal</span>", "A second revolver in your other hand. Each button shoots its own gun, and there's no second attack any more. The candle hangs from your belt.", "The same gun, mirrored and a bit older, and it has your parts too."),
+  pic("rv-fork", "Meat Fork <span class='rare'>Barrel, Common</span>", "Closer than three metres, the shot becomes a stab that carries you forwards. It costs no bullet, and whoever it hits hangs on the fork until your next shot throws them.", "A long fork with two prongs from a butcher's, tied under the barrel."),
+]);
+
+section("moves", "Guns with style", "You asked for ideas: animations like the stylish ones on shotguns. The revolver's reload is the level all of them should reach. One rule for everything: it never holds you back. Any button breaks it off at once.", () => [
+  sub("Shotgun"),
+  list([["Spin", "after the last person of a fight", "The gun turns once around your hand by the lever and is loaded when it stops."], ["Shell in the air", "reload while you jump", "You throw a shell up, and the open gun catches it."], ["Over the shoulder", "after a shot very close", "The empty shell flies past your ear, and you see it go."], ["Slam it shut", "reload while you slide", "No hand: you shut the gun on your knee."], ["Kick it", "after a kick that kills", "The boot pumps the gun on its way back."]]),
+  sub("Revolver"),
+  list([["Around the finger", "after the last person of a fight", "Two turns, forwards and back, and into the hand."], ["Roll it over the hand", "after a kill by a headshot, sometimes", "The gun rolls over the back of your hand once."], ["Empty and flick", "reload while you slide", "The shells fall out to the side, and a turn of the wrist shuts it."], ["Toss", "when you don't shoot for a while", "You throw it up, it turns in the light of the candle, and you catch it."]]),
+  sub("Whip and gauntlets"),
+  list([["Ring", "whip, after the last person of a fight", "One loop over your head, and the cord lies down in your hand by itself."], ["Snake", "whip, when you don't fight for a while", "The tip creeps over the ground and looks around."], ["Knock", "gauntlets, before a fight", "The fists knock against each other twice, and the dust falls off."], ["Shake it off", "gauntlets, after the last blow of the row", "One hand shakes out the pain."]]),
+  q("mv-which", "Which ones", "", ["Spin", "Shell in the air", "Over the shoulder", "Slam it shut", "Kick it", "Around the finger", "Roll it over the hand", "Empty and flick", "Toss", "Ring", "Snake", "Knock", "Shake it off", "All of them"], true),
+  q("mv-when", "How often", "The small ones shouldn't get old. My pick: in a fight only while you reload, the big ones after the last person, and never the same one twice in a row.", ["Your pick", "More often", "Less often"]),
+  q("mv-button", "A button to show off", "Hold it when nothing happens, and you play with the weapon. It does nothing else.", ["Yes", "No"]),
+]);
+
+section("judges", "The Judges", "You said the fight is still a bit annoying, and most often the candle is the problem. There are more people in it since then. Five more ideas. The first two are for the candle.", () => [
+  pic("jd-crowd", "The audience jumps in", "When your candle is below a third, the people on the benches climb over the fence, eight at once. They carry candles themselves, so each one gives twice the wax.", "The candle never runs out without a chance, and you can see it coming."),
+  pic("jd-wax", "Good marks", "As long as you keep to a sign until it goes down, the audience throws in something: wax, or a bit of health.", "Today a sign only takes something from you. Then it's also something you can win."),
+  pic("jd-stand", "The stand falls down", "In the second round the left half of the stand breaks. The audience falls into the arena, and there's a ramp up to the judges.", "Everybody can reach them then, with every weapon."),
+  pic("jd-swing", "Take the sign away", "Hit the raised sign itself and it breaks in their hand. That rule is gone for twenty seconds.", "A target up high for guns, and a reason for whip and hook."),
+  pic("jd-short", "Only one rule at a time", "Two rules at once only come in the last round. Before that there's always just one.", "Less to read, more to fight."),
+]);
+section("rest", "Small things", "", () => [
+  q("nm-cuffs", "A name for the place on the cuffs", "It was called Masks, and you wanted another name. It says Cuffs now.", ["Cuffs", "Faces", "Another one, in the note"]),
+  q("nm-places", "The parts I moved", "Riding Crop is a cord now, Ball and Chain a tip, Short Goodbye a barrel.", ["All good", "See the note"]),
+  q("nm-more", "Something I didn't ask about", "", null),
+]);
+
+keep();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+function report() {
+  const out = ["SPRINT REPORT 4"]; let last = "";
+  for (const [s, id, name] of LIST) if (has(st[id])) { if (s !== last) out.push("", s), last = s; out.push(`- [${id}] ${name}: ${[[].concat(st[id].v || []).join(", "), st[id].n].filter(Boolean).join(". ")}`); }
+  return out.join("\n");
+}
+document.getElementById("copy").onclick = async e => {
+  const b = e.currentTarget, o = document.getElementById("out"); o.value = report();
+  let ok = true; try { await navigator.clipboard.writeText(o.value); } catch { ok = false; }
+  b.textContent = ok ? "Copied" : "Copy it from the box"; o.classList.toggle("open", !ok);
+  if (!ok) { o.focus(); o.select(); }
+  setTimeout(() => b.textContent = "Copy the report", 2500);
+};
+</script>
+</body>
+</html>
