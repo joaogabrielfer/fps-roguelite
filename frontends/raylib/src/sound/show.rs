@@ -78,6 +78,7 @@ pub(super) fn plan(id: &str) -> Option<(Vec<(f32, Does)>, f32)> {
         "band" => (vec![], 6.0),
         "band_lineup" => (after(0.55, &[Kill; 6]), 5.0),
         "band_tired" => (vec![], 5.0),
+        "band_solo" => (vec![], 5.0),
         _ => return None,
     })
 }
@@ -228,6 +229,6 @@ mod tests {
             }
             n += 1;
         }
-        assert_eq!(n, 13);
+        assert_eq!(n, 14);
     }
 }

@@ -509,6 +509,16 @@ pick = "on"
 1_off = { on = 0.0 }
 2_on = { on = 1.0 }
 
+[band_solo]
+name = "A solo while you burn your candle"
+about = "The saxophone or trumpet solo joins on the next eighth and fades with a short tail when the burn ends."
+group = "Sound"
+order = 96
+pick = "on"
+[band_solo.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
 [more_takes]
 name = "More takes of the same sound"
 about = "The reload has four instead of one and the revolver six instead of three. Also for a shell that goes in and the hammer."

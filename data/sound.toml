@@ -614,6 +614,11 @@ Dm Dm Eb Dm Dm Dm Eb A
 Dm Dm Dm Dm Bb C Gm A"""
 scale = [0, 3, 5, 7, 10] # when there's no plan. In piano keys above D, from the lowest
 
+[band.solo]              # while you burn your candle, over the band
+use = "heat"             # the solo layer of each song. Until a song has its own recording, this layer plays instead. "" is its own
+loud = 0.9               # how loud it joins the band
+tail = 0.35              # seconds it takes to fade when the burn ends
+
 [band.chords]            # the notes that go with each one, in piano keys above D
 Dm = [0, 3, 5, 7, 10]
 F = [0, 3, 5, 7, 10]
