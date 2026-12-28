@@ -934,6 +934,53 @@ impl View {
                         self.puff(*at, 4.0 + 3.0 * k);
                     }
                 }
+                Event::Cracked { at, enemy } => {
+                    let (loud, side) = heard(*at);
+                    // Closest sound we have to a shell cracking: a dry snap, pitched low.
+                    snd.play_from("snap", 0.35 + 0.55 * loud, 0.58, side * 0.6);
+                    self.freeze = self.freeze.max(feel.get("hit_stop", "hit") / 1000.0 * 0.6);
+                    self.shake = self.shake.max(0.3);
+                    let tall = sim.enemy(*enemy).map_or(1.2, |e| sim.data.enemies[&e.kind].height);
+                    // Wax shards fall off the shell to the ground.
+                    for i in 0..16 {
+                        let r = &mut self.rng;
+                        let a = r.range(0.0, PI * 2.0);
+                        let out = r.range(0.3, 1.4);
+                        let p = *at + Vec3::new(a.cos() * 0.32, r.range(-0.42, 0.30) * tall.min(2.0), a.sin() * 0.32);
+                        let c = ["#d9bc7a", "#eeddb4", "#c9a26a", "#e6cf9a"][i % 4];
+                        self.bits.push(Bit {
+                            at: p,
+                            vel: Vec3::new(a.cos() * out, r.range(0.5, 2.2), a.sin() * out),
+                            size: r.range(0.028, 0.07),
+                            color: hex(c),
+                            left: r.range(0.7, 1.5),
+                            spin: r.range(0.0, 6.0),
+                            wet: false,
+                            dust: false,
+                            glow: false,
+                        });
+                    }
+                    for _ in 0..3 {
+                        self.puff(*at, 1.6);
+                        self.bits.last_mut().unwrap().color = hex("#c9a26a");
+                    }
+                }
+                Event::Topple { at, dir, length, enemy } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("crash", (0.4 + 0.6 * loud).min(1.1), 0.68, side * 0.5);
+                    self.shake = self.shake.max(0.55 + 0.35 * loud);
+                    self.rumble = (0.8, 0.14);
+                    // A line of dust where the body hit the ground.
+                    let n = 16;
+                    for i in 0..n {
+                        let p = *at + *dir * (*length * (i as f32 + 0.5) / n as f32);
+                        self.puff(p, 2.4);
+                        let b = self.bits.last_mut().unwrap();
+                        b.color = hex(if i % 3 == 0 { "#c9a26a" } else { "#8a6a44" });
+                        b.left = 0.5;
+                    }
+                    let _ = enemy;
+                }
                 Event::Kill { at, push, enemy, crash, .. } => {
                     if let Some(n) = self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy) {
                         n.kill = true;
@@ -1012,7 +1059,7 @@ impl View {
                 Event::Warn { what, at, enemy } => {
                     let (loud, side) = heard(*at);
                     let name = match what {
-                        BlowKind::Claw => "claw",
+                        BlowKind::Claw | BlowKind::Stab => "claw",
                         BlowKind::Rush => "rush",
                         BlowKind::Spit => "breath",
                     };
@@ -2644,6 +2691,9 @@ impl View {
         let who = self.who(kind_of, colours);
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
         let speed = flat(e.vel).length();
+        if let Some(leg) = &who.leg {
+            return self.on_stilts(feel, e, d, who, leg, at, yaw, t, copy, crowd, shadows);
+        }
         let s = d.height / PERSON_HEIGHT;
 
         let mut lift = 0.0;
@@ -2809,6 +2859,9 @@ impl View {
             tint(hex("#ff3050"), warn);
         } else if glows && flash <= 0.0 && feel.get("crosshair", "reach") > 0.0 {
             tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
+        } else if e.shell && flash <= 0.0 {
+            // A pale coat of wax, until the first hit cracks it.
+            tint(hex(WAXED.0), WAXED.1);
         }
         crowd.add(&who.body, copy, base, &look);
         let bow = if e.kneel > 0.0 && !dead { -0.45 * (e.kneel * 4.0).min(1.0) } else { 0.0 };
@@ -2861,7 +2914,101 @@ impl View {
         }
     }
 
+    /// Somebody on stilts. The legs are pieces of their own, and all of it goes over like a tree.
+    #[allow(clippy::too_many_arguments)]
+    fn on_stilts<'a>(&'a self, feel: &Feel, e: &Enemy, d: &sim::data::Enemy, who: &'a Stranger, leg: &'a Many, at: Vec3, yaw: f32, t: f32, copy: usize, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
+        let dead = !e.alive();
+        let speed = flat(e.vel).length();
+        // How far each leg is in front, how the upper body leans, and the arms.
+        let (mut step, mut sway) = (0.0, (t * 1.3).sin() * 0.035);
+        let mut lean = Vec3::new(-0.10, 0.0, 0.0);
+        let (mut left, mut right) = ((0.25 + (t * 1.6).sin() * 0.1, 0.55), (0.35, 0.18));
+        if speed > 0.8 && e.on_ground {
+            let a = t * 6.5;
+            (step, sway) = (a.sin() * 0.42, a.cos() * 0.07);
+            left = (-a.sin() * 0.7, 0.75);
+            right = (0.45 + a.sin() * 0.25, 0.2);
+        }
+        let mut warn = 0.0;
+        let blow = d.attack.as_ref();
+        match e.act {
+            _ if dead || e.tip.is_some() => {
+                // Arms out, as if there was something to hold on to.
+                (left, right, lean, step) = ((0.9, 1.6), (0.7, 1.3), Vec3::new(0.15, 0.0, 0.0), 0.14);
+            }
+            Act::Wind(age) => {
+                // The umbrella goes all the way up and stays there, so you see it over everybody's head.
+                let q = (age / blow.map_or(1.0, |b| b.windup)).min(1.0);
+                let fast = (q * 4.0).min(1.0);
+                warn = 0.2 + 0.35 * (q * PI * 5.0).sin().abs();
+                lean = Vec3::new(0.24 * fast, 0.0, (t * 50.0).sin() * 0.03);
+                (left, right, step, sway) = ((1.5 * fast, 0.2), (3.0 * fast, 0.1), 0.2, 0.0);
+            }
+            Act::Rest(rest) if blow.is_some_and(|b| b.rest - rest < 0.4 && b.rest >= rest) => {
+                // And down, with everything above the hips behind it.
+                (left, right, lean, step) = ((-0.9, 0.5), (1.0, 0.0), Vec3::new(-0.78, 0.0, 0.0), 0.3);
+            }
+            _ => {}
+        }
+        if e.grabbed {
+            (left, right, sway) = ((1.8, 0.9), (1.6, 0.9), (t * 40.0).sin() * 0.06);
+        }
+        if e.since_hurt < 0.25 {
+            let q = (1.0 - e.since_hurt / 0.25) * feel.get("hurt_look", "flinch");
+            lean.x += 0.35 * q;
+            left.1 += 0.8 * q;
+            right.1 += 0.6 * q;
+        }
+        // Killed on their feet, they go over backwards.
+        let over = match e.tip {
+            Some(tip) => Some((tip.dir, tip.lean(d))),
+            None if dead => Some((-sim::look_dir(yaw, 0.0), (e.dead_for / 0.45).min(1.0).powi(2) * 1.5)),
+            None => None,
+        };
+        let fallen = over.map_or(Quat::IDENTITY, |(dir, a)| Quat::from_axis_angle(Vec3::Y.cross(dir).normalize_or(Vec3::X), a));
+        let lying = over.map_or(0.0, |o| o.1 / 1.5);
+        let flatter = if dead { 1.0 - (e.dead_for - 0.9).clamp(0.0, 0.7) * 1.3 } else { 1.0 };
+        let ground = Mat4::from_scale_rotation_translation(Vec3::new(1.0, flatter, 1.0), Quat::IDENTITY, at + Vec3::Y * 0.12 * lying);
+        // Both feet stay on the ground, so the hips come down a little with every step.
+        let hips = ground * Mat4::from_quat(fallen) * Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, yaw, 0.0, sway), Vec3::Y * models::STILT * step.cos());
+        let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
+        let glows = self.aim.is_some_and(|a| a.strong && a.id == e.id) && feel.get("crosshair", "reach") > 0.0;
+        let tint = match () {
+            _ if flash > 0.0 => None,
+            _ if warn > 0.0 => Some(("#ff3050", warn)),
+            _ if glows => Some(("#ffc040", 0.26 + 0.08 * (self.time * 9.0).sin())),
+            _ if e.shell => Some(WAXED),
+            _ => None,
+        };
+        let tint = tint.map_or([0.0; 4], |(c, k)| {
+            let c = hex(c).map(|x| x as f32 / 255.0);
+            [c[0], c[1], c[2], k]
+        });
+        let look = crowd::Look { light: self.light_of(e.id), flash, tint };
+        let hip = models::HIP;
+        for mirror in [-1.0, 1.0] {
+            let q = Quat::from_euler(EulerRot::ZXY, 0.05 * mirror, step * mirror, 0.0);
+            crowd.add(leg, copy, hips * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, Vec3::X * hip.x * mirror), &look);
+        }
+        // Everything else turns around the hips.
+        let body = hips * Mat4::from_quat(Quat::from_euler(EulerRot::YXZ, lean.y, lean.x, lean.z)) * Mat4::from_translation(Vec3::NEG_Y * hip.y);
+        crowd.add(&who.body, copy, body, &look);
+        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.14, -0.22 - lean.x * 0.5, (t * 1.9).sin() * 0.06);
+        crowd.add(&who.head, copy, body * Mat4::from_rotation_translation(nod, NECK), &look);
+        for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
+            let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
+            let m = body * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, Vec3::new(SHOULDER.x * 0.84 * mirror, SHOULDER.y, SHOULDER.z));
+            crowd.add(&who.arm, copy, m, &look);
+            if let Some(h) = who.hold.as_ref().filter(|_| mirror > 0.0) {
+                crowd.add(h, copy, m, &look);
+            }
+        }
+        shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * 0.03, Vec3::Y, 0.0, d.width * 1.6), &look);
+    }
 }
+
+/// The pale coat somebody wears until the first hit cracks it, and how much of it you see.
+const WAXED: (&str, f32) = ("#ffdf9c", 0.36);
 
 /// Where in a heartbeat the second, weaker beat comes.
 const DUB: f32 = 0.26;

@@ -134,7 +134,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         .map(|e| {
             let kind = &s.data.enemies[&e.kind];
             // Whoever has a gun that likes heads aims at heads.
-            let mid = if run.gear.attack.head > 1.0 && e.down <= 0.0 { e.pos + Vec3::Y * kind.height * 0.82 } else { e.middle(kind) };
+            let mid = if run.gear.attack.head > 1.0 && e.down <= 0.0 && e.tip.is_none() { e.pos + Vec3::Y * kind.height * 0.82 } else { e.middle(kind) };
             let far = mid.distance(eye);
             let turn = angle_diff(angles_to(mid - eye).0, g.hands.yaw).abs();
             let hidden = !sees(mid);

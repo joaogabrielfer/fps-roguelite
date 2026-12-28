@@ -1,0 +1,17 @@
+# What everybody in an act is dipped in. Each act names its layer in run.toml,
+# a room wears its act's layer when its map says `layer = true` under [room].
+# Only wax is switched on, and only the Long Stairs asks for it so far.
+
+[paper]
+name = "Paper"
+on = false
+
+[wax]
+name = "Wax"
+on = true
+shell = true            # the first hit only cracks the shell
+hard = 34.0             # a hit this hard breaks shell and body at once
+
+[gold]
+name = "Gold"
+on = false

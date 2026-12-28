@@ -357,6 +357,119 @@ def arm_7():
     return m
 
 
+# ---------- the Stilt Walker ----------
+
+def body_8():
+    """A short jacket of diamonds, and a ruff as wide as the shoulders. The legs are pieces of their own."""
+    def cloth(u, w):
+        if w < 0.10:
+            return "trim"
+        a, b = u * 14, w * 5.2
+        return "lace" if (int(math.floor(a + b)) + int(math.floor(a - b))) % 2 else ("velvet" if int(u * 7) % 2 else "robe2")
+    m = robe([(0.66, 0.27, 0.22), (0.78, 0.245, 0.20), (0.95, 0.19, 0.155), (1.10, 0.20, 0.155), (1.25, 0.26, 0.17), (1.40, 0.27, 0.17), (1.50, 0.13, 0.12)], 5, 5, 0.03, cloth, 0.02, 42)
+    # The top of the trousers, tied with a rope.
+    m = m + sculpt([(ball((0, 0.76, 0), (0.215, 0.13, 0.165)), "robe2", 0)], 0.026, 160) + rope(0.90, 0.215, 0.180, 4)
+    # Two tails down the back.
+    for d in (-1, 1):
+        m = m + tube(curve([(d * 0.09, 0.92, 0.17), (d * 0.13, 0.66, 0.26), (d * 0.17, 0.28, 0.27), (d * 0.19, -0.02, 0.22)], 4), [0.085] * 5 + [0.095] * 5 + [0.060, 0.045, 0.012], 6, "velvet", flat=0.35)
+        m = m + sculpt([(ball((d * 0.30, 1.38, 0), (0.125, 0.115, 0.125)), "robe2", 0)], 0.022, 130)
+    for i in range(3):
+        m = m + sculpt([(ball((0, 1.30 - i * 0.13, -0.180 + 0.010 * i), (0.030, 0.030, 0.018)), "gold", 0)], 0.010, 40)
+
+    # The ruff, in deep folds.
+    def ruff(u, w):
+        a = u * TAU
+        r = 0.115 + w * 0.255
+        return (math.cos(a) * r, 1.475 + 0.045 * w + 0.052 * math.sin(u * TAU * 15) * min(1.0, w * 1.6), math.sin(a) * r * 0.92)
+    return m + sheet(ruff, 90, 3, lambda u, w: "trim" if w > 0.8 else "lace", wrap=True, smooth=25) + sheet(lambda u, w: v(*ruff(-u, w)) - v(0, 0.014, 0), 90, 3, "lace", wrap=True, smooth=25)
+
+
+def leg_8():
+    """From the hip down to the street: far too much trouser, and at the end of it a piece of wood."""
+    r = random.Random(11)
+    line = [(0, 0.04, 0), (0.005, -0.30, -0.012), (0.012, -0.72, -0.020), (0.010, -1.10, 0.0), (0.012, -1.50, 0.004), (0.016, -1.88, 0.0), (0.018, -2.16, 0.0)]
+    m = tube(curve(line, 3), [0.118, 0.117, 0.114, 0.110, 0.107, 0.104, 0.101, 0.099, 0.098, 0.097, 0.098, 0.100, 0.104, 0.110, 0.118, 0.128, 0.140, 0.152, 0.160][:len(curve(line, 3))], 12,
+             lambda a, b: "trim" if b > 0.955 else ("lace" if int(a * 12) % 2 else "robe2"), caps=False, smooth=30)
+    m.pos[-12:] += np.array([[r.uniform(-0.02, 0.02), r.uniform(-0.07, 0.03), r.uniform(-0.02, 0.02)] for _ in range(12)])
+    # Where the real foot is tied to the wood.
+    m = m + ring(-1.36, 0.105, 0.105, 0.020, "rope", 14) + ring(-1.31, 0.104, 0.104, 0.017, "rope", 14)
+    for i in range(3):
+        a = -math.pi / 2 + (i - 1) * 0.75
+        c = v(math.cos(a) * 0.125 + 0.01, -1.42, math.sin(a) * 0.125)
+        m = m + sculpt([(ball(c, 0.034), "brass", 0), (box(c + v(0, -0.028, 0), (0.035, 0.014, 0.005)), "ink", 0, "cut")], 0.008, 60)
+    # A patch, sewn on in a hurry.
+    m = m + block((0.012, -0.66, -0.122), (0.115, 0.135, 0.012), "cloth0", turn(z=9), 0.005)
+    m = m + tube([(0.018, -2.02, 0), (0.018, -2.30, 0), (0.018, -2.56, 0)], [0.046, 0.041, 0.037], 8, "wood")
+    m = m + ring(-2.47, 0.043, 0.043, 0.012, "iron", 12)
+    return m + block((0.018, -2.572, -0.012), (0.110, 0.050, 0.165), "wood", bevel=0.014)
+
+
+def head_8():
+    """The moon, bent over by its own nose, and very pleased to look down on somebody. Candles burn on top."""
+    back = curve([(0, -0.02, -0.33), (0, 0.045, -0.17), (0, 0.22, -0.035), (0, 0.44, -0.005), (0, 0.66, -0.055), (0, 0.84, -0.20), (0, 0.90, -0.40)], 4)
+    n = len(back)
+    fat = [0.028 + 0.195 * math.sin(math.pi * i / (n - 1)) ** 0.85 for i in range(n)]
+    grin_z = lambda x: -0.222 + 0.95 * x * x
+    line = [(x, 0.185 + 2.3 * x * x, grin_z(x)) for x in np.linspace(-0.135, 0.135, 11)]
+    wide = [0.010 + 0.027 * (1 - (q[0] / 0.14) ** 2) for q in line]
+    parts = [
+        (path(back, fat), "skin", 0),
+        (ball((0, 0.41, -0.045), (0.315, 0.285, 0.185)), "skin", 0.07),
+        (path(line, [w + 0.017 for w in wide]), "lip", 0.012),
+        (path(curve([(0, 0.52, -0.19), (0, 0.41, -0.29), (0, 0.30, -0.385), (0, 0.245, -0.375)], 4), [0.030] * 3 + [0.040] * 4 + [0.046] * 3 + [0.034] * 3), "nose", 0.03),
+    ]
+    for d in (-1, 1):
+        parts += [
+            (ball((d * 0.195, 0.315, -0.165), (0.075, 0.068, 0.050)), "cheek", 0.025),
+            (path(curve([(d * 0.035, 0.535, -0.235), (d * 0.125, 0.610, -0.200), (d * 0.235, 0.545, -0.125)], 4), [0.021] * 5 + [0.013] * 4), "brow", 0.01),
+        ]
+    eyes(parts, 0.115, 0.450, -0.205, (0.060, 0.043, 0.07), 14)
+    parts += [(path([(q[0], q[1], q[2] - 0.022) for q in line], wide), "ink", 0.006, "cut")]
+    m = sculpt(parts, 0.0125, 1500, None, 50)
+    for i in range(7):
+        x = -0.096 + i * 0.032
+        k = 0.027 * (1 - (x / 0.14) ** 2)
+        m = m + block((x, 0.185 + 2.3 * x * x + k * 0.55, grin_z(x) - 0.004), (0.025, k * 0.95 + 0.006, 0.020), "gold" if i == 4 else "teeth", turn(y=-60 * x, z=50 * x), 0.004)
+    # Craters, and a crack.
+    for x, y, z, k in ((0.10, 0.70, -0.215, 0.026), (-0.075, 0.76, -0.275, 0.020), (-0.13, 0.64, -0.16, 0.017)):
+        m = m + sculpt([(hoop((x, y, z), k, 0.007, turn(x=62, z=-x * 200)), "seam", 0)], 0.007, 60)
+    # A cap over the back of it, down to the collar.
+    m = m + sculpt([(ball((0, 0.42, 0.115), (0.265, 0.33, 0.150)), "velvet", 0), (ball((0, 0.08, 0.06), (0.135, 0.16, 0.115)), "velvet", 0.06), (stick((0, 0.02, 0.03), (0, -0.10, 0.0), 0.095, 0.10), "velvet", 0.04)], 0.022, 420, smooth=50)
+    # A bell on the tip of the horn.
+    m = m + tube([(0, 0.895, -0.41), (0, 0.85, -0.445), (0, 0.80, -0.445)], 0.007, 5, "rope") + sculpt([(ball((0, 0.765, -0.445), 0.040), "brass", 0), (box((0, 0.735, -0.445), (0.045, 0.014, 0.006)), "ink", 0, "cut")], 0.009, 90)
+    # Three candles in their own wax.
+    m = m + sculpt([(ball((0, 0.80, 0.02), (0.150, 0.045, 0.085), turn(x=22)), "wax", 0)] + [(stick((x, 0.80, z), (x * 1.15, 0.80 - l, z + 0.03 * s), 0.022, 0.013), "wax", 0.02) for x, z, l, s in ((-0.12, 0.01, 0.17, 1), (0.125, 0.03, 0.12, 1), (0.05, 0.09, 0.20, 1), (-0.05, 0.10, 0.13, 1))], 0.015, 260)
+    for x, tall in ((-0.085, 0.15), (0.0, 0.22), (0.085, 0.11)):
+        top = v(x, 0.82 + tall, 0.02)
+        m = m + tube([(x, 0.79, 0.02), top], [0.033, 0.029], 8, "wax") + tube([top, top + v(0, 0.018, 0)], 0.005, 4, "ink")
+        m = m + tube([top + v(0, 0.012, 0), top + v(0, 0.040, 0), top + v(0.004, 0.070, 0), top + v(0.0, 0.110, 0.004)], [0.008, 0.021, 0.015, 0.001], 6, "glow", caps=False)
+    return m
+
+
+def arm_8():
+    m = named(arm(2), {"cloth0": "velvet", "cloth1": "velvet", "cloth2": "robe2", "trim": "trimmed", "skin": "lace", "glove": "lace"})
+    m.pos[:, 1] *= 1.38
+    m.pos[:, [0, 2]] *= 0.90
+    return m
+
+
+def hold_8():
+    """An umbrella for dancing frevo, closed. Somebody gave it a point of iron."""
+    colours = ["red", "trimmed", "leaf", "cloth2"]
+    m = tube([(0, 0.34, 0), (0, -1.24, 0)], [0.013, 0.013], 7, "wood")
+    m = m + tube(curve([(0, 0.32, 0), (0, 0.42, 0.0), (0, 0.45, 0.05), (0, 0.41, 0.095), (0, 0.36, 0.10)], 4), 0.017, 6, "wood")
+
+    def fold(u, w):
+        a = u * TAU
+        h = -0.12 - 0.84 * w
+        r = (0.105 - 0.075 * w) * (1 + 0.28 * math.sin(u * TAU * 8 + w * 2.5)) * (0.55 + 0.45 * min(1.0, w * 7))
+        return (math.cos(a) * r, h + (0.025 * math.sin(u * TAU * 8) if w == 0 else 0), math.sin(a) * r)
+    m = m + outward(sheet(fold, 48, 8, lambda u, w: "lace" if w < 0.09 else colours[int(u * 8) % 4], wrap=True, smooth=28))
+    m = m + ring(-0.42, 0.088, 0.088, 0.011, "rope", 14)
+    m = m + lathe([(-1.42, 0.0), (-1.18, 0.017), (-0.98, 0.030), (-0.93, 0.034), (-0.92, 0.0)], 8, "steel", smooth=30)
+    return m.moved((0.137, -1.075, -0.245), turn(x=-16))
+
+
 # ---------- things ----------
 
 def drum(r, high, shell, rim="gold", skin="lace", n=20):
@@ -661,6 +774,7 @@ MODELS = {
     "body_5": (body_5, 0.35), "head_5": (head_5, 0.22), "arm_5": (arm_5, 0.20), "hold_5": (hold_5, 0.15),
     "body_6": (body_6, 0.45), "head_6": (head_6, 0.24), "arm_6": (arm_6, 0.20), "hold_6": (hold_6, 0.15),
     "body_7": (body_7, 0.40), "head_7": (head_7, 0.24), "arm_7": (arm_7, 0.20),
+    "body_8": (body_8, 0.35), "head_8": (head_8, 0.22), "arm_8": (arm_8, 0.20), "hold_8": (hold_8, 0.15), "leg_8": (leg_8, 0.25),
     "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "judges_stand": (judges_stand, 0.6),
     "iron_ball": (iron_ball, 0.3), "open_umbrella": (open_umbrella, 0.25), "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
     "dress_pot": (dress_pot, 0.15), "dress_nails": (dress_nails, 0.10), "dress_crackers": (dress_crackers, 0.12),

@@ -9,12 +9,14 @@
 name = "Low Town"
 rooms = ["bandstand", "clothesline_yard", "fish_quay"]
 until = 5.25
+layer = "paper"
 boss = ["the_stand"]
 after = "cane_field"
 [[act]]
 name = "The Slopes"
 rooms = ["long_stairs", "church_roof", "three_terraces"]
 until = 11.75
+layer = "wax"
 boss = ["the_flood"]
 after = "cemetery_hill"
 people = 0.88
@@ -25,6 +27,7 @@ others = { big_head = 0.09 }
 name = "The Avenue"
 rooms = ["float_shed", "the_stands", "the_club"]
 until = 20.0
+layer = "gold"
 boss = ["kings_avenue"]
 people = 0.92
 tougher = 1.45

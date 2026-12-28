@@ -971,7 +971,7 @@ pub fn targets_on_line(list: &[Enemy], data: &Data, from: Vec3, dir: Vec3, reach
             let r = d.width * 0.5;
             let lying = e.down > 0.0 && e.on_ground;
             let top = if lying { r } else { (d.height - r).max(r) };
-            let (dist, along) = line_to_post(from, dir, reach, e.pos + Vec3::Y * r, e.pos + Vec3::Y * top);
+            let (dist, along) = line_to_post(from, dir, reach, e.pos + Vec3::Y * r, e.pos + Vec3::Y * r + e.up(d) * (top - r));
             let limit = r + thick;
             (dist <= limit).then(|| (e.id, (along - (limit * limit - dist * dist).max(0.0).sqrt()).max(0.0)))
         })

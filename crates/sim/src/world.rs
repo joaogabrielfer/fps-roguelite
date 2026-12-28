@@ -134,6 +134,10 @@ pub enum Event {
     Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool, thrown: bool },
     /// What they had on their head flies off, and that was all.
     Pot { enemy: u32, at: Vec3, push: Vec3 },
+    /// The shell cracked, and that was all, or it broke together with who was in it.
+    Cracked { enemy: u32, at: Vec3 },
+    /// Somebody tall came down like a tree, from `at` this far in this direction.
+    Topple { enemy: u32, at: Vec3, dir: Vec3, length: f32 },
     /// You went into somebody at this speed.
     Ram { enemy: u32, at: Vec3, speed: f32 },
     /// Somebody who was flying hit another one, or a wall or the floor.
@@ -465,7 +469,9 @@ impl Sim {
     pub(crate) fn add_enemy(&mut self, kind: &str, at: Vec3, yaw: f32) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
-        self.enemies.push(Enemy::new(id, kind, &self.data.enemies[kind], at, yaw));
+        let mut e = Enemy::new(id, kind, &self.data.enemies[kind], at, yaw);
+        e.shell = self.layer().is_some_and(|l| l.shell);
+        self.enemies.push(e);
         id
     }
 
@@ -555,6 +561,7 @@ impl Sim {
             Hunt { nav, field, full: busy >= most, last, you, fast, rises, slow: r.power("penitent") }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, you.pos, &mut self.rng, floor, hunt);
+        crate::stilt::fall(self);
         self.thrown();
         self.fuses();
         crate::revolver::killed(self);
@@ -773,9 +780,10 @@ impl Sim {
         let mut best: Option<(u32, f32)> = None;
         for e in self.enemies.iter().filter(|e| e.alive() && e.since_bounce > 0.25 && !e.grabbed) {
             let d = &data.enemies[&e.kind];
-            let side = flat(e.pos - feet).length();
-            let above = feet.y - (e.pos.y + d.height);
-            if side < d.width * 0.5 + s.reach && above < 0.35 && above > -d.height * 0.8 && best.is_none_or(|b| side < b.1)
+            let side = e.beside(d, feet);
+            let high = if e.tip.is_some_and(|t| t.landed) { d.width } else { d.height };
+            let above = feet.y - (e.pos.y + high);
+            if side < d.width * 0.5 + s.reach && above < 0.35 && above > -high * 0.8 && best.is_none_or(|b| side < b.1)
             {
                 best = Some((e.id, side));
             }
@@ -817,10 +825,22 @@ impl Sim {
         let second = self.arms.now_second;
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
         let part = crate::small::swallows(self, id);
+        let shell = self.layer().map_or(0.0, |l| l.hard);
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
         if !h.crash {
             e.second = second;
+        }
+        // The shell takes the first hit, but it doesn't hold them in their place. A hard one goes through all of it.
+        let mut h = h;
+        if h.damage > 0.0 && std::mem::take(&mut e.shell) {
+            e.since_hurt = 0.0;
+            self.events.push(Event::Cracked { enemy: id, at: e.middle(d) });
+            if h.damage < shell {
+                h.damage = 0.0;
+            } else {
+                e.pot = false;
+            }
         }
         // Somebody big takes a few blows before they fall. Until then they only stumble.
         let falls = h.knock && h.damage > 0.0 && !e.keeps(d, 1.0);

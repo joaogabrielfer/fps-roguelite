@@ -498,7 +498,10 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 
 - [ ] **Message 190 (27 December), the answers to `board/sprint-2.html`**
   - The acts: yes to water, procession, parade and to paper, wax, gold
-    - [ ] The Slopes first, starting with the Long Stairs and the Stilt Walker
+    - [~] The Slopes first, starting with the Long Stairs and the Stilt Walker
+        - [x] The Stilt Walker, with its own model: a moon for a face, long striped trousers, a closed frevo umbrella with an iron point (the look is our proposal). A kick, a punch, a slide or the whip's catch makes it fall like a tree, and it crushes who is there. Check: `run whip`, then `visit long_stairs`
+        - [x] Wax: the first hit only cracks the shell, a hard one goes through all of it. Only in the Long Stairs so far
+        - [ ] How the Long Stairs look (no lamps, candles, violet cloth, bells, rain down the stairs), its song, a real sound for the wax
     - [ ] The ways between acts, "with the acts"
   - The band
     - [ ] A calm version of every song. One song for each act

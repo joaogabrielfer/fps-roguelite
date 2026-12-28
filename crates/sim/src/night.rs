@@ -306,6 +306,10 @@ pub(crate) fn instead(sim: &mut Sim, kind: String) -> String {
 
 /// What somebody wears tonight: 0 for nothing special, or one of the things in their file, counted from 1.
 pub(crate) fn dress(sim: &mut Sim, def: &Def) -> u32 {
+    // A room dipped in its act's layer wears that instead of the old costumes.
+    if sim.layer().is_some() {
+        return 0;
+    }
     let share = sim.data.run.room.dressed;
     let most = sim.run.as_ref().map_or(0, Run::dressed).min(def.dress.len() as u32);
     if most == 0 || sim.rng.unit() >= share {
