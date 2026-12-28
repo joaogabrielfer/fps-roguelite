@@ -75,7 +75,7 @@ second = "coat_hook"
 name = "Both Feet"
 place = "Stock"
 rank = 1
-text = "Second attack: kick with both feet. In the air, a whole row flies one way and you the other"
+text = "Second attack: kick with both feet. In the air a whole row flies one way, and if you hit somebody you fly the other"
 second = "both_feet"
 [stomp]
 name = "Stomp"

@@ -84,7 +84,7 @@ much = [0.1, 1.2]               # the wait between the two, and how long it take
 [dancing_shoe]
 kind = "item"
 name = "Dancing Shoe"
-text = "Your second attack in the air holds you up for a moment"
+text = "Your second attack in the air holds you up for a moment. Once, until you land or hit somebody"
 fighting = true
 much = [0.4]
 

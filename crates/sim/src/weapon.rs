@@ -432,6 +432,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         Shape::Grab => (def.range, 1.1),
         Shape::Ring => (def.range * 0.5, 3.0),
     };
+    let before = sim.events.len();
     crate::boss::bat(sim, eye, look, reach, wide);
     match def.shape {
         Shape::Line => line(sim, data, def, second, eye, look),
@@ -551,7 +552,10 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         sim.player.push(back * def.recoil * 0.7 + Vec3::Y * 4.5, def.recoil_cap);
         sim.player.on_ground = false;
     } else if def.recoil > 0.0 && !sim.player.on_ground {
-        sim.player.push(-look * def.recoil, def.recoil_cap);
+        // A kick needs somebody to push yourself off from, or you could fly by kicking the air.
+        if !second || sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. })) {
+            sim.player.push(-look * def.recoil, def.recoil_cap);
+        }
     }
 }
 

@@ -2109,3 +2109,13 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 195. The new masks have the wrong style, 2026-12-27
 
 > why are the masks on this style? it was not the one i wanted
+
+### 196. The kick in the air lets you fly, 2026-12-28
+
+> found a bug: the kick in the air from the shotgun allows you to fly indefinetly. it should only boost you up when you hit someone
+
+### 197. Reverse Choke has its old picture, 2026-12-28
+
+> reverse choke still has the old image on the selecion (but not on the weapon)
+
+With a picture: the card shows the red magnet, the weapon below it the grappling hook with rope.
