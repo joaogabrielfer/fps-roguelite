@@ -1,0 +1,9 @@
+# This belongs into data/mounts.toml, after [gauntlets.one_two]. It is not in there yet, because the test
+# hands_hold_every_weapon fails with it: these arms float, but the test (and the picture of you holding a weapon) takes
+# them for a piece of the gauntlet. It looks for a second hand on them and one of them goes into your body.
+# The game has to leave them out there and move them on their own.
+
+# Two more arms that float next to you. The first one is a right arm, the second one a left arm.
+[gauntlets.too_many_hands]
+hand = [{ file = "on_too_many_hands_0", at = [0.200, 0.110, -0.330], turn = [4.0, 14.0, -24.0] }, { file = "on_too_many_hands_1", at = [-0.865, -0.040, -0.400], turn = [4.0, -2.0, 24.0] }]
+laid = [{ file = "on_too_many_hands_0", at = [0.300, 0.130, 0.0], turn = [-62.0, 0.0, 10.0] }, { file = "on_too_many_hands_1", at = [0.260, -0.130, 0.0], turn = [-62.0, 0.0, -10.0] }]
