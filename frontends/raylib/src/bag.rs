@@ -1219,7 +1219,7 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
             let v = amount(r.get(*s), def.whole);
             deck.stamp(hud, &say.art, if r.has(*s) { 2 } else { 1 }, &v, [tx + (wide - q(78.0)) * 0.5, at, q(78.0), q(100.0)]);
             at += q(112.0);
-            at = block(&format!("{v} {}", def.text), at, q(18.0), INK) + q(10.0);
+            at = block(&format!("{v} {}", gifts::stat_text(&sim.data, r, *s)), at, q(18.0), INK) + q(10.0);
             scratch(hud, tx, at, wide, k);
             write("The Royal one also gives you", tx, at + q(10.0), q(13.0), Face::Text, FADED);
             at = block(&def.royal, at + q(27.0), q(15.0), if r.has(*s) { INK } else { FADED });

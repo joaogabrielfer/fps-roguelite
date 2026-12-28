@@ -1458,6 +1458,10 @@ pub struct Detail {
 fn much(v: f32, whole: bool) -> String {
     if whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) }
 }
+/// What a level-up card says, in words that match the weapon in your hand.
+pub fn stat_text(data: &Data, run: &Run, s: Stat) -> String {
+    if s == Stat::Reach && run.gear.attack.head > 0.0 { "thicker bullets".into() } else { data.run.cards[&s].text.clone() }
+}
 /// Everything about a card that isn't written on it.
 pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &Card) -> Vec<Detail> {
     let line = |head: &str, text: String| Detail { head: head.into(), text, good: None };
@@ -1466,7 +1470,8 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
         Thing::Stat(s) => {
             let d = &data.run.cards[s];
             let have = run.get(*s);
-            out.push(line("You have", if have > 0.0 { format!("{} {}", much(have, d.whole), d.text) } else { "none of it yet".into() }));
+            let text = stat_text(data, run, *s);
+            out.push(line("You have", if have > 0.0 { format!("{} {}", much(have, d.whole), text) } else { "none of it yet".into() }));
             out.push(Detail { head: "You get".into(), text: format!("{} in all", much(have + d.amounts[c.rank], d.whole)), good: Some(true) });
         }
         Thing::Mask(id) => {
@@ -1575,7 +1580,7 @@ fn plain_words(data: &Data, run: &Run, c: &Card) -> Words {
                 art: stat_name(*s),
                 name: d.name.clone(),
                 much: much(d.amounts[c.rank], d.whole),
-                text: d.text.clone(),
+                text: stat_text(data, run, *s),
                 more: if c.rank == 2 { d.royal.clone() } else if have > 0.0 { format!("You have {}", much(have, d.whole)) } else { String::new() },
                 rank: RANKS[c.rank],
             }

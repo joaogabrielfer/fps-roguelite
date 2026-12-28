@@ -1,6 +1,6 @@
 //! Items, relics and what is one of a kind.
 
-use sim::data::{DoorKind, ItemKind};
+use sim::data::{DoorKind, ItemKind, Stat};
 use sim::enemy::Enemy;
 use sim::gifts::{Ask, Thing, fit};
 use sim::items::Grave;
@@ -495,6 +495,31 @@ fn overfull_feeds_the_candle_at_full_health_instead_of_a_shield() {
     r.health = r.most_health;
     r.heal(10.0);
     assert_eq!(r.shield, 0.0);
+}
+
+#[test]
+fn reach_makes_revolver_bullets_thicker_so_near_misses_still_hit() {
+    let mut s = with("revolver", &[]);
+    let base = s.data.weapons["revolver"].attack.clone();
+    s.step(&Input::default(), &[Command::Try { what: Thing::Stat(Stat::Reach), rank: 2 }]);
+    let w = s.weapon().unwrap();
+    assert_eq!(w.attack.range, base.range, "revolver reach does not add length");
+    assert!((w.attack.thickness / base.thickness - 1.22).abs() < 1e-4);
+    let card = Card { what: Thing::Stat(Stat::Reach), rank: 2, price: 0 };
+    assert_eq!(sim::gifts::words(&s.data, the(&s), &card).text, "thicker bullets");
+    // Another weapon still gets more reach.
+    let mut w2 = with("whip", &[]);
+    w2.step(&Input::default(), &[Command::Try { what: Thing::Stat(Stat::Reach), rank: 2 }]);
+    assert!((w2.weapon().unwrap().attack.range / s.data.weapons["whip"].attack.range - 1.22).abs() < 1e-4);
+    // A shot just past the side of a dummy hits when the bullet is thicker.
+    let side = 0.46;
+    let mut strong = with("revolver", &[]);
+    strong.step(&Input::default(), &[Command::Try { what: Thing::Stat(Stat::Reach), rank: 2 }]);
+    let id = put(&mut strong, "dummy", 10.0, side);
+    strong.enemy_mut(id).unwrap().health = 999.0;
+    strong.player.pitch = 0.0;
+    let e = go(&mut strong, 0.25, Input::ATTACK);
+    assert!(damage(&e, id) > 0.0, "the 22% thicker bullet should reach {side} m to the side");
 }
 
 #[test]

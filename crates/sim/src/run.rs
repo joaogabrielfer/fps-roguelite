@@ -482,10 +482,16 @@ pub fn refresh(sim: &mut Sim) {
     let seconds = crate::items::seconds(&data, &sim.seconds, r);
     let Ok(mut w) = gifts::fit(&data, &seconds, &r.weapon, &r.parts) else { return };
     let reach = 1.0 + r.get(Stat::Reach);
+    let thick = w.attack.head > 0.0;
     for a in std::iter::once(&mut w.attack).chain(&mut w.second) {
-        a.range *= reach;
+        if thick {
+            // On the revolver, Reach makes the bullets thicker.
+            a.thickness *= reach;
+        } else {
+            a.range *= reach;
+            a.fade_from = a.fade_from.map(|f| f * reach);
+        }
         a.close_until *= 1.0;
-        a.fade_from = a.fade_from.map(|f| f * reach);
         a.push *= 1.0 + r.get(Stat::Shove);
         a.lift *= 1.0 + r.get(Stat::Shove) * 0.5;
     }
