@@ -329,7 +329,8 @@ fn dash(sim: &mut Sim, input: &Input, pressed: u8, data: &Data) {
     if let Some((dir, left, was)) = &mut r.flame.dash {
         *left -= DT;
         let ends = *left <= 0.0;
-        let speed = if ends { was.max(data.movement.run.speed * 1.3) } else { was.max(fast) };
+        let more = much(data, "false_step", 5);
+        let speed = if ends { was.max(data.movement.run.speed * 1.3) } else { fast.max(*was * more) };
         p.vel = Vec3::new(dir.x * speed, p.vel.y.clamp(-1.0, 1.0), dir.z * speed);
         p.slamming = false;
         if ends {

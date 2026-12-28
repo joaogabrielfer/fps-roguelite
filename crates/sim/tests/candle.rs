@@ -263,6 +263,39 @@ fn everyone_runs_at_the_copy_you_leave_behind() {
 }
 
 #[test]
+fn false_step_always_adds_speed_and_goes_further_the_faster_you_are() {
+    let dash = |speed: f32| {
+        let mut s = quiet(&["false_step"]);
+        s.player.pos = Vec3::new(-12.0, 0.0, 14.0);
+        s.player.yaw = -std::f32::consts::FRAC_PI_2;
+        s.player.vel = Vec3::new(speed, 0.0, 0.0);
+        let from = s.player.pos.x;
+        let mut min = f32::MAX;
+        let mut most = 0.0f32;
+        for i in 0..(0.20 * HZ as f32) as u32 {
+            let button = if i < 2 { Input::GEAR } else { 0 };
+            s.step(&Input { yaw: s.player.yaw, z: 1.0, buttons: button, ..Default::default() }, &[]);
+            let v = s.player.speed();
+            if i > 2 {
+                min = min.min(v);
+                most = most.max(v);
+            }
+        }
+        (s.player.pos.x - from, min, most)
+    };
+    let (still, _, _) = dash(0.0);
+    let (slow, slow_min, slow_top) = dash(10.0);
+    let (fast, fast_min, fast_top) = dash(25.0);
+    assert!(still > 5.0, "a dash from rest only went {still}");
+    assert!(slow > still * 0.95, "the same aim: {still} vs {slow}");
+    assert!(fast > still * 1.12, "at 25 m/s it has to go further: {still} vs {fast}");
+    // At 25 m/s it adds speed, and never takes any away while it lasts.
+    assert!(fast_min >= 25.0 - 0.01, "it slowed you to {fast_min}");
+    assert!(fast_top > 30.0, "at 25 m/s it only reached {fast_top}");
+    assert!(slow_top >= slow_min && slow_min > 25.0, "{slow_min} {slow_top}");
+}
+
+#[test]
 fn coffin_springs_bounce_twice_as_high_while_you_burn() {
     let high = |buttons: u8| {
         let mut s = quiet(&["coffin_springs"]);

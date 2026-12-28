@@ -231,8 +231,8 @@ much = [0.12, 2.6, 0.9, 0.07, 0.16]   # part of the friction, seconds the fire s
 [false_step]
 kind = "gear"
 name = "False Step"
-text = "A quick dash. While you burn your candle a burning copy of you stays behind, and everyone runs at that"
-much = [27, 0.16, 0.9, 1.05, 2.0] # speed, seconds, seconds between two, running speed, and seconds the copy stays
+text = "A quick dash, longer the faster you already go. While you burn your candle a burning copy of you stays behind, and everyone runs at that"
+much = [30, 0.22, 0.9, 1.05, 2.0, 1.4] # speed at rest, seconds, seconds between two, running speed, seconds the copy stays, and how many times your speed you go while dashing
 [coffin_springs]
 kind = "gear"
 name = "Coffin Springs"
