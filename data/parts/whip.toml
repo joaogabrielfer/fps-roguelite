@@ -30,7 +30,7 @@ second = "fishermans_reel"
 name = "Wrecking Ball"
 place = "Handle"
 rank = 2
-text = "Second attack: the one you caught circles you while you hold it. The faster you move, the harder it hits"
+text = "Second attack: the fair claw catches someone and they circle you while you hold it. The faster you move, the harder it hits"
 second = "wrecking_ball"
 [ball_and_chain]
 name = "Ball and Chain"

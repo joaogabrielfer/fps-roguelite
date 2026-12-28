@@ -241,7 +241,12 @@ impl View {
         let turn = |speed: f32| if speed == 0.0 { 0.0 } else { (self.time * speed + more * speed.signum()) * TAU };
         let leap = on.piece.jump * (-(reload * 5.0)).exp() * (reload * 40.0).min(1.0) * (1.0 + 0.35 * (reload * 34.0).cos()) * (reload > 0.0) as u8 as f32;
         let roll = if on.piece.driven == "spur" { self.spur.turn * TAU } else { turn(on.piece.roll) };
-        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
+        let mut face = on.turn;
+        if on.piece.file == "on_claw_finger" {
+            // Positive turns a finger out from the middle: open when nothing is caught, shut when it is.
+            face = face * Quat::from_rotation_x(-0.30 + 0.85 * self.claw);
+        }
+        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), face, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
     }
 
     /// The whip while you spin: stretched out as far as it hits, bent back by the turn, with a streak behind its end.

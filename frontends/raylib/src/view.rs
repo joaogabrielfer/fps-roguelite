@@ -465,6 +465,8 @@ pub struct View {
     blaze: blaze::Blaze,
     six: six::Six,
     tails: tail::Tails,
+    /// The Wrecking Ball's claw opens to 1 and closes to 0.
+    claw: f32,
     fists: fists::Fists,
     /// The wheel of the Spur: how far it turned and how fast, and the kicks in a row that raise its sound.
     spur: crate::mounted::Spur,
@@ -557,6 +559,7 @@ impl View {
             blaze: Default::default(),
             six: Default::default(),
             tails: Default::default(),
+            claw: 1.0,
             fists: Default::default(),
             spur: Default::default(),
             spur_steps: 0,
@@ -1822,6 +1825,8 @@ impl View {
         self.burn(sim, feel, dt);
         self.blaze(sim, dt);
         self.six(sim, dt);
+        let holding = sim.arms.holding.is_some() && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("wrecking_ball"));
+        self.claw = ease(self.claw, if holding { 0.0 } else { 1.0 }, if holding { 22.0 } else { 13.0 }, dt);
         let full = (m.run.speed + m.slide.boost).max(0.1);
         let push = if p.sliding && p.on_ground { speed / full } else { 0.0 };
         self.spur.step(dt, push);
