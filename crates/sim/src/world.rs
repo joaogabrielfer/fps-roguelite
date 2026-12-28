@@ -804,7 +804,6 @@ impl Sim {
             self.share(id, other, h.damage);
         }
         let second = self.arms.now_second;
-        let strong = self.run.as_ref().map_or(1.0, |r| crate::items::throw_power(&data, r));
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
         let part = crate::small::swallows(self, id);
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
@@ -814,8 +813,7 @@ impl Sim {
         }
         // Somebody big takes a few blows before they fall. Until then they only stumble.
         let falls = h.knock && h.damage > 0.0 && !e.keeps(d, 1.0);
-        let push = h.push * if h.knock { strong } else { 1.0 };
-        let push = if h.knock && !falls && !d.stays() { flat(push) * 0.6 } else { push };
+        let push = if h.knock && !falls && !d.stays() { flat(h.push) * 0.6 } else { h.push };
         e.vel += push / d.weight;
         if push.y > 1.0 {
             e.on_ground = false;

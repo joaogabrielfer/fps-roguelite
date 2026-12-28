@@ -458,6 +458,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 hits.truncate(def.most as usize);
             }
             let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
+            let strong = sim.run.as_ref().map_or(1.0, |r| crate::items::throw_power(data, r));
             // With a run-up it kicks harder.
             let mine = def.own_speed * sim.player.vel.dot(look).max(0.0);
             // Only after jumping up to somebody, so a big bounce of your own stays as high as it is.
@@ -469,7 +470,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                 let aloft = def.air_push > 0.0 && sim.enemy(id).is_some_and(|e| !e.on_ground);
                 let left = Vec3::new(look.z, 0.0, -look.x).normalize_or_zero();
                 let out = (look + left * def.across).normalize_or(look);
-                let mut push = (out * (def.push + mine) + Vec3::Y * def.lift) * if aloft && def.lift >= 0.0 { def.air_push } else { 1.0 };
+                let mut push = (out * (def.push + mine) + Vec3::Y * def.lift) * if aloft && def.lift >= 0.0 { def.air_push } else { 1.0 } * strong;
                 let (damage, crit) = crate::run::worth(sim, id, def.damage * air(sim, def, id));
                 let stays = sim.enemy(id).is_some_and(|e| data.enemies[&e.kind].lasts());
                 let mut knock = true;
@@ -674,6 +675,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
 /// The ground shakes: everyone around your feet goes up.
 fn ring(sim: &mut Sim, data: &Data, def: &Attack) {
     let feet = sim.player.pos;
+    let strong = sim.run.as_ref().map_or(1.0, |r| crate::items::throw_power(data, r));
     sim.events.push(Event::Stomp { at: feet, wide: def.range });
     let near: Vec<(u32, Vec3)> = sim
         .enemies
@@ -690,7 +692,7 @@ fn ring(sim: &mut Sim, data: &Data, def: &Attack) {
         }
         // Nearly the same height for everybody, so they are up there together.
         let weight = data.enemies[&sim.enemy(id).unwrap().kind].weight;
-        let push = (crate::player::flat(to).normalize_or_zero() * def.push + Vec3::Y * def.lift) * weight.sqrt();
+        let push = (crate::player::flat(to).normalize_or_zero() * def.push + Vec3::Y * def.lift) * weight.sqrt() * strong;
         sim.hurt(id, Hurt { damage, push, sweet: false, crit, knock: true, crash: false, burn: false });
         let most = sim.weapon().map_or(0, |w| w.magazine);
         if def.loads > 0 && sim.arms.loaded < most {
