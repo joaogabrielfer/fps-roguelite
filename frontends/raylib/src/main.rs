@@ -1380,7 +1380,7 @@ fn play() -> Result<(), String> {
                 view.after_tick(&sim, &feel, &mut snd);
             }
             (yaw, pitch, behind) = (sim.player.yaw, 0.0, 0.0);
-            keys.forget();
+            keys.fresh();
             meter.clear();
         }
         parts.was("sound");
@@ -1471,6 +1471,7 @@ fn play() -> Result<(), String> {
                     menu.playing = true;
                     unsafe { ffi::DisableCursor() };
                     still = 2;
+                    keys.forget();
                     feel.keep(&mut set);
                     set.save(&root);
                 }
