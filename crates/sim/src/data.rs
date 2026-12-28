@@ -22,6 +22,8 @@ pub struct Data {
     pub parts: BTreeMap<String, BTreeMap<String, PartDef>>,
     pub items: BTreeMap<String, ItemDef>,
     pub night: NightDef,
+    /// What everybody in an act is dipped in, by name.
+    pub layers: BTreeMap<String, LayerDef>,
     /// Everything that was read, for parts of the program that have their own files (feel, controls, look).
     pub raw: Table,
     pub mods: Vec<String>,
@@ -392,6 +394,8 @@ pub struct Attack {
     pub flings: bool,
     /// How many blows it counts as for somebody who only falls after a few. 0 is the same as 1.
     pub topples: f32,
+    /// A hit trips a Stilt Walker, so it falls like a tree the way the push goes.
+    pub trips: bool,
     /// Somebody just out of reach in front of you: you step in this fast.
     pub steps_in: f32,
     /// Somebody you threw into the air may be this much further away: you jump up to them with the blow.
@@ -483,6 +487,12 @@ pub struct Enemy {
     /// Jumps onto things up to this high to get to you.
     #[serde(default)]
     pub climb: f32,
+    /// Steps over walls up to this high without going around. 0 is the usual low step.
+    #[serde(default)]
+    pub steps: f32,
+    /// How it falls like a tree when tripped. None if it cannot be tripped.
+    #[serde(default)]
+    pub fall: Option<Fall>,
     /// How much of your own movement they count on when they run to you. 1 is all of it, 0 runs at where you are.
     #[serde(default)]
     pub lead: f32,
@@ -542,12 +552,25 @@ impl Enemy {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Fall {
+    /// What it does to everybody it lands on.
+    pub damage: f32,
+    /// How wide the falling body hurts.
+    pub wide: f32,
+    /// Seconds to fall like a tree.
+    pub time: f32,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BlowKind {
     /// Hits whoever is still close when the wind-up ends.
     #[default]
     Claw,
+    /// A stab from above, with a longer warning.
+    Stab,
     /// Runs in a straight line and can't stop.
     Rush,
     /// A ball in a high curve. Being hit during the wind-up makes it burst.
@@ -598,6 +621,22 @@ pub struct RunDef {
     pub level: LevelDef,
     pub cards: BTreeMap<Stat, CardDef>,
 }
+/// What everybody in an act is dipped in.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LayerDef {
+    pub name: String,
+    /// Switched on yet.
+    #[serde(default)]
+    pub on: bool,
+    /// The first hit only cracks this shell.
+    #[serde(default)]
+    pub shell: bool,
+    /// A hit this hard breaks shell and body at once.
+    #[serde(default)]
+    pub hard: f32,
+}
+
 /// A part of the night: some rooms, somebody at the end, and a quiet place.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -620,6 +659,9 @@ pub struct ActDef {
     /// Who else comes among the normal ones, and which part of them.
     #[serde(default)]
     pub others: BTreeMap<String, f32>,
+    /// What everybody here is dipped in, by the name in layers.toml.
+    #[serde(default)]
+    pub layer: String,
 }
 fn one() -> f32 {
     1.0
@@ -1079,6 +1121,9 @@ pub struct Room {
     pub exit: Vec<Exit>,
     /// Without any, it's a quiet place.
     pub wave: Vec<Wave>,
+    /// Whether this room wears its act's layer.
+    #[serde(default)]
+    pub layer: bool,
     /// Where somebody sells things.
     pub stall: Option<Spot>,
     /// Where somebody works on your weapon.
@@ -1393,6 +1438,7 @@ impl Data {
             parts: parts(&raw, "parts")?,
             items: part(raw.get("items").cloned(), "items")?,
             night: part(raw.get("night").cloned(), "night")?,
+            layers: parts(&raw, "layers")?,
             raw,
             mods,
         };
@@ -1430,6 +1476,9 @@ impl Data {
             if !(e.weight > 0.0 && e.width > 0.0 && e.height >= e.width) {
                 return Err(format!("enemies/{id}: weight and width must be more than 0, and height at least width"));
             }
+            if let Some(f) = e.fall && !(f.damage > 0.0 && f.wide > 0.0 && f.time > 0.0) {
+                return Err(format!("enemies/{id}: fall needs damage, wide and time above 0"));
+            }
         }
         let kinds = self.enemies.values().flat_map(|e| e.splits.keys()).chain(self.run.act.iter().flat_map(|a| a.others.keys()));
         if let Some(k) = kinds.into_iter().find(|k| !self.enemies.contains_key(*k)) {
@@ -1466,6 +1515,9 @@ impl Data {
         for a in &self.run.act {
             if a.rooms.is_empty() || a.boss.is_empty() || a.until.is_nan() {
                 return Err(format!("run: the act \"{}\" needs rooms, a boss and minutes", a.name));
+            }
+            if !a.layer.is_empty() && !self.layers.contains_key(&a.layer) {
+                return Err(format!("run: the act \"{}\" is dipped in \"{}\", which is no layer", a.name, a.layer));
             }
             if let Some(b) = a.boss.iter().find(|b| self.maps.get(*b).and_then(|m| m.room.as_ref()).is_none_or(|r| r.boss.is_none())) {
                 return Err(format!("run: nobody waits in \"{b}\", it needs a [room.boss]"));

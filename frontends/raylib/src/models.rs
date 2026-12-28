@@ -153,6 +153,8 @@ pub fn who(model: &str, id: u32) -> (usize, usize, f32) {
         "judge" => (0, 5, 1.0),
         "king" => (0, 6, 1.0),
         "gentleman" => (0, 7, 0.92),
+        // Stand-in for the Stilt Walker: the thin Latecomer, on wooden stilts drawn by the view.
+        "stilt" => (1, 0, 0.74),
         // The dummies of the grey room are all mixed.
         _ => (id as usize * 7 % COLOURS, id as usize % KINDS, 1.0),
     }

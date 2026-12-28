@@ -1,0 +1,32 @@
+# Tall and thin on wooden stilts. Stabs down from above and steps over low walls.
+# Trip it with the whip, a slide, a kick or a punch: it falls like a tree and crushes whoever is there.
+name = "Stilt Walker"
+model = "stilt"
+mind = "chase"
+special = true
+health = 70.0
+worth = 1
+width = 0.55
+height = 4.0
+weight = 2.4
+speed = 4.8
+accel = 28.0
+stop_at = 2.4
+climb = 3.7
+steps = 1.5             # walls up to this high are stepped over
+lead = 0.6              # runs to where you're going, not to where you are
+
+[attack]
+kind = "stab"
+from = 1.8
+range = 2.8
+reach = 3.2
+windup = 0.75           # the sign and sound before the stab comes down
+rest = 1.5
+damage = 15.0
+lead = 1.0
+
+[fall]
+damage = 55.0           # what the falling body does to whoever it lands on
+wide = 1.0              # how far to either side it crushes
+time = 0.45             # seconds to fall like a tree

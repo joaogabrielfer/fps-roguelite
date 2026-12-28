@@ -40,6 +40,14 @@ pub struct Hunt<'a> {
     pub slow: f32,
 }
 
+/// A Stilt Walker falling like a tree: the way it falls, how long it has been falling, and whether it landed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Tip {
+    pub dir: Vec3,
+    pub age: f32,
+    pub landed: bool,
+}
+
 /// Where something at `speed` meets you if you keep doing what you're doing. It takes between `least` and `most` seconds.
 fn meet(from: Vec3, you: &Player, lead: f32, speed: f32, least: f32, most: f32) -> Vec3 {
     let mut goal = you.pos;
@@ -105,6 +113,10 @@ pub struct Enemy {
     /// What it wears, counted from 1, and whether the first hit still goes into that.
     pub dress: u32,
     pub pot: bool,
+    /// The wax shell is still whole.
+    pub shell: bool,
+    /// Falling like a tree after it was tripped.
+    pub tip: Option<Tip>,
     /// Hits or runs that still follow this one.
     pub more: u32,
     /// Where it was when it last got somewhere, and for how long it has wanted to walk and didn't.
@@ -150,6 +162,8 @@ impl Enemy {
             toothless: false,
             dress: 0,
             pot: false,
+            shell: false,
+            tip: None,
             more: 0,
             last: at,
             held: 0.0,
@@ -206,7 +220,7 @@ pub fn step_all(
     let g = data.movement.air.gravity;
     // Where everyone stood at the start, so the order of the list doesn't matter.
     let spots: Vec<(Vec3, f32, bool)> =
-        list.iter().map(|e| (e.pos, data.enemies[&e.kind].width * 0.5, e.alive() && e.down <= 0.0)).collect();
+        list.iter().map(|e| (e.pos, data.enemies[&e.kind].width * 0.5, e.alive() && e.down <= 0.0 && e.tip.is_none())).collect();
 
     for (i, e) in list.iter_mut().enumerate() {
         let def = &data.enemies[&e.kind];
@@ -238,7 +252,7 @@ pub fn step_all(
 
         let to = flat(player - e.pos);
         let far = to.length();
-        let awake = e.alive() && e.down <= 0.0 && !e.grabbed;
+        let awake = e.alive() && e.down <= 0.0 && e.tip.is_none() && !e.grabbed;
         let mut push = Vec3::ZERO;
         if awake {
             for (j, (p, r, solid)) in spots.iter().enumerate() {
@@ -283,7 +297,7 @@ pub fn step_all(
                 let mut stop_at = def.stop_at;
                 let mut near = far;
                 if let Some(h) = hunt.as_ref().filter(|_| def.attack.is_some()) {
-                    let claw = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Claw);
+                    let claw = def.attack.as_ref().is_some_and(|a| matches!(a.kind, BlowKind::Claw | BlowKind::Stab));
                     let shoots = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Spit);
                     if h.last {
                         stop_at = stop_at.min(2.0);
@@ -422,8 +436,9 @@ pub fn step_all(
             *left = 0.0;
         }
         if wall && e.on_ground && awake {
-            // Climb low steps.
-            let high = mid + Vec3::Y * 0.5 * solid.trace(mid, Vec3::Y * 0.5, half).t;
+            // Climb low steps, or higher walls for long legs.
+            let step = if def.steps > 0.0 { def.steps } else { 0.5 };
+            let high = mid + Vec3::Y * step * solid.trace(mid, Vec3::Y * step, half).t;
             let (over, v2, ..) = slide_move(solid, high, flat(e.vel), half, DT, 0.6, true);
             let drop = Vec3::NEG_Y * (high.y - mid.y + 0.02);
             let d = solid.trace(over, drop, half);
@@ -531,7 +546,7 @@ pub fn fight(sim: &mut Sim) {
         if e.alive() && e.strolls.is_some() {
             continue;
         }
-        if !e.alive() || e.down > 0.0 || e.grabbed {
+        if !e.alive() || e.down > 0.0 || e.tip.is_some() || e.grabbed {
             if matches!(e.act, Act::Wind(_) | Act::Rush { .. }) {
                 busy -= 1;
             }
@@ -545,13 +560,16 @@ pub fn fight(sim: &mut Sim) {
         let away = sim.run.as_ref().is_some_and(|r| r.nav().0.out_of_reach(e.pos, feet));
         let wears = e.dress.checked_sub(1).and_then(|i| def.dress.get(i as usize));
         let longer = wears.map_or(0.0, |d| d.reach) + if slides && a.kind == BlowKind::Claw { 1.2 } else { 0.0 };
-        let near = |reach: f32| far < reach + longer && rise < def.height * 0.85 && rise > -1.7;
+        let near = |reach: f32| {
+            let (high, low) = if a.kind == BlowKind::Stab { (def.height * 0.9, -2.6) } else { (def.height * 0.85, -1.7) };
+            far < reach + longer && rise < high && rise > low
+        };
         let rest = |t: f32| if begs { t * 0.5 } else { t };
         let next = match e.act {
             Act::None => {
                 let never = def.fixed() || no_rush && a.kind == BlowKind::Rush || no_spit && a.kind == BlowKind::Spit;
                 let start = !never && (busy < limit || def.small) && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
-                    BlowKind::Claw => a.range + 5.0,
+                    BlowKind::Claw | BlowKind::Stab => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),
                     _ => a.range,
@@ -561,7 +579,7 @@ pub fn fight(sim: &mut Sim) {
                     let sees = || sim.solid.ray(eye, look.normalize_or_zero(), look.length()).1.is_none();
                     (match a.kind {
                         // Right here, or running past in a moment.
-                        BlowKind::Claw => near(a.range) || {
+                        BlowKind::Claw | BlowKind::Stab => near(a.range) || {
                             let soon = flat(feet + you.ahead(a.windup) * a.lead - e.pos);
                             near(a.range + 5.0) && soon.length() < a.range
                         },
@@ -580,7 +598,7 @@ pub fn fight(sim: &mut Sim) {
             }
             Act::Wind(t) if t + DT < a.windup => Act::Wind(t + DT),
             Act::Wind(_) => match a.kind {
-                BlowKind::Claw => {
+                BlowKind::Claw | BlowKind::Stab => {
                     busy -= 1;
                     let hit = near(a.reach) && real;
                     sim.events.push(Event::Swing { enemy: e.id, hit });
@@ -629,7 +647,7 @@ pub fn fight(sim: &mut Sim) {
                     let beside = matches!(o.act, Act::Rush { dir: q, .. } if q.dot(dir) > 0.7);
                     if !beside && d.length() < wide && d.dot(dir) > 0.0 && (o.pos.y - e.pos.y).abs() < 1.2 && !e.thrown_hits.contains(&o.id) {
                         let push = dir * 8.0 + Vec3::Y * 4.0;
-                        knocked.push((o.id, Hurt { damage: a.damage, push, sweet: false, crit: false, knock: true, crash: false, burn: false }));
+                        knocked.push((o.id, Hurt { damage: a.damage, push, sweet: false, crit: false, knock: true, crash: false, burn: false, trips: false }));
                     }
                 }
                 if hit || left <= 0.0 {

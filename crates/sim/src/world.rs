@@ -133,6 +133,10 @@ pub enum Event {
     Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool },
     /// What they had on their head flies off, and that was all.
     Pot { enemy: u32, at: Vec3, push: Vec3 },
+    /// The wax shell cracked.
+    Cracked { enemy: u32, at: Vec3 },
+    /// A tripped Stilt Walker came down like a tree.
+    Topple { enemy: u32, at: Vec3, dir: Vec3, length: f32 },
     /// You went into somebody at this speed.
     Ram { enemy: u32, at: Vec3, speed: f32 },
     /// Somebody who was flying hit another one, or a wall or the floor.
@@ -300,6 +304,8 @@ pub struct Hurt {
     pub crash: bool,
     /// It comes from standing in a fire.
     pub burn: bool,
+    /// This blow trips a Stilt Walker.
+    pub trips: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -546,6 +552,7 @@ impl Sim {
             Hunt { nav, field, full: busy >= most, last, you, fast, rises, slow: r.power("penitent") }
         });
         enemy::step_all(&mut self.enemies, &data, &self.solid, you.pos, &mut self.rng, floor, hunt);
+        crate::stilt::fall(self);
         self.thrown();
         self.fuses();
         crate::revolver::killed(self);
@@ -778,7 +785,7 @@ impl Sim {
             // All of you from above counts as two.
             e.shaken += 1.0;
         }
-        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam, burn: false });
+        self.hurt(id, Hurt { damage, push: Vec3::NEG_Y * 6.0, sweet: false, crit: false, knock: slam, crash: slam, burn: false, trips: false });
         let d = &legs.ram;
         if slam && fall > d.land_from {
             let mut hits = vec![];
@@ -787,7 +794,7 @@ impl Sim {
                 (e.alive() && !e.grabbed && e.since_ram > d.again && to.length() < reach + 0.8 && (e.pos.y - feet.y).abs() < 2.4).then_some(to)
             };
             self.ring(fall, Some(id), &mut hits, &near);
-            self.knock(hits, 0.0);
+            self.knock(hits, 0.0, false);
         }
     }
 
@@ -801,17 +808,28 @@ impl Sim {
         let second = self.arms.now_second;
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
         let part = crate::small::swallows(self, id);
+        let me = self.player.pos;
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
         if !h.crash {
             e.second = second;
         }
+        // A Stilt Walker does not fly: it goes over like a tree the way the blow pushed.
+        let trip = h.trips && d.fall.is_some() && e.tip.is_none() && h.damage > 0.0;
         // Somebody big takes a few blows before they fall. Until then they only stumble.
-        let falls = h.knock && h.damage > 0.0 && !e.keeps(d, 1.0);
-        let push = if h.knock && !falls && !d.stays() { flat(h.push) * 0.6 } else { h.push };
-        e.vel += push / d.weight;
-        if push.y > 1.0 {
-            e.on_ground = false;
+        let falls = !trip && h.knock && h.damage > 0.0 && !e.keeps(d, 1.0);
+        let push = if trip {
+            Vec3::ZERO
+        } else if h.knock && !falls && !d.stays() {
+            flat(h.push) * 0.6
+        } else {
+            h.push
+        };
+        if !trip {
+            e.vel += push / d.weight;
+            if push.y > 1.0 {
+                e.on_ground = false;
+            }
         }
         if h.damage <= 0.0 {
             return;
@@ -860,6 +878,11 @@ impl Sim {
             self.leaves(id);
         } else if let Some(a) = swallowed.filter(|_| part.is_some()) {
             run::blast(self, at, a.swallow, a.swallow_damage);
+        }
+        if trip && let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) {
+            let dir = flat(h.push).normalize_or(flat(e.pos - me).normalize_or(Vec3::Z));
+            e.tip = Some(crate::enemy::Tip { dir, age: 0.0, landed: false });
+            (e.vel, e.act, e.hop, e.thrown) = (Vec3::ZERO, enemy::Act::None, None, false);
         }
     }
 
@@ -929,7 +952,7 @@ impl Sim {
         if let Some(fall) = landed.filter(|f| *f > d.land_from) {
             self.ring(fall, None, &mut hits, &close);
         }
-        self.knock(hits, speed);
+        self.knock(hits, speed, self.player.sliding && self.player.on_ground);
     }
 
     /// A slam on a bell: nobody attacks for a while.
@@ -957,7 +980,7 @@ impl Sim {
         };
         self.ring(fall, None, &mut hits, &near);
         self.events.push(Event::Burst { at: at + Vec3::Y * 0.3, wide: self.movement().ram.land_reach * 1.3, yours: true });
-        self.knock(hits, 0.0);
+        self.knock(hits, 0.0, false);
     }
 
     /// Everyone around a hard landing flies outwards.
@@ -970,7 +993,7 @@ impl Sim {
         }
     }
 
-    fn knock(&mut self, hits: Vec<(u32, Vec3, f32)>, speed: f32) {
+    fn knock(&mut self, hits: Vec<(u32, Vec3, f32)>, speed: f32, sliding: bool) {
         let data = self.data.clone();
         let d = &self.movement().ram.clone();
         let shove = self.run.as_ref().map_or(1.0, |r| 1.0 + r.get(crate::data::Stat::Shove));
@@ -991,10 +1014,13 @@ impl Sim {
             let dir = other.map_or(straight, |to| to.normalize_or(straight));
             let weight = data.enemies[&e.kind].weight;
             let most = data.movement.crash.most;
+            let tripped = sliding && data.enemies[&e.kind].fall.is_some();
             let e = self.enemy_mut(id).unwrap();
             e.since_ram = 0.0;
             let stands = e.keeps(&data.enemies[&e.kind], (hard / 9.0).floor()) && !data.enemies[&e.kind].stays();
-            if stands {
+            if tripped {
+                // It does not fly: the hurt below makes it go over like a tree.
+            } else if stands {
                 // Too big to go flying at once. They stumble back.
                 e.vel += dir * (push.length() * shove).min(most) * 0.6 / weight;
             } else {
@@ -1009,7 +1035,8 @@ impl Sim {
                 self.events.push(Event::Loaded);
             }
             let damage = d.least + (hard - d.from).max(0.0) * d.damage;
-            self.hurt(id, Hurt { damage, push: Vec3::ZERO, sweet: false, crit: false, knock: !stands, crash: true, burn: false });
+            let push = if tripped { dir * (push.length() * shove).min(most) } else { Vec3::ZERO };
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: !stands, crash: true, burn: false, trips: tripped });
         }
         if !all.is_empty() {
             candle::rammed(self);
@@ -1053,7 +1080,7 @@ impl Sim {
         }
         for (id, speed, at) in walls {
             self.events.push(Event::Crash { enemy: id, at, speed, into: None });
-            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false, trips: false });
         }
         for (i, from, id, speed, damage, vel, at) in hits {
             let t = &mut self.enemies[i];
@@ -1079,13 +1106,13 @@ impl Sim {
                     self.events.push(Event::Loaded);
                 }
             }
-            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: true, crash: true, burn: false, trips: false });
             if let Some(e) = self.enemy_mut(id).filter(|e| !e.thrown) {
                 e.fling();
                 e.loads = loads;
                 e.thrown_hits = seen;
             }
-            self.hurt(from, Hurt { damage: damage * c.back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            self.hurt(from, Hurt { damage: damage * c.back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false, trips: false });
         }
     }
 
@@ -1120,7 +1147,7 @@ impl Sim {
         for (id, damage) in torn {
             let Some(e) = self.enemy(id) else { continue };
             let push = flat(me - e.pos).normalize_or_zero() * 5.0 + Vec3::Y * 1.5;
-            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: false, crash: false, burn: false });
+            self.hurt(id, Hurt { damage, push, sweet: false, crit: false, knock: false, crash: false, burn: false, trips: false });
         }
     }
 

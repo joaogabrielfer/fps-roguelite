@@ -20,6 +20,7 @@ pub mod replay;
 pub mod revolver;
 pub mod run;
 pub mod small;
+pub mod stilt;
 pub mod weapon;
 pub mod world;
 

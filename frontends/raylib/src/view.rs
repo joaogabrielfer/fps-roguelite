@@ -934,6 +934,22 @@ impl View {
                         self.puff(*at, 4.0 + 3.0 * k);
                     }
                 }
+                Event::Topple { at, dir, length, enemy } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("crash", (0.4 + 0.6 * loud).min(1.1), 0.68, side * 0.5);
+                    self.shake = self.shake.max(0.55 + 0.35 * loud);
+                    self.rumble = (0.8, 0.14);
+                    // A line of dust where the body hit the ground.
+                    let n = 16;
+                    for i in 0..n {
+                        let p = *at + *dir * (*length * (i as f32 + 0.5) / n as f32);
+                        self.puff(p, 2.4);
+                        let b = self.bits.last_mut().unwrap();
+                        b.color = hex(if i % 3 == 0 { "#c9a26a" } else { "#8a6a44" });
+                        b.left = 0.5;
+                    }
+                    let _ = enemy;
+                }
                 Event::Kill { at, push, enemy, crash } => {
                     if let Some(n) = self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy) {
                         n.kill = true;
@@ -1012,7 +1028,7 @@ impl View {
                 Event::Warn { what, at, enemy } => {
                     let (loud, side) = heard(*at);
                     let name = match what {
-                        BlowKind::Claw => "claw",
+                        BlowKind::Claw | BlowKind::Stab => "claw",
                         BlowKind::Rush => "rush",
                         BlowKind::Spit => "breath",
                     };
@@ -2632,7 +2648,9 @@ impl View {
         let who = self.who(kind_of, colours);
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
         let speed = flat(e.vel).length();
-        let s = d.height / PERSON_HEIGHT;
+        let stilt = d.model == "stilt";
+        let stilts = if stilt { (d.height - PERSON_HEIGHT).max(0.0) } else { 0.0 };
+        let s = if stilt { 1.0 } else { d.height / PERSON_HEIGHT };
 
         let mut lift = 0.0;
         let mut lean = Vec3::ZERO; // pitch, yaw, roll
@@ -2680,6 +2698,12 @@ impl View {
                         left = (-0.5, 0.9 * fast);
                         right = (-0.5, 0.9 * fast);
                         puffed = 1.0 + 0.4 * q;
+                    }
+                    Some(BlowKind::Stab) => {
+                        // Both arms go high over the head, ready to come down.
+                        lean = Vec3::new(-0.22 * fast, 0.0, tremble * 0.5);
+                        left = (0.0, 2.75 * fast);
+                        right = (0.0, 2.75 * fast);
                     }
                     _ => {
                         lean = Vec3::new(0.25 * fast, 0.0, tremble);
@@ -2781,11 +2805,45 @@ impl View {
         if dead {
             squash *= 1.0 - (e.dead_for - 0.9).clamp(0.0, 0.7) * 1.3;
         }
-        let base = Mat4::from_scale_rotation_translation(
-            Vec3::new(s * wide * puffed.sqrt(), s * squash, s * wide * puffed.sqrt()),
-            Quat::from_euler(EulerRot::YXZ, yaw + lean.y, lean.x, lean.z),
-            at + Vec3::Y * lift * s,
-        );
+        let fall = if stilt {
+            e.tip.map(|tip| {
+                let time = d.fall.map_or(0.45, |f| f.time).max(0.01);
+                let q = if tip.landed { 1.0 } else { (tip.age / time).clamp(0.0, 1.0) };
+                let axis = Vec3::Y.cross(tip.dir).normalize_or(Vec3::X);
+                Quat::from_axis_angle(axis, FRAC_PI_2 * 0.94 * q)
+            }).unwrap_or(Quat::IDENTITY)
+        } else {
+            Quat::IDENTITY
+        };
+        let base = if stilt {
+            Mat4::from_translation(at + Vec3::Y * lift) * Mat4::from_quat(fall)
+        } else {
+            Mat4::from_scale_rotation_translation(
+                Vec3::new(s * wide * puffed.sqrt(), s * squash, s * wide * puffed.sqrt()),
+                Quat::from_euler(EulerRot::YXZ, yaw + lean.y, lean.x, lean.z),
+                at + Vec3::Y * lift * s,
+            )
+        };
+        if stilt && !dead {
+            // Stand-in wooden stilts: two poles from the ground up into the thin body.
+            for side in [-1.0f32, 1.0] {
+                let foot = base.transform_point3(Vec3::new(side * 0.20, 0.0, 0.0));
+                let top = base.transform_point3(Vec3::new(side * 0.15, stilts + 0.55, 0.0));
+                loose.stick(foot, top, 0.045, 0.055, hex("#6d4327"), Paint::Wood);
+                let mid = foot.lerp(top, 0.54);
+                loose.cube(mid, 0.05, yaw + side, hex("#4a2b1d"), Paint::Cloth);
+            }
+        }
+        let base = if stilt {
+            base * Mat4::from_translation(Vec3::Y * stilts)
+                * Mat4::from_scale_rotation_translation(
+                    Vec3::new(wide * puffed.sqrt(), squash, wide * puffed.sqrt()),
+                    Quat::from_euler(EulerRot::YXZ, yaw + lean.y, lean.x, lean.z),
+                    Vec3::ZERO,
+                )
+        } else {
+            base
+        };
         let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
         // The whip's strong part is hard to judge by eye, so whoever stands in it glows.
         let glows = self.aim.is_some_and(|a| a.strong && a.id == e.id) && sim.weapon().is_some_and(|w| w.attack.sweet_from.is_some());
@@ -2796,6 +2854,9 @@ impl View {
             tint(hex("#ff3050"), warn);
         } else if glows && flash <= 0.0 && feel.get("crosshair", "reach") > 0.0 {
             tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
+        } else if e.shell && flash <= 0.0 {
+            // A pale coat of wax, until the first hit cracks it.
+            tint(hex("#eeddb4"), 0.16);
         }
         crowd.add(&who.body, copy, base, &look);
         let bow = if e.kneel > 0.0 && !dead { -0.45 * (e.kneel * 4.0).min(1.0) } else { 0.0 };

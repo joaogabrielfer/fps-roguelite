@@ -22,6 +22,7 @@ close_damage = 0.6
 push = 4.0
 lift = 2.0
 floor_hop = 5.5         # cracking the floor while you fall, once until you land
+trips = true            # a crack trips a Stilt Walker
 
 # Catch, aim, let go. The simplest one, so it is the one you start with. It is quick, and it takes all of
 # your own speed: standing still nobody dies of it, but run and they go through a whole row.
