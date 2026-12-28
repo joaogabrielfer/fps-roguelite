@@ -1990,6 +1990,10 @@ fn shots(
     let mut laps = Laps { run: Ghost::default(), best: None };
     let mut tick = 0;
     let mut hands = Input { yaw: sim.player.yaw, ..Default::default() };
+    snd.ideas = sound::Ideas::of(feel);
+    if args.film.is_some() {
+        snd.wait();
+    }
     let mut film = match &args.film {
         Some((frames, out)) => {
             snd.film = Some(vec![]);
@@ -2034,6 +2038,10 @@ fn shots(
                     see(sim, what);
                 }
                 view.after_tick(sim, feel, snd);
+                if film.is_some() {
+                    let heard = scene(sim, feel);
+                    snd.band(&heard, DT);
+                }
                 view.follow(sim, g);
                 laps.after_tick(sim);
                 tick += 1;

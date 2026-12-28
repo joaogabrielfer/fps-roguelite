@@ -326,6 +326,32 @@ static ASKED: Asked = Asked {
     bar: AtomicU32::new(0),
 };
 
+impl Asked {
+    /// A copy for the band played into a film, so it doesn't take the dips that the game's own band gets.
+    fn copy(&self) -> Asked {
+        let bits = |d: &Dial| d.0.load(Ordering::Relaxed);
+        Asked {
+            layers: std::array::from_fn(|i| Dial::new(bits(&self.layers[i]))),
+            all: Dial::new(bits(&self.all)),
+            speed: Dial::new(bits(&self.speed)),
+            top: Dial::new(bits(&self.top)),
+            bottom: Dial::new(bits(&self.bottom)),
+            song: AtomicU32::new(self.song.load(Ordering::Relaxed)),
+            part: AtomicU32::new(self.part.load(Ordering::Relaxed)),
+            dip: Dial::new(bits(&self.dip)),
+            room: Dial::new(bits(&self.room)),
+            knock: Dial::new(bits(&self.knock)),
+            beat: Dial::new(bits(&self.beat)),
+            come: Dial::new(bits(&self.come)),
+            go: Dial::new(bits(&self.go)),
+            solo_tail: Dial::new(bits(&self.solo_tail)),
+            calm: AtomicU32::new(self.calm.load(Ordering::Relaxed)),
+            beats: AtomicU32::new(0),
+            bar: AtomicU32::new(0),
+        }
+    }
+}
+
 /// Lets low sounds through, or high ones. Simper's filter, which stays calm while it is being turned.
 #[derive(Clone, Copy, Default)]
 struct Sieve {
@@ -829,6 +855,10 @@ pub struct Sounds {
     pub slow: f32,
     /// While filming, sounds go in here instead, at this many seconds.
     pub film: Option<Vec<[f32; 2]>>,
+    /// The band played into a film, and how far it has walked.
+    film_band: Option<Player>,
+    film_time: f64,
+    film_done: usize,
     pub at: f32,
     /// What couldn't be read, to show once.
     pub fault: Option<String>,
@@ -913,6 +943,9 @@ impl Sounds {
             reading: None,
             slow: 1.0,
             film: None,
+            film_band: None,
+            film_time: 0.0,
+            film_done: 0,
             at: 0.0,
             fault: None,
         };
@@ -1435,6 +1468,37 @@ impl Sounds {
             self.bars_of = (scene.mood, song, use_calm);
         }
         (self.speed, self.heat, self.flow, self.song) = (speed, heat, flow, song);
+        // Into a film the band goes as numbers, step for step with the game's own time.
+        if self.film.is_some() {
+            self.film_time += dt as f64;
+            let want = (self.film_time * RATE as f64).round() as usize;
+            let n = want.saturating_sub(self.film_done);
+            if n > 0 && let Some(band) = BAND.get() {
+                let asked = ASKED.copy();
+                let mut tmp = vec![0.0f32; n * 2];
+                let p = self.film_band.get_or_insert_with(Player::new);
+                p.add(band, &asked, &mut tmp, RATE as f32);
+                let film = self.film.as_mut().unwrap();
+                if film.len() < self.film_done + n {
+                    film.resize(self.film_done + n, [0.0; 2]);
+                }
+                for i in 0..n {
+                    film[self.film_done + i][0] += tmp[i * 2];
+                    film[self.film_done + i][1] += tmp[i * 2 + 1];
+                }
+                self.film_done += n;
+            }
+        }
+    }
+
+    /// Waits until the band's files are read.
+    pub fn wait(&mut self) {
+        if let Some(r) = self.reading.take() {
+            match r.join().unwrap_or(Ok(())) {
+                Ok(()) => {}
+                Err(e) => self.fault = Some(e),
+            }
+        }
     }
 
     /// How many beats the band has played, or nothing if you can't hear it.
@@ -1444,6 +1508,9 @@ impl Sounds {
 
     /// Everything that was heard in the film, calmed down like the game's own sound.
     pub fn end_film(&mut self) -> Vec<[f32; 2]> {
+        self.film_band = None;
+        self.film_time = 0.0;
+        self.film_done = 0;
         let mut all = self.film.take().unwrap_or_default();
         let long = ((self.at + 0.1) * RATE as f32) as usize;
         all.resize(long, [0.0; 2]);
