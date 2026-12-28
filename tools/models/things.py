@@ -507,38 +507,6 @@ def both_barrels():
     return m
 
 
-def loose_screw():
-    p = curve([(0, 0.34, 0), (0.0, 0.05, 0), (0.05, -0.30, 0), (0.17, -0.66, 0)], 14)
-    k = len(p)
-    m = tube(p, [0.115 * min(1, (k - i) / 9) + 0.004 for i in range(k)], 14, "steel")
-    r_ = lambda i: 0.155 * min(1, (k - i) / 9) + 0.004
-    q, n_ = [], 260
-    for j in range(n_):
-        f = 6 + j / n_ * (k - 9)
-        i = int(f)
-        c = p[i] + (p[min(i + 1, k - 1)] - p[i]) * (f - i)
-        a = j / n_ * 9 * TAU
-        q.append(c + v(math.cos(a), 0.0, math.sin(a)) * r_(f))
-    m = m + tube(q, [0.026 * min(1, (n_ - j) / 40) + 0.004 for j in range(n_)], 5, "bone")
-    head = lathe([(0.34, 0.12), (0.40, 0.27), (0.47, 0.30), (0.53, 0.24), (0.55, 0.0)], 26, "steel", smooth=40) + block((0, 0.548, 0), (0.50, 0.05, 0.075), "ink", turn(y=32))
-    m = m + head
-    for i in range(3):
-        m = m + mark(lambda: tube([v(math.cos(a) * (0.42 + 0.0 * i), 0.44 + 0.10 * i - 0.10, math.sin(a) * 0.36) for a in np.linspace(-2.6 + 0.3 * i, -0.4 + 0.3 * i, 12)], [0.003] + [0.013] * 10 + [0.003], 5, "ink"))
-    return m.moved((0, 0, 0), turn(x=-26) @ turn(z=18))
-
-
-def hair_trigger():
-    g = curve([(-0.55, 0.30, 0), (-0.52, -0.16, 0), (-0.20, -0.46, 0), (0.24, -0.44, 0), (0.48, -0.14, 0), (0.50, 0.30, 0)], 7)
-    m = tube(g, 0.042, 9, "brass", flat=1.6) + block((0, 0.38, 0), (1.25, 0.20, 0.22), "steel", None, 0.03)
-    t = curve([(0.02, 0.30, 0), (0.08, 0.10, 0), (0.02, -0.12, 0), (-0.10, -0.27, 0)], 6)
-    m = m + tube(t, list(np.linspace(0.066, 0.036, len(t))), 10, "steel2") 
-    for x in (-0.45, 0.42):
-        m = m + tube([(x, 0.38, -0.115), (x, 0.38, -0.125)], 0.055, 14, "brass") + block((x, 0.38, -0.127), (0.085, 0.015, 0.01), "ink", turn(z=30 * x))
-    # One hair around it is enough.
-    m = m + tube(curve([(-0.78, -0.10, -0.12), (-0.34, 0.06, -0.10), (0.10, -0.10, -0.12), (0.12, -0.18, 0.06), (0.0, -0.14, -0.10), (0.36, 0.02, -0.16), (0.80, -0.22, -0.14)], 9), 0.011, 5, "ink")
-    return m
-
-
 def short_goodbye():
     """The whole gun, because that is what changes: a pot for a barrel, a stump for a stock."""
     X = lambda rings, mat, n=34: tube([(x, 0.12, 0) for x, _ in rings], [q for _, q in rings], n, mat, smooth=40)
@@ -603,28 +571,6 @@ def spur():
         m = m + sculpt([(ball(q, 0.075), "brass", 0)], 0.014, 120)
         m = m + tube(curve([q, v(*q) + v(-0.16, 0.0, 0), v(*q) + v(-0.26, -0.10, 0)], 5), 0.040, 7, "leather", flat=0.5)
     return m
-
-
-def skid_plate():
-    n_ = 22
-    f = lambda u, w: ((u - 0.5) * 1.5, -0.06 + 0.42 * max(0.0, u - 0.72) ** 1.2 * 3.2 + 0.05 * math.cos((w - 0.5) * 3), (w - 0.5) * 0.62)
-    m = sheet(f, n_, 6, "steel", smooth=30) + sheet(lambda u, w: tuple(v(*f(u, w)) - v(0, 0.055, 0)), n_, 6, "steel2", smooth=30)
-    for w in (0.0, 1.0):
-        m = m + tube([v(*f(u, w)) - v(0, 0.028, 0) for u in np.linspace(0, 1, n_)], 0.036, 7, "steel")
-    for u in (0.12, 0.36, 0.60):
-        for w in (0.16, 0.84):
-            m = m + sculpt([(ball(v(*f(u, w)) + v(0, 0.012, 0), (0.040, 0.026, 0.040)), "brass", 0)], 0.010, 60)
-    for i in range(3):
-        m = m + block(v(*f(0.30, 0.5)) + v(-0.10 + i * 0.16, 0.01, 0), (0.07, 0.02, 0.26), "ink", turn(y=24))
-    r = random.Random(3)
-    for i in range(11):
-        a = math.radians(168 + r.uniform(-4, 48))
-        l = r.uniform(0.18, 0.44)
-        o = v(-0.66 + r.uniform(-0.04, 0.10), -0.13, r.uniform(-0.22, 0.16))
-        d = v(math.cos(a), -math.sin(a) * 0.55 + 0.1, 0)
-        t = v(-d[1], d[0], 0) * 0.022
-        m = m + hull([o - t, o + t, o + d * l, o - v(0, 0, 0.02)], "trim" if i % 2 else "red")
-    return m.moved((0, 0, 0), turn(z=8))
 
 
 # ---------- everything else ----------
@@ -863,7 +809,7 @@ ITEMS = [firecracker_string, paper_umbrella, marching_drum, church_key, rooster,
 
 
 PARTS = [riding_crop, spinning_top, drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip, fish_hooks, needle, faster_than_sound,
-         kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, short_goodbye, ejector_seat, spur, skid_plate]
+         kickback, reverse_choke, brass_horn, long_tom, both_barrels, short_goodbye, ejector_seat, spur]
 
 
 # ---------- your weapons, lying on the bench ----------
@@ -1008,6 +954,7 @@ def laid_shotgun():
     # The body: steel, with a brass plate let into it.
     m = m + sculpt([(box((0.020, 0.010, 0), (0.088, 0.050, 0.052), 0.016), "steel", 0), (box((0.034, 0.050, 0), (0.056, 0.026, 0.040), 0.016), "steel", 0.012), (box((0.064, -0.034, 0), (0.054, 0.016, 0.022), 0.010), "steel", 0.012),
                     (box((0.020, 0.006, -0.056), (0.070, 0.033, 0.006), 0.004), "ink", 0.001, "cut")], 0.0036, 1500, smooth=50)
+    body, m = m, Mesh()
     c = v(0.020, 0.006, -0.0520)
     m = m + block(c, (0.132, 0.058, 0.007), "brass", bevel=0.0035)
     for k in range(16):
@@ -1021,16 +968,18 @@ def laid_shotgun():
             o = c + v(x, y, -0.0035)
             m = m + tube([tuple(o), tuple(o + v(0, 0, -0.0022))], [0.0046, 0.0040], 14, "steel2") + block(o + v(0, 0, -0.0024), (0.0066, 0.0010, 0.0008), "ink", turn(z=40 * x * 50))
         m = m + tube(curve([c + v(x * 0.90, -0.020, -0.0036), c + v(x * 0.62, 0.0, -0.0042), c + v(x * 0.90, 0.020, -0.0036)], 6), 0.0011, 5, "ink")
+    plates, m = m, Mesh()
     # The hammers are birds that peck.
     for z in (0.030, -0.036):
         neck = curve([(0.052, 0.048, z), (0.080, 0.085, z), (0.078, 0.122, z), (0.052, 0.136, z)], 5)
         m = m + sculpt([(path(neck, list(np.linspace(0.0150, 0.0105, len(neck)))), "steel", 0), (ball((0.050, 0.137, z), (0.0165, 0.0140, 0.0125)), "steel", 0.006), (path([(0.038, 0.135, z), (0.018, 0.126, z), (0.010, 0.112, z)], [0.0085, 0.0055, 0.0018]), "brass", 0.002),
                         (path([(0.062, 0.146, z), (0.086, 0.160, z), (0.104, 0.156, z)], [0.0070, 0.0055, 0.0028]), "steel", 0.004), (ball((0.047, 0.141, z - 0.0125), 0.0038), "ink", 0.0004, "cut")], 0.0017, 700, smooth=55)
+    birds, m = m, body
     # The guard and two triggers.
     m = m + tube(curve([(-0.036, -0.034, 0), (-0.046, -0.066, 0), (-0.022, -0.096, 0), (0.022, -0.100, 0), (0.054, -0.078, 0), (0.078, -0.052, 0), (0.108, -0.056, 0)], 8), 0.0062, 10, "brass", flat=1.35, smooth=70)
     for x in (-0.010, 0.020):
         m = m + tube(curve([(x, -0.040, 0), (x - 0.007, -0.060, 0), (x + 0.004, -0.078, 0)], 6), list(np.linspace(0.0052, 0.0034, 13)), 9, "steel2", smooth=70)
-    whole, m = whole + [("body", m)], Mesh()
+    whole, m = whole + [("body", m), ("birds", birds), ("plates", plates)], Mesh()
     # The stock, one piece of dark wood with a worn cheek.
     line = curve([(0.082, 0.014, 0), (0.135, 0.000, 0), (0.200, -0.030, 0), (0.290, -0.066, 0), (0.400, -0.098, 0)], 6)
     k = len(line)
@@ -1088,11 +1037,15 @@ def ball_and_chain():
     return m + handle((0.62, 0.80, 0.02), (-0.10, 0.62, 0.0), 0.070, "leather") + tube([(-0.02, 0.64, 0), (-0.20, 0.595, 0)], 0.105, 14, "steel2")
 
 
-PARTS += seconds.CARDS["whip"] + seconds.CARDS["shotgun"] + [ball_and_chain]
+PARTS += [ball_and_chain]
 # And so has the revolver, with everything that goes on it.
 import gauntlet
 import revolver
 PARTS += revolver.CARDS
+import shotgun
+PARTS += shotgun.CARDS
+import whip
+PARTS += whip.CARDS
 
 # What fine.py makes besides the masks.
 FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver, gauntlet.laid_gauntlets]}

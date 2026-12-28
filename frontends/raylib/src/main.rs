@@ -1380,7 +1380,7 @@ fn play() -> Result<(), String> {
                 view.after_tick(&sim, &feel, &mut snd);
             }
             (yaw, pitch, behind) = (sim.player.yaw, 0.0, 0.0);
-            keys.forget();
+            keys.fresh();
             meter.clear();
         }
         parts.was("sound");
@@ -1471,6 +1471,7 @@ fn play() -> Result<(), String> {
                     menu.playing = true;
                     unsafe { ffi::DisableCursor() };
                     still = 2;
+                    keys.forget();
                     feel.keep(&mut set);
                     set.save(&root);
                 }
@@ -1863,6 +1864,8 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         mood,
         part,
         room: run.map_or(0, |r| r.room as usize),
+        act: run.map_or(0, |r| r.place().act),
+        clean: run.map_or(0, |r| r.clean),
         people: sim.enemies.iter().filter(|e| e.alive()).count(),
         near: sim.enemies.iter().filter(|e| e.alive()).map(|e| (1.15 - e.pos.distance(sim.player.pos) / 13.0).clamp(0.0, 1.0)).sum(),
         speed: sim.player.vel.length(),
@@ -1988,6 +1991,10 @@ fn shots(
     let mut laps = Laps { run: Ghost::default(), best: None };
     let mut tick = 0;
     let mut hands = Input { yaw: sim.player.yaw, ..Default::default() };
+    snd.ideas = sound::Ideas::of(feel);
+    if args.film.is_some() {
+        snd.wait();
+    }
     let mut film = match &args.film {
         Some((frames, out)) => {
             snd.film = Some(vec![]);
@@ -2032,6 +2039,10 @@ fn shots(
                     see(sim, what);
                 }
                 view.after_tick(sim, feel, snd);
+                if film.is_some() {
+                    let heard = scene(sim, feel);
+                    snd.band(&heard, DT);
+                }
                 view.follow(sim, g);
                 laps.after_tick(sim);
                 tick += 1;
