@@ -628,6 +628,7 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         hit(sim, data, &gust, false);
     }
     if crate::heavy::swing(sim, &def) {
+        sim.arms.tail = None;
         return;
     }
     if part(sim, "tailwhip") {

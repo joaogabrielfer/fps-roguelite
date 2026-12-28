@@ -542,7 +542,8 @@ pub fn fight(sim: &mut Sim) {
             if matches!(e.act, Act::Wind(_) | Act::Rush { .. }) {
                 busy -= 1;
             }
-            sim.enemies[i].act = if e.alive() { Act::Rest(0.5) } else { Act::None };
+            // While the big bell has them, they don't wait any longer after it stops.
+            sim.enemies[i].act = if e.alive() { Act::Rest(e.still) } else { Act::None };
             continue;
         }
         let to = flat(feet - e.pos);

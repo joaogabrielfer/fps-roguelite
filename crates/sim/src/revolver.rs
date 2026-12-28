@@ -91,7 +91,7 @@ pub(crate) fn step(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, presse
         return false;
     }
     if part(sim, "glass_eye") {
-        let live = sim.arms.six.eye.is_some_and(|id| sim.enemy(id).is_some_and(|e| e.alive()));
+        let live = sim.arms.six.eye.is_some_and(|id| glass_in_front(sim, data, id));
         if !live {
             sim.arms.six.eye = next_target(sim, data, None);
         }
@@ -440,11 +440,21 @@ pub(crate) fn sure_crit(sim: &Sim, def: &Attack, _second: bool) -> bool {
 pub const GLASS_DAMAGE: f32 = 3.0;
 pub const GLASS_SPOT: f32 = 0.40;
 
+/// Whether this one can be seen in front of you, so the spot is on the screen.
+fn glass_in_front(sim: &Sim, data: &Data, id: u32) -> bool {
+    let Some(e) = sim.enemy(id).filter(|e| e.alive() && !e.calm()) else { return false };
+    let eye = sim.player.eye(&data.movement);
+    let to = e.middle(&data.enemies[&e.kind]) - eye;
+    let far = to.length();
+    far >= 0.5 && far <= 70.0 && to.normalize_or_zero().dot(sim.player.look()) > 0.0 && sim.solid.ray(eye, to / far, far).1.is_none()
+}
+
 /// Whom the Glass Eye stares at now. The front runners, close to where you look, are preferred.
 fn next_target(sim: &Sim, data: &Data, skip: Option<u32>) -> Option<u32> {
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
-    sim.enemies
+    let seen: Vec<(u32, f32, f32)> = sim
+        .enemies
         .iter()
         .filter(|e| e.alive() && !e.calm() && Some(e.id) != skip)
         .filter_map(|e| {
@@ -458,10 +468,13 @@ fn next_target(sim: &Sim, data: &Data, skip: Option<u32>) -> Option<u32> {
                 return None;
             }
             let dot = to.normalize_or_zero().dot(look);
-            Some((e.id, (1.0 - dot) * 12.0 + far * 0.08))
+            Some((e.id, (1.0 - dot) * 12.0 + far * 0.08, dot))
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-        .map(|x| x.0)
+        .collect();
+    // In front of you first, so the spot is on the screen.
+    let front: Vec<_> = seen.iter().copied().filter(|s| s.2 > 0.05).collect();
+    let pool = if front.is_empty() { seen } else { front };
+    pool.into_iter().min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))).map(|x| x.0)
 }
 
 /// Where the glowing spot is on the one the eye stares at, on the side you can see. It moves with time.
