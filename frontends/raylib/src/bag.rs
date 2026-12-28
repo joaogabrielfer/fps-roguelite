@@ -833,7 +833,7 @@ impl Bag {
                 y = block(&how, tx, y, wide, q(14.0), FADED) + q(8.0);
                 rule(y);
                 y += q(8.0);
-                for (id, s) in &def.stitch {
+                for (id, s) in def.stitch.iter().filter(|(_, s)| r.gear.reloads() || !s.magazine) {
                     let on = m.stitches.contains(id);
                     let (cx, cy, r) = (tx + q(22.0), y + q(23.0), q(19.0));
                     let a = if on { 1.0 } else { 0.38 };
@@ -1176,7 +1176,7 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
             at += q(14.0);
             let how = if m.level < levels { format!("{}. {:.0} of {:.0} to the next level", grows, m.got.floor(), r.needs(&sim.data, m).ceil()) } else { "It can't grow any more".into() };
             at = block(&how, at, q(13.5), FADED) + q(10.0);
-            for (id, s) in def.stitch.iter().filter(|s| m.stitches.contains(s.0)) {
+            for (id, s) in def.stitch.iter().filter(|(_, s)| r.gear.reloads() || !s.magazine).filter(|(id, _)| m.stitches.contains(*id)) {
                 let (cx, cy, rad) = (tx + q(13.0), at + q(15.0), q(12.0));
                 disc(cx, cy, rad + q(2.0), [158, 106, 58], k);
                 disc(cx, cy, rad, [240, 230, 204], k);

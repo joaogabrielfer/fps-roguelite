@@ -25,9 +25,9 @@ pub struct Flame {
     pressed: Option<f32>,
     /// Seconds the button has been up while it still burns.
     pub(crate) gap: f32,
-    /// Presses in a row, and seconds since the last one.
+    /// Presses in a row, and seconds since it went out.
     pub(crate) presses: u32,
-    pub(crate) since_press: f32,
+    pub(crate) since_out: f32,
     /// How often the Neighbour came in this run.
     pub visits: u32,
     /// Everyone goes for this place instead of you, for so many seconds.
@@ -112,7 +112,10 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
         for t in [&mut f.rest, &mut f.dash_rest, &mut f.flared] {
             *t = (*t - DT).max(0.0);
         }
-        f.since_press = (f.since_press + DT).min(9.0);
+        let was_burning = f.burning;
+        if !was_burning {
+            f.since_out = (f.since_out + DT).min(9.0);
+        }
         if let Some((_, left)) = &mut f.lure {
             *left -= DT;
             if *left <= 0.0 {
@@ -181,10 +184,14 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
             (f.burning, f.pressed, f.gap) = (false, None, 0.0);
             sim.events.push(Event::Burn { on: false, long });
         }
+        let since_out = f.since_out;
+        if f.burning {
+            f.since_out = 0.0;
+        }
         // The row the press counts in. Presses soon after it went out are the same row.
         if accepted {
-            f.presses = if f.since_press <= d.row { (f.presses + 1).min(d.press_most.max(1)) } else { 1 };
-            f.since_press = 0.0;
+            let same = was_burning || since_out <= d.row;
+            f.presses = if same { (f.presses + 1).min(d.press_most.max(1)) } else { 1 };
             row = f.presses;
             sim.events.push(Event::BurnPress { row });
         }
@@ -299,7 +306,8 @@ fn dash(sim: &mut Sim, input: &Input, pressed: u8, data: &Data) {
         if copy {
             let long = much(data, "false_step", 4);
             r.flame.lure = Some((p.pos, long));
-            sim.fires.push(Fire { at: p.pos, wide: 1.7, left: long, damage: data.run.burn.fire, next: 0.0 });
+            let wide = 1.7 * (1.0 + r.power("lantern"));
+            sim.fires.push(Fire { at: p.pos, wide, left: long, damage: data.run.burn.fire, next: 0.0 });
         }
         sim.events.push(Event::Dash { from: p.pos, dir, copy });
     }
@@ -327,13 +335,14 @@ pub(crate) fn moved(sim: &mut Sim, input: &Input) {
     let burning = r.flame.burning;
 
     // Greased Soles leave fire on the ground.
+    let lantern = 1.0 + r.power("lantern");
     if burning && r.item("greased_soles") && p.on_ground && p.speed() > 5.0 && p.pos.distance(r.flame.last_fire) > 1.3 {
         r.flame.last_fire = p.pos;
-        sim.fires.push(Fire { at: p.pos, wide: 1.2, left: much(&data, "greased_soles", 1), damage: data.run.burn.fire, next: 0.0 });
+        sim.fires.push(Fire { at: p.pos, wide: 1.2 * lantern, left: much(&data, "greased_soles", 1), damage: data.run.burn.fire, next: 0.0 });
     }
     // With Ballast the ground burns where you came down.
     if burning && p.on_ground && r.item("ballast") && sim.events.iter().any(|e| matches!(e, Event::Land { slam: true, .. })) {
-        sim.fires.push(Fire { at: p.pos, wide: much(&data, "ballast", 4), left: much(&data, "ballast", 5), damage: data.run.burn.fire, next: 0.0 });
+        sim.fires.push(Fire { at: p.pos, wide: much(&data, "ballast", 4) * lantern, left: much(&data, "ballast", 5), damage: data.run.burn.fire, next: 0.0 });
     }
     // Coffin Springs send you up again.
     if let Some(fall) = landed.filter(|_| p.on_ground && input.has(Input::JUMP) && r.item("coffin_springs")) {
@@ -439,7 +448,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let f = &mut r.flame;
     (f.burning, f.pressed, f.out, f.lure, f.dash) = (false, None, 0.0, None, None);
-    (f.gap, f.presses, f.since_press) = (0.0, 0, 9.0);
+    (f.gap, f.presses, f.since_out) = (0.0, 0, 9.0);
     f.offers.clear();
     if r.practice || r.place().kind != Stop::Room {
         return;
