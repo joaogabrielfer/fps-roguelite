@@ -23,6 +23,11 @@ pub struct Flame {
     pub rest: f32,
     /// Seconds the button is down, if it was pressed at the right time.
     pressed: Option<f32>,
+    /// Seconds the button has been up while it still burns.
+    pub(crate) gap: f32,
+    /// Presses in a row, and seconds since the last one.
+    pub(crate) presses: u32,
+    pub(crate) since_press: f32,
     /// How often the Neighbour came in this run.
     pub visits: u32,
     /// Everyone goes for this place instead of you, for so many seconds.
@@ -56,6 +61,8 @@ pub enum Flare {
     Bellows,
     Springs,
     Relit,
+    /// The ring that jumps out when you press the button.
+    Burn,
 }
 
 impl Run {
@@ -96,51 +103,89 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
     if pressed & Input::BURN != 0 {
         crate::run::practice(sim);
     }
-    let Some(r) = &mut sim.run else { return };
-    let can = r.can_burn(&data);
-    let snuffer = r.item("snuffer");
-    let f = &mut r.flame;
-    for t in [&mut f.rest, &mut f.dash_rest, &mut f.flared] {
-        *t = (*t - DT).max(0.0);
-    }
-    if let Some((_, left)) = &mut f.lure {
-        *left -= DT;
-        if *left <= 0.0 {
-            f.lure = None;
+    let mut row = 0;
+    {
+        let Some(r) = &mut sim.run else { return };
+        let can = r.can_burn(&data);
+        let snuffer = r.item("snuffer");
+        let f = &mut r.flame;
+        for t in [&mut f.rest, &mut f.dash_rest, &mut f.flared] {
+            *t = (*t - DT).max(0.0);
         }
-    }
-
-    if pressed & Input::BURN != 0 {
-        if can || snuffer && f.rest <= 0.0 {
-            f.pressed = Some(0.0);
-        } else {
-            sim.events.push(Event::Fizzle);
-        }
-    }
-    // A short press puts it out, if you have something for that. So a long one takes a moment to begin.
-    let tap = if snuffer { d.tap } else { 0.0 };
-    let mut out = false;
-    if let Some(t) = &mut f.pressed {
-        if !input.has(Input::BURN) || released & Input::BURN != 0 {
-            out = snuffer && *t < d.tap && f.rest <= 0.0 && f.out <= 0.0;
-            f.pressed = None;
-        } else {
-            *t += DT;
-            if *t > tap && can && !f.burning {
-                (f.burning, f.long) = (true, 0.0);
-                sim.events.push(Event::Burn { on: true, long: 0.0 });
+        f.since_press = (f.since_press + DT).min(9.0);
+        if let Some((_, left)) = &mut f.lure {
+            *left -= DT;
+            if *left <= 0.0 {
+                f.lure = None;
             }
         }
+
+        let mut accepted = false;
+        let mut out = false;
+        if pressed & Input::BURN != 0 {
+            if f.burning {
+                if can {
+                    accepted = true;
+                }
+            } else if !snuffer && can {
+                (f.burning, f.long, f.gap, f.pressed) = (true, 0.0, 0.0, None);
+                sim.events.push(Event::Burn { on: true, long: 0.0 });
+                accepted = true;
+            } else if can || snuffer && f.rest <= 0.0 {
+                f.pressed = Some(0.0);
+            } else {
+                sim.events.push(Event::Fizzle);
+            }
+        }
+        // A short press puts it out, if you have something for that. So a long one takes a moment to begin.
+        if !f.burning
+            && let Some(t) = &mut f.pressed
+        {
+            if !input.has(Input::BURN) || released & Input::BURN != 0 {
+                out = snuffer && *t < d.tap && f.rest <= 0.0 && f.out <= 0.0;
+                f.pressed = None;
+            } else {
+                *t += DT;
+                if *t > d.tap && can {
+                    (f.burning, f.long, f.gap, f.pressed) = (true, 0.0, 0.0, None);
+                    sim.events.push(Event::Burn { on: true, long: 0.0 });
+                    accepted = true;
+                }
+            }
+        }
+        if out {
+            let me = sim.player.pos;
+            f.out = much(&data, "snuffer", 0);
+            f.rest = f.out + much(&data, "snuffer", 1);
+            f.lure = Some((me, f.out));
+            sim.events.push(Event::Snuffed);
+        }
+        let mut stopping = false;
+        if f.burning {
+            if !can {
+                stopping = true;
+            } else if input.has(Input::BURN) {
+                f.gap = 0.0;
+            } else {
+                f.gap += DT;
+                stopping = f.gap > d.gap;
+            }
+        }
+        if stopping {
+            let long = f.long;
+            (f.burning, f.pressed, f.gap) = (false, None, 0.0);
+            sim.events.push(Event::Burn { on: false, long });
+        }
+        // The row the press counts in. Presses soon after it went out are the same row.
+        if accepted {
+            f.presses = if f.since_press <= d.row { (f.presses + 1).min(d.press_most.max(1)) } else { 1 };
+            f.since_press = 0.0;
+            row = f.presses;
+            sim.events.push(Event::BurnPress { row });
+        }
     }
-    if out {
-        let me = sim.player.pos;
-        f.out = much(&data, "snuffer", 0);
-        f.rest = f.out + much(&data, "snuffer", 1);
-        f.lure = Some((me, f.out));
-        sim.events.push(Event::Snuffed);
-    }
-    if f.burning && (f.pressed.is_none() || !can) {
-        stop(sim, input);
+    if row > 0 {
+        press(sim, &data, row);
     }
     let Some(r) = &mut sim.run else { return };
 
@@ -203,22 +248,34 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
     dash(sim, input, pressed, &data);
 }
 
-/// You let go, or it was enough.
-fn stop(sim: &mut Sim, input: &Input) {
-    let data = sim.data.clone();
-    let Some(r) = &mut sim.run else { return };
-    let long = r.flame.long;
-    (r.flame.burning, r.flame.pressed) = (false, None);
-    sim.events.push(Event::Burn { on: false, long });
-    if r.item("comet_tail") && !matches!(r.phase, Phase::Over(_)) {
-        let hard = (long * much(&data, "comet_tail", 0)).min(much(&data, "comet_tail", 1));
-        if hard > 4.0 {
-            let p = &mut sim.player;
-            p.vel += look_dir(input.yaw, input.pitch.clamp(0.25, 1.1)) * hard;
-            p.vel.y = p.vel.y.max(hard * 0.25);
-            (p.on_ground, p.sliding, p.slamming) = (false, false, false);
-            sim.events.push(Event::Comet { hard });
-        }
+/// A press of the button for burning does what items, masks and its own ring do.
+fn press(sim: &mut Sim, data: &Data, row: u32) {
+    let Some(r) = &sim.run else { return };
+    if matches!(r.phase, Phase::Over(_)) {
+        return;
+    }
+    let comet = r.item("comet_tail");
+    let oil = r.item("lamp_oil");
+    let wildfire = r.stitched("wildfire");
+    if comet {
+        let hard = (much(data, "comet_tail", 0) + much(data, "comet_tail", 1) * (row.saturating_sub(1)) as f32).min(much(data, "comet_tail", 2));
+        let p = &mut sim.player;
+        let dir = flat(p.vel).normalize_or(look_dir(p.yaw, 0.0));
+        p.vel += dir * hard;
+        p.vel.y = p.vel.y.max(hard * 0.25);
+        (p.on_ground, p.sliding, p.slamming) = (false, false, false);
+        sim.events.push(Event::Comet { hard });
+    }
+    let base = if oil {
+        (much(data, "lamp_oil", 0) + much(data, "lamp_oil", 1) * (row.saturating_sub(1)) as f32).min(much(data, "lamp_oil", 2))
+    } else {
+        data.run.burn.ring
+    };
+    let at = sim.player.pos;
+    let wide = ring(sim, at, base, data.run.burn.ring_damage, data.run.burn.ring_push, Flare::Burn);
+    if wildfire {
+        let left = data.masks.get("lantern").and_then(|m| m.stitch.get("wildfire")).and_then(|s| s.much.first()).copied().unwrap_or(1.5);
+        sim.fires.push(Fire { at, wide, left, damage: data.run.burn.fire, next: 0.0 });
     }
 }
 
@@ -287,9 +344,11 @@ pub(crate) fn moved(sim: &mut Sim, input: &Input) {
     }
 }
 
-/// Fire that jumps out in all directions.
-fn ring(sim: &mut Sim, at: Vec3, wide: f32, damage: f32, push: f32, what: Flare) {
+/// Fire that jumps out in all directions. The Lantern makes it wider while it burns. Gives the width it had.
+fn ring(sim: &mut Sim, at: Vec3, wide: f32, damage: f32, push: f32, what: Flare) -> f32 {
     let data = sim.data.clone();
+    let lantern = sim.run.as_ref().filter(|r| r.flame.burning).map_or(0.0, |r| r.power("lantern"));
+    let wide = wide * (1.0 + lantern);
     sim.events.push(Event::Flare { at, wide, what });
     let near: Vec<(u32, Vec3)> =
         sim.enemies.iter().filter(|e| e.alive() && !e.grabbed).map(|e| (e.id, e.pos - at)).filter(|(_, d)| flat(*d).length() < wide && d.y.abs() < 2.4).collect();
@@ -298,6 +357,7 @@ fn ring(sim: &mut Sim, at: Vec3, wide: f32, damage: f32, push: f32, what: Flare)
         let damage = damage * strong(&data, sim.run.as_ref());
         sim.hurt(id, Hurt { damage, push, knock: true, ..Default::default() });
     }
+    wide
 }
 
 /// How much stronger everything you do is, with the Second Wick.
@@ -374,6 +434,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let f = &mut r.flame;
     (f.burning, f.pressed, f.out, f.lure, f.dash) = (false, None, 0.0, None, None);
+    (f.gap, f.presses, f.since_press) = (0.0, 0, 9.0);
     f.offers.clear();
     if r.practice || r.place().kind != Stop::Room {
         return;

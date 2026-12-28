@@ -275,6 +275,8 @@ pub enum Event {
     Letter { card: Card },
     /// You burn the candle on purpose, or stopped after so many seconds.
     Burn { on: bool, long: f32 },
+    /// You pressed the button for burning. `row` counts the presses in this row.
+    BurnPress { row: u32 },
     /// You wanted to, but there isn't enough of it.
     Fizzle,
     /// Somebody stands in a fire.

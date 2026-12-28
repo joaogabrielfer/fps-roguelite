@@ -142,6 +142,10 @@ struct Kept {
     left: f32,
     /// This press made it longer.
     fed: bool,
+    /// Ticks to let the rules see the button up, so they see the new press.
+    skip: u8,
+    /// The rules still burn through that short gap.
+    pulse: bool,
 }
 impl Kept {
     /// One tick of the rules. `raw` is the real button, `tap` how short a press has to be to mean something else.
@@ -152,11 +156,17 @@ impl Kept {
             *self = Kept { was: raw, ..Kept::default() };
             return raw;
         }
+        let burning = burning || self.pulse;
+        self.pulse = false;
         self.fed = false;
         self.down = if pressed { 0.0 } else if raw { self.down + sim::DT } else { self.down };
         if pressed && how == Burns::Burst && self.on {
             self.left = (self.left + BURST).min(MOST);
             self.fed = burning;
+            if burning {
+                self.skip = 1;
+                self.pulse = true;
+            }
         } else if pressed {
             (self.on, self.spent) = (!self.on, self.on);
             (self.age, self.burned, self.left) = (0.0, false, BURST);
@@ -172,6 +182,10 @@ impl Kept {
             if gone || (!raw && self.down < tap && !self.burned) || (how == Burns::Once && self.age > ONCE) || (how == Burns::Burst && self.left <= 0.0) {
                 self.on = false;
             }
+        }
+        if self.skip > 0 {
+            self.skip -= 1;
+            return false;
         }
         self.on && !self.spent
     }
@@ -359,10 +373,12 @@ mod tests {
             let t = i as f32 * sim::DT;
             let raw = presses.iter().any(|p| t >= p.0 && t < p.1);
             let now = k.step(raw, how, burning, tap) && t < dies;
-            if now != burning {
-                out.push(((t * 10.0).round() / 10.0, now));
+            // The rules keep burning through the short gap that lets them see a new press.
+            let after = now || k.pulse;
+            if after != burning {
+                out.push(((t * 10.0).round() / 10.0, after));
             }
-            burning = now;
+            burning = after;
         }
         out
     }

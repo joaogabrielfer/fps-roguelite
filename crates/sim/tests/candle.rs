@@ -284,15 +284,28 @@ fn coffin_springs_bounce_twice_as_high_while_you_burn() {
 }
 
 #[test]
-fn comet_tail_throws_you_further_the_longer_you_burned() {
-    let thrown = |seconds: f32| {
-        let mut s = quiet(&["comet_tail"]);
-        run(&mut s).wax = 1.0;
-        go(&mut s, seconds, Input::BURN, 0.0);
-        let e = go(&mut s, 0.02, 0, 0.0);
-        e.iter().find_map(|e| if let Event::Comet { hard } = e { Some(*hard) } else { None }).unwrap_or(0.0)
-    };
-    assert!(thrown(3.0) > thrown(1.0) + 5.0 && thrown(0.1) == 0.0);
+fn comet_tail_throws_on_every_press_and_harder_in_a_row() {
+    let comets = |e: &[Event]| -> Vec<f32> { e.iter().filter_map(|e| if let Event::Comet { hard } = e { Some(*hard) } else { None }).collect() };
+    let mut s = quiet(&["comet_tail"]);
+    run(&mut s).wax = 1.0;
+    // Holding it down is only one press.
+    let e = go(&mut s, 0.3, Input::BURN, 0.0);
+    let one = comets(&e);
+    assert_eq!(one.len(), 1);
+    // Another press while it still burns throws harder.
+    let mut hard = one.clone();
+    for _ in 0..4 {
+        go(&mut s, 0.01, 0, 0.0);
+        let e = go(&mut s, 0.05, Input::BURN, 0.0);
+        hard.extend(comets(&e));
+    }
+    assert!(hard.len() == 5 && hard[0] < hard[1] && hard[1] < hard[2] && hard[2] < hard[3] && hard[3] <= hard[4], "{hard:?}");
+    // The most is the most.
+    assert!(hard[4] <= s.data.items["comet_tail"].much[2] + 0.001, "{hard:?}");
+    // After a while it is a new row.
+    go(&mut s, 0.9, 0, 0.0);
+    let e = go(&mut s, 0.05, Input::BURN, 0.0);
+    assert_eq!(comets(&e), vec![s.data.items["comet_tail"].much[0]]);
 }
 
 #[test]

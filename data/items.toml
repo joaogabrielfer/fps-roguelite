@@ -226,8 +226,8 @@ much = [0.78, 21, 1.07, 4.2, 34] # part of the fall, the most, jumping, how wide
 [comet_tail]
 kind = "gear"
 name = "Comet Tail"
-text = "The longer you burned your candle, the further letting go throws you"
-much = [6.5, 26, 1.1]           # for every second, the most, and steering in the air
+text = "Every press of C throws you the way you're going, and each press in a row throws harder"
+much = [6.5, 5.0, 26, 1.1, 5]   # first throw, more for every press after, the most, steering in the air, and how many presses count in a row
 
 [ballast]
 kind = "gear"
