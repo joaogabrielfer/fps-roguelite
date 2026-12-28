@@ -200,6 +200,49 @@ def hold_5():
     return m
 
 
+def sign(what):
+    """What a judge brings down to the street: a painted board on a pole, and on both sides what isn't allowed.
+    It hangs from the hand like the nought does, and out from the hand is up."""
+    at = v(0.15, -0.78, -0.27)
+    way = turn(x=122)
+    out = way @ v(0, 0, 1)
+    m = tube([at - out * 0.42, at + out * 0.10, at + out * 0.72], [0.026, 0.024, 0.022], 7, "wood") + ring(0, 0.03, 0.03, 0.012, "gold", 10).moved(at + out * 0.52, way @ turn(x=90))
+    frame = {"still": "ribbon", "ground": "satin", "second": "velvet"}[what]
+    d = lathe([(-0.030, 0.0), (-0.030, 0.36), (-0.045, 0.375), (-0.045, 0.43), (0.0, 0.455), (0.045, 0.43), (0.045, 0.375), (0.030, 0.36), (0.030, 0.0)], 28, ["lace", frame, frame, frame, frame, frame, frame, "lace"], smooth=30)
+    for i in range(14):
+        a = i / 14 * TAU
+        d = d + sculpt([(ball((math.cos(a) * 0.445, 0, math.sin(a) * 0.445), (0.050, 0.046, 0.050)), "gold", 0)], 0.017, 46)
+    if what == "still":
+        strokes = [([(0, 0.10), (0, -0.05)], 0.046), ([(-0.030, -0.04), (-0.034, -0.24)], 0.026), ([(0.030, -0.04), (0.034, -0.24)], 0.026), ([(-0.045, 0.10), (-0.090, 0.0), (-0.092, -0.09)], 0.021), ([(0.045, 0.10), (0.090, 0.0), (0.092, -0.09)], 0.021), ([(0, 0.185), (0, 0.186)], 0.058)]
+    elif what == "ground":
+        strokes = [([(-0.25, -0.13), (0.25, -0.13)], 0.024), ([(-0.055, 0.22), (-0.050, 0.02), (-0.045, -0.055)], 0.046), ([(-0.045, -0.060), (0.095, -0.072)], 0.040)] + [([(x, -0.15), (x - 0.05, -0.215)], 0.013) for x in (-0.15, -0.03, 0.09, 0.21)]
+    else:
+        strokes = [(curve([(-0.115, 0.105, 0), (-0.045, 0.205, 0), (0.075, 0.185, 0), (0.095, 0.070, 0), (-0.010, -0.075, 0), (-0.120, -0.195, 0)], 4), 0.033), ([(-0.120, -0.200), (0.130, -0.200)], 0.033)]
+    for s in (-1, 1):
+        place = lambda q, h: v(-s * q[0], s * h, q[1])
+        for line, fat in strokes:
+            d = d + tube([place(q, 0.031) for q in line], fat, 6, "ink", flat=0.35 if len(line) == 2 and abs(line[0][0] - line[1][0]) < 0.001 and abs(line[0][1] - line[1][1]) < 0.01 else 1.0)
+        d = d + tube([place((math.cos(a) * 0.305, math.sin(a) * 0.305), 0.036) for a in np.arange(29) / 28 * TAU], 0.030, 5, "red", caps=False)
+        d = d + tube([place((-0.215, 0.215), 0.050), place((0.215, -0.215), 0.050)], 0.028, 5, "red")
+    return m + d.moved(at + out * 1.10, way)
+
+
+def bad_mark():
+    """A sheet somebody was very angry with."""
+    r = random.Random(3)
+    bump = [[r.uniform(-0.045, 0.045) for _ in range(6)] for _ in range(8)]
+
+    def f(u, w, side=1):
+        i, j = min(int(w * 7), 6), min(int(u * 5), 4)
+        x, y = (u - 0.5) * 0.52, (w - 0.5) * 0.68
+        return (x, y, bump[int(round(w * 7))][int(round(u * 5))] + 0.55 * x * x - 0.10 * y + 0.004 * side)
+    m = sheet(f, 5, 7, "lace", smooth=12) + sheet(lambda u, w: f(1 - u, w, -1), 5, 7, "lace", smooth=12)
+    for s in (-1, 1):
+        o = [(math.cos(a) * 0.105, 0.03 + math.sin(a) * 0.165, s * 0.040 + 0.55 * (math.cos(a) * 0.105) ** 2) for a in np.arange(19) / 18 * TAU]
+        m = m + tube(o, 0.024, 5, "red", caps=False) + tube([(-0.15, -0.22, s * 0.045), (0.02, -0.235, s * 0.040), (0.16, -0.205, s * 0.045)], 0.012, 4, "red")
+    return m
+
+
 # ---------- the King ----------
 
 def ermine(p, seed=0):
@@ -581,6 +624,46 @@ def barrel():
     return m + tatters(2.32, 1.02, 1.02, 34, 0.30, 0.07, ["trim", "red", "ribbon", "nose"], 12, 0.06)
 
 
+def splinters(y, r0, n, long, seed):
+    """Raw wood where something broke, all around, up and down."""
+    r = random.Random(seed)
+    m = Mesh()
+    for i in range(n):
+        a = (i + r.uniform(-0.3, 0.3)) / n * TAU
+        side, up = v(math.cos(a), 0, math.sin(a)), 1 if i % 2 else -1
+        p = v(0, y, 0.10) + side * r0 * r.uniform(0.75, 1.0)
+        l = long * r.uniform(0.6, 1.3)
+        tip = p + side * l * r.uniform(0.25, 0.75) + v(0, up * l, 0)
+        across = v(-side[2], 0, side[0]) * r.uniform(0.035, 0.065)
+        m = m + hull([p - across, p + across, p - side * 0.06, p + v(0, up * 0.05, 0) + side * 0.03, tip], "bone" if i % 3 else "horn")
+    return m
+
+
+def broken_leg(k):
+    """The same leg after a few hard hits: its faces no longer stand on top of each other."""
+    m = Mesh()
+    for y, h, w in ((0.14, 0.28, 0.98), (0.36, 0.16, 0.80), (5.30, 0.14, 0.80), (5.46, 0.28, 0.98)):
+        m = m + block((0, y, 0.08), (w, h, w), ["cloth0", "gold", "gold", "cloth0"][[0.14, 0.36, 5.30, 5.46].index(y)], bevel=0.03)
+    # How far each face went to the side, and how crooked it is.
+    off = [[(0.02, 3), (0.13, -8), (0.0, 2)], [(-0.09, 9), (0.22, -17), (-0.10, 13)]][k - 1]
+    for i, (head, s) in enumerate(((head_2, 1.15), (head_0, 1.20), (head_1, 1.22))):
+        low, high = (0.0, 1.98, 3.62)[i], (1.90, 3.54, 5.6)[i]
+        q = head().moved((0, 0.62 + i * 1.58, -0.06), None, s) + ring(0.53 + i * 1.58, 0.34, 0.34, 0.055, "gold", 16).moved((0, 0, 0.10))
+        gap = 0.05 * k
+        q = q + block((0, (low + high) / 2, 0.14), (0.44, high - low - gap, 0.44), "wood", bevel=0.05)
+        mid = v(0, (low + high) / 2, 0.1)
+        q.pos -= mid
+        m = m + q.moved(mid + v(off[i][0], 0, 0), turn(z=off[i][1], x=off[i][1] * 0.4))
+    m = m + splinters(1.94, 0.25, 11 + 5 * k, 0.24 + 0.14 * k, 5)
+    if k > 1:
+        m = m + splinters(3.58, 0.25, 16, 0.50, 6) + splinters(5.12, 0.24, 11, 0.32, 7)
+        # A long one that came off almost completely.
+        m = m + hull([v(0.24, 0.70, -0.10), v(0.32, 0.72, 0.04), v(0.25, 0.62, 0.05), v(0.62, 1.95, -0.02), v(0.56, 1.98, 0.05)], "bone")
+    else:
+        m = m + splinters(3.58, 0.23, 9, 0.22, 6)
+    return m
+
+
 def stand_leg():
     """One leg of the judges' stand: three faces on top of each other, and all three have to carry."""
     m = block((0, 2.8, 0.14), (0.44, 5.6, 0.44), "wood", bevel=0.05)
@@ -775,7 +858,8 @@ MODELS = {
     "body_6": (body_6, 0.45), "head_6": (head_6, 0.24), "arm_6": (arm_6, 0.20), "hold_6": (hold_6, 0.15),
     "body_7": (body_7, 0.40), "head_7": (head_7, 0.24), "arm_7": (arm_7, 0.20),
     "body_8": (body_8, 0.35), "head_8": (head_8, 0.22), "arm_8": (arm_8, 0.20), "hold_8": (hold_8, 0.15), "leg_8": (leg_8, 0.25),
-    "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "judges_stand": (judges_stand, 0.6),
+    "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "stand_leg_1": (lambda: broken_leg(1), 0.5), "stand_leg_2": (lambda: broken_leg(2), 0.5),
+    "sign_still": (lambda: sign("still"), 0.15), "sign_ground": (lambda: sign("ground"), 0.15), "sign_second": (lambda: sign("second"), 0.15), "bad_mark": (bad_mark, 0.15), "judges_stand": (judges_stand, 0.6),
     "iron_ball": (iron_ball, 0.3), "open_umbrella": (open_umbrella, 0.25), "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
     "dress_pot": (dress_pot, 0.15), "dress_nails": (dress_nails, 0.10), "dress_crackers": (dress_crackers, 0.12),
     "dress_torch": (lambda: dress_torches(1), 0.12), "dress_torches": (lambda: dress_torches(2), 0.12),

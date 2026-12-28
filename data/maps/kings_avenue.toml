@@ -25,6 +25,11 @@ wax = 2.6
 keep = 7
 every = 1.6
 who = { reveller = 2 }
+rounds = 3
+free = 1.5
+close = 3.2
+close_every = 10.0
+far = 20.0
 [room.boss.king]
 king = "king"
 cart = "drum_cart"

@@ -26,15 +26,20 @@ keep = 5                        # about this many others are always there
 every = 1.6
 who = { reveller = 2 }
 drop = ["sign_claw", "sign_rush", "sign_spit"]      # you take one
+rounds = 3                      # a fight has three rounds
+free = 1.5                      # seconds it breaks free between them
+close = 3.2                     # it comes this close to you by itself, at least every
+close_every = 10.0              # so many seconds
+far = 20.0                      # stay this far away and it throws more at you
 [room.boss.judges]
 judge = "judge"
 leg = "stand_leg"
 seat = [
     { at = [-4.6, 6.4, -16.8], rule = "still" },
     { at = [0.0, 6.4, -16.8], rule = "ground" },
-    { at = [4.6, 6.4, -16.8], rule = "reload" },       # "miss" with a weapon that doesn't reload
+    { at = [4.6, 6.4, -16.8], rule = "second" },
 ]
-extra = { at = [-2.3, 6.4, -17.8], rule = "miss" }      # who else sits there when they know you
+extra = { at = [-2.3, 6.4, -17.8], rule = "second" }   # who else sits there when they know you
 legs = [[-6.0, 0.0, -15.4], [6.0, 0.0, -15.4]]
 stand = "stand"
 stand_model = "judges_stand"
@@ -44,13 +49,23 @@ creak = 0.9                     # seconds before it falls
 ground = 2.2                    # seconds on the ground that are too much
 still = 1.3                     # seconds slower than
 slow = 4.0                      # this, in m/s
-misses = 2.0                    # in a row
-misses_close = 4.0              # in a row, for a weapon without shells
 near = 6.0                      # hit a judge or a leg from this close, and for
 flinch = 1.1                    # so many seconds they forget their signs
-balls = 3                       # thrown for every broken rule, by whoever is left
+balls = 2                       # thrown at somebody far, from each judge still up
 apart = 0.35                    # seconds between two
-peace = 2.6                     # seconds after that in which nothing counts
+peace = 2.6                     # seconds after a rule breaks in which nothing counts
+far_every = 2.4                 # seconds between volleys at somebody far
+stay = 10.0                     # seconds a judge stays down on the ground
+jump = 0.45                     # seconds to jump down, and to climb back
+walk = 4.2                      # metres a second it walks after you on the ground
+slam = [0.85, 8.5, 12.5, 11.0]  # warning, how far the wave runs, how fast, what it does
+sweep = [0.8, 4.8, 12.0]        # warning, how far the sign swings, what it does
+mark = [0.7, 6.5, 8.0, 1.8, 120.0]  # warning, speed, what it does, burst, what one you send back does
+rest = 1.5                      # seconds between two attacks on the ground
+marks = 1                       # bad marks thrown at once, and one more each round
+downs = 1                       # judges that may be down at once in the first round,
+more_down = 1                   # one more each round, and
+faster = 0.18                   # this much faster attacks get each round
 
 # --- Ground and edges ---
 [[box]]

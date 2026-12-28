@@ -507,7 +507,11 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] A calm version of every song. One song for each act
     - [x] Built, but the recordings for the solo are missing: It reacts to: burning (a wild solo), kills in a row without being hit (one more player each, a hit sends one home), the candle nearly out (only the bass and one voice)
   - Bosses
-    - [ ] Three rounds, small ones two. 60 seconds, small ones 25. Close and far both fair
+    - [~] Three rounds, small ones two. 60 seconds, small ones 25. Close and far both fair
+        - [x] The big ones: a third of their life per round, then they break free. Whoever stays far away gets more thrown at them, and every boss comes within reach of a fist by itself
+        - [x] The Judges come down: the one whose sign you break jumps down in front of you, sign in hand, for about ten seconds. A wave to jump over, a swing to slide under, bad marks to hit back. The legs of the stand break in two steps you can see. "No second attack" is the third sign. Bots need 30 to 90 seconds
+        - [ ] The Entrudo and the King are still too short (15 to 25 seconds for bots), that comes with their new attacks. The Entrudo has 10,000 health until then, with 14,000 no bot won
+        - [ ] The small ones: two rounds, 25 seconds (branch `t3/small-bosses-new-attacks-and-two-rounds`)
     - [ ] The Entrudo and the King as on the page. All intros, always
     - [~] "we should have more indicators to when the health is low: red edges on the screen, heartbeat, etc". Built: red edges that beat with a heart, faded colours, the health bar swells. Can be turned down in the settings ("Low health")
   - The fists

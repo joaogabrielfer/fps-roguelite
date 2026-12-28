@@ -237,7 +237,7 @@ python3 tools/maps/make.py the_club float_shed
 
 A map with `[room.boss]` is a boss's place, and `boss` of an act in `run.toml` says which ones can wait there. `name`, `face` (the model on the posters and on the clock), `wax` (what they give back when they fall), and `who`, `keep` and `every` for the people who keep coming. One of these says how the fight goes, and each has its own rules in `crates/sim/src/boss/`:
 
-- `judges`: they sit on the box called `stand`, on `legs` that can be broken. When you hit one from closer than `near`, their signs don't count for `flinch` seconds. A weapon without shells may miss `misses_close` times
+- `judges`: they sit on the box called `stand`, on `legs` that can be broken. Each `seat` has a `rule`: `still`, `ground` or `second` (your second attack). Break it, and the one who holds that sign jumps down for `stay` seconds and attacks in their own way: `slam` (a wave to jump over), `sweep` (slide under it) or `mark` (paper to hit back). When you hit one from closer than `near`, their signs don't count for `flinch` seconds. `downs`, `more_down` and `faster` say how it gets worse each round. Every boss can have `rounds`, `free` (seconds between two), `close` and `close_every` (how near it comes by itself, and how often) and `far`.
 - `flood`: water that rises, and balls you hit back
 - `king`: a float that drives through the street
 

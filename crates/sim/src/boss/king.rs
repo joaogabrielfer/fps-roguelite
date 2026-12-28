@@ -69,14 +69,34 @@ fn place(sim: &mut Sim, d: &KingDef, k: &mut King) {
 pub(super) fn drive(sim: &mut Sim) {
     let data = sim.data.clone();
     let Some(d) = data.maps[&sim.map].room.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| b.king.as_ref()) else { return };
-    let Some(Kind::King(mut k)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).filter(|b| b.over.is_none()).map(|b| b.kind.clone()) else { return };
+    let Some(Kind::King(mut k)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).filter(|b| b.over.is_none() && b.freeing.is_none()).map(|b| b.kind.clone()) else { return };
     let long = d.way.length().max(0.1);
     // Slower when it's quiet, as if it had forgotten where it was going.
     let speed = if k.silent.is_some() { d.speed * 0.5 } else { d.speed };
     let was = k.along;
-    k.along += speed / long * DT * if k.back { -1.0 } else { 1.0 };
-    if k.along.abs() >= 1.0 {
-        (k.along, k.back) = (k.along.clamp(-1.0, 1.0), k.along > 0.0);
+    // Every so often it drives to where you stand, so you can climb on and reach him.
+    let def = data.maps[&sim.map].room.as_ref().and_then(|r| r.boss.as_ref());
+    let come = def.is_some_and(|d| sim.run.as_ref().and_then(|r| r.boss.as_ref()).is_some_and(|b| b.over.is_none() && b.freeing.is_none() && b.since_close >= d.close_every * 0.5));
+    if come && d.way.z.abs() > 0.01 {
+        // Drive up to you and stop with the float's front edge beside you, so you can climb on.
+        let pz = sim.player.pos.z;
+        let cur = d.seat.z + d.way.z * k.along;
+        let toward = if (pz - cur).abs() < 0.1 { 1.0 } else { (pz - cur).signum() };
+        let target = (((pz - toward * 7.7) - d.seat.z) / d.way.z).clamp(-1.8, 1.8);
+        let step = speed * 2.2 / long * DT;
+        let d_along = target - k.along;
+        if d_along.abs() > step {
+            k.along += d_along.signum() * step;
+        } else {
+            k.along = target;
+        }
+        k.along = k.along.clamp(-1.8, 1.8);
+        k.back = d_along > 0.0;
+    } else {
+        k.along += speed / long * DT * if k.back { -1.0 } else { 1.0 };
+        if k.along.abs() >= 1.0 {
+            (k.along, k.back) = (k.along.clamp(-1.0, 1.0), k.along > 0.0);
+        }
     }
     let by = d.way * (k.along - was);
     crate::rails::carry(sim, 1, by, Some(k.king));
@@ -87,8 +107,11 @@ pub(super) fn drive(sim: &mut Sim) {
     }
 }
 
-pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick: bool, wax: f32) {
+pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick: bool, wax: f32, round: u32, paused: bool, far: bool) {
     let data = sim.data.clone();
+    if paused {
+        return;
+    }
     // Broken drums give wax too, because nothing else dies.
     let broke = sim.events.iter().filter(|e| matches!(e, Event::Kill { enemy, .. } if k.carts.contains(enemy))).count();
     if broke > 0 {
@@ -140,7 +163,7 @@ pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick:
         k.next -= DT;
         if k.next <= 0.0 {
             k.count += 1;
-            let blow = if near { if k.count % 2 == 0 { Blow::Quake } else { Blow::Hand } } else if k.silent.is_some() && k.count % 3 == 0 && to.length() < d.quake[1] { Blow::Quake } else { Blow::Fire };
+            let blow = if near && !far { if k.count % 2 == 0 { Blow::Quake } else { Blow::Hand } } else if k.silent.is_some() && k.count % 3 == 0 && to.length() < d.quake[1] && !far { Blow::Quake } else { Blow::Fire };
             k.blow = Some((blow, 0.0));
             let what = if blow == Blow::Fire { BlowKind::Spit } else { BlowKind::Claw };
             sim.events.push(Event::Warn { enemy: k.king, what, at });
@@ -157,7 +180,8 @@ pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick:
     if t < due {
         return;
     }
-    (k.blow, k.next) = (None, if k.silent.is_some() { d.angry } else { d.calm });
+    let rest = if k.silent.is_some() { d.angry } else { d.calm };
+    (k.blow, k.next) = (None, if far { rest * 0.55 } else { rest });
     match blow {
         Blow::Hand => {
             sim.events.push(Event::Swing { enemy: k.king, hit: near });
@@ -177,7 +201,7 @@ pub(super) fn step(sim: &mut Sim, d: &KingDef, k: &mut King, fight: bool, trick:
         }
         Blow::Fire => {
             let from = at + Vec3::Y * def.height * 0.9 + to.normalize_or(Vec3::Z) * 0.8;
-            let n = d.fire[1] as u32 + k.silent.is_some() as u32;
+            let n = d.fire[1] as u32 + k.silent.is_some() as u32 + if far { 2 + round.min(1) } else { 0 };
             for i in 0..n.max(1) {
                 let time = (to.length() / d.fire[2]).clamp(0.8, 2.5);
                 let side = Vec3::new(to.z, 0.0, -to.x).normalize_or(Vec3::X) * (i as f32 - (n - 1) as f32 * 0.5) * 3.4;

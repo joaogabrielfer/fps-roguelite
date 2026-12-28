@@ -285,7 +285,7 @@ pub fn things(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<
     let mut names: Vec<&String> = floats.chain(worn).chain(whole).filter(|n| !n.is_empty()).collect();
     names.sort();
     names.dedup();
-    let mine = ["iron_ball", "open_umbrella"].map(String::from);
+    let mine = ["iron_ball", "open_umbrella", "stand_leg_1", "stand_leg_2", "sign_still", "sign_ground", "sign_second", "bad_mark"].map(String::from);
     names.extend(&mine);
     names.into_iter().map(|n| Ok((n.clone(), models::copies(files, n)?))).collect()
 }

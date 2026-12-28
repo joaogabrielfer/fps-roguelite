@@ -766,7 +766,15 @@ fn fly(sim: &mut Sim) {
             b.at += b.vel * DT;
             return true;
         }
-        b.vel.y -= BALL_PULL * DT;
+        if b.home.is_some() && !b.wax && !b.yours {
+            // A bad mark drifts after you, slowly, and doesn't fall while it does.
+            let to = middle - b.at;
+            let want = to.normalize_or(b.vel.normalize_or(Vec3::Z)) * b.vel.length().clamp(3.0, 8.0);
+            b.vel = b.vel.lerp(want, (2.2 * DT).min(1.0));
+            b.vel.y += BALL_PULL * 0.7 * DT;
+        } else {
+            b.vel.y -= BALL_PULL * DT;
+        }
         let d = b.vel * DT;
         let t = solid.trace(b.at, d, Vec3::splat(0.15)).t;
         b.at += d * t;
@@ -787,6 +795,7 @@ fn fly(sim: &mut Sim) {
     });
     for (enemy, at) in home {
         sim.events.push(Event::Back { enemy, at });
+        crate::boss::back(sim, enemy, at);
     }
     for b in landed {
         if b.yours {
