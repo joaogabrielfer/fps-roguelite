@@ -89,7 +89,7 @@ relic = 0.085           # chance behind every door: one in about 1.5 runs
 single = 0.05           # behind a double door or a red one: one in 15 to 20 runs
 
 [parts]
-most = 3
+most = 4                # parts on a weapon. The Third Arm gives one more
 sack = 3
 sell = [6, 11, 18]      # teeth the smith gives you for a Worn, a Fine and a Royal one
 

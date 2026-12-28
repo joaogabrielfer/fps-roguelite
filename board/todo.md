@@ -619,7 +619,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] Never the same part on both arms
     - [ ] The rest that was agreed before: Tug of War, Bowling, Brass, Encore, Bare Bones, Backwards, Slingshot, Pickpocket, Uppercut, Winch
   - Parts
-    - [ ] Four parts on a weapon. The Third Arm then gives a fifth
+    - [x] Four parts on a weapon. The Third Arm then gives a fifth
     - [ ] Whip: Second Snake, Sleeve Knife, Let Go (new place, the wrist), Lamp Post, Wet Leather
     - [ ] Revolver: Night Light, Upside Down (new place, the sight). **Next page:** "give me more of those on the next round"
     - [ ] Shotgun: Room for One More, Black Stitches, Nail Bag, Trip Wire, Church Organ
