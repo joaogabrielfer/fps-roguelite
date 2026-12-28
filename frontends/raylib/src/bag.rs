@@ -33,6 +33,8 @@ pub struct Did {
     pub pull: bool,
     /// Where every place of the weapon is on the stage, from -1 to 1 across and up.
     pub stage: Vec<(String, (f32, f32))>,
+    /// The button that moves an arm part to the other arm.
+    pub swap: bool,
 }
 
 #[derive(Clone, PartialEq)]
@@ -79,6 +81,8 @@ pub struct Bag {
     went: Option<(f32, f32)>,
     /// What the camera looks at. With the mouse it only follows once you rest on something.
     look: usize,
+    /// Something the inventory asks to do. The game does it and shows the bag again.
+    pub command: Option<sim::Command>,
     /// The mouse was used last, not the arrows.
     by_mouse: bool,
     /// Seconds the mouse has been on this one, and off everything.
@@ -134,13 +138,8 @@ impl Bag {
             put(What::Hook, 0, Focus::Belt);
         }
         put(What::Weapon, 1, Focus::Weapon);
-        let all = sim.data.parts.get(&r.weapon);
-        let place = |id: &String| all.and_then(|a| a.get(id)).map(|p| p.place.clone());
-        let mut places: Vec<String> = all.map(|a| a.values().map(|p| p.place.clone()).collect()).unwrap_or_default();
-        places.sort();
-        places.dedup();
-        for p in places {
-            let on = r.parts.iter().find(|id| place(id).as_ref() == Some(&p)).cloned();
+        for p in gifts::places(&sim.data, &r.weapon) {
+            let on = r.in_place(&sim.data, &p).cloned();
             put(What::Place(p.clone(), on), 2, Focus::Place(p));
         }
         for id in &r.sack {
@@ -277,7 +276,7 @@ impl Bag {
                     let wide = window.0 as f32 * 0.60;
                     let on = c.picture.get_or_insert_with(|| printed(wide, wide / 2.0, || {}));
                     if let Some(w) = sim.weapon() {
-                        fine.laid(on, &w.model, &r.parts, &Laid { held: Held { near: 0.96, ..h }, ..Default::default() });
+                        fine.laid(on, &w.model, &r.parts, Some(&r.spots), &Laid { held: Held { near: 0.96, ..h }, ..Default::default() });
                     }
                 }
                 What::Mask(_) | What::Place(..) | What::Sack(_) => {
@@ -303,6 +302,14 @@ impl Bag {
         (self.sound, self.rustle) = (false, false);
         let Some(r) = &sim.run else { return };
         let enter = unsafe { ffi::IsKeyPressed(257) || ffi::IsGamepadButtonPressed(0, 7) };
+        if d.swap
+            && let Some(What::Place(_, Some(id))) = self.items.get(self.at).map(|i| &i.what)
+            && let Some(to) = other_arm(sim, r, id)
+        {
+            self.command = Some(sim::Command::PutOn { part: id.clone(), instead: None, at: Some(to) });
+            self.sound = true;
+            return;
+        }
         if self.close.is_some() {
             self.hold(hud, d, c, sim, r, deck, dt, enter);
             return;
@@ -675,6 +682,14 @@ impl Bag {
         }
         if told.is_none() {
             let how = if near { format!("{}   take a closer look", if c.on_pad { "A" } else { "Click" }) } else { format!("{} at anything", if c.on_pad { "Move" } else { "Point" }) };
+            let other = match self.items.get(self.at).map(|i| &i.what) {
+                Some(What::Place(_, Some(id))) => other_arm(sim, r, id),
+                _ => None,
+            };
+            let how = match other {
+                Some(to) => format!("{how}      {}   put it on the {}", c.name("reload"), to.to_lowercase()),
+                None => how,
+            };
             let how = if self.pulled || self.at_weapon() { how } else { format!("{how}      {}   all your numbers", c.name("talk")) };
             hud.say_mid(&how, if self.at_weapon() { hud.w * 0.5 } else { middle }, q(520.0), 1, quiet);
         }
@@ -919,7 +934,12 @@ impl Bag {
             }
             What::Hook | What::Place(_, None) => {}
         }
-        let how = if c.on_pad { "Right stick turns it     Left and right: the next one     B   back".to_string() } else { "Drag to turn it     Arrows: the next one     Esc   back".to_string() };
+        let mut how = if c.on_pad { "Right stick turns it     Left and right: the next one     B   back".to_string() } else { "Drag to turn it     Arrows: the next one     Esc   back".to_string() };
+        if let What::Place(_, Some(id)) = &what
+            && let Some(to) = other_arm(sim, r, id)
+        {
+            how = format!("{}   put it on the {}     {how}", c.name("reload"), to.to_lowercase());
+        }
         hud.say_mid(&how, hud.w * 0.5, hud.h - q(25.0), 1, shade([206, 190, 156], k));
     }
 }
@@ -1251,6 +1271,16 @@ pub fn charm(on: &mut ffi::RenderTexture2D, fine: &Fine, name: &str, turn: f32, 
     let Some((long, wide)) = fine.cuts.shape(name) else { return };
     let size = (1.84 / long).min(0.96 / wide);
     fine.cuts.draw(on, &[Hung { name, at: (0.0, 0.94), size, turn, nod, swing, light: 1.0 }]);
+}
+
+/// The other place an arm part can go, when it is free.
+fn other_arm(sim: &Sim, r: &Run, id: &str) -> Option<String> {
+    let slots = gifts::places_for(&sim.data, &r.weapon, id);
+    if slots.len() < 2 {
+        return None;
+    }
+    let now = r.slot_of(&sim.data, id)?;
+    slots.into_iter().find(|s| *s != now && r.in_place(&sim.data, s).is_none())
 }
 
 /// The arrows, whatever they are pressed on.

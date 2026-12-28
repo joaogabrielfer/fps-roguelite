@@ -90,13 +90,13 @@ impl Table {
         fine.time.set(self.age);
         let q = |v: f32| v * high as f32 / 540.0;
         for (id, w) in &sim.data.weapons {
-            let parts = sim.run.as_ref().filter(|r| r.weapon == *id).map_or(vec![], |r| r.parts.clone());
+            let (parts, spots) = sim.run.as_ref().filter(|r| r.weapon == *id).map_or((vec![], BTreeMap::new()), |r| (r.parts.clone(), r.spots.clone()));
             if self.weapons.get(id).is_none_or(|p| p.0 != parts) {
                 let mut on = match self.weapons.remove(id) {
                     Some(p) => p.1,
                     None => printed(q(560.0), q(560.0 / 3.4), || {}),
                 };
-                fine.laid(&mut on, &w.model, &parts, &Laid { held: Held { lean: 0.10, near: 0.94, ..Default::default() }, ..Default::default() });
+                fine.laid(&mut on, &w.model, &parts, Some(&spots), &Laid { held: Held { lean: 0.10, near: 0.94, ..Default::default() }, ..Default::default() });
                 self.weapons.insert(id.clone(), (parts, on));
             }
         }

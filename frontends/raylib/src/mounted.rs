@@ -41,6 +41,9 @@ pub struct Piece {
     /// Only there while something is loaded.
     #[serde(default)]
     pub loaded: bool,
+    /// Mirrored across x. For a piece made for the right hand that sits on the left one.
+    #[serde(default)]
+    pub flip: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -60,6 +63,15 @@ pub struct Place {
     pub show: f32,
     #[serde(default = "one")]
     pub tall: f32,
+    /// Whether it is a place of a part, with a label on the bench. Off for places like the candle.
+    #[serde(default = "yes")]
+    pub shown: bool,
+    /// On the left one, when a weapon has one for each hand.
+    #[serde(default)]
+    pub left: bool,
+}
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -167,7 +179,12 @@ impl Default for Bare {
 #[serde(deny_unknown_fields, default)]
 pub struct Part {
     pub hand: Vec<Piece>,
+    /// Pieces for the left hand, when they are not the right ones in a mirror.
+    pub left: Vec<Piece>,
     pub laid: Vec<Piece>,
+    /// Floating pieces, drawn on their own beside you instead of on the weapon.
+    #[serde(default)]
+    pub floats: Vec<Piece>,
     pub hides: Vec<String>,
     pub moves: BTreeMap<String, Move>,
     pub holds: [f32; 3],
@@ -199,6 +216,8 @@ pub struct On<'a> {
     pub at: Vec3,
     pub turn: Quat,
     pub size: f32,
+    /// Mirrored across x.
+    pub flip: bool,
 }
 
 impl Mounts {
@@ -258,19 +277,39 @@ impl Weapon {
         let start = self.places.get(name).map_or(Vec3::ZERO, |p| pick(p.hand, p.laid));
         self.worn(ids).filter_map(|(_, p)| p.moves.get(name)).fold((start, 1.0), |(at, size), m| (at + pick(m.hand, m.laid), size * m.size))
     }
+    /// Which place a part is in, from the slots it was put in or its own place.
+    fn spot<'a>(&'a self, id: &str, spots: Option<&'a BTreeMap<String, String>>) -> &'a str {
+        spots.and_then(|s| s.get(id)).map(String::as_str).unwrap_or_else(|| self.parts.get(id).map_or("", |p| p.place.as_str()))
+    }
     /// Every model on it.
     pub fn on<'a>(&'a self, ids: &'a [String], laid: bool) -> Vec<On<'a>> {
+        self.on_side(ids, None, laid, false)
+    }
+    /// Every model on one hand of it. `left` picks the pieces made for the left one, or the right ones mirrored.
+    pub fn on_side<'a>(&'a self, ids: &'a [String], spots: Option<&'a BTreeMap<String, String>>, laid: bool, left: bool) -> Vec<On<'a>> {
         let ends: Vec<Vec3> = std::iter::once(Vec3::ZERO).chain(self.worn(ids).flat_map(|(_, p)| p.ends.iter().map(|e| Vec3::from(*e)))).collect();
         let mut out = vec![];
-        for (id, p) in self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)) {
-            let (mut place, big) = self.place(ids, &p.place, laid);
+        for (id, p) in self.worn(ids).filter(|(_, p)| p.floats.is_empty()) {
+            let place_name = self.spot(id, spots);
+            if self.hides(ids, place_name) || self.hides(ids, &p.place) {
+                continue;
+            }
+            let (mut place, big) = self.place(ids, place_name, laid);
             // Another part can also push just this one.
             for m in self.worn(ids).filter_map(|(_, other)| other.moves.get(id)) {
                 place += Vec3::from(if laid { m.laid } else { m.hand });
             }
-            for piece in if laid { &p.laid } else { &p.hand } {
-                for end in ends.iter().take(if laid && p.place == "Tip" { ends.len() } else { 1 }) {
-                    out.push(On { part: id, piece, at: place + *end + Vec3::from(piece.at) * big, turn: turned(piece.turn), size: piece.size * big });
+            let pieces = if laid {
+                &p.laid
+            } else if left {
+                if p.left.is_empty() { &p.hand } else { &p.left }
+            } else {
+                &p.hand
+            };
+            for piece in pieces {
+                for end in ends.iter().take(if laid && place_name == "Tip" { ends.len() } else { 1 }) {
+                    let flip = piece.flip || left && !laid && p.left.is_empty();
+                    out.push(On { part: id, piece, at: place + *end + Vec3::from(piece.at) * big, turn: turned(piece.turn), size: piece.size * big, flip });
                 }
             }
         }

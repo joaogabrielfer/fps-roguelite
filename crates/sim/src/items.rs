@@ -321,6 +321,8 @@ pub(crate) fn drop(sim: &mut Sim, id: &str) {
         "third_arm" => {
             let most = sim.data.run.parts.most;
             r.parts.truncate(most);
+            let keep = r.parts.clone();
+            r.spots.retain(|id, _| keep.contains(id));
         }
         _ => {}
     }

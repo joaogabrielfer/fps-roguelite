@@ -979,8 +979,16 @@ fn play() -> Result<(), String> {
                 step: bag::arrows(&keys),
                 pull: keys.hit("talk"),
                 stage: view.places_on_stage(),
+                swap: keys.hit("reload") || keys.hit("swap"),
             };
             bag.run(&hud, &did, &keys, &sim, &deck, dt);
+            if let Some(cmd) = bag.command.take() {
+                let from_menu = bag.from_menu;
+                view.before_tick(&sim);
+                sim.step(&Input { yaw: sim.player.yaw, ..Default::default() }, &[cmd]);
+                view.after_tick(&sim, &feel, &mut snd);
+                bag.show(&sim, from_menu);
+            }
             if keys.hit("picture") {
                 toast = save_picture(&root);
             }

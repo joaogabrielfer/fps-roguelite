@@ -233,6 +233,10 @@ pub struct Weapon {
     /// Where parts go on it, in the order one sees them. Places that only a part names come after these.
     #[serde(default)]
     pub places: Vec<String>,
+    /// Places that share parts with another place: for each such place, what its parts call their place.
+    /// A part whose `place` is not a place of its own fits every place mapped to it.
+    #[serde(default)]
+    pub fits: BTreeMap<String, String>,
 }
 
 /// One blow in a row. Numbers that are left out stay as they are in `[attack]`.
@@ -859,6 +863,9 @@ pub struct PartDef {
     /// The second attack it brings, one of `others` in the weapon's file.
     #[serde(default)]
     pub second: String,
+    /// When more than one place would take it, it goes here first.
+    #[serde(default)]
+    pub prefers: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -1479,11 +1486,31 @@ impl Data {
             return Err(format!("run: the shop \"{shop}\" has to be a map with a [room], an exit and a stall"));
         }
         for (weapon, all) in &self.parts {
-            for id in all.keys() {
+            let Some(def) = self.weapons.get(weapon) else {
+                return Err(format!("parts/{weapon}: there is no weapon called \"{weapon}\""));
+            };
+            for (id, p) in all {
                 crate::gifts::fit(self, &BTreeMap::new(), weapon, &[id.clone()]).map_err(|e| format!("parts/{weapon}: {id}: {e}"))?;
-                let second = &all[id].second;
-                if !second.is_empty() && !self.weapons[weapon].others.contains_key(second) {
+                let second = &p.second;
+                if !second.is_empty() && !def.others.contains_key(second) {
                     return Err(format!("parts/{weapon}: {id}: the weapon has no second attack \"{second}\""));
+                }
+                let fits = def.places.iter().any(|place| place == &p.place || def.fits.get(place) == Some(&p.place));
+                if !fits {
+                    return Err(format!("parts/{weapon}: {id}: the weapon has no place \"{}\"", p.place));
+                }
+                if !p.prefers.is_empty() && !def.places.iter().any(|place| place == &p.prefers && (place == &p.place || def.fits.get(place) == Some(&p.place))) {
+                    return Err(format!("parts/{weapon}: {id}: it prefers \"{}\", which is not a place it fits", p.prefers));
+                }
+            }
+        }
+        for (weapon, w) in &self.weapons {
+            for (place, kind) in &w.fits {
+                if !w.places.contains(place) {
+                    return Err(format!("weapons.{weapon}: fits names \"{place}\", which is not one of its places"));
+                }
+                if w.places.contains(kind) {
+                    return Err(format!("weapons.{weapon}: fits says \"{place}\" shares parts with \"{kind}\", which is a place of its own"));
                 }
             }
         }

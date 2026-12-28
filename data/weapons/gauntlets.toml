@@ -2,7 +2,8 @@ name = "Gauntlets"
 model = "gauntlets"
 draw = 0.2
 second_name = "lift"    # what [second] is called. The others come with parts
-places = ["Fists", "Arms"]
+places = ["Fists", "Right arm", "Left arm", "Masks"]
+fits = { "Right arm" = "Arm", "Left arm" = "Arm" }  # an arm part fits either arm
 row_ends = 0.75         # seconds without a punch until the row below starts again. Lift in between doesn't break it
 
 # Two iron fists. Whoever you punch flies, and hurts whoever they hit.

@@ -393,7 +393,7 @@ fn at_the_smith(weapon: &str, parts: &[&str]) -> Sim {
 }
 
 fn put_on(s: &mut Sim, part: &str, instead: Option<&str>) {
-    s.step(&Input::default(), &[Command::PutOn { part: part.into(), instead: instead.map(String::from) }]);
+    s.step(&Input::default(), &[Command::PutOn { part: part.into(), instead: instead.map(String::from), at: None }]);
 }
 
 #[test]

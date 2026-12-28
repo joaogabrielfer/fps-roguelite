@@ -547,23 +547,24 @@ impl Deck {
         if first || now.is_some() || now != b.drawn || over != self.shown {
             self.shown = over;
             b.drawn = now;
-            let with = new.as_ref().map(|n| fine.with(&b.weapon, &run.parts, &n.0));
-            let from = fine.frame(&b.weapon, &run.parts, WIDE);
-            let frame = match (&with, &new) {
-                (Some(w), Some(n)) => from.lerp(fine.frame(&b.weapon, w, WIDE), n.1),
-                _ => from,
+            let preview = new.as_ref().map(|n| gifts::preview(&sim.data, run, &n.0));
+            let parts = preview.as_ref().map_or(run.parts.as_slice(), |p| p.0.as_slice());
+            let spots = preview.as_ref().map_or(&run.spots, |p| &p.1);
+            let from = fine.frame(&b.weapon, &run.parts, Some(&run.spots), WIDE);
+            let frame = match &new {
+                Some(n) => from.lerp(fine.frame(&b.weapon, parts, Some(spots), WIDE), n.1),
+                None => from,
             };
             let o = Laid { new: new.as_ref().map(|n| n.0.as_str()), frame: Some(frame), held: Held { lean: 0.10, ..Default::default() } };
-            let parts = with.as_deref().unwrap_or(&run.parts);
-            fine.laid(&mut b.picture, &b.weapon, parts, &o);
+            fine.laid(&mut b.picture, &b.weapon, parts, Some(spots), &o);
             let all = sim.data.parts.get(&run.weapon);
             let part = |id: &str| all.and_then(|a| a.get(id));
-            let lit = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(part(id)?.place.clone()) } else { None });
+            let lit = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(run.place_for(&sim.data, id)) } else { None });
             b.on = fine
-                .places(&b.weapon, parts, WIDE, &o)
+                .places(&b.weapon, parts, Some(spots), WIDE, &o)
                 .into_iter()
                 .map(|(place, at)| {
-                    let id = parts.iter().find(|id| part(id).is_some_and(|p| p.place == place));
+                    let id = parts.iter().find(|id| spots.get(*id).map_or_else(|| part(id).is_some_and(|p| p.place == place), |s| *s == place));
                     let p = id.and_then(|id| part(id));
                     On { at, name: p.map(|p| p.name.clone()), text: p.map_or(String::new(), |p| p.text.clone()), new: new.as_ref().is_some_and(|n| Some(&n.0) == id), lit: lit.as_ref() == Some(&place), stays: stays && lit.as_ref() == Some(&place) && p.is_some(), place }
                 })

@@ -768,6 +768,7 @@ impl View {
         let wear = self.kit.weapon(&def.model);
         let you = Mat4::from_rotation_y(yaw);
         let to_world = you * self.kit.held(&def.model, parts, true)?.present;
+        let left_hand = you * Self::fists_shown()[1];
         let mut out = Shown { to_world, unit: to_world.x_axis.truncate().length(), line: vec![], left: None, ball: None, places: vec![] };
         let mut put = |name: &str, at: Vec3| out.places.push((name.into(), at));
         if wear.bare.cord && wear.hides(parts, "Cord") {
@@ -806,8 +807,10 @@ impl View {
             put("Cord", you.transform_point3(hand - Vec3::Y * ry * 1.7));
             put("Tip", you.transform_point3(hand + Vec3::new(-0.104, -0.29, 0.0)));
         } else {
-            for (name, p) in wear.places.iter().filter(|(name, _)| wear.parts.values().any(|p| p.place == **name)) {
-                put(name, to_world.transform_point3(wear.place(parts, name, false).0 + Vec3::from(p.point)));
+            let on = if wear.pair() { left_hand } else { to_world };
+            for (name, p) in wear.places.iter().filter(|(_, p)| p.shown) {
+                let at = (if p.left && wear.pair() { left_hand } else if p.left { on } else { to_world }).transform_point3(wear.place(parts, name, false).0 + Vec3::from(p.point));
+                put(name, at);
             }
         }
         Some(out)

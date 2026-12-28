@@ -125,6 +125,8 @@ pub struct Run {
     /// What each of them does at its level.
     pub powers: BTreeMap<String, f32>,
     pub parts: Vec<String>,
+    /// Which place on the weapon each part sits in, for places that share parts. Missing is its preferred place.
+    pub spots: BTreeMap<String, String>,
     /// Parts that aren't on the weapon.
     pub sack: Vec<String>,
     /// Items, relics and what is one of a kind, in the order you got them.
@@ -149,8 +151,8 @@ pub struct Run {
     pub(crate) at_work: bool,
     /// Only for trying things out: no rooms, no doors, nothing burns and nobody dies.
     pub practice: bool,
-    /// The parts and the sack of the weapons you aren't holding, in the grey room.
-    pub(crate) others: BTreeMap<String, (Vec<String>, Vec<String>)>,
+    /// The parts, where they are and the sack of the weapons you aren't holding, in the grey room.
+    pub(crate) others: BTreeMap<String, (Vec<String>, Vec<String>, BTreeMap<String, String>)>,
     /// This room has this many times more people.
     pub fuller: f32,
     /// On your feet, no faster than they carry you.
@@ -330,6 +332,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         hooks: d.masks.hooks,
         powers: BTreeMap::new(),
         parts: vec![],
+        spots: BTreeMap::new(),
         sack: vec![],
         items: vec![],
         quirks: Default::default(),

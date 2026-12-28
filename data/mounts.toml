@@ -55,7 +55,7 @@ Barrel = { hand = [0.0, 0.045, -0.400], laid = [-0.400, 0.046, 0.0], mark = [-0.
 Trigger = { hand = [0.0, 0.0, 0.020], laid = [0.020, 0.0, 0.0], mark = [0.005, -0.055, 0.0], point = [-0.04, 0.03, -0.01], show = 12.0, tall = 0.72 }
 Stock = { hand = [0.0, 0.0, 0.090], laid = [0.095, 0.0, 0.0], mark = [0.32, -0.080, 0.0], point = [0.0, -0.08, 0.20], show = 17.0, tall = 0.95 }
 Underside = { hand = [0.0, 0.002, -0.455], laid = [-0.455, -0.004, 0.0], point = [0.0, -0.05, -0.02], show = 3.0, tall = 0.86 }
-Candle = { hand = [0.0, 0.092, -0.140] }
+Candle = { hand = [0.0, 0.092, -0.140], shown = false }
 
 [shotgun.kickback]
 hand = [{ file = "on_kickback" }]
@@ -155,7 +155,7 @@ Cylinder = { hand = [0.0, 0.030, -0.090], laid = [-0.090, 0.030, 0.0], point = [
 Barrel = { hand = [0.0, 0.066, -0.156], laid = [-0.156, 0.066, 0.0], mark = [-0.34, 0.070, 0.0], point = [0.0, 0.03, -0.16], show = 5.0, tall = 0.95 }
 Hammer = { hand = [0.0, 0.030, 0.030], laid = [0.030, 0.030, 0.0], mark = [0.034, 0.090, 0.0], point = [0.0, 0.06, 0.0], show = 20.0, tall = 0.74 }
 Grip = { hand = [0.0, -0.080, 0.088], laid = [0.088, -0.080, 0.0], point = [0.0, -0.05, 0.03], show = 16.0, tall = 0.80 }
-Candle = { hand = [0.0, 0.092, -0.270] }
+Candle = { hand = [0.0, 0.092, -0.270], shown = false }
 
 [revolver.seventh_chamber]
 hand = [{ file = "on_seventh_chamber" }]
@@ -264,7 +264,7 @@ cord = true
 right = { at = [0.0, 0.014, 0.020], along = [0.0, 0.07, -1.0], kind = "around" }
 
 [whip.places]
-Candle = { hand = [0.0, 0.028, -0.180] }
+Candle = { hand = [0.0, 0.028, -0.180], shown = false }
 Handle = { hand = [0.0, 0.0, 0.0], laid = [0.0, 0.0, 0.0], mark = [0.02, 0.012, 0.0], point = [0.0, 0.01, -0.13], show = 12.0, tall = 0.8 }
 Cord = { hand = [0.0, 0.034, -0.270], laid = [0.0, 0.0, 0.0], mark = [-0.58, -0.140, 0.0], show = 6.0, tall = 1.05 }
 Tip = { hand = [0.0, 0.0, 0.0], laid = [-1.215, -0.073, 0.0], show = 3.0, tall = 0.8 }
@@ -351,8 +351,10 @@ held = [0.300, -0.175, -0.92]
 
 [gauntlets.places]
 Fists = { hand = [0.0, 0.030, -0.095], laid = [-0.095, 0.030, 0.0], point = [0.0, 0.03, -0.03], show = 8.0, tall = 0.80 }
-Arms = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85 }
-Candle = { hand = [0.0, 0.050, -0.030] }
+"Right arm" = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], mark = [0.140, 0.112, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85 }
+"Left arm" = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], mark = [0.140, -0.112, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85, left = true }
+Masks = { hand = [0.0, 0.077, 0.138], laid = [0.140, 0.0, 0.0], mark = [0.140, 0.148, 0.0], point = [0.0, 0.05, 0.0], show = 14.0, tall = 0.85 }
+Candle = { hand = [0.0, 0.050, -0.030], shown = false }
 
 [gauntlets.clap]
 hand = [{ file = "on_clap" }]
