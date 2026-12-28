@@ -149,6 +149,8 @@ pub enum Event {
     Loaded,
     /// Kicked the ground, and everyone this close goes up.
     Stomp { at: Vec3, wide: f32 },
+    /// A heavy slam sent a wave out over the ground this far.
+    Shock { at: Vec3, wide: f32, hard: f32 },
     /// Something burning sticks to somebody.
     Lit { enemy: u32 },
     /// You sent a ball of fire back.
@@ -575,6 +577,7 @@ impl Sim {
         }
         self.stomp();
         crate::heavy::floors(self);
+        crate::heavy::slamwave(self);
         self.ram();
         self.bell();
         weapon::step(self, &input, pressed);
@@ -1003,8 +1006,10 @@ impl Sim {
                 hits.push((e.id, dir * speed * d.push, speed));
             }
         }
+        // Ballast has its own wave from every slam, wider and harder the higher it was.
+        let heavy_wave = self.run.as_ref().is_some_and(|r| r.stands());
         let landed = self.events.iter().find_map(|e| match e {
-            Event::Land { fall, slam, .. } if *slam || self.player.sliding => Some(fall * self.player.pays),
+            Event::Land { fall, slam, .. } if (*slam && !heavy_wave) || self.player.sliding => Some(fall * self.player.pays),
             _ => None,
         });
         if let Some(fall) = landed.filter(|f| *f > d.land_from) {

@@ -118,9 +118,44 @@ fn nothing_pushes_you_with_ballast() {
     let mut s = room("float_shed", FLOOR, &[Thing::Item("ballast".into())]);
     let plain = room("float_shed", FLOOR, &[]);
     assert!((the(&s).most_health / the(&plain).most_health - 1.2).abs() < 0.01);
-    assert!(s.movement().run.speed < plain.movement().run.speed);
+    assert!((s.movement().run.speed / plain.movement().run.speed - 0.9).abs() < 0.01);
     s.step(&Input::default(), &[Command::TakeBack(Thing::Item("ballast".into()))]);
     assert_eq!(the(&s).most_health, the(&plain).most_health);
+}
+
+#[test]
+fn a_ballast_slam_sends_a_wave_that_grows_with_the_fall() {
+    let slam = |height: f32| -> (f32, f32, f32) {
+        let mut s = room("float_shed", FLOOR, &[Thing::Item("ballast".into())]);
+        s.step(&Input::default(), &[Command::Safe(true)]);
+        let me = s.player.pos;
+        let near = put(&mut s, "reveller", me + Vec3::new(0.0, 0.0, -2.2));
+        let far = put(&mut s, "reveller", me + Vec3::new(0.0, 0.0, -5.2));
+        let before = (s.enemy(near).unwrap().health, s.enemy(far).unwrap().health);
+        s.player.pos.y += height;
+        s.player.on_ground = false;
+        let mut wave = None;
+        for i in 0..(1.5 * HZ as f32) as u32 {
+            let mut input = Input { yaw: s.player.yaw, pitch: s.player.pitch, ..Default::default() };
+            if i > 2 {
+                input.buttons = Input::SLIDE;
+            }
+            s.step(&input, &[]);
+            if let Some(Event::Shock { wide, hard, .. }) = s.events.iter().find(|e| matches!(e, Event::Shock { .. })) {
+                let near_now = s.enemy(near).unwrap();
+                assert!(near_now.down > 0.0 || !near_now.on_ground, "not thrown off their feet");
+                wave = Some((*wide, *hard));
+            }
+        }
+        let (wide, hard) = wave.expect("no wave from the slam");
+        assert!(s.enemy(near).unwrap().health < before.0, "the one beside you wasn't hurt");
+        assert!(s.enemy(far).unwrap().health <= before.1);
+        (wide, hard, before.1 - s.enemy(far).unwrap().health)
+    };
+    let (low_w, low_h, low_far) = slam(2.0);
+    let (high_w, high_h, high_far) = slam(14.0);
+    assert!(high_w > low_w && high_h > low_h, "{low_w}/{high_w} wide, {low_h}/{high_h} hard");
+    assert!(low_far == 0.0 && high_far > 0.0, "the far one only feels a high fall: {low_far} {high_far}");
 }
 
 #[test]

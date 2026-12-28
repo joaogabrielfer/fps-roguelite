@@ -1414,6 +1414,20 @@ impl View {
                         (b.vel, b.size, b.left) = (Vec3::new(s, 0.05, c) * 17.0, b.size * 2.2, 0.55);
                     }
                 }
+                Event::Shock { at, wide, hard } => {
+                    let k = (hard / 46.0).clamp(0.15, 1.0);
+                    snd.play("quake", 0.55 + 0.45 * k, 0.85 + 0.25 * k);
+                    self.shake = self.shake.max(0.7 + 0.7 * k);
+                    self.rumble = (0.9, 0.18);
+                    self.wave(*at, *wide);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.12, wide: *wide, age: 0.0, color: hex("#d8c7a2") });
+                    for i in 0..28 {
+                        let (s, c) = (i as f32 / 28.0 * PI * 2.0).sin_cos();
+                        self.puff(*at + Vec3::Y * 0.15, 1.0);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.vel, b.size, b.left) = (Vec3::new(s, 0.08, c) * wide * 3.6, b.size * 1.9, 0.5);
+                    }
+                }
                 Event::Stomp { at, wide } => {
                     snd.play("slam", 1.0, 0.9);
                     self.shake = self.shake.max(1.1);
