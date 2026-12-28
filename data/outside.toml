@@ -26,6 +26,12 @@ up = 0.15
 side = 1.75
 turn = 0.0
 
+[handstand]
+back = 3.4
+up = -0.55
+side = 1.2
+turn = 0.0
+
 # Not an attack: falling slowly under the Paper Umbrella. Far to the side, so that it never covers what you aim at.
 [umbrella]
 back = 4.1

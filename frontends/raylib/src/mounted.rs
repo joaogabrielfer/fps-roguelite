@@ -69,6 +69,9 @@ pub struct Place {
     /// On the left one, when a weapon has one for each hand.
     #[serde(default)]
     pub left: bool,
+    /// On both hands at once, like parts on the fists.
+    #[serde(default)]
+    pub both: bool,
 }
 fn yes() -> bool {
     true
@@ -182,9 +185,12 @@ pub struct Part {
     /// Pieces for the left hand, when they are not the right ones in a mirror.
     pub left: Vec<Piece>,
     pub laid: Vec<Piece>,
-    /// Floating pieces, drawn on their own beside you instead of on the weapon.
+    /// Pieces on the table when the part is on the left one.
     #[serde(default)]
-    pub floats: Vec<Piece>,
+    pub laid_left: Vec<Piece>,
+    /// Its pieces float beside you instead of sitting on the weapon.
+    #[serde(default)]
+    pub float: bool,
     pub hides: Vec<String>,
     pub moves: BTreeMap<String, Move>,
     pub holds: [f32; 3],
@@ -237,7 +243,20 @@ impl Mounts {
                     continue;
                 }
                 let mut p: Part = v.clone().try_into().map_err(bad)?;
-                p.place = raw.get("parts").and_then(|t| t.get(weapon)?.get(id)?.get("place")?.as_str()).unwrap_or_default().into();
+                let part = raw.get("parts").and_then(|t| t.get(weapon)).and_then(|w| w.get(id));
+                let mut place = part.and_then(|p| p.get("place")?.as_str()).unwrap_or_default().to_string();
+                if let Some(def) = raw.get("weapons").and_then(|t| t.get(weapon)) {
+                    let places: Vec<String> = def.get("places").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| Some(v.as_str()?.into())).collect()).unwrap_or_default();
+                    if !places.is_empty() && !places.contains(&place) {
+                        let prefers = part.and_then(|p| p.get("prefers")?.as_str()).unwrap_or_default();
+                        if !prefers.is_empty() && places.contains(&prefers.to_string()) {
+                            place = prefers.into();
+                        } else if let Some(slot) = places.iter().find(|s| def.get("fits").and_then(|f| f.get(s.as_str())).and_then(Value::as_str) == Some(place.as_str())) {
+                            place = slot.clone();
+                        }
+                    }
+                }
+                p.place = place;
                 w.parts.insert(id.clone(), p);
             }
             out.0.insert(weapon.clone(), w);
@@ -289,7 +308,7 @@ impl Weapon {
     pub fn on_side<'a>(&'a self, ids: &'a [String], spots: Option<&'a BTreeMap<String, String>>, laid: bool, left: bool) -> Vec<On<'a>> {
         let ends: Vec<Vec3> = std::iter::once(Vec3::ZERO).chain(self.worn(ids).flat_map(|(_, p)| p.ends.iter().map(|e| Vec3::from(*e)))).collect();
         let mut out = vec![];
-        for (id, p) in self.worn(ids).filter(|(_, p)| p.floats.is_empty()) {
+        for (id, p) in self.worn(ids).filter(|(_, p)| !(p.float && !laid)) {
             let place_name = self.spot(id, spots);
             if self.hides(ids, place_name) || self.hides(ids, &p.place) {
                 continue;
@@ -300,7 +319,7 @@ impl Weapon {
                 place += Vec3::from(if laid { m.laid } else { m.hand });
             }
             let pieces = if laid {
-                &p.laid
+                if self.places.get(place_name).is_some_and(|place| place.left) && !p.laid_left.is_empty() { &p.laid_left } else { &p.laid }
             } else if left {
                 if p.left.is_empty() { &p.hand } else { &p.left }
             } else {

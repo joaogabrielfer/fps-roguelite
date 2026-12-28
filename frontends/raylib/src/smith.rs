@@ -377,7 +377,7 @@ impl Smith {
                         hud.thing(t, cx, y + q(41.0), s, s, 1.0);
                     }
                     mid(&p.name, cx, y + h - q(43.0), q(18.0), Face::Title, if hot { LIT } else { PAPER }, w - q(10.0));
-                    mid(&format!("for the {}", p.place.to_lowercase()), cx, y + h - q(21.0), q(12.5), Face::Text, QUIET, w - q(10.0));
+                    mid(&format!("for the {}", r.place_for(&sim.data, id).to_lowercase()), cx, y + h - q(21.0), q(12.5), Face::Text, QUIET, w - q(10.0));
                 } else {
                     mid("empty", cx, y + h * 0.5 - q(8.0), q(14.0), Face::Text, FAINT, w);
                 }

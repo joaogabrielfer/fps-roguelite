@@ -57,6 +57,36 @@ windup = 0.20
 cooldown = 1.9
 topples = 4.0           # big ones fall from it
 
+# Clap: the hook with both hands, a wave ahead. Head-on and wide, knocks a whole group down.
+[acts.clap]
+shape = "cone"
+angle = 105.0
+range = 6.0
+damage = 34.0
+push = 10.0
+lift = -1.0
+most = 0                # everyone in front of you
+flings = false
+topples = 4.0
+windup = 0.13
+cooldown = 0.9
+
+# Piston: when the pressure is full, Lift drags you through everyone ahead.
+[acts.launch]
+shape = "cone"
+angle = 85.0
+range = 10.0
+damage = 60.0
+push = 14.0
+lift = 6.0
+most = 0
+flings = true
+topples = 3.0
+windup = 0.07
+cooldown = 0.55
+launch = 26.0           # metres a second forward
+launch_up = 3.5         # and this much up
+
 # Hits somebody up into the air. Punch them there and they fly like a cannonball.
 [second]
 text = "Hits somebody up into the air. Punch them there and they fly like a cannonball"

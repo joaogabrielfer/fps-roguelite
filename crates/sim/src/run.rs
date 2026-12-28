@@ -174,6 +174,10 @@ pub struct Run {
     pub row: u32,
     pub since_row: f32,
     pub since_bang: f32,
+    /// Piston: how much steam is built up, from 0 to 1.
+    pub steam: f32,
+    /// Too Many Hands: the blows on their way to happen again, and who the first one hit.
+    pub(crate) echoes: Vec<crate::weapon::Echo>,
     /// The second wave of a slam: when, where and how hard.
     pub(crate) after: Option<(f32, Vec3, f32)>,
     pub(crate) veil_torn: bool,
@@ -362,6 +366,8 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         row: 0,
         since_row: 9.0,
         since_bang: 99.0,
+        steam: 0.0,
+        echoes: vec![],
         after: None,
         veil_torn: false,
         twice: false,
@@ -769,6 +775,7 @@ const SOONER: f32 = 1.7;
 pub fn step(sim: &mut Sim) {
     let data = sim.data.clone();
     let d = &data.run;
+    let hits = sim.events.iter().filter(|e| matches!(e, Event::Hit { .. })).count() as f32;
     let Some(r) = &mut sim.run else { return };
     if matches!(r.phase, Phase::Over(_)) {
         return;
@@ -776,6 +783,14 @@ pub fn step(sim: &mut Sim) {
     night::clock(r);
     for t in [&mut r.since_hurt, &mut r.since_perfect, &mut r.since_kill] {
         *t = (*t + DT).min(9.0);
+    }
+    if r.part("piston") && hits > 0.0 {
+        let need = data.parts.get(&r.weapon).and_then(|all| all.get("piston")).and_then(|p| p.much.first()).copied().unwrap_or(10.0).max(1.0);
+        let was = r.steam;
+        r.steam = (r.steam + hits / need).min(1.0);
+        if was < 1.0 && r.steam >= 1.0 {
+            sim.events.push(Event::Whistle { at: sim.player.middle(&data.movement) });
+        }
     }
 
     // What this step's kills are worth.

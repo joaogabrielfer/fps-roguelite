@@ -94,6 +94,11 @@ land_push = 0.95        # part of the fall that becomes their speed, all around 
 land_reach = 2.4
 
 # Anyone who flies hurts whoever they hit, and themselves. Thrown by the whip, rammed or knocked over: all the same.
+# Handstand: a slam lands on your hands, and the jump right after it goes higher.
+[handstand]
+jump = 15.5
+window = 0.5
+
 [crash]
 from = 8.0              # slower than this hurts nobody
 damage = 1.6            # for every m/s above that

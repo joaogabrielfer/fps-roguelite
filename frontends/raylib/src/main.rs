@@ -110,7 +110,7 @@ For tests, without showing a window:
   --act attack:0.1        this long after pressing a button: attack, second, reload, jump, slide, burn or gear,
                           or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind
   --drop 12,-40           with --act: from this high in the air, looking this far up or down
-  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet or umbrella, this long
+  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet, handstand or umbrella, this long
                           after it starts, also on the way back (held ones let go after 1 s)
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up

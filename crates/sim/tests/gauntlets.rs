@@ -289,7 +289,7 @@ fn a_run_with_gauntlets_offers_doors_and_level_ups_for_twelve_rooms() {
         go(&mut s, 0.1, 0);
         assert_eq!(s.run.as_ref().unwrap().phase, Phase::Clear, "room {room}");
         let doors = s.run.as_ref().unwrap().doors.clone();
-        assert!(!doors.is_empty() && !doors.contains(&DoorKind::Part), "room {room}: {doors:?}");
+        assert!(!doors.is_empty(), "room {room}: {doors:?}");
         s.step(&Input::default(), &[Command::LevelUp]);
         let cards = s.run.as_ref().unwrap().cards.clone();
         assert!(!cards.is_empty(), "no level-up cards in room {room}");

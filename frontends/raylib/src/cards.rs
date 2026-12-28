@@ -564,7 +564,7 @@ impl Deck {
                 .places(&b.weapon, parts, Some(spots), WIDE, &o)
                 .into_iter()
                 .map(|(place, at)| {
-                    let id = parts.iter().find(|id| spots.get(*id).map_or_else(|| part(id).is_some_and(|p| p.place == place), |s| *s == place));
+                    let id = parts.iter().find(|id| spots.get(*id).map_or_else(|| run.slot_of(&sim.data, id).as_deref() == Some(place.as_str()), |s| *s == place));
                     let p = id.and_then(|id| part(id));
                     On { at, name: p.map(|p| p.name.clone()), text: p.map_or(String::new(), |p| p.text.clone()), new: new.as_ref().is_some_and(|n| Some(&n.0) == id), lit: lit.as_ref() == Some(&place), stays: stays && lit.as_ref() == Some(&place) && p.is_some(), place }
                 })
@@ -969,14 +969,20 @@ impl Deck {
             [[255, 216, 116], [250, 238, 212], [255, 216, 116]],
             [[250, 244, 226], [236, 234, 222], [255, 214, 120]],
         ][kind];
-        let map = part.and_then(|p| self.weapon_map(sim, fine, &p.place, [[92, 62, 38], [70, 124, 116], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
+        let place = part.map(|p| run.map_or_else(|| p.place.clone(), |r| r.place_for(&sim.data, &say.art)));
+        let goes = part.zip(run).and_then(|(_, r)| gifts::goes(&sim.data, r, &say.art));
+        let map = part.and_then(|_| self.weapon_map(sim, fine, place.as_deref().unwrap_or(""), [[92, 62, 38], [70, 124, 116], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
         // It would wait in your sack: a patch with an arrow says so.
-        let patch = part.zip(run).filter(|(_, r)| gifts::goes(&sim.data, r, &say.art).is_some_and(|g| g.waits)).map(|_| {
+        let patch = goes.as_ref().filter(|g| g.waits).and_then(|_| part).map(|_| {
             let mut t = printed(110.0 * q, 110.0 * q, || {});
             fine.draw(&mut t, "sack", Held { turn: 0.2, lean: 0.35, near: 0.95, ..Default::default() });
             t
         });
         let waits = patch.is_some();
+        let old = goes.as_ref().and_then(|g| g.off.as_ref()).filter(|_| !waits).and_then(|id| {
+            let r = run?;
+            sim.data.parts.get(&r.weapon)?.get(id)
+        });
         let paper = printed(W * q, H * q, || {
             print.layer(&format!("real/tag_{kind}"), false, 0.0, 0.0, W * q, H * q, [255; 3], 1.0);
             let bold = |s: &str, y: f32, px: f32, f: Face, c: Rgb| {
@@ -1003,8 +1009,7 @@ impl Deck {
                 let (tw, th) = (t.texture.width as f32, t.texture.height as f32);
                 let to = ffi::Rectangle { x: 56.0 * q, y: (792.0 - h * 0.5) * q, width: w * q, height: h * q };
                 unsafe { ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: tw, height: -th }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
-                let old = run.and_then(|r| r.parts.iter().filter(|o| *o != &say.art).filter_map(|o| sim.data.parts.get(&r.weapon)?.get(o)).find(|o| o.place == p.place));
-                let under = old.filter(|_| !waits).map(|o| format!("replaces {}", o.name));
+                let under = old.map(|o| format!("replaces {}", o.name));
                 if let Some(t) = &patch {
                     sack_patch(t, 556.0 * q, 806.0 * q, 74.0 * q);
                 }
@@ -1013,12 +1018,13 @@ impl Deck {
                     let px = 31.0 * (184.0 / (print.width(t, 31.0 * q, Face::Text) / q)).min(1.0);
                     print.write(t, 374.0 * q, (811.0 - px * 0.5) * q, px * q, Face::Text, ink, 1.0);
                 }
+                let place = place.as_deref().unwrap_or(&p.place);
                 let mut px = if under.is_some() { 40.0 } else { 46.0 };
-                px *= (if patch.is_some() { 104.0 } else { 204.0 } / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
+                px *= (if patch.is_some() { 104.0 } else { 204.0 } / (print.width(place, px * q, Face::Title) / q)).min(1.0);
                 if kind > 0 {
-                    print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
+                    print.write(place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
                 }
-                print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
+                print.write(place, 374.0 * q, (782.0 - up - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
             } else if !say.more.is_empty() {
                 bold(&say.more, 790.0, 42.0, Face::Text, accent);
             }

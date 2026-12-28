@@ -275,10 +275,21 @@ impl Run {
     }
     /// The place a part on the weapon is in, or the one it would go to first.
     pub fn place_for(&self, data: &Data, id: &str) -> String {
-        self.free_slot(data, id)
-            .or_else(|| self.slot_of(data, id))
-            .or_else(|| data.parts.get(&self.weapon)?.get(id).map(|p| p.place.clone()))
-            .unwrap_or_default()
+        if self.part(id) {
+            if let Some(place) = self.slot_of(data, id) {
+                return place;
+            }
+        }
+        if let Some(place) = self.free_slot(data, id) {
+            return place;
+        }
+        let Some(p) = data.parts.get(&self.weapon).and_then(|all| all.get(id)) else { return String::new() };
+        let ok = places_for(data, &self.weapon, id);
+        if !p.prefers.is_empty() && ok.contains(&p.prefers) {
+            p.prefers.clone()
+        } else {
+            ok.first().cloned().unwrap_or_else(|| p.place.clone())
+        }
     }
     /// Puts a part on the weapon, in this place.
     fn fit_at(&mut self, id: String, place: String) {
@@ -1086,11 +1097,11 @@ pub fn places_for(data: &Data, weapon: &str, id: &str) -> Vec<String> {
 
 pub fn bench(data: &Data, r: &Run) -> Bench {
     let d = &data.run.parts;
-    let piece = |id: &String| {
+    let piece = |id: &String, place: String| {
         let p = data.parts.get(&r.weapon)?.get(id)?;
-        Some(Piece { id: id.clone(), name: p.name.clone(), place: p.place.clone(), rank: p.rank, text: p.text.clone(), sells: d.sell[p.rank.min(2)] })
+        Some(Piece { id: id.clone(), name: p.name.clone(), place, rank: p.rank, text: p.text.clone(), sells: d.sell[p.rank.min(2)] })
     };
-    let slot = |place: String| Slot { part: r.in_place(data, &place).and_then(piece), place };
+    let slot = |place: String| Slot { part: r.in_place(data, &place).and_then(|id| piece(id, place.clone())), place };
     let mut slots: Vec<Slot> = places(data, &r.weapon).into_iter().map(slot).collect();
     // The one a third arm holds.
     let extra: Vec<Slot> = r
@@ -1098,10 +1109,14 @@ pub fn bench(data: &Data, r: &Run) -> Bench {
         .iter()
         .enumerate()
         .filter(|(i, id)| r.parts[..*i].iter().any(|other| r.slot_of(data, other) == r.slot_of(data, id) && r.slot_of(data, id).is_some()))
-        .filter_map(|(_, id)| Some(Slot { place: r.slot_of(data, id)?, part: piece(id) }))
+        .filter_map(|(_, id)| {
+            let place = r.slot_of(data, id)?;
+            Some(Slot { part: piece(id, place.clone()), place })
+        })
         .collect();
     slots.extend(extra);
-    Bench { slots, sack: r.sack.iter().filter_map(piece).collect(), most: r.most_parts(data), room: d.sack }
+    let sack = r.sack.iter().filter_map(|id| piece(id, r.place_for(data, id))).collect();
+    Bench { slots, sack, most: r.most_parts(data), room: d.sack }
 }
 
 /// Your weapon with one part added, and where every part sits, for a picture of what it would look like.
@@ -1629,8 +1644,9 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
         }
         Thing::Part(id) => {
             let Some(all) = data.parts.get(&run.weapon) else { return out };
-            let Some(p) = all.get(id) else { return out };
+            if all.get(id).is_none() { return out; }
             let old = run.in_the_way(data, id).map(|i| run.parts[i].clone()).filter(|o| o != id);
+            let place = run.place_for(data, id);
             let mut parts: Vec<String> = run.parts.iter().filter(|o| Some(*o) != old.as_ref() && *o != id).cloned().collect();
             let before = fit(data, seconds, &run.weapon, &run.parts);
             parts.push(id.clone());
@@ -1657,12 +1673,12 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
             }
             let goes = goes(data, run, id).unwrap_or_default();
             match old.and_then(|o| all.get(&o)) {
-                Some(o) if goes.waits => out.push(line("Into your sack", format!("{} is on your {}. A weaponsmith can swap them", o.name, p.place))),
+                Some(o) if goes.waits => out.push(line("Into your sack", format!("{} is on your {}. A weaponsmith can swap them", o.name, place))),
                 None if goes.waits => out.push(line("Into your sack", format!("your weapon already has {} parts. A weaponsmith can swap one", run.most_parts(data)))),
                 Some(o) => out.push(Detail { head: "Comes off".into(), text: format!("{}, into your sack. {}", o.name, o.text), good: Some(false) }),
                 None if run.part(id) => {}
-                None if goes.asks => out.push(line(&p.place, "free, but your weapon is full. You choose what comes off".into())),
-                None => out.push(line(&p.place, "nothing there yet".into())),
+                None if goes.asks => out.push(line(&place, "free, but your weapon is full. You choose what comes off".into())),
+                None => out.push(line(&place, "nothing there yet".into())),
             }
             if let Some(o) = goes.lost.and_then(|o| all.get(&o)) {
                 out.push(Detail { head: "Your sack is full".into(), text: format!("{} falls out", o.name), good: Some(false) });
@@ -1741,15 +1757,16 @@ fn plain_words(data: &Data, run: &Run, c: &Card) -> Words {
         Thing::Part(id) => data.parts.get(&run.weapon).and_then(|p| p.get(id)).map_or_else(Words::default, |p| {
             let there = run.in_the_way(data, id).filter(|_| !run.part(id));
             let old = there.and_then(|i| data.parts[&run.weapon].get(&run.parts[i]));
+            let place = run.place_for(data, id);
             Words {
                 art: id.clone(),
                 name: p.name.clone(),
                 much: String::new(),
                 text: p.text.clone(),
                 more: match old {
-                    _ if !run.part(id) && goes(data, run, id).is_some_and(|g| g.waits) => format!("{}, into your sack", p.place),
-                    Some(o) => format!("{}, instead of {}", p.place, o.name),
-                    None => p.place.clone(),
+                    _ if !run.part(id) && goes(data, run, id).is_some_and(|g| g.waits) => format!("{}, into your sack", place),
+                    Some(o) => format!("{}, instead of {}", place, o.name),
+                    None => place,
                 },
                 rank: RANKS[p.rank.min(2)],
             }

@@ -885,7 +885,11 @@ impl Bag {
                 let Some(p) = sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)) else { return };
                 let rank = p.rank.min(2);
                 let on = matches!(what, What::Place(..));
-                let under = format!("{}, {}", RANKS[rank], if on { format!("on your {}", p.place.to_lowercase()) } else { format!("for your {}, in your sack", p.place.to_lowercase()) });
+                let place = match &what {
+                    What::Place(place, _) => place.clone(),
+                    _ => r.place_for(&sim.data, id),
+                };
+                let under = format!("{}, {}", RANKS[rank], if on { format!("on your {}", place.to_lowercase()) } else { format!("for your {}, in your sack", place.to_lowercase()) });
                 let mut y = title(&p.name, &under, TONES[rank]);
                 y = block(&p.text, tx, y, wide, q(18.0), INK) + q(10.0);
                 rule(y);
@@ -1206,7 +1210,8 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
         What::Sack(id) => {
             let Some(p) = sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)) else { return };
             let rank = p.rank.min(2);
-            let mut at = title(&p.name, &format!("{}, for your {}, in your sack", RANKS[rank], p.place.to_lowercase()), TONES[rank]);
+            let place = r.place_for(&sim.data, id);
+            let mut at = title(&p.name, &format!("{}, for your {}, in your sack", RANKS[rank], place.to_lowercase()), TONES[rank]);
             at = block(&p.text, at, q(16.0), INK) + q(10.0);
             write("What it would change", tx, at, q(13.0), Face::Text, FADED);
             at += q(18.0);

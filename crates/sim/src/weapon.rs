@@ -37,6 +37,12 @@ pub struct Arms {
     pub blow: usize,
     pub idle: f32,
     pub around: f32,
+    /// One-Two: how many hits in a row since the last miss or wait.
+    pub two: u32,
+    /// The blow on its way is the Piston's launch, not Lift.
+    pub launch: bool,
+    /// How much faster the next punch is than the weapon's own, for One-Two and the pause after it.
+    pub quick: f32,
     pub(crate) want: [f32; 2],
     /// Only for a gun with a cylinder.
     pub six: crate::revolver::Six,
@@ -63,6 +69,9 @@ impl Arms {
             blow: 0,
             idle: 9.0,
             around: 0.0,
+            two: 0,
+            launch: false,
+            quick: 1.0,
             want: [9.0; 2],
             six: Default::default(),
         }
@@ -100,11 +109,62 @@ pub fn second_name<'a>(data: &'a Data, seconds: &'a std::collections::BTreeMap<S
 /// A press this many seconds too early still counts, for a gun where every shot has its own.
 const EARLY: f32 = 0.25;
 
+/// A blow that Too Many Hands copies a moment later.
+#[derive(Clone, Debug)]
+pub struct Echo {
+    left: f32,
+    def: Attack,
+    /// Who the first blow hit, so the copy can pick somebody else if there is somebody.
+    skip: Vec<u32>,
+    eye: Vec3,
+    look: Vec3,
+}
+
+/// A number from a part's `much`, or what the rules fall back to.
+fn much(data: &Data, weapon: &str, id: &str, i: usize, fallback: f32) -> f32 {
+    data.parts.get(weapon).and_then(|all| all.get(id)).and_then(|p| p.much.get(i)).copied().unwrap_or(fallback)
+}
+
+/// Copies of blows from Too Many Hands that are due.
+fn copies(sim: &mut Sim, data: &Data) {
+    let due: Vec<Echo> = match &mut sim.run {
+        Some(r) => {
+            r.echoes.iter_mut().for_each(|e| e.left -= DT);
+            let (due, keep): (Vec<Echo>, Vec<Echo>) = r.echoes.drain(..).partition(|e| e.left <= 0.0);
+            r.echoes = keep;
+            due
+        }
+        None => return,
+    };
+    for e in due {
+        let at = sim.player.middle(&data.movement);
+        sim.events.push(Event::CopyHands { at });
+        hit_from(sim, data, &e.def, false, e.eye, e.look, &e.skip);
+    }
+}
+
 /// Runs the weapon for one step. `pressed` holds the buttons that went down just now.
 pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let data = sim.data.clone();
+    copies(sim, &data);
     let Some(w) = sim.weapon().cloned() else { return };
     let w = &w;
+    let (one_two, clap, piston_act, launch, two_per, two_most) = {
+        let r = sim.run.as_ref().filter(|r| r.weapon == sim.arms.weapon);
+        let part = |id: &str| r.is_some_and(|r| r.part(id));
+        let act = |id: &str| r.and_then(|r| data.parts.get(&r.weapon)?.get(id)).and_then(|p| w.acts.get(&p.act)).cloned();
+        let piston_act = if part("piston") { act("piston") } else { None };
+        let launch = if piston_act.is_some() && r.is_some_and(|r| r.steam >= 1.0) { piston_act.clone() } else { None };
+        let one = part("one_two");
+        (
+            one,
+            if part("clap") { act("clap") } else { None },
+            piston_act,
+            launch,
+            r.map(|r| much(&data, &r.weapon, "one_two", 0, 0.1)).unwrap_or(0.1),
+            r.map(|r| much(&data, &r.weapon, "one_two", 1, 0.8)).unwrap_or(0.8),
+        )
+    };
     let rate = sim.run.as_ref().map_or(1.0, |r| r.rate());
     let quick = sim.run.as_ref().is_some_and(|r| r.has(Stat::Handling)) && sim.player.sliding;
     let free = sim.run.as_ref().is_some_and(|r| r.has(Stat::Capacity)) && sim.rng.unit() < 0.1;
@@ -205,8 +265,14 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             return;
         }
         a.windup = None;
+        let launching = a.launch;
+        a.launch = false;
         let first = w.blow(a.blow);
-        let def = if second { w.second.as_ref() } else { Some(&first) };
+        let def = if second {
+            if launching { piston_act.as_ref() } else { w.second.as_ref() }
+        } else {
+            Some(&first)
+        };
         if let Some(def) = def {
             strike(sim, &data, def, second);
         }
@@ -215,12 +281,24 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     if a.cooldown > 0.0 {
         return;
     }
+    if !one_two {
+        a.two = 0;
+        a.quick = 1.0;
+    }
     if a.idle > w.row_ends {
         a.next = 0;
+        a.two = 0;
     }
-    let first = w.blow(a.next);
+    if one_two && !w.row.get(a.next).is_some_and(|b| matches!(b.how.as_str(), "right" | "left")) {
+        a.next = (0..w.row.len()).map(|step| (a.next + step) % w.row.len()).find(|i| matches!(w.row.get(*i).map(|b| b.how.as_str()), Some("right" | "left"))).unwrap_or(0);
+    }
+    let first = match &clap {
+        Some(act) if w.row.get(a.next).is_some_and(|b| b.how == "hook") => act.clone(),
+        _ => w.blow(a.next),
+    };
     for second in [false, true] {
-        let Some(def) = (if second { w.second.as_ref() } else { Some(&first) }) else { continue };
+        let launching = second && launch.is_some();
+        let Some(def) = (if second { if launching { launch.as_ref() } else { w.second.as_ref() } } else { Some(&first) }) else { continue };
         // Those two are held, and have their own way.
         if second && (def.aims > 0.0 || def.finds > 0.0) {
             continue;
@@ -232,9 +310,19 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         }
         a.want[second as usize] = 9.0;
         a.loaded -= if free { 0 } else { def.cost.min(a.loaded) };
-        a.cooldown = def.cooldown / rate;
+        let quicker = if one_two && !second { 1.0 + (two_per * a.two as f32).min(two_most) } else { 1.0 };
+        if one_two && !second {
+            a.quick = quicker;
+        }
+        a.cooldown = def.cooldown / rate / quicker;
         let normal = a.cooldown;
-        a.windup = Some((def.windup, second));
+        a.windup = Some((def.windup / quicker, second));
+        a.launch = launching;
+        if launching {
+            if let Some(r) = sim.run.as_mut() {
+                r.steam = 0.0;
+            }
+        }
         if second {
             a.since_second = 0.0;
         } else {
@@ -252,7 +340,12 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             let a = &mut sim.arms;
             a.fist += 1;
             a.blow = a.next;
-            a.next = if w.row.is_empty() { 0 } else { (a.next + 1) % w.row.len() };
+            if one_two {
+                let next = (1..=w.row.len()).map(|step| (a.next + step) % w.row.len()).find(|i| matches!(w.row.get(*i).map(|b| b.how.as_str()), Some("right" | "left")));
+                a.next = next.unwrap_or(0);
+            } else {
+                a.next = if w.row.is_empty() { 0 } else { (a.next + 1) % w.row.len() };
+            }
             step_in(sim, &data, def);
             if skid && sim.player.sliding && sim.player.on_ground {
                 let m = sim.movement().clone();
@@ -375,7 +468,25 @@ pub(crate) fn strike(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     let before = sim.events.len();
     let def = &crate::revolver::ready(sim, def, second);
     blow(sim, data, def, second);
-    if sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. } | Event::Caught { .. })) {
+    let hit = sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. } | Event::Caught { .. }));
+    if !second && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("one_two")) {
+        if sim.events[before..].iter().any(|e| matches!(e, Event::Hit { .. })) {
+            sim.arms.two = sim.arms.two.saturating_add(1);
+        } else {
+            sim.arms.two = 0;
+        }
+    }
+    if !second && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("too_many_hands")) {
+        let skip: Vec<u32> = sim.events[before..].iter().filter_map(|e| if let Event::Hit { enemy, .. } = e { Some(*enemy) } else { None }).collect();
+        if !skip.is_empty() {
+            let (eye, look) = (sim.player.eye(&data.movement), sim.player.look());
+            let delay = sim.run.as_ref().map_or(0.28, |r| much(data, &r.weapon, "too_many_hands", 0, 0.28));
+            if let Some(r) = sim.run.as_mut() {
+                r.echoes.push(Echo { left: delay, def: def.clone(), skip, eye, look });
+            }
+        }
+    }
+    if hit {
         crate::items::landed(sim);
         if second && short(sim) && sim.arms.loaded == 0 {
             // The only way a shell gets in. And the shot may follow at once.
@@ -394,6 +505,11 @@ pub(crate) fn short(sim: &Sim) -> bool {
 fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     let k = run_up(sim, def);
     let def = Attack { damage: def.damage * k, blast_damage: def.blast_damage * k, range: def.range * (1.0 + (k - 1.0) * 0.2), ..def.clone() };
+    if def.launch > 0.0 {
+        let look = sim.player.look();
+        sim.player.launch(look, def.launch, def.launch_up);
+        sim.events.push(Event::Launch { at: sim.player.pos });
+    }
     if second {
         return hit(sim, data, &def, second);
     }
@@ -422,6 +538,10 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
 fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
     let eye = sim.player.eye(&data.movement);
     let look = sim.player.look();
+    hit_from(sim, data, def, second, eye, look, &[]);
+}
+
+fn hit_from(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: Vec3, look: Vec3, skip: &[u32]) {
     // Balls that go home when you hit them, with anything you have.
     let (reach, wide) = match def.shape {
         Shape::Line => (def.range, 1.1),
@@ -449,6 +569,9 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     .then(|| (e.id, l, to.dot(look) / l.max(0.01)))
                 })
                 .collect();
+            if !skip.is_empty() && hits.iter().any(|h| !skip.contains(&h.0)) {
+                hits.retain(|h| !skip.contains(&h.0));
+            }
             // Those closest to where you look, then those nearest.
             hits.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.total_cmp(&b.1)).then(a.0.cmp(&b.0)));
             if def.most > 0 {

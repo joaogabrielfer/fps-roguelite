@@ -120,6 +120,9 @@ pub struct Person {
     pub kicks: bent::Moves,
     pub kneels: bent::Moves,
     pub lies: bent::Moves,
+    /// Handstand: down onto the hands, then over and off them.
+    pub hands: bent::Moves,
+    pub rolls: bent::Moves,
 }
 /// The same for everybody else, in several copies.
 pub struct Stranger {
@@ -179,7 +182,18 @@ pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
     let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));
     let body = Model::read(files, "body_0")?;
     let moves = |to, steps, winds| bent::Moves::new(&body, &p, to, steps, winds);
-    Ok((all, Person { body: body.mesh(&p), head: mesh("head_0")?, arm: mesh("arm_0")?, slides: moves(bent::SLIDES, 5, 3), tucks: moves(bent::TUCKS, 3, 0), kicks: bent::Moves::between(&body, &p, bent::TUCKS, bent::KICKS, 5, 2), kneels: moves(bent::KNEELS, 9, 0), lies: moves(bent::LIES, 9, 0) }))
+    Ok((all, Person {
+        body: body.mesh(&p),
+        head: mesh("head_0")?,
+        arm: mesh("arm_0")?,
+        slides: moves(bent::SLIDES, 5, 3),
+        tucks: moves(bent::TUCKS, 3, 0),
+        kicks: bent::Moves::between(&body, &p, bent::TUCKS, bent::KICKS, 5, 2),
+        kneels: moves(bent::KNEELS, 9, 0),
+        lies: moves(bent::LIES, 9, 0),
+        hands: moves(bent::HANDS, 5, 2),
+        rolls: bent::Moves::between(&body, &p, bent::HANDS, bent::TUCKS, 5, 0),
+    }))
 }
 
 /// What each material in the models looks like.

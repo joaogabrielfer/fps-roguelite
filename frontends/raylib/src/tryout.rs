@@ -52,8 +52,8 @@ pub struct Table {
     at: Option<usize>,
     age: f32,
     pictures: BTreeMap<String, ffi::RenderTexture2D>,
-    /// Each weapon with its parts, and which parts those were.
-    weapons: BTreeMap<String, (Vec<String>, ffi::RenderTexture2D)>,
+    /// Each weapon with its parts, which parts those were, and where they sat.
+    weapons: BTreeMap<String, (Vec<String>, BTreeMap<String, String>, ffi::RenderTexture2D)>,
     pub sounds: Vec<(&'static str, f32, f32)>,
 }
 
@@ -75,7 +75,7 @@ impl Table {
     pub fn close(&mut self) {
         self.open = false;
         std::mem::take(&mut self.pictures).into_values().for_each(drop_target);
-        std::mem::take(&mut self.weapons).into_values().for_each(|w| drop_target(w.1));
+        std::mem::take(&mut self.weapons).into_values().for_each(|w| drop_target(w.2));
     }
     /// For pictures: this shelf, with the mouse nowhere.
     pub fn named(&mut self, s: &str) -> bool {
@@ -91,13 +91,13 @@ impl Table {
         let q = |v: f32| v * high as f32 / 540.0;
         for (id, w) in &sim.data.weapons {
             let (parts, spots) = sim.run.as_ref().filter(|r| r.weapon == *id).map_or((vec![], BTreeMap::new()), |r| (r.parts.clone(), r.spots.clone()));
-            if self.weapons.get(id).is_none_or(|p| p.0 != parts) {
+            if self.weapons.get(id).is_none_or(|p| p.0 != parts || p.1 != spots) {
                 let mut on = match self.weapons.remove(id) {
-                    Some(p) => p.1,
+                    Some(p) => p.2,
                     None => printed(q(560.0), q(560.0 / 3.4), || {}),
                 };
                 fine.laid(&mut on, &w.model, &parts, Some(&spots), &Laid { held: Held { lean: 0.10, near: 0.94, ..Default::default() }, ..Default::default() });
-                self.weapons.insert(id.clone(), (parts, on));
+                self.weapons.insert(id.clone(), (parts, spots, on));
             }
         }
         let parts = sim.data.parts.get(&sim.arms.weapon).into_iter().flat_map(|p| p.keys());
@@ -209,7 +209,7 @@ impl Table {
                     framed(b, hot, if on { ON } else { CELL });
                     if let Some(p) = self.weapons.get(id) {
                         let wide = w - q(16.0);
-                        hud.thing(&p.1, b[0] + w * 0.5, b[1] + q(54.0), wide, wide / 3.4, 1.0);
+                        hud.thing(&p.2, b[0] + w * 0.5, b[1] + q(54.0), wide, wide / 3.4, 1.0);
                     }
                     mid(&def.name, b[0] + w * 0.5, b[1] + q(98.0), q(22.0), Face::Title, if on { LIT } else { PAPER }, w);
                     if hot {
@@ -254,12 +254,12 @@ impl Table {
                 let places = gifts::places(&sim.data, &sim.arms.weapon);
                 let w = sw / places.len().max(1) as f32;
                 let cell = (w - q(8.0)).min(q(112.0));
-                let most = places.iter().map(|p| have.iter().filter(|e| part_place(sim, e) == Some(p)).count()).max().unwrap_or(1).max(1);
+                let most = places.iter().map(|p| have.iter().filter(|e| part_place(sim, e).as_deref() == Some(p.as_str())).count()).max().unwrap_or(1).max(1);
                 let tall = ((shelf[3] - q(48.0)) / most as f32 - q(6.0)).min(q(98.0));
                 for (i, place) in places.iter().enumerate() {
                     let x = sx + (i as f32 + 0.5) * w;
                     mid(place, x, sy - q(2.0), q(17.0), Face::Title, QUIET, w - q(6.0));
-                    for (k, e) in have.iter().filter(|e| part_place(sim, e) == Some(place)).enumerate() {
+                    for (k, e) in have.iter().filter(|e| part_place(sim, e).as_deref() == Some(place.as_str())).enumerate() {
                         let b = [x - cell * 0.5, sy + q(24.0) + k as f32 * (tall + q(6.0)), cell, tall];
                         let (hot, hit) = spot(b);
                         let Thing::Part(id) = &e.card.what else { continue };
@@ -517,7 +517,7 @@ impl Table {
         write("On you now", rx + q(14.0), you[1] + q(9.0), q(20.0), Face::Title, PAPER);
         if let Some(p) = self.weapons.get(&sim.arms.weapon) {
             let wide = q(236.0);
-            hud.thing(&p.1, rx + q(132.0), you[1] + q(68.0), wide, wide / 3.4, 1.0);
+            hud.thing(&p.2, rx + q(132.0), you[1] + q(68.0), wide, wide / 3.4, 1.0);
         }
         let mut lines: Vec<(String, String)> = vec![];
         let name = sim.data.weapons.get(&sim.arms.weapon).map_or("", |w| &w.name);
@@ -525,7 +525,8 @@ impl Table {
         if let Some(r) = run {
             for id in &r.parts {
                 if let Some(p) = sim.data.parts.get(&r.weapon).and_then(|a| a.get(id)) {
-                    lines.push((p.name.clone(), p.place.to_lowercase()));
+                    let place = r.slot_of(&sim.data, id).unwrap_or_else(|| p.place.clone());
+                    lines.push((p.name.clone(), place.to_lowercase()));
                 }
             }
             for m in &r.masks {
@@ -615,9 +616,16 @@ impl Table {
     }
 }
 
-fn part_place<'a>(sim: &'a Sim, e: &Entry) -> Option<&'a String> {
+fn part_place(sim: &Sim, e: &Entry) -> Option<String> {
     let Thing::Part(id) = &e.card.what else { return None };
-    Some(&sim.data.parts.get(&sim.arms.weapon)?.get(id)?.place)
+    let p = sim.data.parts.get(&sim.arms.weapon)?.get(id)?;
+    let w = sim.data.weapons.get(&sim.arms.weapon)?;
+    if w.places.iter().any(|s| s == &p.place) {
+        return Some(p.place.clone());
+    }
+    let ok: Vec<&String> = w.places.iter().filter(|s| w.fits.get(*s) == Some(&p.place)).collect();
+    let pref = ok.iter().find(|s| !p.prefers.is_empty() && ***s == p.prefers);
+    Some(pref.or_else(|| ok.first()).map_or_else(|| p.place.clone(), |s| (*s).clone()))
 }
 /// "throw" as a title.
 pub fn title(s: &str) -> String {

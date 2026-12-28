@@ -31,6 +31,8 @@ pub const LIES: Bend = Bend { hips: (0.20, 0.0), chest: 1.50, legs: [(2.02, 0.86
 /// Both feet at once, in the air: first the knees at your chest, then everything stretched out behind the kick.
 pub const TUCKS: Bend = Bend { hips: (1.02, 0.10), chest: 0.34, legs: [(2.18, 0.42), (2.06, 0.30)], flat: false };
 pub const KICKS: Bend = Bend { hips: (1.10, -0.22), chest: 1.02, legs: [(1.70, 1.62), (1.58, 1.50)], flat: false };
+/// On your hands: hips high, chest down, legs up and bent a little.
+pub const HANDS: Bend = Bend { hips: (0.94, 0.0), chest: -3.02, legs: [(-3.12, -2.62), (-3.00, -2.38)], flat: false };
 
 fn soft(a: f32, b: f32, x: f32) -> f32 {
     let q = ((x - a) / (b - a)).clamp(0.0, 1.0);

@@ -41,6 +41,15 @@ pub struct Movement {
     pub slope: Slope,
     pub ram: Ram,
     pub crash: Crash,
+    pub handstand: Handstand,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handstand {
+    /// Speeds of the jump from your hands, and seconds after a slam landing it is there.
+    pub jump: f32,
+    pub window: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -237,6 +246,9 @@ pub struct Weapon {
     /// A part whose `place` is not a place of its own fits every place mapped to it.
     #[serde(default)]
     pub fits: BTreeMap<String, String>,
+    /// Extra attacks a part uses, by the name in its `act`.
+    #[serde(default)]
+    pub acts: BTreeMap<String, Attack>,
 }
 
 /// One blow in a row. Numbers that are left out stay as they are in `[attack]`.
@@ -430,6 +442,9 @@ pub struct Attack {
     /// Hold, and it finds somebody this many degrees around where you look. In the air up to `marks` of them.
     pub finds: f32,
     pub marks: u32,
+    /// Throws you along where you look: this many metres a second, and this much upwards.
+    pub launch: f32,
+    pub launch_up: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -866,6 +881,12 @@ pub struct PartDef {
     /// When more than one place would take it, it goes here first.
     #[serde(default)]
     pub prefers: String,
+    /// An attack in the weapon's `acts` that it uses.
+    #[serde(default)]
+    pub act: String,
+    /// Numbers the rules need for what it does, in the order they read them.
+    #[serde(default)]
+    pub much: Vec<f32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -1501,6 +1522,9 @@ impl Data {
                 }
                 if !p.prefers.is_empty() && !def.places.iter().any(|place| place == &p.prefers && (place == &p.place || def.fits.get(place) == Some(&p.place))) {
                     return Err(format!("parts/{weapon}: {id}: it prefers \"{}\", which is not a place it fits", p.prefers));
+                }
+                if !p.act.is_empty() && !def.acts.contains_key(&p.act) {
+                    return Err(format!("parts/{weapon}: {id}: the weapon has no attack \"{}\" in its acts", p.act));
                 }
             }
         }

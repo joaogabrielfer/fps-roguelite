@@ -56,7 +56,7 @@ impl View {
                 let hand = chest.transform_point3(at + q * Vec3::new(0.02 * mirror, -0.60, -0.05));
                 let turn = chest.to_scale_rotation_translation().1 * q * Quat::from_rotation_x(-FRAC_PI_2);
                 let to_world = Mat4::from_scale_rotation_translation(Vec3::splat(unit), turn, hand);
-                self.armed(&Gun { name: &def.model, parts: if mirror > 0.0 { parts } else { &[] }, to_world, unit, left: mirror < 0.0, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
+                self.armed(&Gun { name: &def.model, parts, to_world, unit, left: mirror < 0.0, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
                 self.reach(chest.transform_point3(at), to_world.transform_point3(WRIST), chest.transform_vector3(Vec3::new(mirror, -0.4, 0.4)), unit, &mut set);
             } else {
                 g.draw(&who.arm, chest * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, at));

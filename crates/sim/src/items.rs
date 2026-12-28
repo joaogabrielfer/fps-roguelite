@@ -483,6 +483,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, m: &mut crate::d
         return false;
     };
     p.strings = r.item("cut_strings");
+    p.hands = r.part("handstand");
     let q = &mut r.quirks;
     q.held_up = if p.on_ground { 0.0 } else { (q.held_up - DT).max(0.0) };
     if q.held_up > 0.0 && !p.slamming {

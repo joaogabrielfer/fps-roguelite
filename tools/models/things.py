@@ -1045,5 +1045,34 @@ PARTS += revolver.CARDS
 import shotgun
 PARTS += shotgun.CARDS
 
+# The five gauntlet parts on their cards.
+import fists
+
+
+def clap():
+    return fists.clap(True).moved((0.0, 0.0, 0.0), turn(x=-20, y=18, z=-12), 4.8)
+
+
+def one_two():
+    return fists.one_two(True).moved((0.0, 0.0, 0.0), turn(x=-18, y=20, z=-10), 4.8)
+
+
+def too_many_hands():
+    a = fists.too_many_hands_0(True).moved((-0.13, 0.0, 0.0))
+    b = fists.too_many_hands_1(True).moved((0.13, 0.0, 0.0))
+    return (a + b).moved((0.0, 0.0, 0.0), turn(x=-48, y=12), 3.4)
+
+
+def handstand():
+    return fists.handstand(True).moved((0.0, 0.0, 0.0), turn(x=-30, y=24, z=16), 4.4)
+
+
+def piston():
+    m = fists.piston(True) + fists.piston_rod(True)
+    return m.moved((0.0, -0.03, 0.0), turn(x=-16, y=32, z=-10), 4.2)
+
+
+PARTS += [clap, one_two, too_many_hands, handstand, piston]
+
 # What fine.py makes besides the masks.
 FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver, gauntlet.laid_gauntlets]}

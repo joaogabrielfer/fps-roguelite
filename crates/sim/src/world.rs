@@ -244,6 +244,14 @@ pub enum Event {
     Blocked { from: Vec3 },
     /// You spin the whip around you.
     Spin { at: Vec3 },
+    /// The dead arms come for a blow a moment late.
+    CopyHands { at: Vec3 },
+    /// A slam landed on your hands.
+    Handstand { at: Vec3 },
+    /// The Piston is full of steam.
+    Whistle { at: Vec3 },
+    /// The Piston drags you forward.
+    Launch { at: Vec3 },
     /// You slammed on a bell.
     Bell { at: Vec3 },
     /// So loud that everybody stops.

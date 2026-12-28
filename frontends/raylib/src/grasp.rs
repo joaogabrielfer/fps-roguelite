@@ -460,13 +460,16 @@ mod tests {
         let mut jobs: Vec<(&String, &crate::mounted::Weapon, Vec<String>)> = vec![];
         for (name, w) in &mounts.0 {
             let mut sets: Vec<Vec<String>> = vec![vec![]];
-            sets.extend(w.parts.keys().map(|k| vec![k.clone()]));
+            // Floating pieces are not held, so they are not measured with the hands.
+            sets.extend(w.parts.iter().filter(|(_, p)| !p.float).map(|(k, _)| vec![k.clone()]));
             // A few with a part in every place.
             for k in 0..5 {
                 let mut full: Vec<String> = vec![];
                 for place in w.places.keys() {
-                    let here: Vec<&String> = w.parts.iter().filter(|p| p.1.place == *place).map(|p| p.0).collect();
-                    full.extend(here.get(k % here.len().max(1)).map(|s| s.to_string()));
+                    let here: Vec<&String> = w.parts.iter().filter(|p| !p.1.float && p.1.place == *place).map(|p| p.0).collect();
+                    if !here.is_empty() {
+                        full.extend(here.get(k % here.len()).map(|s| s.to_string()));
+                    }
                 }
                 sets.push(full);
             }
