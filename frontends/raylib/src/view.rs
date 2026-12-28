@@ -490,23 +490,17 @@ fn short_gun(sim: &Sim) -> bool {
     sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("short_goodbye"))
 }
 
-/// What a change in the Bell Cord's row does.
+/// What a change in the Bell Cord's row does. The notes come from the rules; only a miss is heard here.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Bell {
-    Ring,
-    ResetRing,
     Lost,
     Forget,
 }
 fn bell_change(before: u32, now: u32, missed: bool) -> Option<Bell> {
-    if now == before {
+    if now != 0 || before == 0 {
         return None;
     }
-    if now > 0 {
-        Some(if now == 1 && before > 1 { Bell::ResetRing } else { Bell::Ring })
-    } else {
-        Some(if missed && before >= 3 { Bell::Lost } else { Bell::Forget })
-    }
+    Some(if missed && before >= 3 { Bell::Lost } else { Bell::Forget })
 }
 fn ease(now: f32, to: f32, speed: f32, dt: f32) -> f32 {
     to + (now - to) * (-speed * dt).exp()
@@ -1216,6 +1210,11 @@ impl View {
                     self.shake = self.shake.max(0.5 * loud);
                 }
                 Event::Borrowed { .. } => snd.play("borrowed", 1.0, 1.0),
+                Event::BellNote { note } => {
+                    if !snd.bell_note(*note as usize, 1.0) {
+                        snd.play("bell_row", 1.0, 1.0);
+                    }
+                }
                 Event::Bell { at } | Event::Bang { at } => {
                     snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
                     self.shake = self.shake.max(1.0);
@@ -1420,13 +1419,8 @@ impl View {
         if now == self.bell_row {
             return;
         }
-        let missed = r.since_row < 1.4;
+        let missed = r.since_row < 1.4 && !sim.events.iter().any(|e| matches!(e, Event::Bell { .. }));
         match bell_change(self.bell_row, now, missed) {
-            Some(Bell::Ring) => snd.play("bell_row", 1.0, 1.0),
-            Some(Bell::ResetRing) => {
-                snd.forget("bell_row");
-                snd.play("bell_row", 1.0, 1.0);
-            }
             Some(Bell::Lost) => {
                 snd.play("bell_lost", 1.0, 1.0);
                 snd.forget("bell_row");
@@ -2947,13 +2941,12 @@ mod tests {
 
     #[test]
     fn the_bell_row_ends_with_a_miss() {
-        assert_eq!(bell_change(0, 1, true), Some(Bell::Ring));
-        assert_eq!(bell_change(1, 2, true), Some(Bell::Ring));
-        assert_eq!(bell_change(2, 3, true), Some(Bell::Ring));
+        assert_eq!(bell_change(0, 1, true), None);
+        assert_eq!(bell_change(1, 2, true), None);
         assert_eq!(bell_change(3, 0, true), Some(Bell::Lost));
         assert_eq!(bell_change(2, 0, true), Some(Bell::Forget));
         assert_eq!(bell_change(3, 0, false), Some(Bell::Forget));
-        assert_eq!(bell_change(3, 1, true), Some(Bell::ResetRing));
+        assert_eq!(bell_change(3, 1, true), None);
         assert_eq!(bell_change(3, 3, true), None);
     }
 }

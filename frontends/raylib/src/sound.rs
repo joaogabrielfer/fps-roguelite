@@ -1143,6 +1143,19 @@ impl Sounds {
         true
     }
 
+    /// The Bell Cord rings the next note of the song's tune, on the next sixteenth. False if the band isn't playing.
+    pub fn bell_note(&mut self, note: usize, volume: f32) -> bool {
+        if !self.by_band() {
+            return false;
+        }
+        let (Some(tune), Some(lead)) = (self.line("tune"), self.leads("lead")) else { return false };
+        let m = self.mixed("bell_row");
+        let want = tune[note % tune.len()];
+        let put = Put { line: m.line.max(1.0) as usize, ..self.note("bell_row", &lead, want, &self.bars, volume, 0.0) };
+        PUT.lock().unwrap_or_else(|e| e.into_inner()).push(put);
+        true
+    }
+
     /// Every fifth in a row: the brass shouts the chord of the bar, twice. False if that's off or can't be.
     pub fn shout(&mut self) -> bool {
         let Some(brass) = self.keys.get("brass").cloned().filter(|_| self.ideas.brass && self.by_band()) else { return false };

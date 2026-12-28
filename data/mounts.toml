@@ -313,7 +313,8 @@ cord = { thick = 1.5, thin = 0.0, colours = ["#efe6cf", "#efe6cf", "#b3262a"], s
 [whip.bell_cord]
 laid = [{ file = "on_bell_cord" }]
 hides = ["cord"]
-cord = { thick = 1.1, colours = ["#8f2226", "#5a3420"], strung = { file = "on_bell", at = [0.16, 0.34, 0.52, 0.70, 0.88], size = 1.15 } }
+# One big bell at the end of the cord. The old model is still on the table until the new one is built.
+cord = { thick = 1.1, colours = ["#8f2226", "#5a3420"], strung = { file = "on_bell", at = [1.0], size = 3.4 } }
 
 [whip.three_tails]
 laid = [{ file = "on_three_tails" }]

@@ -55,7 +55,7 @@ times = { floor_hop = 1.9 }
 name = "Bell Cord"
 place = "Cord"
 rank = 0
-text = "Every hit in a row hurts and shoves more, until you miss"
+text = "Every hit in a row hurts more and rings the next note of the song. Eight in a row ring the big bell and stop everyone near you for a second"
 [three_tails]
 name = "Three Tails"
 place = "Cord"

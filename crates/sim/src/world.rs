@@ -245,6 +245,8 @@ pub enum Event {
     Bell { at: Vec3 },
     /// So loud that everybody stops.
     Bang { at: Vec3 },
+    /// The Bell Cord rings the next note of the tune, counted from 0.
+    BellNote { note: u32 },
     Neighbour { here: bool },
     /// They reached you and pulled at the mask. Now they come again from far away.
     Pulled,

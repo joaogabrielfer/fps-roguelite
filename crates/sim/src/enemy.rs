@@ -99,6 +99,8 @@ pub struct Enemy {
     pub second: bool,
     /// Seconds it still kneels.
     pub kneel: f32,
+    /// Seconds it must stand still, from the Bell Cord.
+    pub still: f32,
     /// It flew into a wall just now, and has already lost a tooth that way.
     pub into_wall: bool,
     pub toothless: bool,
@@ -146,6 +148,7 @@ impl Enemy {
             touched: false,
             second: false,
             kneel: 0.0,
+            still: 0.0,
             into_wall: false,
             toothless: false,
             dress: 0,
@@ -218,6 +221,10 @@ pub fn step_all(
             e.shaken = 0.0;
         }
         e.kneel = (e.kneel - DT).max(0.0);
+        e.still = (e.still - DT).max(0.0);
+        if e.still > 0.0 {
+            (e.vel.x, e.vel.z) = (0.0, 0.0);
+        }
         if def.fixed() {
             (e.vel, e.down, e.thrown) = (Vec3::Y * e.vel.y.min(0.0), 0.0, false);
         }
@@ -238,7 +245,7 @@ pub fn step_all(
 
         let to = flat(player - e.pos);
         let far = to.length();
-        let awake = e.alive() && e.down <= 0.0 && !e.grabbed;
+        let awake = e.alive() && e.down <= 0.0 && !e.grabbed && e.still <= 0.0;
         let mut push = Vec3::ZERO;
         if awake {
             for (j, (p, r, solid)) in spots.iter().enumerate() {
@@ -531,7 +538,7 @@ pub fn fight(sim: &mut Sim) {
         if e.alive() && e.strolls.is_some() {
             continue;
         }
-        if !e.alive() || e.down > 0.0 || e.grabbed {
+        if !e.alive() || e.down > 0.0 || e.grabbed || e.still > 0.0 {
             if matches!(e.act, Act::Wind(_) | Act::Rush { .. }) {
                 busy -= 1;
             }

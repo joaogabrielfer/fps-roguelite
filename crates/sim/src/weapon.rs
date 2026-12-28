@@ -365,6 +365,42 @@ fn moved(sim: &mut Sim, data: &Data, def: &Attack) -> Attack {
     d
 }
 
+/// Eight hits in a row: the tune is done, the big bell rings, and everyone near you stops for a second.
+const BELL_NOTES: u32 = 8;
+const BELL_NEAR: f32 = 8.0;
+const BELL_STILL: f32 = 1.0;
+
+/// One hit of the Bell Cord: it still hurts more and now rings the next note of the song. A miss starts again.
+pub(crate) fn bell_hit(sim: &mut Sim, _data: &Data, hit: bool) {
+    let Some(note) = (|| {
+        let r = sim.run.as_mut().filter(|r| r.part("bell_cord"))?;
+        if !hit {
+            (r.row, r.since_row) = (0, 0.0);
+            return None;
+        }
+        let note = r.row.min(BELL_NOTES - 1);
+        r.since_row = 0.0;
+        if r.row + 1 >= BELL_NOTES {
+            r.row = 0;
+        } else {
+            r.row += 1;
+        }
+        Some(note)
+    })() else {
+        return;
+    };
+    sim.events.push(Event::BellNote { note });
+    if note + 1 < BELL_NOTES {
+        return;
+    }
+    let me = sim.player.pos;
+    sim.events.push(Event::Bell { at: me + Vec3::Y * 0.5 });
+    for e in sim.enemies.iter_mut().filter(|e| e.alive() && !e.grabbed && e.pos.distance(me) <= BELL_NEAR) {
+        e.still = BELL_STILL;
+        e.act = crate::enemy::Act::Rest(BELL_STILL);
+    }
+}
+
 /// How many times harder something hits because you're fast. Falling counts too.
 pub fn run_up(sim: &Sim, def: &Attack) -> f32 {
     1.0 + (def.run_up * (sim.player.vel.length() - 8.0)).clamp(0.0, def.run_up_most)
@@ -616,11 +652,8 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     let bowls = sim.run.as_ref().is_some_and(|r| r.has(Stat::Shove));
     let hurt: Vec<u32> = hits.iter().map(|h| h.0).collect();
     let part = |id: &str| !second && sim.run.as_ref().is_some_and(|r| r.part(id));
-    let (hooks, choke, bell) = (part("fish_hooks"), part("reverse_choke"), part("bell_cord"));
-    if let Some(r) = sim.run.as_mut().filter(|_| bell) {
-        r.row = if hurt.is_empty() { 0 } else { r.row + 1 };
-        r.since_row = 0.0;
-    }
+    let (hooks, choke) = (part("fish_hooks"), part("reverse_choke"));
+    bell_hit(sim, data, !hurt.is_empty());
     if choke && !hurt.is_empty() {
         sim.player.push(look * 13.0, 22.0);
         sim.player.slamming = false;

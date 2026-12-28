@@ -110,8 +110,8 @@ pub(crate) fn step(sim: &mut Sim) {
         if q < 1.0 {
             iron.swing = Some(s);
         } else {
-            if let Some(r) = sim.run.as_mut().filter(|_| s.hit.is_empty()) {
-                r.row = 0;
+            if s.hit.is_empty() {
+                crate::weapon::bell_hit(sim, &data, false);
             }
             iron.side = -iron.side;
             iron.vel *= 0.45;
@@ -178,9 +178,7 @@ fn sweep(sim: &mut Sim, data: &Data, s: &mut Swing, hand: Vec3, yaw: f32, was: f
     if !hits.is_empty() && s.hit.is_empty() {
         sim.arms.now_second = false;
         crate::items::landed(sim);
-        if let Some(r) = &mut sim.run {
-            (r.row, r.since_row) = (r.row + 1, 0.0);
-        }
+        crate::weapon::bell_hit(sim, data, true);
     }
     for (id, out, ball) in hits {
         s.hit.push(id);
