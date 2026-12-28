@@ -714,3 +714,4 @@ Two on the way, then the King.
 | 2026-12-28 | More people in the Judges' fight, because the candle went out there too often. A few more ideas for that fight come in the next round |
 | 2026-12-28 | With two shells a shot, one shell left reloads like none |
 | 2026-12-28 | You have to hold Space or Esc to end an animation. A press alone does nothing |
+| 2026-12-28 | A Stilt Walker that fell gets up again. Nobody stays on the ground for good |

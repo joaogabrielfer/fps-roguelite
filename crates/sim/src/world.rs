@@ -1294,6 +1294,13 @@ impl Sim {
             if e.health < 0.0 {
                 return Err(format!("enemy {} has {} health", e.id, e.health));
             }
+            let def = &self.data.enemies[&e.kind];
+            if let (Some(tip), Some(f)) = (e.tip, def.fall)
+                && e.alive()
+                && tip.age > f.time + f.lies + f.rises + 1.0
+            {
+                return Err(format!("enemy {} ({}) lies there for {:.0} s and doesn't get up", e.id, e.kind, tip.age));
+            }
             if e.grabbed && self.arms.holding != Some(e.id) {
                 return Err(format!("enemy {} is held by nothing", e.id));
             }

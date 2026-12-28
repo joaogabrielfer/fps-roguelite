@@ -2149,3 +2149,7 @@ With a picture: the card shows the red magnet, the weapon below it the grappling
 > enemies seem white-ish for some reason here
 
 With a picture: the Long Stairs from above, Revellers and Stilt Walkers all in one pale beige, their colours nearly gone.
+
+### 205. The tall people have to get up, 2026-12-28
+
+> i think i also found the reason i though there were no more enemies that time: the tall guys would just fall to the ground and stay there. make sure this dont happen

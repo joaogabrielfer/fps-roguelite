@@ -57,6 +57,6 @@ Up to message 195.
 | 192, 193 | Helpers: DeepSeek for code, Opus only for models and design | |
 | 197, 198 | Reverse Choke: its card had the old picture, and the effect is hard to notice | |
 | 200 | One shell left in the double barrel: it has to reload like none | |
-| 201 | A fight that goes on with nobody there: Stilt Walkers that never got up | |
+| 201, 205 | A fight that goes on with nobody there: Stilt Walkers that never got up | |
 | 203 | Short films end only when you hold Space or Esc | |
 | 204 | The wax on the people of the Slopes looked like a white film | |
