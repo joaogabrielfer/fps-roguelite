@@ -198,3 +198,41 @@ fn long_stairs_has_stilt_walkers_and_no_latecomers() {
     assert!(waves.iter().any(|w| w.who.get("stilt_walker").copied().unwrap_or(0) > 0));
     assert!(waves.iter().all(|w| !w.who.contains_key("latecomer")));
 }
+
+#[test]
+fn it_steps_over_a_low_wall_to_get_to_you() {
+    // A small wall between us, on a map made for the test.
+    let mut raw = data().raw.clone();
+    let maps = raw.get_mut("maps").unwrap().as_table_mut().unwrap();
+    let map: toml::Table = r#"
+name = "wall"
+floor = -50.0
+spawn = { at = [0.0, 0.05, 0.0] }
+[[box]]
+at = [0.0, -1.0, 0.0]
+size = [30.0, 1.0, 60.0]
+[[box]]
+at = [0.0, 0.0, -3.0]
+size = [8.0, 1.4, 0.4]
+[room]
+"#.parse().unwrap();
+    maps.insert("wall".into(), toml::Value::Table(map));
+    let d = Arc::new(Data::from_table(raw, vec![]).unwrap());
+    let mut s = Sim::new(d, "grey_room", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Visit("wall".into()), Command::Safe(true)]);
+    s.enemies.clear();
+    // On the far side of the wall, out of reach.
+    let id = 3000;
+    let mut e = Enemy::new(id, "stilt_walker", &s.data.enemies["stilt_walker"], Vec3::new(0.0, 0.05, -6.0), 0.0);
+    e.on_ground = true;
+    s.enemies.push(e);
+    let mut warned = false;
+    for _ in 0..HZ * 8 {
+        s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[]);
+        if s.events.iter().any(|e| matches!(e, Event::Warn { enemy, .. } if *enemy == id)) {
+            warned = true;
+            break;
+        }
+    }
+    assert!(warned, "it came over the wall to you");
+}

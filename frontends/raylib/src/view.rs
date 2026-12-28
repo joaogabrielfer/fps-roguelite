@@ -942,27 +942,27 @@ impl View {
                     self.shake = self.shake.max(0.3);
                     let tall = sim.enemy(*enemy).map_or(1.2, |e| sim.data.enemies[&e.kind].height);
                     // Wax shards fall off the shell to the ground.
-                    for i in 0..22 {
+                    for i in 0..16 {
                         let r = &mut self.rng;
                         let a = r.range(0.0, PI * 2.0);
-                        let out = r.range(0.3, 1.6);
-                        let p = *at + Vec3::new(a.cos() * 0.34, r.range(-0.42, 0.32) * tall.min(2.4), a.sin() * 0.34);
-                        let c = ["#eeddb4", "#fff0c0", "#c9a26a", "#e6cf9a"][i % 4];
+                        let out = r.range(0.3, 1.4);
+                        let p = *at + Vec3::new(a.cos() * 0.32, r.range(-0.42, 0.30) * tall.min(2.0), a.sin() * 0.32);
+                        let c = ["#d9bc7a", "#eeddb4", "#c9a26a", "#e6cf9a"][i % 4];
                         self.bits.push(Bit {
                             at: p,
-                            vel: Vec3::new(a.cos() * out, r.range(0.6, 2.8), a.sin() * out),
-                            size: r.range(0.035, 0.095),
+                            vel: Vec3::new(a.cos() * out, r.range(0.5, 2.2), a.sin() * out),
+                            size: r.range(0.028, 0.07),
                             color: hex(c),
-                            left: r.range(0.8, 1.7),
+                            left: r.range(0.7, 1.5),
                             spin: r.range(0.0, 6.0),
                             wet: false,
                             dust: false,
                             glow: false,
                         });
                     }
-                    for _ in 0..6 {
-                        self.puff(*at, 1.8);
-                        self.bits.last_mut().unwrap().color = hex("#e6cf9a");
+                    for _ in 0..3 {
+                        self.puff(*at, 1.6);
+                        self.bits.last_mut().unwrap().color = hex("#c9a26a");
                     }
                 }
                 Event::Topple { at, dir, length, enemy } => {
@@ -2857,12 +2857,13 @@ impl View {
         };
         if stilt && !dead {
             // Stand-in wooden stilts: two poles from the ground up into the thin body.
+            let poles = base * Mat4::from_rotation_y(yaw + lean.y);
             for side in [-1.0f32, 1.0] {
-                let foot = base.transform_point3(Vec3::new(side * 0.20, 0.0, 0.0));
-                let top = base.transform_point3(Vec3::new(side * 0.15, stilts + 0.55, 0.0));
-                loose.stick(foot, top, 0.045, 0.055, hex("#6d4327"), Paint::Wood);
+                let foot = poles.transform_point3(Vec3::new(side * 0.26, 0.0, 0.0));
+                let top = poles.transform_point3(Vec3::new(side * 0.16, stilts + 0.55, 0.0));
+                loose.stick(foot, top, 0.04, 0.048, hex("#6d4327"), Paint::Wood);
                 let mid = foot.lerp(top, 0.54);
-                loose.cube(mid, 0.05, yaw + side, hex("#4a2b1d"), Paint::Cloth);
+                loose.cube(mid, 0.045, yaw + side, hex("#4a2b1d"), Paint::Cloth);
             }
         }
         let base = if stilt {
