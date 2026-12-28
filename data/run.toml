@@ -119,6 +119,12 @@ offers = 2              # up to this many things in a room that only show in goo
 offer_chance = 0.4      # each this likely
 offer_light = 0.75      # with the candle at least this full you can see and take them
 offer_teeth = 9
+gap = 0.05              # the button can be up this long between two presses, and it burns on
+row = 0.6               # presses this soon after it went out still count as one row
+press_most = 5          # the most presses one row can hold
+ring = 2.4              # the ring of fire around you when you press the button: how wide,
+ring_damage = 14.0      # how hard,
+ring_push = 5.0         # and how far it pushes
 
 [body]
 health = 100.0

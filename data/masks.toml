@@ -11,8 +11,8 @@ by = "air_kills"
 first = 8
 more = 13.0
 amounts = [0.25, 0.85]
-[buzzard.stitch.held_breath]
-name = "Held Breath"
+[buzzard.stitch.long_drop]
+name = "Long Drop"
 text = "After 1.5 seconds in the air, your next hit counts three times"
 [buzzard.stitch.updraft]
 name = "Updraft"

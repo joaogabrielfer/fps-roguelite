@@ -1052,7 +1052,7 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
     if r.stitched("procession") && sim.enemies.iter().any(|e| e.id == id && e.pos.distance(me) < crate::heavy::NEAR) {
         d *= 1.3;
     }
-    if r.stitched("held_breath") && r.air > 1.5 {
+    if r.stitched("long_drop") && r.air > 1.5 {
         d *= 3.0;
         r.air = 0.0;
     }
