@@ -1,10 +1,33 @@
 # To go on in a new thread
 
-Read `CLAUDE.md` first, then this and `todo.md`. Nothing is half finished or uncommitted.
+Read `CLAUDE.md` first, then this and `todo.md`. Main is clean, tested and built in João's folder.
 
-**Where it stands (28 December 2026):** messages up to 219 are sorted. In the game: Judges with three rounds, Stilt Walker and wax, masks, all parts redone, gauntlets with five parts, four parts on a weapon, everything from messages 206 to 218. Message 219 (the third report) is being built by helpers, one branch each, tasks in `~/.cache/fps-gaunt/tasks/s3-*.md`, the brief is `~/.cache/fps-gaunt/BRIEF.md`: crits and level-ups, first four pieces of gear, weak gear and three more pieces, the Fitting, gauntlets, shotgun, whip, revolver and Snuffer, the end of a night. One Opus helper makes the small bosses' models on top of `t3/small-bosses-new-attacks-and-two-rounds` (rules finished, not merged, because the looks are borrowed).
+**ON HOLD since 28 December 2026.** João: "lets put things on a hold for now. check to see with the subagents and start wrapping up". Start nothing until João says so. Messages up to 219 are sorted. João may answer `board/sprint-4.html` ("SPRINT REPORT 4") at any time: put it into `said.md` as message 220 first.
 
-**When a helper is done:** read all its code, merge main into its branch, make the models it lists in `docs/MODELS_*.md` (Opus or by hand, never borrowed ones), look at pictures, all tests, bots with each new thing, merge into `nights`, then `~/.cache/fps-gaunt/ship.sh MESSAGEFILE` (all tests, commit, push, build in João's folder). Tell João shortly and that the game has to be restarted.
+In the game: everything up to message 218, four parts on a weapon, and from message 219 the Ballast wave, the new Coffin Springs, the longer False Step and hold H to see yourself.
+
+**Message 219 is half built, on branches nobody has merged.** Everything is committed on this computer (not pushed). Each branch has a file `docs/HOLD_*.md` with what is done, half done and missing, and most have `docs/MODELS_*.md` with the models it still needs. In the order I would merge them:
+
+| Branch (`t3/...`) | State | Before it can go in |
+|---|---|---|
+| `small-bosses-their-real-models` | Rules and all models done, 355 tests pass. Pictures in `/storage/fps-pictures/small/` | The four fixes below, 8 bot nights, look at the pictures, show João |
+| `critical-hits-and-level-ups` | The rule, the Cheat and all eight new level-ups work. Not read yet | All tests again, 16 bot nights per weapon (weapon damage was changed so criticals don't double it, and never measured), pictures, painted cards |
+| `first-four-pieces-of-movement-gear` | Rules work, 16 own tests. Rules read, drawing not | Models, pictures, bots on every map for three of the four |
+| `the-fitting-first-version` | Rules and page done. Not read yet | Click through it live, sounds, one stuck bot night to look at |
+| `the-end-of-a-night` | Rules and new screen done. Not read yet | The small pictures are invisible on the dark ground, keys and second page never tried |
+| `the-revolvers-sight-and-the-snuffer` | Works. Not read yet | It turned the revolver's Muzzle into the Sight and moved the old Muzzle parts there: compare with `board/sprint-3.html`. Upside Down lost all 16 bot nights (1 of 16 won without it) |
+| `five-parts-for-the-whip-and-the-wrist` | Works. Not read yet | All tests again, bot nights, models |
+| `five-parts-for-the-shotgun` | Works. Not read yet | Bot nights, also Trip Wire alone against each boss, look at it in motion, models |
+| `the-gauntlets-next-parts` | All 13 parts. Not read yet | One stuck night with Encore (Three Terraces, seed 600), pictures, models |
+
+- **Fixes for the small bosses** (found while reading `small.rs`): 1. `together()` lets only one hit per step through, so most pellets of a shotgun shot are lost on the split Triplets. Only a hit on *another* one of the three in the same step should be ignored. 2. The Godmother's children get `tough` twice, `s.most` already has it in. 3. The Gentleman's spin steers perfectly at you now. It used to turn slowly (`was + (want - was) * 3 * DT`). 4. `Event::Blocked` in `Sim::hurt` should only come from the ring of children, not from every hit that is stopped at the end of a round.
+- **Flayed Kite, Bone Stilts, Pallbearers:** rules are in main, hidden with `waits = true` in `data/items.toml`. Their models are a task for an Opus helper, ready in `~/.cache/fps-gaunt/tasks/s3-models-gear.md`. It was started and stopped again, nothing was made (`t3/kite-stilts-and-grey-hands-real-models` is empty).
+- On 28 December six of the nine had conflicts with main: crits, gear, Fitting and end of a night in `run.rs`, revolver in `candle.rs`, fists in `outside.rs`; gear also in `world.rs`, `items.toml`, `view.rs` and `cuts.py`. After each merge the others get more. One at a time.
+- `t3/small-bosses-new-attacks-and-two-rounds` is already inside the models branch.
+
+**Merging a branch:** read all its code, merge main into it, make its models (Opus or by hand, never borrowed ones), look at pictures, all tests, bots with each new thing, merge into `nights` (`~/.cache/fps-nights`), then `~/.cache/fps-gaunt/ship.sh MESSAGEFILE` (all tests, commit, push, build in João's folder). Tell João shortly and that the game has to be restarted.
+
+**Tools:** the brief for helpers is `~/.cache/fps-gaunt/BRIEF.md`, tasks in `~/.cache/fps-gaunt/tasks/`. Heavy commands go through `~/.cache/fps-gaunt/heavy.sh`, with `FIRST=1` they get the next free place. My small scripts (pictures, cards, bots, all tests) are saved in `~/.cache/fps-gaunt/tools/`. They still have the old scratch folder in their paths.
 
 ## Where things are
 

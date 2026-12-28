@@ -599,6 +599,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - [x] **Message 215:** "i think there may be some old descriptions still. make sure all of them are up to date". Every text of parts, items, masks, level-ups and handicaps was compared with the rules. Old ones: Riding Crop, Faster Than Sound, Lamp Oil, Comet Tail, the Lantern (they said "C", but the button can be another one), Drowned Rosary, Coat Hook
 - [x] **Message 217:** "make it so, that when we have it on the weapon, holding m1 does not spam attack, but "leaves" it there and we can beat it with the tailwhip". Built: one crack, then the tail stays out. The faster you turn, the harder it hits (up to 1.6 times). To be played
 - [x] Found by us: with Short Goodbye and Coat Hook you could never load again in front of a boss, because it's too heavy to carry. Now it gets a kick
+- **ON HOLD since 28 December 2026.** What is still open under message 219 is mostly built, but on branches that aren't merged. The table is in `board/handoff.md`
 - **Message 219, the report on `board/sprint-3.html`, in João's order.** The exact texts of what was agreed are on that page
   - The Fitting
     - [ ] First version (`ft-first`, `ft-place`, `ft-open`): in the workshop, everything is really on you. Weapon, gear, first level of nine perks, mask hooks, a mask or a part to start with, bans. All open for now
