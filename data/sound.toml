@@ -583,6 +583,7 @@ loud = 0.42
 [band]
 loud = 0.6
 songs = ["stomp", "chase"] # which songs there are, the files band_stomp_drums.ogg and so on. "" is the first one we had
+acts = ["stomp", "stomp", "chase"] # the song of each act, in the order of run.toml: Low Town, The Slopes, The Avenue
 song_rooms = 2           # with "Each act has its own song" off they take turns, this many rooms each
 beats = 140              # a minute. The files are made for this, so it only moves where the beat is
 come = 1                 # layers get louder on every beat

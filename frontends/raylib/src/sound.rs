@@ -139,6 +139,8 @@ pub struct Ideas {
     pub solo: bool,
     /// A song with a calm set of layers plays it in a cleared street, the shop and while you choose.
     pub calm: bool,
+    /// Each act has its own song instead of taking turns every few rooms.
+    pub acts: bool,
 }
 impl Ideas {
     pub fn of(feel: &crate::feel::Feel) -> Ideas {
@@ -155,6 +157,7 @@ impl Ideas {
             tired: on("band_tired"),
             solo: on("band_solo"),
             calm: on("band_calm"),
+            acts: on("band_acts"),
         }
     }
 }
@@ -755,8 +758,10 @@ struct Mixed {
 pub struct Scene {
     /// A name from data/sound.toml, like `menu` or `stall`. What each layer does then is written there.
     pub mood: &'static str,
-    /// How many rooms of this run you have been in. The songs take turns.
+    /// How many rooms of this run you have been in. With "Each act has its own song" off the songs take turns.
     pub room: usize,
+    /// Which act of the night.
+    pub act: usize,
     /// Kills in a row without a hit, less the hits. Each one brings a player into the band, each hit sends one home.
     pub clean: u32,
     /// How far the song may go: `small`, `middle`, `big`, `boss` or `end`. Nothing if it doesn't matter.
@@ -1353,8 +1358,13 @@ impl Sounds {
         let table = self.table.get("band").and_then(|b| b.as_table());
         let mood = table.and_then(|b| b.get(scene.mood)?.as_table());
         let rest = self.rest.filter(|_| scene.mood == "calm").and_then(|n| table?.get("rest")?.as_array()?.get(n)?.as_table());
-        // The songs take turns, a few rooms each.
-        let song = scene.room / get("song_rooms", 2.0).max(1.0) as usize % self.songs.len().max(1);
+        // Each act has its own song, or with that off they take turns, a few rooms each.
+        let song = if self.ideas.acts && let Some(acts) = table.and_then(|b| b.get("acts")).and_then(|a| a.as_array()) {
+            let name = acts.get(scene.act).or_else(|| acts.last()).and_then(|v| v.as_str());
+            name.and_then(|n| self.songs.iter().position(|s| s == n)).unwrap_or_else(|| scene.act % self.songs.len().max(1))
+        } else {
+            scene.room / get("song_rooms", 2.0).max(1.0) as usize % self.songs.len().max(1)
+        };
         let song_name = self.songs.get(song).map(String::as_str).unwrap_or("");
         let song_def = table.and_then(|b| b.get("song")).and_then(|s| s.get(song_name)).and_then(|v| v.as_table());
         ASKED.song.store(song as u32, Ordering::Relaxed);
@@ -1734,7 +1744,7 @@ mod tests {
         let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
-        let at = |mood| Scene { mood, room: 0, clean: 0, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let at = |mood| Scene { mood, room: 0, act: 0, clean: 0, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
         let mut last = None;
         for _ in 0..20 {
             s.heat = 1.0;
@@ -1758,7 +1768,7 @@ mod tests {
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
         s.ideas = Ideas { lineup: true, ..Default::default() };
-        let at = |clean| Scene { mood: "fight", room: 0, clean, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let at = |clean| Scene { mood: "fight", room: 0, act: 0, clean, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
         let layer = |name: &str| ASKED.layers[LAYERS.iter().position(|l| *l == name).unwrap()].get();
         let order = ["bass", "drums", "guitars", "heat"];
         for clean in 0..=order.len() {
@@ -1785,7 +1795,7 @@ mod tests {
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
         s.ideas = Ideas { lineup: true, tired: true, ..Default::default() };
-        let at = |life| Scene { mood: "fight", room: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let at = |life| Scene { mood: "fight", room: 0, act: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
         let layer = |name: &str| ASKED.layers[LAYERS.iter().position(|l| *l == name).unwrap()].get();
         s.band(&at(1.0), 0.016);
         assert!(layer("drums") > 0.0 && layer("guitars") > 0.0 && layer("heat") > 0.0);
@@ -1879,7 +1889,7 @@ mod tests {
         let mut t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
         s.songs = vec!["stomp".into(), "chase".into()];
         s.ideas = Ideas { calm: true, ..Default::default() };
-        let at = |mood, under| Scene { mood, room: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let at = |mood, under| Scene { mood, room: 0, act: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
         let layer = |name: &str| ASKED.layers[LAYERS.iter().position(|l| *l == name).unwrap()].get();
         // Until a song has a calm set, nothing changes.
         s.table = t.clone();
@@ -1908,6 +1918,31 @@ mod tests {
     }
 
     #[test]
+    fn each_act_has_its_own_song() {
+        let _lock = ASKED_LOCK.lock().unwrap();
+        let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
+        let run: Table = std::fs::read_to_string(data().join("run.toml")).unwrap().parse().unwrap();
+        let acts = t["band"]["acts"].as_array().unwrap();
+        assert_eq!(acts.len(), run["act"].as_array().unwrap().len(), "one song for each act");
+        assert_eq!(acts.iter().map(|v| v.as_str().unwrap()).collect::<Vec<_>>(), ["stomp", "stomp", "chase"]);
+        let mut s = filming(&[]);
+        s.songs = vec!["stomp".into(), "chase".into()];
+        s.table = t;
+        s.ideas = Ideas { acts: true, ..Default::default() };
+        let at = |act, room| Scene { mood: "fight", room, act, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        for (act, room, song) in [(0, 0, 0), (0, 5, 0), (1, 1, 0), (1, 9, 0), (2, 2, 1), (2, 11, 1)] {
+            s.band(&at(act, room), 0.016);
+            assert_eq!(ASKED.song.load(Ordering::Relaxed) as usize, song, "act {act} room {room}");
+        }
+        // Turned off, the songs take turns every two rooms again.
+        s.ideas.acts = false;
+        s.band(&at(2, 2), 0.016);
+        assert_eq!(ASKED.song.load(Ordering::Relaxed), 1);
+        s.band(&at(2, 0), 0.016);
+        assert_eq!(ASKED.song.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
     fn burning_asks_for_the_solo_layer() {
         let _lock = ASKED_LOCK.lock().unwrap();
         let mut s = filming(&[]);
@@ -1915,7 +1950,7 @@ mod tests {
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
         s.ideas = Ideas { solo: true, ..Default::default() };
-        let at = |burning| Scene { mood: "fight", room: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning };
+        let at = |burning| Scene { mood: "fight", room: 0, act: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning };
         s.band(&at(false), 0.016);
         assert_eq!(ASKED.layers[SOLO].get(), 0.0);
         s.band(&at(true), 0.016);
@@ -2110,7 +2145,7 @@ mod tests {
         // The band in a hot fight, eight seconds of it.
         let layers: Vec<Piece> = files_of(&["stomp".into()], "heat").iter().map(|n| piece(&std::fs::read(data().join(format!("sounds/{n}.ogg"))).unwrap()).unwrap()).collect();
         (s.heat, s.flow) = (0.7, 0.5);
-        s.band(&Scene { mood: "fight", room: 0, clean: 99, part: "", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
+        s.band(&Scene { mood: "fight", room: 0, act: 0, clean: 99, part: "", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
         let mut music = vec![0.0; RATE as usize * 8 * 2];
         Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
         let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();

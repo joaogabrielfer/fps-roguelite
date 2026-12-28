@@ -80,6 +80,7 @@ pub(super) fn plan(id: &str) -> Option<(Vec<(f32, Does)>, f32)> {
         "band_tired" => (vec![], 5.0),
         "band_solo" => (vec![], 5.0),
         "band_calm" => (vec![], 5.0),
+        "band_acts" => (vec![], 5.0),
         _ => return None,
     })
 }
@@ -230,6 +231,6 @@ mod tests {
             }
             n += 1;
         }
-        assert_eq!(n, 15);
+        assert_eq!(n, 16);
     }
 }
