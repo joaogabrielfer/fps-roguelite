@@ -92,7 +92,7 @@ impl View {
         for (what, mesh) in &self.scenes[&self.now].movers {
             let at = match what {
                 What::Float(i, model, mid) => {
-                    let by = self.rail(sim, *i, k);
+                    let by = self.rail(sim, *i, k) + crate::intro::float_offset(sim);
                     if let Some(m) = self.things.get(model) {
                         let look = crowd::Look { light: self.light_of(super::FLOATS + *i as u32), ..Default::default() };
                         crowd.add(m, 0, Mat4::from_translation(*mid + by), &look);

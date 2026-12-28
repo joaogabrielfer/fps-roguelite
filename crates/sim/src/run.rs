@@ -133,6 +133,8 @@ pub struct Run {
     /// A second attack chosen by hand, for trying things out.
     pub(crate) forced: Option<String>,
     pub boss: Option<Boss>,
+    /// The short intro holding a boss or a small boss, until it ends.
+    pub intro: Option<crate::intro::Intro>,
     pub teeth: u32,
     /// What the ways out of this room offer, in the order of the map.
     pub doors: Vec<crate::data::DoorKind>,
@@ -345,6 +347,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         quirks: Default::default(),
         forced: None,
         boss: None,
+        intro: None,
         teeth: 0,
         doors: vec![],
         offered_curse: Curse::ThinSkin,
@@ -465,6 +468,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     sim.events.push(Event::Room { number });
     boss::enter(sim);
     crate::small::enter(sim);
+    crate::intro::start(sim);
     crate::items::enter(sim);
     crate::candle::enter(sim);
     if calm {
@@ -749,7 +753,7 @@ impl Sim {
     }
     /// Something hurt you.
     pub fn harm(&mut self, damage: f32, from: Vec3) {
-        if self.safe {
+        if self.safe || self.run.as_ref().is_some_and(|r| r.intro.is_some()) {
             return;
         }
         let mercy = self.data.run.body.mercy;
@@ -1023,6 +1027,9 @@ pub fn print(sim: &Sim, mut add: impl FnMut(Vec3)) {
         add(Vec3::new(c.at, c.speed, 0.0));
     }
     let Some(r) = &sim.run else { return };
+    if let Some(i) = &r.intro {
+        add(Vec3::new(i.age, 1.0, 0.0));
+    }
     add(Vec3::new(r.health, r.wax, r.got as f32));
     add(Vec3::new(r.time, r.room as f32, r.taken.len() as f32));
     add(Vec3::new(r.teeth as f32, r.parts.len() as f32, r.masks.iter().map(|m| m.got + m.level as f32 * 1000.0).sum()));

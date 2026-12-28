@@ -497,6 +497,10 @@ impl Sim {
                 (input.yaw, input.pitch) = (self.player.yaw, 0.0);
             }
         }
+        if self.run.as_ref().is_some_and(|r| r.intro.is_some()) {
+            crate::intro::step(self, &input);
+            return;
+        }
         if self.run.as_ref().is_some_and(Run::waits) {
             return;
         }
@@ -605,7 +609,10 @@ impl Sim {
                 }
             }
             // Somebody big comes in through a door, and only one.
-            Command::Add { kind, .. } if self.in_run() && self.data.enemies.get(kind).is_some_and(|e| e.small) => crate::small::come(self, kind),
+            Command::Add { kind, .. } if self.in_run() && self.data.enemies.get(kind).is_some_and(|e| e.small) => {
+                crate::small::come(self, kind);
+                crate::intro::start(self);
+            }
             Command::Add { kind, count } => self.surround(kind, *count),
             Command::Kill => {
                 run::empty(self);

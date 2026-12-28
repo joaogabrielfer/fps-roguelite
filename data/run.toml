@@ -155,6 +155,9 @@ last = 3                # the last ones come to you
 arrive = 0.8            # seconds before the first ones come out
 dressed = 0.3           # the part of them who wear something from the second act on. What, is in their own files
 
+[intro]
+seconds = 2.6           # how long the short intro before a boss or a small boss holds everything still
+
 [level]
 first = 7               # kills for the first level-up
 more = 3                # and this many more for each one after it

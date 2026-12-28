@@ -2080,6 +2080,7 @@ impl View {
                 }
             }
             self.dangers(sim, k, &mut loose);
+            crate::intro::effects(sim, eye, &mut loose);
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
             for (at, wide, high, age) in &self.broken {
@@ -2211,6 +2212,8 @@ impl View {
         let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
         let c = hex("#ff3050").map(|c| c as f32 / 255.0);
         let look = crowd::Look { light: self.light_of(e.id), flash, tint: if warn > 0.0 && flash <= 0.0 { [c[0], c[1], c[2], warn] } else { [0.0; 4] } };
+        let (lift_add, lean_add) = crate::intro::thing_pose(sim, e);
+        (up, lean) = (up + lift_add, lean + lean_add);
         crowd.add(m, copy, Mat4::from_scale_rotation_translation(size, Quat::from_euler(EulerRot::YXZ, yaw, lean.x, lean.z), at + Vec3::Y * up), &look);
         shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * 0.03, Vec3::Y, 0.0, d.width * 1.5), &look);
     }
@@ -2302,6 +2305,7 @@ impl View {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
         let mut polish = polish(feel, self.half_view, self.time);
+        crate::intro::polish(sim, &mut polish);
         polish.mask = self.mask;
         // When time slows down the colours step back and the edges come in.
         polish.saturation *= 1.0 - 0.75 * self.six.slow;
@@ -2617,6 +2621,7 @@ impl View {
         let (from, from_yaw) = self.before.get(&e.id).copied().unwrap_or((e.pos, e.yaw));
         // Position and hitbox move smoothly, only the pose jumps.
         let at = if from.distance(e.pos) > 3.0 { e.pos } else { from.lerp(e.pos, k) };
+        let at = at + crate::intro::enemy_offset(sim, e);
         let yaw = from_yaw + angle_diff(e.yaw, from_yaw) * k;
         let hanging = d.model == "hanging";
         let dead = !e.alive();
@@ -2633,6 +2638,7 @@ impl View {
         let copy = Many::copy(distance * dots);
         let (colours, kind_of, wide) = models::who(&d.model, e.id);
         if let Some(m) = self.things.get(&d.model) {
+            let yaw = crate::intro::face_camera(sim, e, at, eye, yaw);
             return self.thing(sim, feel, e, m, at, yaw, copy, crowd, shadows);
         }
         let who = self.who(kind_of, colours);
@@ -2751,6 +2757,7 @@ impl View {
             let q = (j.since_broke * 7.0).min(1.0) * ((1.1 - j.since_broke) * 5.0).min(1.0);
             right = (right.0 * (1.0 - q) + 2.5 * q, right.1 * (1.0 - q) + 0.15 * q);
         }
+        crate::intro::pose(sim, e, &mut lean, &mut lift, &mut left, &mut right, &mut puffed, &mut warn);
         if e.kneel > 0.0 && !dead && !hanging && e.down <= 0.0 {
             // On their knees with the robe on the ground, bent over their hands. Down fast, up slowly.
             let q = (e.kneel * 4.0).min(1.0);
@@ -2805,10 +2812,22 @@ impl View {
         }
         crowd.add(&who.body, copy, base, &look);
         let bow = if e.kneel > 0.0 && !dead { -0.45 * (e.kneel * 4.0).min(1.0) } else { 0.0 };
-        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, bow, (t * 2.3).sin() * 0.07);
+        let (turn, nod_pitch, nod_roll) = crate::intro::head_turn(sim, e);
+        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12 + turn, bow + nod_pitch, (t * 2.3).sin() * 0.07 + nod_roll);
         let big = Vec3::splat(if kind == Some(BlowKind::Spit) { puffed } else { 1.0 }) / Vec3::new(wide, 1.0, wide).max(Vec3::ONE);
         let head = base * Mat4::from_scale_rotation_translation(big, nod, NECK);
-        crowd.add(&who.head, copy, head, &look);
+        if let Some(heads) = crate::intro::triplet_heads(sim, e, head, big) {
+            for (m, kind_of) in heads {
+                let hw = self.who(kind_of, 0);
+                crowd.add(&hw.head, copy, m, &look);
+            }
+        } else {
+            crowd.add(&who.head, copy, head, &look);
+        }
+        if let Some((m, kind_of)) = crate::intro::small_face(sim, e, base, big) {
+            let fw = self.who(kind_of, 0);
+            crowd.add(&fw.head, copy, m, &look);
+        }
         // What they wear on top of that, later in the night.
         let worn = e.dress.checked_sub(1).and_then(|i| d.dress.get(i as usize)).filter(|w| !w.pot || e.pot);
         let worn = worn.and_then(|w| Some((w.on.as_str(), self.things.get(&w.model)?)));

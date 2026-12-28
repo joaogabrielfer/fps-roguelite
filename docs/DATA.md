@@ -98,6 +98,8 @@ Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. 
 
 `[shop]` is the quiet room behind a `shop` door: its `map`, the `chance` that one of the doors leads there, `from` which fight on, how many rooms to `rest` after offering one, how many `things` are on the counter and how many you can buy (`buys`). `dearer` in `[teeth]` makes everything cost more for every fight you had. `sell` in `[parts]` is what the smith pays.
 
+`[intro]` has `seconds`: how long the short intro before a boss or a small boss holds the fight still. Jump ends it early.
+
 `attackers` in `[room]` is how many attack at once in the first room, `attackers_more` how many more every room, `attackers_most` the end of it.
 
 ## A new enemy
