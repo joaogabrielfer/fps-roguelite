@@ -843,6 +843,8 @@ pub struct Sounds {
     bars_of: (&'static str, usize, bool),
     /// The three notes of the chord of each bar, and which song it is.
     chords: Arc<Vec<Vec<f32>>>,
+    /// How many players of the song are there, and the kills without a hit that was counted from.
+    here: (usize, u32),
     song: usize,
     /// The names of the songs in data/sound.toml, in the order they were read.
     songs: Vec<String>,
@@ -935,6 +937,7 @@ impl Sounds {
             bars: Arc::default(),
             bars_of: ("", 0, false),
             chords: Arc::default(),
+            here: (0, 0),
             song: 0,
             songs: vec![],
             rest: None,
@@ -1415,15 +1418,24 @@ impl Sounds {
         let players: Vec<&str> = song_def.and_then(|s| s.get("players")).and_then(|p| p.as_array()).map(|l| l.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default();
         let fights = scene.mood == "fight" && !use_calm;
         let lineup = self.ideas.lineup && matches!(scene.mood, "fight" | "ash") && !use_calm && !players.is_empty();
-        let count = (get("players_start", 1.0).max(0.0) as usize + scene.clean as usize).min(players.len());
-        let loud_players = get("players_loud", 1.0);
+        // Everybody who is there after a long row can still be sent home by the next hit.
+        let first = (get("players_start", 1.0).max(0.0) as usize).min(players.len());
+        let (was, kills) = self.here;
+        let count = match scene.clean {
+            0 => first,
+            n if n >= kills => (was + (n - kills) as usize).clamp(first, players.len()),
+            n => was.saturating_sub((kills - n) as usize).clamp(first, players.len()),
+        };
+        let (loud_players, least) = (get("players_loud", 1.0), get("players_least", 0.6));
         for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT && *l.1 != "solo") {
             let loud = source.and_then(|l| l.get(*name)).map_or(0.0, |v| layer_at(Some(v), heat, flow, near, gone));
             // A storm wakes the band up, and on a dry night it plays less.
             let more = table.and_then(|b| b.get(if scene.storm > 0.0 { "storm" } else { "dry" })?.get(*name)).and_then(number).unwrap_or(0.0);
             let storm = if fights { more * scene.storm.abs() } else { 0.0 };
             let loud = if lineup && let Some(k) = players.iter().position(|p| *p == *name) {
-                if k < count { loud_players + storm } else { 0.0 }
+                // The songs still grow towards the boss, but you have to hear everybody who comes.
+                let grown = few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0).max(least);
+                if k < count { loud_players * grown + storm } else { 0.0 }
             } else {
                 loud * if fights && !lineup { few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0) } else { 1.0 } + storm
             };
@@ -1440,7 +1452,9 @@ impl Sounds {
         let solo = table.and_then(|b| b.get("solo"));
         let solo_loud = solo.and_then(|s| s.get("loud")).and_then(number).unwrap_or(0.9);
         let solo_tail = solo.and_then(|s| s.get("tail")).and_then(number).unwrap_or(0.35);
-        ASKED.layers[SOLO].set(if self.ideas.solo && scene.burning { solo_loud } else { 0.0 });
+        // As long as another layer stands in for it, it only fills up what that one isn't playing yet.
+        let there = solo.and_then(|s| s.get("use")).and_then(|u| u.as_str()).and_then(|u| LAYERS.iter().position(|l| *l == u)).map_or(0.0, |i| ASKED.layers[i].get());
+        ASKED.layers[SOLO].set(if self.ideas.solo && scene.burning { (solo_loud - there).max(0.0) } else { 0.0 });
         ASKED.solo_tail.set(solo_tail);
         let crowd = (scene.people as f32 / get("crowd", 24.0)).min(1.0);
         let all = get("loud", 1.0) * (1.0 + get("crowd_louder", 0.0) * crowd) * (1.0 - (1.0 - get("tired_loud", 0.7)) * gone);
@@ -1468,6 +1482,7 @@ impl Sounds {
             self.bars_of = (scene.mood, song, use_calm);
         }
         (self.speed, self.heat, self.flow, self.song) = (speed, heat, flow, song);
+        self.here = (count, scene.clean);
         // Into a film the band goes as numbers, step for step with the game's own time.
         if self.film.is_some() {
             self.film_time += dt as f64;
@@ -1841,9 +1856,18 @@ mod tests {
         for clean in 0..=order.len() {
             s.band(&at(clean as u32), 0.016);
             for (i, name) in order.iter().enumerate() {
-                assert_eq!(layer(name) > 0.0, i <= clean, "clean {clean}: {name} is {}", layer(name));
+                assert_eq!(layer(name) > 0.0, i < 2 + clean, "clean {clean}: {name} is {}", layer(name));
             }
         }
+        // After a long row a hit still sends one home, and the next one another. The drums and the bass stay.
+        for clean in 5..30 {
+            s.band(&at(clean), 0.016);
+        }
+        for (clean, there) in [(29, 4), (28, 3), (27, 2), (26, 2), (27, 3)] {
+            s.band(&at(clean), 0.016);
+            assert_eq!(order.iter().filter(|n| layer(n) > 0.0).count(), there, "after the hit at {clean}");
+        }
+        s.band(&at(99), 0.016);
         assert!(layer("bass") > 0.5 && layer("heat") > 0.5, "the first and the last are clear");
         // Turned off, the band follows the heat again and has everybody there even with no kills.
         s.ideas.lineup = false;
@@ -2017,7 +2041,7 @@ mod tests {
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
         s.ideas = Ideas { solo: true, ..Default::default() };
-        let at = |burning| Scene { mood: "fight", room: 0, act: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning };
+        let at = |burning| Scene { mood: "fight", room: 0, act: 0, clean: 0, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning };
         s.band(&at(false), 0.016);
         assert_eq!(ASKED.layers[SOLO].get(), 0.0);
         s.band(&at(true), 0.016);

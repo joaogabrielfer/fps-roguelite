@@ -490,8 +490,8 @@ pick = "off"
 2_on = { on = 1.0 }
 
 [band_lineup]
-name = "The band grows with a clean streak"
-about = "Kills in a row without a hit bring one more player. A hit sends one home."
+name = "The band grows with your kills"
+about = "Every kill without being hit brings one more player. A hit sends one home."
 group = "Sound"
 order = 94
 pick = "on"
@@ -511,7 +511,7 @@ pick = "on"
 
 [band_solo]
 name = "A solo while you burn your candle"
-about = "The saxophone or trumpet solo joins on the next eighth and fades with a short tail when the burn ends."
+about = "The saxophone or the trumpet plays over the band as long as you burn."
 group = "Sound"
 order = 96
 pick = "on"
@@ -521,7 +521,7 @@ pick = "on"
 
 [band_calm]
 name = "A calm version of the song"
-about = "In a cleared street, the shop and while you choose cards, a song with a calm set plays those layers. The next bar brings the full song."
+about = "In a cleared street, in the shop and while you choose cards. The calm songs aren't written yet, so nothing changes for now."
 group = "Sound"
 order = 97
 pick = "on"

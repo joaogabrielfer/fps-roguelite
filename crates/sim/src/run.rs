@@ -744,7 +744,6 @@ impl Sim {
         let Some(r) = self.run.as_mut().filter(|r| r.since_hurt >= mercy && !r.waits()) else { return };
         let damage = damage * r.hard(&data);
         r.since_hurt = 0.0;
-        r.clean = r.clean.saturating_sub(1);
         let damage = if self.held_in_front(from, damage) { 0.0 } else { gifts::soften(self, damage) };
         if damage <= 0.0 {
             self.events.push(Event::Blocked { from });
@@ -756,6 +755,7 @@ impl Sim {
         // In the grey room it hurts, but that's all.
         r.health = (r.health - (damage - blocked)).max(if r.practice { 1.0 } else { 0.0 });
         r.since_hurt = 0.0;
+        r.clean = r.clean.saturating_sub(1);
         self.events.push(Event::Harmed { damage, from });
         if r.health <= 0.0 {
             r.phase = Phase::Over(End::Killed);
