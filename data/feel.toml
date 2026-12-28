@@ -519,6 +519,16 @@ pick = "on"
 1_off = { on = 0.0 }
 2_on = { on = 1.0 }
 
+[band_calm]
+name = "A calm version of the song"
+about = "In a cleared street, the shop and while you choose cards, a song with a calm set plays those layers. The next bar brings the full song."
+group = "Sound"
+order = 97
+pick = "on"
+[band_calm.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
 [more_takes]
 name = "More takes of the same sound"
 about = "The reload has four instead of one and the revolver six instead of three. Also for a shell that goes in and the hammer."

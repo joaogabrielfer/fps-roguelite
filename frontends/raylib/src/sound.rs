@@ -137,6 +137,8 @@ pub struct Ideas {
     pub tired: bool,
     /// A solo layer plays over the band while you burn your candle.
     pub solo: bool,
+    /// A song with a calm set of layers plays it in a cleared street, the shop and while you choose.
+    pub calm: bool,
 }
 impl Ideas {
     pub fn of(feel: &crate::feel::Feel) -> Ideas {
@@ -152,6 +154,7 @@ impl Ideas {
             lineup: on("band_lineup"),
             tired: on("band_tired"),
             solo: on("band_solo"),
+            calm: on("band_calm"),
         }
     }
 }
@@ -294,6 +297,8 @@ struct Asked {
     go: Dial,
     /// Seconds the solo takes to fade when the burn ends.
     solo_tail: Dial,
+    /// 1 while a calm set of layers should play. It only changes on a bar.
+    calm: AtomicU32,
     /// How many beats there were, and which bar it is. The game reads them.
     beats: AtomicU32,
     bar: AtomicU32,
@@ -313,6 +318,7 @@ static ASKED: Asked = Asked {
     come: Dial::new(0x4000_0000), // 2
     go: Dial::new(0x4080_0000), // 4
     solo_tail: Dial::new(0x3eb3_3333), // 0.35
+    calm: AtomicU32::new(0),
     beats: AtomicU32::new(0),
     bar: AtomicU32::new(0),
 };
@@ -370,6 +376,8 @@ struct Player {
     /// How loud the solo layer is now, and if it is still on.
     solo: f32,
     solo_on: bool,
+    /// Whether the calm set of layers is playing now.
+    calm: bool,
     sieves: [[Sieve; 2]; 2],
     /// Which sixteenth it is, what waits for one and since when, what sounds and how far it is, and when each name last started.
     step: i64,
@@ -405,6 +413,7 @@ impl Player {
             breath: 1.0,
             solo: 0.0,
             solo_on: false,
+            calm: false,
             sieves: [[Sieve { a: 0.0, b: 0.0 }; 2]; 2],
             step: -1,
             waiting: vec![],
@@ -515,6 +524,7 @@ impl Player {
         let beat = asked.beat.get().max(1000.0) as f64;
         let (come, go) = (asked.come.get().max(1.0) as i64, asked.go.get().max(1.0) as i64);
         let solo_want = asked.layers[SOLO].get();
+        let want_calm = asked.calm.load(Ordering::Relaxed) != 0;
         let (solo_up, solo_down) = (per(0.01), per(asked.solo_tail.get().max(0.02)));
         if solo_want <= 0.0 {
             self.solo_on = false;
@@ -530,7 +540,7 @@ impl Player {
         let (mut low, mut high) = (0.0, 0.0);
         for (n, s) in all.chunks_exact_mut(2).enumerate() {
             let mut sixteenth = (self.at / beat * 4.0) as i64;
-            let mut turn = false;
+            let (mut turn, mut switch) = (false, false);
             let song = asked.song.load(Ordering::Relaxed) as usize;
             if sixteenth != self.step && sixteenth % 16 == 0 {
                 let on = self.turn_page(band, song, asked.part.load(Ordering::Relaxed), beat * 4.0);
@@ -547,20 +557,27 @@ impl Player {
                 if solo_want > 0.0 && !self.solo_on && sixteenth.rem_euclid(2) == 0 {
                     self.solo_on = true;
                 }
+                // The calm set of layers and the full song swap on the next bar.
+                if want_calm != self.calm && sixteenth.rem_euclid(16) == 0 {
+                    self.calm = want_calm;
+                    switch = true;
+                }
             }
             let b = sixteenth.div_euclid(4);
-            if b != self.beat || turn {
+            let pending = want_calm != self.calm;
+            if b != self.beat || turn || switch {
                 if b != self.beat {
                     asked.beats.fetch_add(1, Ordering::Relaxed);
                 }
                 self.beat = b;
+                let force = turn || switch;
                 for (i, goal) in self.goal.iter_mut().enumerate() {
                     if i == SOLO {
                         continue;
                     }
                     let want = asked.layers[i].get();
                     // Louder sooner than quieter. And when something big falls on this beat, everything follows it at once.
-                    if turn || b % if want > *goal { come } else { go } == 0 {
+                    if force || (!pending && b % if want > *goal { come } else { go } == 0) {
                         *goal = want;
                     }
                 }
@@ -792,7 +809,7 @@ pub struct Sounds {
     rang: f64,
     /// The notes that go with each bar of what is playing, and for which part of the table that was worked out.
     bars: Arc<Vec<Vec<f32>>>,
-    bars_of: (&'static str, usize),
+    bars_of: (&'static str, usize, bool),
     /// The three notes of the chord of each bar, and which song it is.
     chords: Arc<Vec<Vec<f32>>>,
     song: usize,
@@ -881,7 +898,7 @@ impl Sounds {
             show: None,
             rang: -1.0,
             bars: Arc::default(),
-            bars_of: ("", 0),
+            bars_of: ("", 0, false),
             chords: Arc::default(),
             song: 0,
             songs: vec![],
@@ -971,7 +988,7 @@ impl Sounds {
 
     pub fn reload(&mut self, raw: &Table) {
         self.table = raw.get("sound").and_then(|v| v.as_table()).cloned().unwrap_or_default();
-        self.bars_of = ("", 0);
+        self.bars_of = ("", 0, false);
         if self.table.get("band").and_then(|b| b.get("calm")).is_none() {
             self.fault = Some("data/sound.toml has no [band.calm], so there's no music".into());
         }
@@ -1338,21 +1355,27 @@ impl Sounds {
         let rest = self.rest.filter(|_| scene.mood == "calm").and_then(|n| table?.get("rest")?.as_array()?.get(n)?.as_table());
         // The songs take turns, a few rooms each.
         let song = scene.room / get("song_rooms", 2.0).max(1.0) as usize % self.songs.len().max(1);
+        let song_name = self.songs.get(song).map(String::as_str).unwrap_or("");
+        let song_def = table.and_then(|b| b.get("song")).and_then(|s| s.get(song_name)).and_then(|v| v.as_table());
         ASKED.song.store(song as u32, Ordering::Relaxed);
         let bars = self.songs.get(song).and_then(|n| numbers(table?.get("song")?.get(n)?.get(scene.part)?)).filter(|b| b.len() == 2);
         ASKED.part.store(bars.map_or(0, |b| pages(b[0] as usize, b[1] as usize, scene.part == "end")), Ordering::Relaxed);
         // In the first rooms not everybody is there yet.
         let few = table.filter(|_| self.show.as_ref().is_none_or(|s| !s.band)).and_then(|b| b.get("few")?.get(scene.part)?.as_table());
+        // A song with a calm set plays it in a cleared street, the shop and while you choose cards.
+        let calm_here = matches!(scene.mood, "calm" | "stall") || scene.under;
+        let calm_set = song_def.and_then(|s| s.get("calm")).and_then(|v| v.as_table());
+        let use_calm = self.ideas.calm && calm_here && calm_set.is_some();
+        ASKED.calm.store(use_calm as u32, Ordering::Relaxed);
+        let source = if use_calm { calm_set } else { rest.or(mood) };
         // The players of the song, in the order kills in a row without a hit bring them in.
-        let song_name = self.songs.get(song).map(String::as_str).unwrap_or("");
-        let song_def = table.and_then(|b| b.get("song")).and_then(|s| s.get(song_name)).and_then(|v| v.as_table());
         let players: Vec<&str> = song_def.and_then(|s| s.get("players")).and_then(|p| p.as_array()).map(|l| l.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default();
-        let fights = scene.mood == "fight";
-        let lineup = self.ideas.lineup && matches!(scene.mood, "fight" | "ash") && !players.is_empty();
+        let fights = scene.mood == "fight" && !use_calm;
+        let lineup = self.ideas.lineup && matches!(scene.mood, "fight" | "ash") && !use_calm && !players.is_empty();
         let count = (get("players_start", 1.0).max(0.0) as usize + scene.clean as usize).min(players.len());
         let loud_players = get("players_loud", 1.0);
         for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT && *l.1 != "solo") {
-            let loud = rest.or(mood).and_then(|l| l.get(*name)).map_or(0.0, |v| layer_at(Some(v), heat, flow, near, gone));
+            let loud = source.and_then(|l| l.get(*name)).map_or(0.0, |v| layer_at(Some(v), heat, flow, near, gone));
             // A storm wakes the band up, and on a dry night it plays less.
             let more = table.and_then(|b| b.get(if scene.storm > 0.0 { "storm" } else { "dry" })?.get(*name)).and_then(number).unwrap_or(0.0);
             let storm = if fights { more * scene.storm.abs() } else { 0.0 };
@@ -1362,7 +1385,7 @@ impl Sounds {
                 loud * if fights && !lineup { few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0) } else { 1.0 } + storm
             };
             // With the candle nearly out, only the bass and one voice are left, as much as the red quarter has gone.
-            let loud = if self.ideas.tired && matches!(scene.mood, "fight" | "ash" | "boss") {
+            let loud = if self.ideas.tired && !use_calm && matches!(scene.mood, "fight" | "ash" | "boss") {
                 let quiet = table.and_then(|b| b.get("tired")).and_then(|t| t.get(*name)).map_or(0.0, |v| layer_at(Some(v), heat, flow, near, gone));
                 loud * (1.0 - gone) + quiet * gone
             } else {
@@ -1390,15 +1413,16 @@ impl Sounds {
         ASKED.beat.set(RATE as f32 * 60.0 / get("beats", 140.0).max(20.0));
         ASKED.come.set(get("come", 1.0));
         ASKED.go.set(get("go", 4.0));
-        if self.bars_of != (scene.mood, song) {
+        if self.bars_of != (scene.mood, song, use_calm) {
             // Which notes fit is written once for each chord, and which chord each bar has for each piece.
             let own = self.songs.get(song).and_then(|n| table?.get("song")?.get(n)?.get("plan"));
-            let plan = mood.and_then(|m| m.get("plan")).or(own).or(table.and_then(|b| b.get("plan"))).and_then(|p| p.as_str()).unwrap_or("");
+            let plan_mood = if use_calm { None } else { mood };
+            let plan = plan_mood.and_then(|m| m.get("plan")).or(own).or(table.and_then(|b| b.get("plan"))).and_then(|p| p.as_str()).unwrap_or("");
             let notes = |c: &str| table.and_then(|b| numbers(b.get("chords")?.get(c)?)).unwrap_or_else(|| self.scale());
             let three = |c: &str| table.and_then(|b| numbers(b.get("triads")?.get(c)?)).unwrap_or_else(|| notes(c));
             let (bars, chords) = (plan.split_whitespace().map(notes).collect(), plan.split_whitespace().map(three).collect());
             (self.bars, self.chords) = (Arc::new(bars), Arc::new(chords));
-            self.bars_of = (scene.mood, song);
+            self.bars_of = (scene.mood, song, use_calm);
         }
         (self.speed, self.heat, self.flow, self.song) = (speed, heat, flow, song);
     }
@@ -1582,6 +1606,7 @@ mod tests {
             come: Dial::new(2f32.to_bits()),
             go: Dial::new(4f32.to_bits()),
             solo_tail: Dial::new(0.05f32.to_bits()),
+            calm: AtomicU32::new(0),
             song: AtomicU32::new(0),
             part: AtomicU32::new(0),
             beats: AtomicU32::new(0),
@@ -1818,6 +1843,68 @@ mod tests {
         let mut out = vec![0.0; 1000 * 2];
         Player::new().add(&many, &a, &mut out, RATE as f32);
         assert!(out.iter().any(|x| x.abs() > 0.0));
+    }
+
+    #[test]
+    fn a_song_with_a_calm_set_waits_for_the_bar_to_go_back() {
+        let (band, a) = (counting(), asked(1.0, 0.0));
+        let mut p = Player::new();
+        run(&mut p, &band, &a, 2600);
+        assert_eq!(p.step, 10);
+        a.calm.store(1, Ordering::Relaxed);
+        a.layers[0].set(0.0);
+        a.layers[1].set(1.0);
+        run(&mut p, &band, &a, 1000);
+        assert_eq!(p.step, 14);
+        assert_eq!((p.goal[0], p.goal[1]), (1.0, 0.0), "it changed before the bar");
+        run(&mut p, &band, &a, 500);
+        assert_eq!(p.step % 16, 0);
+        assert_eq!((p.goal[0], p.goal[1]), (0.0, 1.0), "it didn't change on the bar");
+        assert!(p.calm);
+        // And back to the full song on the bar after people come.
+        a.calm.store(0, Ordering::Relaxed);
+        a.layers[0].set(1.0);
+        a.layers[1].set(0.0);
+        run(&mut p, &band, &a, 2000);
+        assert_eq!((p.goal[0], p.goal[1]), (0.0, 1.0), "it left the calm set before the bar");
+        run(&mut p, &band, &a, 2100);
+        assert!(!p.calm);
+        assert_eq!((p.goal[0], p.goal[1]), (1.0, 0.0));
+    }
+
+    #[test]
+    fn a_song_with_a_calm_set_plays_it_in_the_quiet_places() {
+        let _lock = ASKED_LOCK.lock().unwrap();
+        let mut s = filming(&[]);
+        let mut t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
+        s.songs = vec!["stomp".into(), "chase".into()];
+        s.ideas = Ideas { calm: true, ..Default::default() };
+        let at = |mood, under| Scene { mood, room: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let layer = |name: &str| ASKED.layers[LAYERS.iter().position(|l| *l == name).unwrap()].get();
+        // Until a song has a calm set, nothing changes.
+        s.table = t.clone();
+        s.band(&at("calm", false), 0.016);
+        assert_eq!(ASKED.calm.load(Ordering::Relaxed), 0);
+        // With one, it plays in a cleared street, the shop and while you choose cards.
+        let mut calm = Table::new();
+        calm.insert("pulse".into(), toml::Value::Float(0.9));
+        calm.insert("bass".into(), toml::Value::Float(0.7));
+        t["band"]["song"]["stomp"].as_table_mut().unwrap().insert("calm".into(), toml::Value::Table(calm));
+        s.table = t;
+        for (mood, under) in [("calm", false), ("stall", false), ("fight", true)] {
+            s.band(&at(mood, under), 0.016);
+            assert_eq!(ASKED.calm.load(Ordering::Relaxed), 1, "{mood} {under}");
+            assert!(layer("pulse") > 0.0 && layer("bass") > 0.0 && layer("drums") == 0.0 && layer("heat") == 0.0, "{mood} {under}");
+        }
+        // When people come the full song is asked for again, and the player's bar is what changes it.
+        s.band(&at("fight", false), 0.016);
+        assert_eq!(ASKED.calm.load(Ordering::Relaxed), 0);
+        assert!(layer("drums") > 0.0);
+        // Turned off, the calm set is not used.
+        s.ideas.calm = false;
+        s.band(&at("calm", false), 0.016);
+        assert_eq!(ASKED.calm.load(Ordering::Relaxed), 0);
+        assert!(layer("pulse") > 0.0);
     }
 
     #[test]
