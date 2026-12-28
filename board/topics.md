@@ -59,3 +59,4 @@ Up to message 195.
 | 200 | One shell left in the double barrel: it has to reload like none | |
 | 201 | A fight that goes on with nobody there: Stilt Walkers that never got up | |
 | 203 | Short films end only when you hold Space or Esc | |
+| 204 | The wax on the people of the Slopes looked like a white film | |

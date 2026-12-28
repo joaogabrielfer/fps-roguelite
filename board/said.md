@@ -2143,3 +2143,9 @@ With a picture: the card shows the red magnet, the weapon below it the grappling
 ### 203. The entrance ends by accident, 2026-12-28
 
 > and i just had the animation cancel because i was pressing W. make it so having to hold space or esc to cancel
+
+### 204. The people look white-ish, 2026-12-28
+
+> enemies seem white-ish for some reason here
+
+With a picture: the Long Stairs from above, Revellers and Stilt Walkers all in one pale beige, their colours nearly gone.

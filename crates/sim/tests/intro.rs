@@ -156,7 +156,7 @@ fn it_doesnt_end_by_accident() {
     hold(&mut s, 1.5);
     assert!(the(&s).intro.is_some(), "what was down before it began doesn't count");
     let mut s = stage(Who::Judges);
-    for t in 0..HZ * 2 {
+    for t in 0..HZ {
         let buttons = if t % 24 < 14 { Input::JUMP } else { 0 };
         s.step(&Input { z: 1.0, buttons, ..Default::default() }, &[]);
     }

@@ -3166,8 +3166,8 @@ impl View {
     }
 }
 
-/// The pale coat somebody wears until the first hit cracks it, and how much of it you see.
-const WAXED: (&str, f32) = ("#ffdf9c", 0.36);
+/// The coat of wax somebody wears until the first hit cracks it. Below 0 the picture knows it as wax, see scene.fs.
+const WAXED: (&str, f32) = ("#ffdf9c", -1.0);
 
 /// Where in a heartbeat the second, weaker beat comes.
 const DUB: f32 = 0.26;

@@ -241,6 +241,19 @@ void main() {
         c = mix(c, vec3(0.93, 0.86, 0.72), step(0.5, fract(x * 1.0)));
     }
 
+    // Below 0 it is no tint but a coat of wax: poured over them, so it lies on everything that looks up and runs down
+    // in drips. Their own colours stay between those.
+    float wax = 0.0;
+    if (tint.a < 0.0) {
+        float turn = atan(local.z, local.x) * 3.18;
+        float col = floor(turn), h = fract(sin(col * 41.3 + 7.0) * 4375.5), across = abs(fract(turn) - 0.5);
+        // Each drip ends somewhere, in a thicker drop.
+        float ends = fract(local.y * (0.9 + h * 0.6) + h * 5.0);
+        float wide = mix(0.15, 0.30, h) * (1.0 + 0.6 * smoothstep(0.22, 0.05, ends));
+        float drip = step(0.22, h) * smoothstep(wide, wide * 0.75, across) * smoothstep(0.0, 0.06, ends) * step(ends, 0.35 + 0.6 * h);
+        wax = max(smoothstep(0.58, 0.66, n.y + 0.5 * (lump(local.xz * 16.0) - 0.5)), drip) * -tint.a;
+        c = mix(mix(c, vec3(0.90, 0.80, 0.58), 0.06), vec3(0.94, 0.80, 0.52), wax * 0.90);
+    }
     vec3 light;
     if (baked > 0.5) {
         light = texture(texture1, spot).rgb;
@@ -265,8 +278,14 @@ void main() {
         float f = pow(max(dot(n, normalize(to / max(near, 0.001) + v)), 0.0), 18.0) * candlePower * exp(-near * near / 16.0);
         c += (moonLight * m * 0.5 + vec3(1.0, 0.62, 0.28) * f) * shine * (1.0 - worn);
     }
+    if (wax > 0.0) {
+        // It shines a little.
+        vec3 v = -way / max(far, 0.001);
+        float m = pow(max(dot(n, normalize(moonFrom + v)), 0.0), 20.0) * (0.3 + 0.7 * moonSeen);
+        c += (moonLight * m * 0.35 + light * 0.05) * wax;
+    }
     c = pow(c, vec3(1.0 / 2.2));
     c = mix(c, vec3(1.0, 0.95, 0.85), flash);
-    c = mix(c, tint.rgb, tint.a);
+    c = mix(c, tint.rgb, max(tint.a, 0.0));
     result = vec4(mix(c, behind, fog), color.a);
 }
