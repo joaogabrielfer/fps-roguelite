@@ -1126,10 +1126,29 @@ pub struct BossDef {
     /// Items they leave behind. You take one.
     #[serde(default)]
     pub drop: Vec<String>,
+    /// Rounds a fight has. In one round it can lose only its share of the health it started with.
+    #[serde(default = "rounds_default")]
+    pub rounds: u32,
+    /// Seconds it breaks free between two rounds.
+    #[serde(default = "free_default")]
+    pub free: f32,
+    /// How close it has to come to you by itself, and how often.
+    #[serde(default = "close_default")]
+    pub close: f32,
+    #[serde(default = "close_every_default")]
+    pub close_every: f32,
+    /// Stay this far away and it throws more at you.
+    #[serde(default = "far_default")]
+    pub far: f32,
     pub judges: Option<JudgesDef>,
     pub flood: Option<FloodDef>,
     pub king: Option<KingDef>,
 }
+fn rounds_default() -> u32 { 3 }
+fn free_default() -> f32 { 1.5 }
+fn close_default() -> f32 { 3.2 }
+fn close_every_default() -> f32 { 10.0 }
+fn far_default() -> f32 { 20.0 }
 /// Three on a stand. Each of them forbids something, and all of them throw fire when you do it anyway.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1150,13 +1169,10 @@ pub struct JudgesDef {
     pub down_size: Vec3,
     /// Seconds from the last leg to the fall.
     pub creak: f32,
-    /// Seconds on the ground, seconds slower than `slow`, and misses in a row that are too much.
+    /// Seconds on the ground, seconds slower than `slow`.
     pub ground: f32,
     pub still: f32,
     pub slow: f32,
-    pub misses: f32,
-    /// The same for a weapon without shells.
-    pub misses_close: f32,
     /// Hit one of them or a leg from this close, and for `flinch` seconds nothing you do counts.
     pub near: f32,
     pub flinch: f32,
@@ -1164,6 +1180,25 @@ pub struct JudgesDef {
     pub balls: u32,
     pub apart: f32,
     pub peace: f32,
+    /// Seconds one who jumped down stays on the ground, how long the jump takes, and how fast it walks there.
+    pub stay: f32,
+    pub jump: f32,
+    pub walk: f32,
+    /// The sign slammed on the ground: warning, how far the wave runs, how fast, what it does.
+    pub slam: [f32; 4],
+    /// The sign swung in a circle above your knees: warning, how far, what it does.
+    pub sweep: [f32; 3],
+    /// Bad marks: warning, how slow they fly, what they do, how wide they burst, and what one sent back does.
+    pub mark: [f32; 5],
+    /// Seconds between two attacks on the ground, and how many marks come at once.
+    pub rest: f32,
+    pub marks: u32,
+    /// Seconds between volleys thrown at somebody who stays far away.
+    pub far_every: f32,
+    /// How many can be on the ground at once in the first round, how many more in each round, and how much faster attacks get.
+    pub downs: u32,
+    pub more_down: u32,
+    pub faster: f32,
 }
 /// A barrel in a street that floods. The water stops at one height after the other and hurts whoever stands in it.
 #[derive(Clone, Debug, Deserialize)]
@@ -1192,7 +1227,15 @@ pub struct FloodDef {
     pub back: f32,
     pub open: f32,
     pub soft: f32,
+    /// Metres a second it drifts to you when it has to come within reach.
+    #[serde(default = "come_default")]
+    pub come: f32,
+    /// Seconds between two balls of wax at somebody who stays far away.
+    #[serde(default = "far_throw_default")]
+    pub far_throw: f32,
 }
+fn come_default() -> f32 { 11.0 }
+fn far_throw_default() -> f32 { 1.2 }
 /// The King on his float. While the drums play nobody dies.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1236,10 +1279,8 @@ pub enum Rule {
     Ground,
     /// Standing still.
     Still,
-    /// Reloading. With a weapon that doesn't, it's `Miss`.
-    Reload,
-    /// Hitting nobody.
-    Miss,
+    /// Using your second attack.
+    Second,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

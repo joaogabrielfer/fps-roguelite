@@ -26,6 +26,11 @@ keep = 6
 every = 1.8
 who = { reveller = 2 }
 drop = ["cork"]
+rounds = 3
+free = 1.5
+close = 3.2
+close_every = 10.0
+far = 20.0
 [room.boss.flood]
 barrel = "barrel"
 at = [0.0, 0.0, 0.0]
@@ -45,6 +50,8 @@ burst = 2.3
 back = 170.0                    # what one you send back does,
 open = 4.0                      # and so long it is open,
 soft = 1.7                      # and everything hurts it this many times more
+come = 11.0                     # metres a second it drifts to you when it has to come within reach
+far_throw = 1.2                 # seconds between two balls of wax at somebody far away
 
 # --- The square, and the water under it ---
 [[box]]

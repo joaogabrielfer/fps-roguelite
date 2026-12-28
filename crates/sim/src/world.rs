@@ -202,6 +202,8 @@ pub enum Event {
     Borrowed { mask: String },
     /// The boss gets up once more.
     GotUp { at: Vec3 },
+    /// It lost a third of its life and breaks free. The next round begins after a moment.
+    BreaksFree { at: Vec3, round: u32 },
     /// The water rises, or runs off a bit, to this height. You stand in it.
     Rising { to: f32 },
     Drains { to: f32 },
@@ -225,6 +227,15 @@ pub enum Event {
     Through { at: Vec3, size: Vec3 },
     /// You did what a judge forbids.
     Broke { rule: crate::data::Rule },
+    /// A judge jumps down from its seat, or climbs back up.
+    JudgeDown { enemy: u32, at: Vec3 },
+    JudgeUp { enemy: u32, at: Vec3 },
+    /// A judge on the ground is about to attack in its own way.
+    JudgeWarn { enemy: u32, rule: crate::data::Rule, at: Vec3 },
+    /// Its sign hit the ground, and a wave runs out.
+    SignSlam { at: Vec3, wide: f32 },
+    /// Its sign went round in a circle above your knees.
+    SignSweep { at: Vec3, wide: f32, hit: bool },
     /// The last leg of the stand is gone,
     Creak { at: Vec3 },
     /// and now it's down.
@@ -800,6 +811,8 @@ impl Sim {
         }
         let second = self.arms.now_second;
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
+        // No hit takes a boss past the end of its round.
+        let damage = crate::boss::cap(self, id, h.damage * soft);
         let part = crate::small::swallows(self, id);
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
@@ -813,7 +826,7 @@ impl Sim {
         if push.y > 1.0 {
             e.on_ground = false;
         }
-        if h.damage <= 0.0 {
+        if h.damage <= 0.0 || damage <= 0.0 {
             return;
         }
         // The pot takes the first one.
@@ -823,7 +836,6 @@ impl Sim {
             self.events.push(Event::Pot { enemy: id, at, push: h.push });
             return;
         }
-        let damage = h.damage * soft;
         e.health -= damage;
         if spares && e.health < 1.0 {
             // They fall down, and get up again.

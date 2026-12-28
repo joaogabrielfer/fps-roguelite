@@ -29,6 +29,7 @@ mod den;
 mod six;
 mod fists;
 mod hand;
+mod judges;
 mod movers;
 mod outside;
 pub use hand::fallen::Fallen;
@@ -905,7 +906,12 @@ impl View {
                     let ms = feel.get("hit_stop", if *sweet { "sweet" } else { "hit" });
                     self.freeze = self.freeze.max(ms / 1000.0);
                     self.shake = self.shake.max(if *sweet { 0.55 } else { 0.2 });
-                    if wooden(sim, *enemy) { self.splinters(*at, Vec3::ZERO, 7) } else { self.gore(*at, Vec3::ZERO, 0.25, feel) }
+                    if wooden(sim, *enemy) {
+                        let n = if sim.enemy(*enemy).is_some_and(|e| e.kind == "stand_leg") { 16 } else { 7 };
+                        self.splinters(*at, Vec3::ZERO, n);
+                    } else {
+                        self.gore(*at, Vec3::ZERO, 0.25, feel)
+                    }
                 }
                 Event::Pulled => {
                     snd.play("pulled", 1.0, 1.0);
@@ -1090,6 +1096,63 @@ impl View {
                 Event::Broke { .. } => {
                     snd.play("nought", 1.0, 1.0);
                     self.shake = self.shake.max(0.35);
+                }
+                Event::BreaksFree { at, .. } => {
+                    snd.play("got_up", 1.0, 0.86);
+                    self.shake = self.shake.max(1.1);
+                    self.rumble = (1.0, 0.32);
+                    self.freeze = self.freeze.max(0.045);
+                    self.wave(*at, 8.0);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.2, wide: 9.0, age: 0.0, color: hex("#ffcf5a") });
+                    for i in 0..36 {
+                        self.puff(*at + Vec3::Y * (0.2 + (i % 6) as f32 * 0.35), 6.0);
+                        let b = self.bits.last_mut().unwrap();
+                        b.size *= 1.5;
+                        b.color = hex(["#ffcf5a", "#ff5a70", "#efe4c8"][i % 3]);
+                    }
+                }
+                Event::JudgeDown { enemy, at } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("jump", 0.55 + loud * 0.4, 0.72, side);
+                    if let Some(e) = sim.enemy(*enemy) {
+                        let from = e.pos;
+                        let _ = from;
+                    }
+                    for _ in 0..8 {
+                        self.puff(*at + Vec3::Y * 0.1, 2.6);
+                    }
+                }
+                Event::JudgeUp { enemy, at } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("jump", 0.4 + loud * 0.35, 1.15, side);
+                    if let Some(e) = sim.enemy(*enemy) {
+                        for _ in 0..4 {
+                            self.puff(e.pos + Vec3::Y * 0.1, 2.0);
+                        }
+                    }
+                }
+                Event::JudgeWarn { at, rule, .. } => {
+                    let (loud, side) = heard(*at);
+                    let (name, pitch) = match rule {
+                        sim::data::Rule::Still => ("claw", 0.82),
+                        sim::data::Rule::Ground => ("swing", 1.15),
+                        sim::data::Rule::Second => ("breath", 1.22),
+                    };
+                    snd.play_from(name, 0.35 + loud * 0.6, pitch, side);
+                }
+                Event::SignSlam { at, wide } => {
+                    snd.play("quake", 0.95, 1.08);
+                    self.shake = self.shake.max(0.9);
+                    self.rumble = (0.9, 0.25);
+                    self.wave(*at, *wide);
+                    for _ in 0..10 {
+                        self.puff(*at + Vec3::Y * 0.08, 2.4);
+                    }
+                }
+                Event::SignSweep { at, wide, hit } => {
+                    snd.play("swing", if *hit { 1.0 } else { 0.8 }, 0.8);
+                    self.shake = self.shake.max(if *hit { 0.6 } else { 0.25 });
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.9, wide: *wide, age: 0.0, color: hex(if *hit { "#ff5a70" } else { "#e8dcc8" }) });
                 }
                 Event::Creak { .. } => {
                     snd.play("creak", 1.0, 1.0);
@@ -2179,6 +2242,14 @@ impl View {
                 (up, lean.x) = (hit * 0.07, hit * 0.03);
                 size = Vec3::new(1.0 + hit * 0.02, 1.0 - hit * 0.03, 1.0 + hit * 0.02);
             }
+            "stand_leg" => {
+                // It wobbles on every hit, and stays a little crooked the more broken it is.
+                let bad = sim::boss::leg_broken(sim, e.id).unwrap_or(0.0);
+                let hit = if e.since_hurt < 0.45 { (1.0 - e.since_hurt / 0.45).powi(2) } else { 0.0 };
+                lean.z += (self.time * 47.0).sin() * 0.16 * hit + (self.time * 3.0).sin() * 0.035 * bad;
+                lean.x += (self.time * 39.0).sin() * 0.09 * hit + bad * 0.06;
+                size = Vec3::new(1.0 - bad * 0.04, 1.0 - bad * 0.07, 1.0 - bad * 0.04);
+            }
             _ => {}
         }
         let mut warn = 0.0;
@@ -2369,11 +2440,15 @@ impl View {
                 }
             }
         }
+        judges::dangers(sim, loose, self.time);
         let wet = matches!(sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind), Some(sim::boss::Kind::Flood(_)));
         for b in &sim.balls {
             let (hot, pink, dark) = if b.yours { (hex("#ffc040"), hex("#fff0c0"), hex("#d08020")) } else { (hot, pink, dark) };
             let at = b.at + b.vel * (k - 1.0) * DT;
-            if wet && !b.yours || b.wax {
+            let paper = b.home.is_some() && !b.wax && !b.yours;
+            if paper {
+                judges::mark(at, self.time, loose);
+            } else if wet && !b.yours || b.wax {
                 // A ball of wax with water in it. The big one has a ring of gold: hit it, and it goes back.
                 let shell = if b.wax { hex("#b59a62") } else { [hex("#3f9f94"), hex("#d0503e"), hex("#e0a83c"), hex("#6487c8")][(b.vel.x.abs() * 10.0) as usize % 4] };
                 let r = if b.wax { 0.52 } else { 0.27 };
@@ -2627,6 +2702,9 @@ impl View {
         let copy = Many::copy(distance * dots);
         let (colours, kind_of, wide) = models::who(&d.model, e.id);
         if let Some(m) = self.things.get(&d.model) {
+            if d.model == "stand_leg" {
+                judges::leg_marks(sim, e.id, at, yaw, loose);
+            }
             return self.thing(sim, feel, e, m, at, yaw, copy, crowd, shadows);
         }
         let who = self.who(kind_of, colours);
@@ -2737,13 +2815,25 @@ impl View {
                 warn = 0.25 + 0.3 * (age * 16.0).sin().abs();
             }
         }
-        if d.model == "judge" && !dead
-            && let Some(sim::boss::Kind::Judges(j)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind)
-            && j.since_broke < 1.1
+        if d.model == "judge" && !dead {
+            if let Some(sim::boss::Kind::Judges(j)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind)
+                && j.since_broke < 1.1
+            {
+                // A nought from all of them.
+                let q = (j.since_broke * 7.0).min(1.0) * ((1.1 - j.since_broke) * 5.0).min(1.0);
+                right = (right.0 * (1.0 - q) + 2.5 * q, right.1 * (1.0 - q) + 0.15 * q);
+            }
+            judges::pose(sim, e.id, t, &mut left, &mut right, &mut lean, &mut warn);
+        }
+        // Whoever broke free shakes with it, arms up.
+        if !dead
+            && sim.run.as_ref().and_then(|r| r.boss.as_ref()).is_some_and(|b| b.freeing.is_some() && b.who.contains(&e.id))
         {
-            // A nought from all of them.
-            let q = (j.since_broke * 7.0).min(1.0) * ((1.1 - j.since_broke) * 5.0).min(1.0);
-            right = (right.0 * (1.0 - q) + 2.5 * q, right.1 * (1.0 - q) + 0.15 * q);
+            let q = 1.0 - (sim.run.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| b.freeing).unwrap_or(0.0) / 1.5).clamp(0.0, 1.0);
+            warn = warn.max(0.25 + 0.25 * (t * 17.0).sin().abs());
+            lean.x += 0.10 * (q * 6.0).sin() * q;
+            left.1 += 0.9 * (0.4 + 0.6 * q);
+            right.1 += 0.9 * (0.4 + 0.6 * q);
         }
         if e.kneel > 0.0 && !dead && !hanging && e.down <= 0.0 {
             // On their knees with the robe on the ground, bent over their hands. Down fast, up slowly.
