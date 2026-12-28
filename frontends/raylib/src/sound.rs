@@ -132,6 +132,8 @@ pub struct Ideas {
     pub calls: bool,
     /// Kills in a row without a hit bring one more player, and a hit sends one home.
     pub lineup: bool,
+    /// With the candle nearly out, only the bass and one voice play.
+    pub tired: bool,
 }
 impl Ideas {
     pub fn of(feel: &crate::feel::Feel) -> Ideas {
@@ -145,6 +147,7 @@ impl Ideas {
             takes: on("more_takes"),
             calls: on("enemy_calls"),
             lineup: on("band_lineup"),
+            tired: on("band_tired"),
         }
     }
 }
@@ -1319,6 +1322,13 @@ impl Sounds {
             } else {
                 loud * if fights && !lineup { few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0) } else { 1.0 } + storm
             };
+            // With the candle nearly out, only the bass and one voice are left, as much as the red quarter has gone.
+            let loud = if self.ideas.tired && matches!(scene.mood, "fight" | "ash" | "boss") {
+                let quiet = table.and_then(|b| b.get("tired")).and_then(|t| t.get(*name)).map_or(0.0, |v| layer_at(Some(v), heat, flow, near, gone));
+                loud * (1.0 - gone) + quiet * gone
+            } else {
+                loud
+            };
             ASKED.layers[i].set(loud.max(0.0));
         }
         let crowd = (scene.people as f32 / get("crowd", 24.0)).min(1.0);
@@ -1689,6 +1699,29 @@ mod tests {
         for name in order {
             assert!(layer(name) > 0.0, "off: {name}");
         }
+    }
+
+    #[test]
+    fn with_the_candle_nearly_out_only_the_bass_and_a_voice_play() {
+        let _lock = ASKED_LOCK.lock().unwrap();
+        let mut s = filming(&[]);
+        let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
+        s.table = t;
+        s.songs = vec!["stomp".into(), "chase".into()];
+        s.ideas = Ideas { lineup: true, tired: true, ..Default::default() };
+        let at = |life| Scene { mood: "fight", room: 0, clean: 99, part: "", people: 0, near: 0.0, speed: 0.0, life, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let layer = |name: &str| ASKED.layers[LAYERS.iter().position(|l| *l == name).unwrap()].get();
+        s.band(&at(1.0), 0.016);
+        assert!(layer("drums") > 0.0 && layer("guitars") > 0.0 && layer("heat") > 0.0);
+        s.band(&at(0.0), 0.016);
+        for (name, on) in LAYERS[..NIGHT].iter().map(|n| (*n, *n == "bass" || *n == "pulse")) {
+            assert_eq!(layer(name) > 0.0, on, "{name} is {}", layer(name));
+        }
+        assert!(layer("bass") > 0.5);
+        // Turned off, the rest of the band is still there.
+        s.ideas.tired = false;
+        s.band(&at(0.0), 0.016);
+        assert!(layer("drums") > 0.0 && layer("guitars") > 0.0 && layer("heat") > 0.0);
     }
 
     #[test]

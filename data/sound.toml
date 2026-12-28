@@ -728,6 +728,9 @@ flow = { by = "flow", from = 0.15, full = 0.9 }
 drums = { by = "heat", from = 0.3, full = 0.6 }
 bass = { by = "heat", from = 0.2, full = 0.5 }
 heat = { by = "heat", from = 0.7, full = 0.9 }
+[band.tired]             # your candle is nearly out: only the bass and one voice, mixed in as the red quarter goes
+bass = 1.0
+pulse = 0.8
 [band.stall]
 stall = 1.0
 plan = "Dm Dm Bb C Dm Dm Gm A Bb C Dm Dm Gm A Dm Dm"
