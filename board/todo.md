@@ -633,3 +633,4 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] "just make something better than what we have (the animation now its ok i think). think of megabonk. with a better ending screen". On it: what killed you, how far you got compared to your best, which part or mask did the most
     - [ ] One press skips everything, the next starts a new night with the same things
   - [x] Models: "all them are good"
+- [~] **The fourth design round:** `board/sprint-4.html`, waiting for João's report. It has the "next page" items of messages 199, 208 and 219: perks and pins, the five cards, six revolver parts, animations of the weapons, five ideas for the Judges
