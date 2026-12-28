@@ -123,32 +123,37 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
         let mut accepted = false;
         let mut out = false;
         if pressed & Input::BURN != 0 {
-            if f.burning {
+            if snuffer {
+                if can || f.rest <= 0.0 {
+                    f.pressed = Some(0.0);
+                } else {
+                    sim.events.push(Event::Fizzle);
+                }
+            } else if f.burning {
                 if can {
                     accepted = true;
                 }
-            } else if !snuffer && can {
+            } else if can {
                 (f.burning, f.long, f.gap, f.pressed) = (true, 0.0, 0.0, None);
                 sim.events.push(Event::Burn { on: true, long: 0.0 });
                 accepted = true;
-            } else if can || snuffer && f.rest <= 0.0 {
-                f.pressed = Some(0.0);
             } else {
                 sim.events.push(Event::Fizzle);
             }
         }
         // A short press puts it out, if you have something for that. So a long one takes a moment to begin.
-        if !f.burning
-            && let Some(t) = &mut f.pressed
-        {
+        if let Some(t) = &mut f.pressed {
             if !input.has(Input::BURN) || released & Input::BURN != 0 {
                 out = snuffer && *t < d.tap && f.rest <= 0.0 && f.out <= 0.0;
                 f.pressed = None;
             } else {
                 *t += DT;
                 if *t > d.tap && can {
-                    (f.burning, f.long, f.gap, f.pressed) = (true, 0.0, 0.0, None);
-                    sim.events.push(Event::Burn { on: true, long: 0.0 });
+                    if !f.burning {
+                        (f.burning, f.long, f.gap) = (true, 0.0, 0.0);
+                        sim.events.push(Event::Burn { on: true, long: 0.0 });
+                    }
+                    f.pressed = None;
                     accepted = true;
                 }
             }
@@ -162,7 +167,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, released: u8, m:
         }
         let mut stopping = false;
         if f.burning {
-            if !can {
+            if out || !can {
                 stopping = true;
             } else if input.has(Input::BURN) {
                 f.gap = 0.0;

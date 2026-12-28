@@ -209,10 +209,17 @@ impl Run {
         !self.cards.is_empty() || matches!(self.phase, Phase::Over(_))
     }
     /// How many times faster you attack.
-    pub fn rate(&self) -> f32 {
+    pub fn rate(&self, data: &crate::Data) -> f32 {
         let twice = self.has(Stat::Rate) && self.since_perfect < 2.0;
         let row = if self.part("hair_trigger") { 1.0 + 0.11 * self.row.min(9) as f32 } else { 1.0 };
-        (1.0 + self.get(Stat::Rate) * if twice { 2.0 } else { 1.0 }) * row
+        let rope = if self.item("tightrope") {
+            let per = data.items.get("tightrope").and_then(|d| d.much.first()).copied().unwrap_or(0.0);
+            let most = data.items.get("tightrope").and_then(|d| d.much.get(1)).copied().unwrap_or(0.0);
+            1.0 + (per * self.quirks.clean).min(most)
+        } else {
+            1.0
+        };
+        (1.0 + self.get(Stat::Rate) * if twice { 2.0 } else { 1.0 }) * row * rope
     }
     pub fn place(&self) -> &Place {
         &self.plan[(self.room as usize).min(self.plan.len() - 1)]
@@ -757,6 +764,7 @@ impl Sim {
         r.health = (r.health - (damage - blocked)).max(if r.practice { 1.0 } else { 0.0 });
         r.since_hurt = 0.0;
         r.quirks.close_row = 0;
+        r.quirks.clean = 0.0;
         self.events.push(Event::Harmed { damage, from });
         if r.health <= 0.0 {
             r.phase = Phase::Over(End::Killed);
@@ -788,9 +796,9 @@ pub fn step(sim: &mut Sim) {
         match e {
             // The leg of a stand is nobody.
             Event::Kill { enemy, .. } if sim.enemies.iter().any(|e| e.id == *enemy && data.enemies[&e.kind].thing()) => {}
-            Event::Kill { crash, at, enemy, .. } => {
+            Event::Kill { crash, at, enemy, thrown, .. } => {
                 let e = sim.enemies.iter().find(|e| e.id == *enemy);
-                kills.push((*crash, e.is_some_and(|e| e.second), e.map_or(1, |e| data.enemies[&e.kind].worth.max(1))));
+                kills.push((*crash, e.is_some_and(|e| e.second), e.map_or(1, |e| data.enemies[&e.kind].worth.max(1)), *thrown));
                 places.push(*at);
                 who.push((*enemy, *at));
             }
@@ -806,16 +814,29 @@ pub fn step(sim: &mut Sim) {
     let vigil = walks && r.stitched("vigil");
     let high = r.stitched("high_flame") && !sim.player.on_ground;
     let glove = if r.item("left_glove") { crate::items::much(&data, "left_glove", 0) } else { 1.0 };
-    for ((crash, second, worth), at) in kills.into_iter().zip(places.iter().copied()) {
+    let burn = r.flame.burning;
+    let kindle = if burn && r.stitched("kindling") { crate::items::stitch_much(&data, "lantern", "kindling") } else { 1.0 };
+    let feast = if r.stitched("strong_feast") { crate::items::stitch_much(&data, "strongman", "strong_feast") } else { 1.0 };
+    let (mut burn_kills, mut thrown_kills) = (0u32, 0u32);
+    for ((crash, second, worth, thrown), at) in kills.into_iter().zip(places.iter().copied()) {
         let many = worth as f32;
         r.kills += 1;
+        if burn {
+            burn_kills += 1;
+        }
+        if thrown {
+            thrown_kills += 1;
+        }
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
-        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
+        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 } * if burn { kindle } else { 1.0 };
         let mut feed = many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k;
         if r.stitched("overfull") && r.health + 0.001 >= r.most_health && at.distance(me) < 4.0 {
             feed += many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * overfull;
+        }
+        if thrown {
+            feed *= feast;
         }
         r.wax = (r.wax + feed).min(r.most_wax);
         r.heal(many * d.body.kill * if r.curse == Some(Curse::DryMouth) { 0.5 } else { 1.0 });
@@ -826,6 +847,12 @@ pub fn step(sim: &mut Sim) {
             r.need += d.level.more;
             r.owed += 1;
         }
+    }
+    if burn_kills > 0 {
+        gifts::grow(sim, "burn_kills", burn_kills as f32);
+    }
+    if thrown_kills > 0 {
+        gifts::grow(sim, "thrown_kills", thrown_kills as f32);
     }
 
     gifts::notice(sim, &places);

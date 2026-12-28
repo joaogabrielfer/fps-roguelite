@@ -201,8 +201,8 @@ impl View {
                 fire.leaf(foot, Vec3::Y * high, eye, 0.34 * (0.5 + 0.5 * left), (0.12, seed + self.time * 8.0), 0.35 + 0.65 * left, left.sqrt() * near * 0.8);
             }
         }
-        // The ring that runs away from where you lit it.
-        if let Some((at, age)) = self.blaze.wave {
+        // The ring that runs away from where you lit it. With Lamp Oil the rules draw the ring, as wide as it hurts.
+        if let Some((at, age)) = self.blaze.wave.filter(|_| sim.run.as_ref().is_none_or(|r| !r.item("lamp_oil"))) {
             let q = age / 0.5;
             let r = 0.8 + 7.5 * (1.0 - (1.0 - q) * (1.0 - q));
             for i in 0..46 {

@@ -374,6 +374,7 @@ pub fn clocks(sim: &mut Sim) {
     r.slide = if p.sliding { r.slide + DT } else { 0.0 };
     r.since_row = (r.since_row + DT).min(9.0);
     r.since_bang = (r.since_bang + DT).min(99.0);
+    r.quirks.clean = (r.quirks.clean + DT).min(99.0);
     if r.since_row > 1.4 {
         r.row = 0;
         r.quirks.close_row = 0;
@@ -1185,7 +1186,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     if a.pellets > 1 {
         add(attack, if gear.magazine > 0 { "Pellets" } else { "Cords" }, a.pellets as f32, "");
     }
-    add(attack, "Attacks a second", r.rate() / a.cooldown.max(0.01), "");
+    add(attack, "Attacks a second", r.rate(data) / a.cooldown.max(0.01), "");
     add(attack, "Reach", a.range, " m");
     add(attack, "Shove", a.push, "");
     add(attack, "Critical chance", r.crit_chance(data) * 100.0, "%");
@@ -1199,7 +1200,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     if let Some(a) = &gear.second {
         let second = second_name.map_or("Second attack".to_string(), |n| format!("Second attack: {n}"));
         add(&second, "Damage", hit(a.damage), "");
-        add(&second, "Attacks a second", r.rate() / a.cooldown.max(0.01), "");
+        add(&second, "Attacks a second", r.rate(data) / a.cooldown.max(0.01), "");
         add(&second, "Reach", a.range, " m");
         add(&second, "Shove", a.push, "");
     }

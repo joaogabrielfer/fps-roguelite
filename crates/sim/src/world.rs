@@ -130,7 +130,8 @@ pub enum Event {
     Threw { enemy: u32 },
     Hit { enemy: u32, damage: f32, sweet: bool, crit: bool, at: Vec3 },
     /// `crash`: it died from being knocked about, which feeds the candle more.
-    Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool },
+    /// `thrown`: it died from being thrown, or from being hit by somebody who was.
+    Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool, thrown: bool },
     /// What they had on their head flies off, and that was all.
     Pot { enemy: u32, at: Vec3, push: Vec3 },
     /// You went into somebody at this speed.
@@ -803,6 +804,7 @@ impl Sim {
             self.share(id, other, h.damage);
         }
         let second = self.arms.now_second;
+        let strong = self.run.as_ref().map_or(1.0, |r| crate::items::throw_power(&data, r));
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
         let part = crate::small::swallows(self, id);
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
@@ -812,7 +814,8 @@ impl Sim {
         }
         // Somebody big takes a few blows before they fall. Until then they only stumble.
         let falls = h.knock && h.damage > 0.0 && !e.keeps(d, 1.0);
-        let push = if h.knock && !falls && !d.stays() { flat(h.push) * 0.6 } else { h.push };
+        let push = h.push * if h.knock { strong } else { 1.0 };
+        let push = if h.knock && !falls && !d.stays() { flat(push) * 0.6 } else { push };
         e.vel += push / d.weight;
         if push.y > 1.0 {
             e.on_ground = false;
@@ -847,11 +850,13 @@ impl Sim {
         let at = e.middle(d);
         self.events.push(if h.burn { Event::Singed { enemy: id, damage, at } } else { Event::Hit { enemy: id, damage, sweet: h.sweet, crit: h.crit, at } });
         if e.health <= 0.0 {
+            let thrown = e.thrown || h.crash;
             e.health = 0.0;
             e.dead_for = 0.0;
             e.grabbed = false;
+            e.stuck = 0.0;
             e.act = enemy::Act::None;
-            self.events.push(Event::Kill { enemy: id, at, push: h.push, crash: h.crash });
+            self.events.push(Event::Kill { enemy: id, at, push: h.push, crash: h.crash, thrown });
             if h.crit {
                 run::crit_kill(self, at, h.damage);
             }
@@ -1033,12 +1038,13 @@ impl Sim {
     fn thrown(&mut self) {
         let data = self.data.clone();
         let c = &data.movement.crash;
+        let grip = self.run.as_ref().map_or(1.0, |r| crate::items::crash_power(&data, r));
         let mut hits = vec![];
         let mut walls = vec![];
         for (i, t) in self.enemies.iter().enumerate().filter(|(_, e)| e.thrown || e.crash > 0.0) {
             let td = &data.enemies[&t.kind];
             if t.crash > 0.0 {
-                walls.push((t.id, t.crash, t.middle(td)));
+                walls.push((t.id, t.crash, t.middle(td), t.into_wall));
             }
             if !t.thrown {
                 continue;
@@ -1048,16 +1054,25 @@ impl Sim {
                 let reach = (td.width + d.width) * 0.5 + 0.35;
                 if flat(e.pos - t.pos).length() < reach && (e.middle(d).y - t.middle(td).y).abs() < d.height {
                     let speed = (t.vel - e.vel).length();
-                    let damage = c.hurts(speed).max(t.thrown_least);
+                    let damage = (c.hurts(speed) * grip).max(t.thrown_least);
                     if damage > 0.0 {
                         hits.push((i, t.id, e.id, speed, damage, t.vel, e.middle(d)));
                     }
                 }
             }
         }
-        for (id, speed, at) in walls {
+        let nail = self.run.as_ref().is_some_and(|r| r.item("coffin_nail"));
+        for (id, speed, at, wall) in walls {
             self.events.push(Event::Crash { enemy: id, at, speed, into: None });
-            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            self.hurt(id, Hurt { damage: c.hurts(speed) * grip, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            if nail && wall
+                && let Some(e) = self.enemy_mut(id).filter(|e| e.alive())
+            {
+                e.stuck = crate::items::much(&data, "coffin_nail", 0);
+                (e.vel, e.thrown, e.down, e.hop) = (Vec3::ZERO, false, 0.0, None);
+                e.on_ground = false;
+                e.act = enemy::Act::None;
+            }
         }
         for (i, from, id, speed, damage, vel, at) in hits {
             let t = &mut self.enemies[i];

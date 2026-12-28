@@ -198,3 +198,45 @@ text = "Everybody you slow down takes 30% more"
 [penitent.stitch.vigil]
 name = "Vigil"
 text = "Kills while you walk feed the candle twice as much"
+
+[lantern]
+name = "The Lantern"
+text = "wider fire around you while you burn"
+grows = "Grows with everyone who dies while you burn"
+by = "burn_kills"
+first = 11
+more = 17.0
+amounts = [0.2, 0.8]
+[lantern.stitch.wildfire]
+name = "Wildfire"
+text = "Your ring of fire leaves burning ground"
+much = [1.5]                    # seconds it burns
+[lantern.stitch.kindling]
+name = "Kindling"
+text = "Kills while you burn feed the candle twice as much"
+much = [2.0]
+[lantern.stitch.hot_hand]
+name = "Hot Hand"
+text = "Your hits hurt a quarter more while you burn"
+much = [0.25]
+
+[strongman]
+name = "The Strongman"
+text = "people you throw fly further and hit harder"
+grows = "Grows with everyone who dies from being thrown or hit by one"
+by = "thrown_kills"
+first = 10
+more = 16.0
+amounts = [0.2, 0.8]
+[strongman.stitch.long_arm]
+name = "Long Arm"
+text = "People you throw fly 30% further"
+much = [0.3]
+[strongman.stitch.iron_grip]
+name = "Iron Grip"
+text = "People you throw hit 50% harder"
+much = [0.5]
+[strongman.stitch.strong_feast]
+name = "Strong Feast"
+text = "Kills from a throw feed the candle twice as much"
+much = [2.0]

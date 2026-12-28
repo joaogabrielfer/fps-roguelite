@@ -25,6 +25,11 @@ much = [0.3, 5.0]               # part of the normal pull, and never faster than
 kind = "item"
 name = "Loose Tooth"
 text = "Everyone you send into a wall drops a tooth"
+[coffin_nail]
+kind = "item"
+name = "Coffin Nail"
+text = "Whoever you throw into a wall stays stuck there for two seconds"
+much = [2.0]                    # seconds
 [candle_stub]
 kind = "item"
 name = "Candle Stub"
@@ -45,6 +50,11 @@ kind = "item"
 name = "Rum Cake"
 text = "The next stall costs half, and then everything sways for a room"
 much = [0.5]
+[tightrope]
+kind = "item"
+name = "Tightrope"
+text = "While nobody has hit you in this room, you attack faster and faster"
+much = [0.06, 0.6]              # attack speed for each second without a hit, and the most
 
 # --- For any second attack --------------------------------------------------------
 
@@ -174,6 +184,11 @@ much = [3.0, 9.0, 5.0, 45]      # seconds out, seconds until you can do it again
 kind = "relic"
 name = "Black Wick"
 text = "In the red part of your candle you are as fast as with a full one"
+[lamp_oil]
+kind = "item"
+name = "Lamp Oil"
+text = "The ring of fire from C gets wider with every press in a row"
+much = [3.0, 1.0, 6.0]          # first ring width, more for every press after, and the most
 
 # --- What a boss leaves -----------------------------------------------------------
 # Relics that lie nowhere else.

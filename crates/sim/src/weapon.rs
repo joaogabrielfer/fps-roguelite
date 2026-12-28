@@ -105,7 +105,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let data = sim.data.clone();
     let Some(w) = sim.weapon().cloned() else { return };
     let w = &w;
-    let rate = sim.run.as_ref().map_or(1.0, |r| r.rate());
+    let rate = sim.run.as_ref().map_or(1.0, |r| r.rate(&data));
     let quick = sim.run.as_ref().is_some_and(|r| r.has(Stat::Handling)) && sim.player.sliding;
     let free = sim.run.as_ref().is_some_and(|r| r.has(Stat::Capacity)) && sim.rng.unit() < 0.1;
     let grace = data.movement.slide.hold_grace;
@@ -530,7 +530,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
                     e.grabbed = true;
                     e.second = true;
                     // Whatever threw it before doesn't count any more.
-                    (e.thrown, e.thrown_least, e.crash) = (false, 0.0, 0.0);
+                    (e.thrown, e.thrown_least, e.crash, e.stuck) = (false, 0.0, 0.0, 0.0);
                     e.vel = Vec3::ZERO;
                 }
                 (sim.arms.turns, sim.arms.around) = (0, 0.0);
@@ -773,6 +773,7 @@ fn meet(sim: &mut Sim, data: &Data) {
     done(sim);
     let mine = sim.player.vel;
     let harder = run_up(sim, &def);
+    let strong = sim.run.as_ref().map_or(1.0, |r| crate::items::throw_power(data, r));
     let e = sim.enemy_mut(id).unwrap();
     e.grabbed = false;
     e.down = 1.4;
@@ -784,7 +785,7 @@ fn meet(sim: &mut Sim, data: &Data) {
     }
     let (yaw, pitch) = crate::angles_to(look);
     let out = look_dir(yaw, pitch.clamp(-0.12, 0.6));
-    let hard = (def.push + def.own_speed * mine.length()).min(data.movement.crash.most);
+    let hard = (def.push + def.own_speed * mine.length()).min(data.movement.crash.most) * strong;
     e.vel = (out * hard + Vec3::Y * def.lift) / if def.heavy { weight.min(1.0) } else { weight };
     // You keep going, with a hop over whoever is left there.
     let on = crate::player::flat(mine) * 0.8;
@@ -797,6 +798,7 @@ fn meet(sim: &mut Sim, data: &Data) {
 /// Whoever hangs on the line knocks over those you swing them into.
 fn flail(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
     let c = &data.movement.crash;
+    let grip = sim.run.as_ref().map_or(1.0, |r| crate::items::crash_power(data, r));
     let Some(e) = sim.enemy(id) else { return };
     let kind = &data.enemies[&e.kind];
     let (at, vel, wide) = (e.middle(kind), e.vel - sim.player.vel * 0.3, kind.width);
@@ -825,7 +827,7 @@ fn flail(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
         e.fling();
         e.thrown_hits.push(id);
         sim.events.push(Event::Crash { enemy: id, at: there, speed, into: Some(other) });
-        let (damage, crit) = crate::run::worth(sim, other, c.hurts(speed) * def.flail_harder.max(1.0));
+        let (damage, crit) = crate::run::worth(sim, other, c.hurts(speed) * def.flail_harder.max(1.0) * grip);
         sim.arms.turns += 1;
         if let Some(e) = sim.enemy_mut(other) {
             e.second = true;
@@ -833,7 +835,7 @@ fn flail(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
         sim.hurt(other, Hurt { damage, push: Vec3::ZERO, sweet: false, crit, knock: true, crash: true, burn: false });
         // The one you hold only takes a little, so you can go on for a while.
         let back = if def.orbit > 0.0 { 0.03 } else { 0.15 };
-        sim.hurt(id, Hurt { damage: c.hurts(speed) * back, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+        sim.hurt(id, Hurt { damage: c.hurts(speed) * back * grip, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
     }
 }
 
@@ -850,6 +852,7 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
     let look = sim.player.look();
     let mine = sim.player.vel;
     let harder = run_up(sim, &def);
+    let strong = sim.run.as_ref().map_or(1.0, |r| crate::items::throw_power(data, r));
     let circles = def.orbit > 0.0;
     let done = !button || sim.arms.held_for > def.hold || circles && sim.arms.turns >= def.turns;
     let Some(e) = sim.enemy_mut(id).filter(|e| e.alive()) else {
@@ -869,6 +872,7 @@ fn hold(sim: &mut Sim, data: &Data, button: bool) {
             // What they had from swinging goes along.
             hard = hard.max(e.vel.length() * 0.9);
         }
+        hard *= strong;
         e.grabbed = false;
         e.vel = (dir * hard + Vec3::Y * def.lift) / kind.weight;
         e.down = 1.4;

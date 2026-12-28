@@ -773,7 +773,7 @@ fn your_numbers_are_the_ones_the_rules_use() {
         assert!((now.parse::<f32>().unwrap() - hit).abs() < 0.51, "{weapon}: {now} on the sheet, {hit} in a fight");
         let a = s.weapon().unwrap().attack.cooldown;
         let every: f32 = number(&s, "Attack", "Attacks a second").0.parse().unwrap();
-        assert!((every - the(&s).rate() / a).abs() < 0.02);
+        assert!((every - the(&s).rate(&s.data) / a).abs() < 0.02);
         assert_eq!(number(&s, "Attack", "Critical chance").2, Some(true));
         assert_eq!(number(&s, "Second attack", "Damage").2, Some(true));
     }

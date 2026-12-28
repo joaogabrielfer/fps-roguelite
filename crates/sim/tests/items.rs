@@ -523,6 +523,59 @@ fn reach_makes_revolver_bullets_thicker_so_near_misses_still_hit() {
 }
 
 #[test]
+fn tightrope_speeds_up_attacks_until_something_hits_you() {
+    let mut s = with("whip", &[item("tightrope")]);
+    s.run.as_mut().unwrap().quirks.clean = 0.0;
+    let base = the(&s).rate(&s.data);
+    assert_eq!(base, 1.0);
+    go(&mut s, 4.0, 0);
+    let four = the(&s).rate(&s.data);
+    assert!((four - 1.24).abs() < 0.02, "{four}");
+    let fill = sim::items::fill(&s.data, the(&s), "tightrope").unwrap();
+    assert!((fill - 0.4).abs() < 0.03, "{fill}");
+    assert!(sim::items::state(&s.data, the(&s), "tightrope").unwrap().contains("+24%"));
+    go(&mut s, 10.0, 0);
+    let top = the(&s).rate(&s.data);
+    assert!((top - 1.6).abs() < 0.001, "{top}");
+    assert_eq!(sim::items::fill(&s.data, the(&s), "tightrope").unwrap(), 1.0);
+    // A hit starts it again.
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).rate(&s.data), 1.0);
+    assert_eq!(sim::items::fill(&s.data, the(&s), "tightrope").unwrap(), 0.0);
+    assert!(sim::items::state(&s.data, the(&s), "tightrope").unwrap().starts_with("Hit"));
+    go(&mut s, 5.0, 0);
+    assert!((the(&s).rate(&s.data) - 1.3).abs() < 0.02);
+}
+
+#[test]
+fn the_strongman_throws_people_further_and_grows_from_throws() {
+    let throw_speed = |all: &[Thing]| {
+        let mut s = with("whip", all);
+        let id = put(&mut s, "dummy", 4.0, 0.0);
+        s.enemy_mut(id).unwrap().health = 999.0;
+        go(&mut s, 0.1, Input::SECOND);
+        assert_eq!(s.arms.holding, Some(id));
+        go(&mut s, 1.0 / HZ as f32, 0);
+        let v = s.enemy(id).unwrap().vel;
+        Vec3::new(v.x, 0.0, v.z).length()
+    };
+    let plain = throw_speed(&[]);
+    let strong = throw_speed(&[Thing::Mask("strongman".into())]);
+    assert!((strong / plain - 1.2).abs() < 0.02, "{strong} and {plain}");
+    let longer = throw_speed(&[Thing::Mask("strongman".into()), Thing::Stitch { mask: "strongman".into(), name: "long_arm".into() }]);
+    assert!((longer / plain - 1.5).abs() < 0.02, "{longer} and {plain}");
+
+    let mut s = with("whip", &[Thing::Mask("strongman".into())]);
+    let first = s.data.masks["strongman"].first;
+    s.run.as_mut().unwrap().masks[0].got = first - 1.0;
+    let id = put(&mut s, "dummy", 4.0, 0.0);
+    s.enemy_mut(id).unwrap().health = 1.0;
+    go(&mut s, 0.1, Input::SECOND);
+    go(&mut s, 0.1, 0);
+    assert_eq!(the(&s).mask("strongman").unwrap().level, 2);
+}
+
+#[test]
 fn something_you_found_can_be_left_there() {
     let mut s = Sim::new(data(), "grey_room", 7).unwrap();
     s.step(&Input::default(), &[Command::Run("whip".into())]);

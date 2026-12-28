@@ -934,7 +934,7 @@ impl View {
                         self.puff(*at, 4.0 + 3.0 * k);
                     }
                 }
-                Event::Kill { at, push, enemy, crash } => {
+                Event::Kill { at, push, enemy, crash, .. } => {
                     if let Some(n) = self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy) {
                         n.kill = true;
                     }

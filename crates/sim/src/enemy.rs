@@ -88,6 +88,8 @@ pub struct Enemy {
     pub crash: f32,
     /// Seconds since you ran into it.
     pub since_ram: f32,
+    /// Seconds held against a wall by the Coffin Nail.
+    pub stuck: f32,
     /// Goes away for good when it dies.
     pub crowd: bool,
     pub act: Act,
@@ -140,6 +142,7 @@ impl Enemy {
             hooked: None,
             crash: 0.0,
             since_ram: 9.0,
+            stuck: 0.0,
             crowd: false,
             act: Act::None,
             hop: None,
@@ -214,6 +217,19 @@ pub fn step_all(
         e.since_bounce = (e.since_bounce + DT).min(9.0);
         e.since_ram = (e.since_ram + DT).min(9.0);
         (e.crash, e.into_wall) = (0.0, false);
+        if e.stuck > 0.0 {
+            if e.alive() {
+                e.stuck = (e.stuck - DT).max(0.0);
+                (e.vel, e.thrown, e.down, e.hop) = (Vec3::ZERO, false, 0.0, None);
+                e.act = Act::None;
+                e.kneel = (e.kneel - DT).max(0.0);
+                if e.stuck > 0.0 {
+                    continue;
+                }
+            } else {
+                e.stuck = 0.0;
+            }
+        }
         if e.since_hurt > STEADY {
             e.shaken = 0.0;
         }
@@ -531,7 +547,7 @@ pub fn fight(sim: &mut Sim) {
         if e.alive() && e.strolls.is_some() {
             continue;
         }
-        if !e.alive() || e.down > 0.0 || e.grabbed {
+        if !e.alive() || e.down > 0.0 || e.grabbed || e.stuck > 0.0 {
             if matches!(e.act, Act::Wind(_) | Act::Rush { .. }) {
                 busy -= 1;
             }

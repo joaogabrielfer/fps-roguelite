@@ -309,6 +309,155 @@ fn comet_tail_throws_on_every_press_and_harder_in_a_row() {
 }
 
 #[test]
+fn coffin_nail_holds_somebody_against_the_wall_for_two_seconds() {
+    let mut s = quiet(&["coffin_nail"]);
+    s.player.pos = Vec3::new(0.0, 0.0, 12.0);
+    s.player.yaw = 0.0;
+    go(&mut s, 0.1, 0, 0.0);
+    let id = put(&mut s, "dummy", Vec3::new(0.0, 0.0, 9.5));
+    s.enemy_mut(id).unwrap().health = 999.0;
+    go(&mut s, 0.15, Input::SECOND, 0.0);
+    assert_eq!(s.arms.holding, Some(id));
+    let e = go(&mut s, 0.6, 0, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Crash { enemy, into: None, .. } if *enemy == id)), "{e:?}");
+    let held = s.enemy(id).unwrap();
+    assert!(held.stuck > 1.0, "{}", held.stuck);
+    let at = held.pos;
+    go(&mut s, 1.0, 0, 0.0);
+    let still = s.enemy(id).unwrap();
+    assert!(still.stuck > 0.0 && still.pos.distance(at) < 0.05, "{:?} at {:?} stuck {}", still.pos, at, still.stuck);
+    go(&mut s, 1.3, 0, 0.0);
+    let free = s.enemy(id).unwrap();
+    assert_eq!(free.stuck, 0.0);
+    assert!(free.pos.y < at.y - 0.1, "it falls again: {:?} from {:?}", free.pos, at);
+}
+
+#[test]
+fn lamp_oil_makes_the_ring_from_c_wider_with_every_press() {
+    let widths = |items: &[&str]| {
+        let mut s = quiet(items);
+        run(&mut s).wax = 1.0;
+        let mut out = vec![];
+        for _ in 0..5 {
+            let e = go(&mut s, 0.05, Input::BURN, 0.0);
+            out.extend(e.iter().filter_map(|e| if let Event::Flare { wide, what: Flare::Burn, .. } = e { Some(*wide) } else { None }));
+            go(&mut s, 0.01, 0, 0.0);
+        }
+        out
+    };
+    let plain = widths(&[]);
+    let oil = widths(&["lamp_oil"]);
+    assert!(plain.len() == 5 && plain.iter().all(|w| (*w - s_burn_ring()).abs() < 0.001), "{plain:?}");
+    assert!(oil.len() == 5 && oil[0] > plain[0] && oil[0] < oil[1] && oil[1] < oil[2] && oil[2] < oil[3] && oil[3] == oil[4], "{oil:?}");
+    // A wider ring reaches somebody a plain one would miss.
+    let hit = |items: &[&str]| {
+        let mut s = quiet(items);
+        run(&mut s).wax = 1.0;
+        let me = s.player.pos;
+        let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -2.8));
+        let before = s.enemy(id).unwrap().health;
+        go(&mut s, 0.1, Input::BURN, 0.0);
+        before - s.enemy(id).unwrap().health
+    };
+    assert_eq!(hit(&[]), 0.0);
+    assert!(hit(&["lamp_oil"]) > 0.0);
+}
+fn s_burn_ring() -> f32 {
+    let d = data();
+    d.run.burn.ring
+}
+
+#[test]
+fn the_lantern_widens_the_fire_while_you_burn_and_grows_with_burning_kills() {
+    let ring_width = |lantern: bool| {
+        let mut s = quiet(&[]);
+        if lantern {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+        }
+        run(&mut s).wax = 1.0;
+        let e = go(&mut s, 0.05, Input::BURN, 0.0);
+        e.iter().find_map(|e| if let Event::Flare { wide, what: Flare::Burn, .. } = e { Some(*wide) } else { None }).unwrap()
+    };
+    let base = ring_width(false);
+    let wider = ring_width(true);
+    assert!((wider / base - 1.2).abs() < 0.01, "{wider} and {base}");
+
+    let mut s = quiet(&[]);
+    sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+    run(&mut s).wax = 1.0;
+    let me = s.player.pos;
+    let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -2.0));
+    s.enemy_mut(id).unwrap().health = 1.0;
+    go(&mut s, 0.2, Input::BURN | Input::ATTACK, 0.0);
+    assert!(s.enemy(id).is_none_or(|e| !e.alive()));
+    let m = the(&s).mask("lantern").unwrap();
+    assert!(m.got > 0.9, "{}", m.got);
+}
+
+#[test]
+fn the_lantern_stitches_do_their_things() {
+    // Wildfire: the ring leaves burning ground.
+    let mut s = quiet(&[]);
+    for t in [sim::gifts::Thing::Mask("lantern".into()), sim::gifts::Thing::Stitch { mask: "lantern".into(), name: "wildfire".into() }] {
+        sim::gifts::give(&mut s, &t);
+    }
+    run(&mut s).wax = 1.0;
+    go(&mut s, 0.05, Input::BURN, 0.0);
+    assert!(!s.fires.is_empty());
+    // Kindling: a kill while burning feeds the candle twice as much.
+    let gain = |kindling: bool| {
+        let mut s = quiet(&[]);
+        sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+        if kindling {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Stitch { mask: "lantern".into(), name: "kindling".into() });
+        }
+        run(&mut s).wax = 0.5;
+        let me = s.player.pos;
+        let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -2.0));
+        s.enemy_mut(id).unwrap().health = 1.0;
+        go(&mut s, 0.2, Input::BURN | Input::ATTACK, 0.0);
+        the(&s).wax
+    };
+    assert!(gain(true) > gain(false) + 0.02);
+    // Hot Hand: hits hurt a quarter more while burning.
+    let hit = |hot: bool| {
+        let mut s = quiet(&[]);
+        sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+        if hot {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Stitch { mask: "lantern".into(), name: "hot_hand".into() });
+        }
+        let me = s.player.pos;
+        let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -3.5));
+        s.enemy_mut(id).unwrap().health = 999.0;
+        run(&mut s).wax = 1.0;
+        s.rng = sim::Rng::new(4);
+        let e = go(&mut s, 0.2, Input::BURN | Input::ATTACK, 0.0);
+        e.iter().filter_map(|e| if let Event::Hit { damage, .. } = e { Some(*damage) } else { None }).sum::<f32>()
+    };
+    assert!((hit(true) / hit(false) - 1.25).abs() < 0.02);
+}
+
+#[test]
+fn iron_grip_makes_thrown_people_hit_harder() {
+    let lost = |stitch: bool| {
+        let mut s = quiet(&[]);
+        sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("strongman".into()));
+        if stitch {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Stitch { mask: "strongman".into(), name: "iron_grip".into() });
+        }
+        s.player.pos = Vec3::new(0.0, 0.0, 12.0);
+        s.player.yaw = 0.0;
+        go(&mut s, 0.1, 0, 0.0);
+        let id = put(&mut s, "dummy", Vec3::new(0.0, 0.0, 9.5));
+        s.enemy_mut(id).unwrap().health = 999.0;
+        go(&mut s, 0.1, Input::SECOND, 0.0);
+        go(&mut s, 0.6, 0, 0.0);
+        999.0 - s.enemy(id).unwrap().health
+    };
+    assert!(lost(true) > lost(false) + 0.1);
+}
+
+#[test]
 fn some_things_only_show_in_good_light() {
     let mut s = quiet(&[]);
     let me = s.player.pos;

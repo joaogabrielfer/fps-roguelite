@@ -34,6 +34,8 @@ pub struct Quirks {
     pub(crate) corked: bool,
     /// Hits in a row for the Beggar, for weapons that don't reload.
     pub(crate) close_row: u32,
+    /// Seconds in this room since somebody hit you.
+    pub clean: f32,
     /// Hits in time, up to the one that pushes.
     pub drum: u32,
     pub(crate) crow: f32,
@@ -74,6 +76,7 @@ impl Default for Quirks {
             blood: 0,
             corked: false,
             close_row: 0,
+            clean: 0.0,
             drum: 0,
             crow: 0.0,
             cake: false,
@@ -108,6 +111,25 @@ impl Run {
 /// One of the numbers an item works with.
 pub(crate) fn much(data: &Data, id: &str, i: usize) -> f32 {
     data.items.get(id).and_then(|d| d.much.get(i)).copied().unwrap_or(1.0)
+}
+
+/// One of the numbers a stitch works with.
+pub(crate) fn stitch_much(data: &Data, mask: &str, name: &str) -> f32 {
+    data.masks.get(mask).and_then(|m| m.stitch.get(name)).and_then(|s| s.much.first()).copied().unwrap_or(0.0)
+}
+
+/// How much further the Strongman throws people and the Long Arm stitch helps.
+pub(crate) fn throw_power(data: &Data, r: &Run) -> f32 {
+    if r.mask("strongman").is_none() {
+        return 1.0;
+    }
+    let long_arm = if r.stitched("long_arm") { stitch_much(data, "strongman", "long_arm") } else { 0.0 };
+    1.0 + r.power("strongman") + long_arm
+}
+
+/// How much harder the Iron Grip stitch makes thrown people hit.
+pub(crate) fn crash_power(data: &Data, r: &Run) -> f32 {
+    if r.stitched("iron_grip") { 1.0 + stitch_much(data, "strongman", "iron_grip") } else { 1.0 }
 }
 
 /// What lies behind a door, in a few words. None for the ones with nothing to give.
@@ -167,6 +189,10 @@ pub fn fill(data: &Data, r: &Run, id: &str) -> Option<f32> {
         "marching_drum" => Some(part(r.quirks.drum)),
         "lead_sash" => Some(r.quirks.sash),
         "snuffer" => Some(1.0 - (r.flame.rest / (much(data, id, 0) + much(data, id, 1)).max(0.1)).clamp(0.0, 1.0)),
+        "tightrope" => {
+            let most = much(data, id, 1).max(0.001);
+            Some((r.quirks.clean * much(data, id, 0) / most).clamp(0.0, 1.0))
+        }
         _ => None,
     }
 }
@@ -191,6 +217,10 @@ pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
         "snuffer" if r.flame.rest > 0.0 => format!("Again in {:.0} seconds", r.flame.rest.ceil()),
         "snuffer" => "Ready. Tap the button for burning".into(),
         "lead_sash" => format!("+{:.0}% damage right now", much(data, id, 0) * q.sash * 100.0),
+        "tightrope" => {
+            let speed = (much(data, id, 0) * q.clean).min(much(data, id, 1)) * 100.0;
+            if speed <= 0.0 { "Hit since you came in. It starts again".into() } else { format!("+{speed:.0}% attack speed until something hits you") }
+        }
         "letter_to_yourself" if q.found_letter => "You found it".into(),
         "letter_to_yourself" if q.letter.is_some() => "It lies in this room".into(),
         _ => return None,
@@ -360,7 +390,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
-    (q.stub, q.stubbed, q.pair, q.letter, q.crow, q.close_row) = (0.0, false, None, None, 0.0, 0);
+    (q.stub, q.stubbed, q.pair, q.letter, q.crow, q.close_row, q.clean) = (0.0, false, None, None, 0.0, 0, 0.0);
     (q.sways, q.blood, q.corked) = (false, 0, false);
     if fight {
         q.sways = std::mem::take(&mut q.cake);
@@ -435,6 +465,9 @@ pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
     }
     if r.item("crown_of_teeth") {
         k *= 1.0 + (much(data, "crown_of_teeth", 0) * r.teeth as f32).min(much(data, "crown_of_teeth", 1));
+    }
+    if r.flame.burning && r.stitched("hot_hand") {
+        k *= 1.0 + stitch_much(data, "lantern", "hot_hand");
     }
     let crit = !second && std::mem::take(&mut r.quirks.button) && r.item("loose_button");
     (k, crit)
