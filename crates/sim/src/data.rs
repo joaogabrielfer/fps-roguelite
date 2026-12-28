@@ -1512,6 +1512,11 @@ impl Data {
                 return Err(format!("maps/{id}: a course needs at least two gates"));
             }
         }
+        for (id, l) in &self.layers {
+            if l.shell && l.hard <= 0.0 {
+                return Err(format!("layers/{id}: shell needs hard above 0"));
+            }
+        }
         for a in &self.run.act {
             if a.rooms.is_empty() || a.boss.is_empty() || a.until.is_nan() {
                 return Err(format!("run: the act \"{}\" needs rooms, a boss and minutes", a.name));

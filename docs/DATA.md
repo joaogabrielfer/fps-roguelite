@@ -94,7 +94,7 @@ The rules are in `crates/sim/src/candle.rs`, what you see of it in `frontends/ra
 
 ## Acts, doors and the stall
 
-Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `people`, `tougher` and `harder` make an act worse than `[room]` says. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
+Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `layer` names what everybody here is dipped in: `data/layers.toml` has `paper`, `wax` and `gold`, each with `name`, `on`, and for a `shell` layer the damage `hard` that breaks shell and body at once. A map wears its act's layer when its `[room]` says `layer = true`. Only wax is switched on, and only `long_stairs` asks for it so far. A soft hit cracks the shell (`Event::Cracked`); the next hits are normal. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `people`, `tougher` and `harder` make an act worse than `[room]` says. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
 
 `[shop]` is the quiet room behind a `shop` door: its `map`, the `chance` that one of the doors leads there, `from` which fight on, how many rooms to `rest` after offering one, how many `things` are on the counter and how many you can buy (`buys`). `dearer` in `[teeth]` makes everything cost more for every fight you had. `sell` in `[parts]` is what the smith pays.
 
@@ -109,8 +109,9 @@ Add a file with a body (health, size, weight, speed) and an `[attack]`. There ar
 | `claw` | Hits what's right in front | `reach` |
 | `rush` | Runs in a straight line and hits anyone in it, other enemies too | `speed`, `time`, and `row` on the enemy: how many come side by side |
 | `spit` | Throws a slow ball in a curve | `speed`, `burst`, `swallow`, `swallow_damage` |
+| `stab` | Stabs down from above, after a longer warning | `lead` |
 
-All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. `lead` in an attack is how much of your movement they count on: 1 aims at where you'll be if you keep going like that, 0 at where you are. `lead` on the enemy itself does the same for how it runs to you. How many attack at once is in `run.toml`. `model` picks a look that exists in `frontends/raylib/src/models.rs`.
+All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. `trips` on an `[attack]` or `[second]` trips a Stilt Walker; so does sliding into it. An enemy with `[fall]` (`damage`, `wide`, `time`) goes over like a tree the way it was pushed, hurts whoever it lands on, and lies there until finished. `steps` lets it step over walls up to that high. `lead` in an attack is how much of your movement they count on: 1 aims at where you'll be if you keep going like that, 0 at where you are. `lead` on the enemy itself does the same for how it runs to you. How many attack at once is in `run.toml`. `model` picks a look that exists in `frontends/raylib/src/models.rs`.
 
 ## The picture
 

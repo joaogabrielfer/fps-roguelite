@@ -466,7 +466,9 @@ impl Sim {
     pub(crate) fn add_enemy(&mut self, kind: &str, at: Vec3, yaw: f32) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
-        self.enemies.push(Enemy::new(id, kind, &self.data.enemies[kind], at, yaw));
+        let mut e = Enemy::new(id, kind, &self.data.enemies[kind], at, yaw);
+        e.shell = self.shell_hard().is_some();
+        self.enemies.push(e);
         id
     }
 
@@ -809,10 +811,25 @@ impl Sim {
         let (spares, soft) = (crate::boss::spares(self, id), crate::boss::soft(self, id));
         let part = crate::small::swallows(self, id);
         let me = self.player.pos;
+        let shell_hard = self.shell_hard();
         let Some(e) = self.enemies.iter_mut().find(|e| e.id == id && e.alive()) else { return };
         let d = &data.enemies[&e.kind];
         if !h.crash {
             e.second = second;
+        }
+        // A wax shell takes the first hit, unless the hit is hard enough to break shell and body at once.
+        if h.damage > 0.0 && e.shell && let Some(hard) = shell_hard {
+            e.shell = false;
+            e.since_hurt = 0.0;
+            let at = e.middle(d);
+            let breaks = h.damage >= hard;
+            if breaks {
+                e.pot = false;
+            }
+            self.events.push(Event::Cracked { enemy: id, at });
+            if !breaks {
+                return;
+            }
         }
         // A Stilt Walker does not fly: it goes over like a tree the way the blow pushed.
         let trip = h.trips && d.fall.is_some() && e.tip.is_none() && h.damage > 0.0;

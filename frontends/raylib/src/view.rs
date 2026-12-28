@@ -934,6 +934,37 @@ impl View {
                         self.puff(*at, 4.0 + 3.0 * k);
                     }
                 }
+                Event::Cracked { at, enemy } => {
+                    let (loud, side) = heard(*at);
+                    // Closest sound we have to a shell cracking: a dry snap, pitched low.
+                    snd.play_from("snap", 0.35 + 0.55 * loud, 0.58, side * 0.6);
+                    self.freeze = self.freeze.max(feel.get("hit_stop", "hit") / 1000.0 * 0.6);
+                    self.shake = self.shake.max(0.3);
+                    let tall = sim.enemy(*enemy).map_or(1.2, |e| sim.data.enemies[&e.kind].height);
+                    // Wax shards fall off the shell to the ground.
+                    for i in 0..22 {
+                        let r = &mut self.rng;
+                        let a = r.range(0.0, PI * 2.0);
+                        let out = r.range(0.3, 1.6);
+                        let p = *at + Vec3::new(a.cos() * 0.34, r.range(-0.42, 0.32) * tall.min(2.4), a.sin() * 0.34);
+                        let c = ["#eeddb4", "#fff0c0", "#c9a26a", "#e6cf9a"][i % 4];
+                        self.bits.push(Bit {
+                            at: p,
+                            vel: Vec3::new(a.cos() * out, r.range(0.6, 2.8), a.sin() * out),
+                            size: r.range(0.035, 0.095),
+                            color: hex(c),
+                            left: r.range(0.8, 1.7),
+                            spin: r.range(0.0, 6.0),
+                            wet: false,
+                            dust: false,
+                            glow: false,
+                        });
+                    }
+                    for _ in 0..6 {
+                        self.puff(*at, 1.8);
+                        self.bits.last_mut().unwrap().color = hex("#e6cf9a");
+                    }
+                }
                 Event::Topple { at, dir, length, enemy } => {
                     let (loud, side) = heard(*at);
                     snd.play_from("crash", (0.4 + 0.6 * loud).min(1.1), 0.68, side * 0.5);
