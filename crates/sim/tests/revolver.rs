@@ -410,13 +410,6 @@ fn what_the_grip_does() {
     go(&mut s, 0.02, Input::ATTACK);
     assert!(s.player.vel.y > 5.0);
 
-    let mut s = with(&[part("glass_eye")]);
-    let id = put(&mut s, 8.0, 0.0);
-    up(&mut s, 3.0);
-    let chest = at(&s, id, 0.9);
-    face(&mut s, chest);
-    assert!(hits(&shoot(&mut s))[0].3);
-
     let mut s = with(&[part("dead_mans_hand")]);
     s.arms.six.hand = HAND;
     let id = put(&mut s, 8.0, 0.0);

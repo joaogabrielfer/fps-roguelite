@@ -216,8 +216,24 @@ impl View {
                 continue;
             }
             let moves = w.loosely.moves(wear, on.piece.with.as_ref().unwrap_or(&wear.parts[on.part].place), true);
+            let mut pose = moves * self.sits(&on, w.reload, sim);
+            if on.piece.file == "on_glass_eye_ball"
+                && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("glass_eye"))
+                && let Some(id) = sim.arms.six.eye
+                && let Some(e) = sim.enemy(id).filter(|e| e.alive())
+            {
+                // The ball looks to -z when it isn't turned: turn it to the one the eye watches.
+                let mid = e.middle(&sim.data.enemies[&e.kind]);
+                let local = w.to_world.inverse().transform_point3(mid);
+                let (scale, rot, at) = pose.to_scale_rotation_translation();
+                let to = local - at;
+                if to.length_squared() > 1e-8 {
+                    let delta = Quat::from_rotation_arc(rot * Vec3::NEG_Z, to.normalize());
+                    pose = Mat4::from_scale_rotation_translation(scale, delta * rot, at);
+                }
+            }
             for (_, m) in self.kit.models.get(&on.piece.file).into_iter().flatten() {
-                set.push((m, w.to_world * moves * self.sits(&on, w.reload, sim)));
+                set.push((m, w.to_world * pose));
             }
         }
     }

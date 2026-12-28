@@ -218,6 +218,41 @@ fn loose_screw_turns_out_hits_harder_and_blows_on_the_eighth() {
     assert_eq!(s.arms.loaded, s.weapon().unwrap().magazine);
 }
 
+fn aim_at(s: &mut Sim, at: Vec3) {
+    let eye = s.player.eye(&s.data.movement);
+    let (yaw, pitch) = sim::angles_to(at - eye);
+    (s.player.yaw, s.player.pitch) = (yaw, pitch);
+}
+
+#[test]
+fn glass_eye_marks_a_moving_spot_and_jumps_after_a_spot_hit() {
+    let mut s = with("revolver", &[part("glass_eye")]);
+    let (a, b) = (put(&mut s, "dummy", 8.0, 0.0), put(&mut s, "dummy", 8.0, -2.5));
+    for id in [a, b] {
+        s.enemy_mut(id).unwrap().health = 9999.0;
+    }
+    go(&mut s, 0.05, 0);
+    assert_eq!(s.arms.six.eye, Some(a), "the eye didn't pick the one in front");
+    let spot = sim::revolver::glass_spot(&s, a).unwrap();
+    // It is on the side you can see, and it changes place.
+    let e = s.enemy(a).unwrap();
+    let to_player = sim::player::flat(s.player.pos - e.pos);
+    assert!((sim::player::flat(spot - e.pos)).dot(to_player) > 0.0, "the spot is on the far side");
+    let before = spot;
+    go(&mut s, 0.6, 0);
+    let spot = sim::revolver::glass_spot(&s, a).unwrap();
+    assert!(before.distance(spot) > 0.05, "the spot never moved: {before} -> {spot}");
+    aim_at(&mut s, spot);
+    let e = go(&mut s, 0.05, Input::ATTACK);
+    assert!(has(&e, |e| matches!(e, Event::Glass { enemy, .. } if *enemy == a)), "{e:?}");
+    let d: f32 = e
+        .iter()
+        .filter_map(|e| if let Event::Hit { enemy, damage, crit, .. } = e { (*enemy == a).then_some(if *crit { damage / 2.0 } else { *damage }) } else { None })
+        .sum();
+    assert!(d >= 100.0, "a spot hit has to be three times as hard: {d}");
+    assert_eq!(s.arms.six.eye, Some(b), "the eye didn't jump to the next one");
+}
+
 #[test]
 fn bell_cord_starts_over_after_a_miss() {
     let mut s = with("whip", &[part("bell_cord")]);

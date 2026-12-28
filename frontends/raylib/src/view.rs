@@ -29,6 +29,7 @@ mod den;
 mod six;
 mod tail;
 mod hooks;
+mod glass;
 mod fists;
 mod hand;
 mod movers;
@@ -1246,6 +1247,17 @@ impl View {
                         self.puff(*at, 3.6);
                     }
                 }
+                Event::Glass { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("sweet", 0.7 + 0.3 * loud, 1.35, side * 0.5);
+                    self.shake = self.shake.max(0.5);
+                    self.freeze = self.freeze.max(0.015);
+                    for i in 0..12 {
+                        self.puff(*at, 4.2);
+                        let b = self.bits.last_mut().unwrap();
+                        (b.color, b.glow, b.size) = (hex(if i % 2 == 0 { "#ff4050" } else { "#ffe6c0" }), true, b.size * 1.4);
+                    }
+                }
                 Event::Bell { at } | Event::Bang { at } => {
                     snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
                     self.shake = self.shake.max(1.0);
@@ -2117,6 +2129,7 @@ impl View {
             self.streaks(eye, &mut loose);
             self.tails.draw(sim, feet, self.time, eye, k, &mut loose);
             hooks::draw(sim, feet, eye, self.time, k, &mut loose);
+            glass::draw(sim, self.time, eye, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);

@@ -785,7 +785,7 @@ fn hit(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
 /// Straight lines from here, that way: the whip, bullets and pellets.
 pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: Vec3, look: Vec3) {
     let before = sim.events.len();
-    let mut hits: Vec<(u32, f32, bool, f32)> = vec![];
+    let mut hits: Vec<(u32, f32, bool, f32, bool)> = vec![];
     // Whom each of two barrels hit, and if that was where they meet.
     let mut barrels: Vec<(u32, u8, bool)> = vec![];
     let n = def.pellets.max(1);
@@ -829,17 +829,20 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
             let (k, sweet) = strength(def, dist);
             let (more, head) = crate::revolver::along(sim, data, def, id, eye, dir, dist, n);
             let (k, sweet) = (k * more, sweet | head);
+            let glass = crate::revolver::glass_on(sim, id, from, dir);
+            let damage = def.damage * k * if glass { crate::revolver::GLASS_DAMAGE } else { 1.0 };
             if def.apart > 0.0 {
                 let ahead = (from + dir * dist - eye).dot(look);
                 barrels.push((id, 1 << (i & 1), together(def, ahead)));
             }
             match hits.iter_mut().find(|h| h.0 == id) {
                 Some(h) => {
-                    h.1 += def.damage * k;
+                    h.1 += damage;
                     h.2 |= sweet;
                     h.3 += k;
+                    h.4 |= glass;
                 }
-                None => hits.push((id, def.damage * k, sweet, k)),
+                None => hits.push((id, damage, sweet, k, glass)),
             }
         }
     }
@@ -854,7 +857,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
         sim.player.slamming = false;
     }
     let mut snapped = vec![];
-    for (id, damage, sweet, k) in hits {
+    for (id, damage, sweet, k, glass) in hits {
         let both = barrels.iter().filter(|b| b.0 == id && b.2).fold(0, |all, b| all | b.1) == 3;
         let (damage, sweet) = if both { (damage * def.meets_damage, true) } else { (damage, sweet) };
         let force = k / def.pellets.max(1) as f32;
@@ -874,6 +877,9 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
             push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);
         }
         sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false, burn: false });
+        if glass {
+            crate::revolver::glass_taken(sim, data, id);
+        }
         bowl(sim, id, bowls && force > 0.4);
         if def.fuse > 0.0
             && let Some(e) = sim.enemy_mut(id).filter(|e| e.alive())

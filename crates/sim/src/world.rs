@@ -251,6 +251,8 @@ pub enum Event {
     Tail { from: f32, to: f32, range: f32 },
     /// A Fish Hook tore out.
     Torn { enemy: u32, at: Vec3 },
+    /// A shot went through the Glass Eye's glowing spot.
+    Glass { enemy: u32, at: Vec3 },
     Neighbour { here: bool },
     /// They reached you and pulled at the mask. Now they come again from far away.
     Pulled,
