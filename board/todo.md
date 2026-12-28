@@ -520,7 +520,8 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [x] Stage Fright waits. Held Breath of the Buzzard becomes Long Drop. Church Key, Overfull, Censer and Yo-Yo, the Beggar for whip and fists: yes
     - [ ] Critical hits: yes, "but now i dont think we need crit chance anymore, since those special attacks are already crit. the card now does only damage and the mask allows for normal attacks to crit maybe? lets think this one through next round also"
     - [ ] "think of more level ups for the melees and the guns also. i would also like them to be almost the same amount"
-    - [~] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope. They work. Their models and pictures, and the picture of Long Drop, are still borrowed from others
+    - [x] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope
+    - [x] João (195): "why are the masks on this style? it was not the one i wanted". Both new masks had the old black print. Now painted and carved like the others, on the card and on the belt, and the three items and the new stitches have their own pictures. Check: a test fails if a card has no picture or one from another card
     - [ ] "think of more weapon parts too, i feel like there are too little. maybe we have more slots?"
   - What João looked at
     - [x] Main menu, choosing a weapon, which night, cards, Both Feet, the Gentleman, the sound of C: good

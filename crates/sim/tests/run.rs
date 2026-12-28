@@ -575,8 +575,18 @@ fn everything_on_a_card_has_its_picture() {
     let mut missing: Vec<String> = d.masks.values().flat_map(|m| m.stitch.keys()).map(|s| format!("art/real/sewn_{s}.png")).collect();
     missing.extend(d.masks.keys().chain(d.parts.values().flat_map(|p| p.keys())).map(|s| format!("art/{s}.png")));
     missing.extend(d.items.keys().map(|s| format!("models/cut_{s}.cut")));
+    // The painted mask in its carved frame. Without it the card is the old black print.
+    missing.extend(d.masks.keys().map(|m| format!("models/fine_{m}.mask")));
+    let all = missing.clone();
     missing.retain(|f| !root.join(f).exists());
     assert!(missing.is_empty(), "{missing:?}");
+    // And none is borrowed from something else.
+    let mut seen: std::collections::HashMap<Vec<u8>, String> = Default::default();
+    for f in all {
+        if let Some(other) = seen.insert(std::fs::read(root.join(&f)).unwrap(), f.clone()) {
+            panic!("{f} is a copy of {other}");
+        }
+    }
 }
 
 #[test]

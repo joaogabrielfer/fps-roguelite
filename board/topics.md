@@ -2,7 +2,7 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 194.
+Up to message 195.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Up to message 194.
 | Perks | 1, 3, 4, 9, 11, 65, 106, 108, 109 | Perks | Set, nine |
 | Costumes and wildcards | 3, 4, 6, 8, 9, 11, 96, 106, 108, 109 | Costumes, Wildcards | Set, to be built |
 | Items and relics | 1, 2, 3, 4, 5, 6, 9, 11, 31, 32, 34, 37, 39, 55, 56, 87, 92, 94, 96, 99, 106, 108, 109, 169, 184, 190 | Items | Set, to be built |
-| Masks | 1, 2, 3, 4, 9, 11, 32, 45, 47, 48, 50, 51, 56, 63, 66, 70, 77, 82, 87, 96, 99, 106, 108, 109, 130, 184, 190 | Masks | Set, 10 levels |
+| Masks | 1, 2, 3, 4, 9, 11, 32, 45, 47, 48, 50, 51, 56, 63, 66, 70, 77, 82, 87, 96, 99, 106, 108, 109, 130, 184, 190, 195 | Masks | Set, 10 levels |
 | Parts, sack, attachments | 1, 2, 3, 4, 9, 11, 35, 46, 56, 57, 58, 61, 63, 65, 66, 71, 73, 77, 78, 79, 80, 82, 86, 87, 88, 90, 94, 96, 98, 99, 106, 108, 109, 128, 130, 131, 132, 133, 143, 148, 151, 168, 172, 176, 177, 184, 186, 190 | Weapon | Set for all six weapons |
 | Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143, 151, 168, 172, 176, 186, 187 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133, 172, 176, 190 | Weapon | Built |
