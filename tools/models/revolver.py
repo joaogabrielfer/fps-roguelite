@@ -60,9 +60,9 @@ def barrel(fine):
     return m
 
 
-def block_below(fine):
+def block_below(fine, cuts=()):
     """What every barrel is screwed into. It stays when another barrel comes."""
-    return sculpt([(box((0, 0.032, -0.182), (0.0185, 0.036, 0.024), 0.010), "steel", 0), (box((0, -0.012, -0.190), (0.0150, 0.044, 0.030), 0.010), "steel", 0.012)], n(fine, 0.0065, 0.0026), n(fine, 90, 900), smooth=45)
+    return sculpt([(box((0, 0.032, -0.182), (0.0185, 0.036, 0.024), 0.010), "steel", 0), (box((0, -0.012, -0.190), (0.0150, 0.044, 0.030), 0.010), "steel", 0.012), *cuts], n(fine, 0.0040 if cuts else 0.0065, 0.0026), n(fine, 170 if cuts else 90, 900), smooth=45)
 
 
 def cylinder(fine, chambers=HOLES, mat="steel", r=0.0570, z0=-0.032, z1=-0.148):
@@ -100,8 +100,8 @@ def cylinder(fine, chambers=HOLES, mat="steel", r=0.0570, z0=-0.032, z1=-0.148):
     return m
 
 
-def frame(fine):
-    """What is left without the barrel, the cylinder, the hammer and the grip."""
+def frame(fine, cuts=()):
+    """What is left without the barrel, the cylinder, the hammer and the grip. `cuts` are holes a part needs in it."""
     m = sculpt([
         # Behind the cylinder, and the strap below it.
         (box((0, 0.030, 0.002), (0.0225, 0.054, 0.026), 0.016), "steel", 0),
@@ -111,8 +111,10 @@ def frame(fine):
         (box((0, 0.030, -0.060), (0.0585, 0.0585, 0.035)), "steel", 0, "cut"),
         # A path for the hammer to fall.
         (box((0, 0.082, 0.020), (0.0085, 0.030, 0.050)), "steel", 0.002, "cut"),
-    ], n(fine, 0.0055, 0.0023), n(fine, 300, 2600), smooth=45)
-    m = m + tube([(0, AXIS, -0.012), (0, AXIS, -0.175)], 0.0085, n(fine, 6, 20), "steel2")
+        *cuts,
+    ], n(fine, 0.0040 if cuts else 0.0055, 0.0023), n(fine, 340 if cuts else 300, 2600), smooth=45)
+    if not cuts:
+        m = m + tube([(0, AXIS, -0.012), (0, AXIS, -0.175)], 0.0085, n(fine, 6, 20), "steel2")
     # A sun on both sides, and screws.
     for d in (-1, 1):
         c = v(d * 0.0215, -0.004, 0.026)
@@ -238,20 +240,36 @@ def seventh_chamber(fine):
     return m + loaded(fine, 9, WIDE, ["brass"], 0.058)
 
 
+TABLE = 0.103       # how far the table of the Lazy Susan reaches
+SLOT = [(box((0, 0.0280, -0.090), (0.130, 0.0155, 0.1070), 0.002), "steel2", 0.001, "cut")]
+
+
 def lazy_susan(fine):
-    """The turning tray from the middle of a table, with something to take from every side."""
-    k = n(fine, 16, 64)
-    m = drum([(0.052, 0.0), (0.052, 0.046), (-0.052, 0.046), (-0.052, 0.0)], k, "wood")
-    for z, r in ((0.046, 0.0610), (-0.046, 0.0610)):
-        m = m + drum([(z + 0.009, 0.044), (z + 0.009, r - 0.003), (z + 0.006, r), (z - 0.006, r), (z - 0.009, r - 0.003), (z - 0.009, 0.044)], k, "wood") + drum([(z + 0.0035, r - 0.001), (z + 0.003, r + 0.0022), (z - 0.003, r + 0.0022), (z - 0.0035, r - 0.001)], k, "brass")
+    """What the table of the Lazy Susan stands in: the frame and the block with a slot for its rim, and a foot of brass."""
+    return (frame(fine, SLOT) + block_below(fine, SLOT)).moved(-v(0, AXIS, -0.090)) + lazy_susan_foot(fine)
+
+
+def lazy_susan_foot(fine):
+    foot = [(-0.034, 0.0130), (-0.030, 0.0300), (-0.024, 0.0300), (-0.019, 0.0160), (-0.004, 0.0110), (0.012, 0.0150), (0.0185, 0.0300)]
+    return lathe(foot, n(fine, 10, 40), "brass", smooth=50).moved((0, -AXIS, 0))
+
+
+def lazy_susan_top(fine):
+    """A serving table with a low rim, and the shells stand on it like glasses. It lies level and turns around y."""
+    k = n(fine, 20, 72)
+    low, top = -0.0105, 0.0020
+    m = lathe([(low + 0.002, 0.0), (low, 0.050), (low, TABLE - 0.010), (low + 0.004, TABLE - 0.002)], k, "wood", smooth=35)
+    m = m + lathe([(top, TABLE - 0.0050), (top, 0.068), (top, 0.0)], k, ["stave2", "wood"], smooth=35)
+    # A ring of paler wood let into it, and the rim.
+    m = m + lathe([(top + 0.0004, 0.0700), (top + 0.0009, 0.0690), (top + 0.0009, 0.0610), (top + 0.0004, 0.0600)], k, "brass", smooth=60)
+    m = m + lathe([(low + 0.002, TABLE - 0.004), (low + 0.002, TABLE), (0.0055, TABLE), (0.0072, TABLE - 0.0015), (0.0072, TABLE - 0.0042), (0.0055, TABLE - 0.0055), (top, TABLE - 0.0055)], k, "brass", smooth=35)
+    # What you turn it with.
+    m = m + lathe([(top, 0.0140), (0.007, 0.0110), (0.012, 0.0055), (0.018, 0.0055), (0.023, 0.0100), (0.030, 0.0100), (0.035, 0.0)], n(fine, 8, 30), "brass", smooth=60)
     for i in range(HOLES):
-        a = (i + 0.5) / HOLES * TAU
-        c = around(a, 0.0500)
-        # Small cups between the two plates, a shell in each.
-        mat = ["white", "ribbon"][i % 2]
-        m = m + turned([(0.034, 0.0135), (0.032, 0.0155), (-0.004, 0.0130), (-0.008, 0.0100)], n(fine, 8, 20), mat, tuple(c), 60) + turned([(-0.006, 0.0095), (-0.026, 0.0095), (-0.034, 0.0050), (-0.036, 0.0)], n(fine, 7, 18), "brass", tuple(c), 60)
-        m = m + knob(tuple(around(a + TAU / 2 / HOLES, 0.0625, 0.046)), 0.0062, "white", fine)
-    return m + loaded(fine, HOLES, WIDE, ["brass"], 0.058, 16)
+        a = i / HOLES * TAU
+        c = (math.sin(a) * 0.0415, top, math.cos(a) * 0.0415)
+        m = m + lathe([(0.0, 0.0128), (0.0030, 0.0128), (0.0038, 0.0112), (0.0330, 0.0112), (0.0335, 0.0095), (0.0440, 0.0075), (0.0490, 0.0)], n(fine, 8, 26), ["brass"] * 3 + ["brass", "steel2", "steel2"], smooth=45).moved(c)
+    return m
 
 
 def merry_go_round(fine):
@@ -351,94 +369,206 @@ def needles_eye(fine):
 
 # ---------- hammer. From the point it turns around ----------
 
-def neck(fine, mat="steel"):
-    p = curve([(0, -0.002, 0.000), (0, 0.030, 0.008), (0, 0.056, 0.004)], n(fine, 2, 8))
-    m = tube(p, 0.0085, n(fine, 6, 18), mat, flat=1.25, smooth=60)
-    # What hits the shell.
-    return m + tube([(0, 0.052, 0.002), (0, 0.052, -0.024), (0, 0.049, -0.034)], [0.0080, 0.0062, 0.0015], n(fine, 6, 16), "steel2", smooth=50)
+def bone(a, b, r, fine, mat="bone", k=6):
+    """One bone of a hand: thick at both ends."""
+    a, b = v(*a), v(*b)
+    f = [(0, 0.55), (0.10, 1.02), (0.24, 0.88), (0.50, 0.62), (0.78, 0.84), (0.91, 1.0), (1, 0.55)] if fine else [(0, 0.75), (0.16, 1.05), (0.50, 0.62), (0.86, 1.0), (1, 0.70)]
+    if fine:
+        # Round enough that fine.py leaves it as it is.
+        q = np.linspace(0, 1, 22)
+        f = list(zip(q, np.interp(q, *zip(*f))))
+    return tube([a + (b - a) * t for t, _ in f], [r * q for _, q in f], n(fine, k, 21), mat, smooth=65)
+
+
+def pin(c, r, half, fine, way=(1, 0, 0)):
+    """A brass pin through a joint, with a head on both sides."""
+    c, d = v(*c), v(*way) / np.linalg.norm(v(*way))
+    m = tube([c - d * half, c + d * half], r * 0.62, n(fine, 5, 16), "brass", caps=False)
+    for s in (-1, 1):
+        e = c + d * half * s
+        m = m + tube([e - d * s * r * 0.45, e + d * s * r * 0.15, e + d * s * r * 0.55], [r, r, r * 0.55], n(fine, 6, 18), "brass", smooth=45)
+    return m
+
+
+# The thumb, from the point it turns around: its joints, and how thick it is there.
+THUMB = [v(0, 0.004, 0.004), v(0, 0.068, 0.036), v(0, 0.112, 0.036), v(0, 0.137, 0.006)]
 
 
 def cold_thumb(fine):
-    """Somebody's. It is still cold, and it still pulls."""
-    m = neck(fine)
-    m = m + sculpt([
-        (stick((0, 0.054, 0.010), (0, 0.082, 0.026), 0.0165, 0.0175), "white", 0),
-        (stick((0, 0.084, 0.028), (0, 0.118, 0.024), 0.0165, 0.0135), "white", 0.004),
-        (ball((0, 0.120, 0.022), (0.0150, 0.0160, 0.0125)), "white", 0.006),
-        (ball((0, 0.128, 0.040), (0.0120, 0.0190, 0.0070)), "white", 0.001, "cut"),
-    ], n(fine, 0.0050, 0.0017), n(fine, 170, 1900), smooth=60)
-    m = m + sculpt([(ball((0, 0.122, 0.0310), (0.0112, 0.0165, 0.0042)), "ribbon", 0)], n(fine, 0.0040, 0.0013), n(fine, 34, 400), smooth=70)
-    for i in range(n(fine, 1, 3)):
-        m = m + tube([(-0.0110, 0.0790 + i * 0.0035, 0.0410 - i * 0.001), (0, 0.0800 + i * 0.0035, 0.0445 - i * 0.001), (0.0110, 0.0790 + i * 0.0035, 0.0410 - i * 0.001)], 0.0012, n(fine, 4, 7), "ink")
-    # A cuff of brass, where it stops being somebody's.
-    return m + tube([(0, 0.044, 0.005), (0, 0.050, 0.008), (0, 0.060, 0.014), (0, 0.064, 0.016)], [0.0175, 0.0205, 0.0205, 0.0185], n(fine, 9, 32), "brass", smooth=45)
+    """The thumb of the hand below: it is the hammer. Three bones, each a piece of its own in your hand."""
+    a, b, c, d = THUMB
+    root = bone(a, b, 0.0140, fine, k=7) + pin(b, 0.0088, 0.0165, fine)
+    mid = bone(b + (c - b) * 0.10, c, 0.0140, fine, k=7) + pin(c, 0.0080, 0.0150, fine)
+    # The last one is flat and broad at its end, and it comes down on the shell.
+    e = (d - c) / np.linalg.norm(d - c)
+    q = c + e * 0.004
+    tip = tube([q, q + e * 0.006, q + e * 0.018, q + e * 0.029, q + e * 0.037, q + e * 0.042], [0.0095, 0.0138, 0.0092, 0.0112, 0.0125, 0.0070], n(fine, 7, 20), "bone", smooth=65)
+    if fine:
+        return root + mid + tip
+    return [("root", root), ("middle", mid), ("tip", tip)]
+
+
+def cold_thumb_hand(fine):
+    """Somebody's hand, from the right over the back of the frame. It never let go."""
+    m = Mesh()
+    f = lambda *p: v(*p) - PIVOT
+    wrist = f(0.044, 0.064, 0.030)
+    # From the first finger to the little one: the knuckle on top, and then down on the left.
+    fingers = (
+        [(0.034, 0.088, 0.004), (-0.020, 0.0985, -0.013), (-0.053, 0.080, -0.013), (-0.063, 0.044, -0.013), (-0.053, 0.016, -0.012)],
+        [(0.036, 0.086, 0.014), (-0.018, 0.1000, 0.007), (-0.051, 0.082, 0.008), (-0.061, 0.045, 0.009), (-0.048, 0.013, 0.010)],
+        [(0.038, 0.082, 0.024), (-0.014, 0.0960, 0.027), (-0.044, 0.077, 0.029), (-0.050, 0.043, 0.030), (-0.034, 0.015, 0.030)],
+        [(0.038, 0.074, 0.034), (-0.010, 0.0800, 0.045), (-0.034, 0.063, 0.047), (-0.039, 0.036, 0.048), (-0.027, 0.013, 0.047)],
+    )
+    for i, p in enumerate(fingers):
+        p = [f(*q) for q in p]
+        for j, (a, b) in enumerate(zip(p, p[1:])):
+            r = (0.0082, 0.0086, 0.0078, 0.0068)[j] * (0.90 if i == 3 else 1.0)
+            m = m + bone(a, b, r, fine, k=5)
+            if fine and 0 < j:
+                m = m + knob(tuple(a), r * 0.95, "bone", True)
+    # The small bones of the wrist, and what it was cut off with a clean stroke: a cap of brass.
+    for d in ((0.0, 0.010, -0.018), (0.002, 0.006, -0.004), (-0.002, 0.002, 0.008), (0.006, -0.008, -0.010), (0.004, -0.010, 0.006)):
+        m = m + knob(tuple(wrist + v(*d)), 0.0125, "bone", fine)
+    end = wrist + v(0.022, -0.030, 0.034)
+    way = end - wrist
+    for d in (-1, 1):
+        o = v(0.006, 0.004, -0.006) * d
+        m = m + tube([wrist + o + way * 0.05, wrist + o + way * 0.5, end + o], [0.0105, 0.0085, 0.0100], n(fine, 5, 16), "bone", smooth=60)
+    w = way / np.linalg.norm(way)
+    return m + tube([end - w * 0.014, end - w * 0.011, end + w * 0.004, end + w * 0.009], [0.0185, 0.0215, 0.0215, 0.0150], n(fine, 9, 32), "brass", smooth=40)
 
 
 def dead_eye(fine):
-    """An eye from the doll maker, a ring to look through and a cross in it."""
-    m = neck(fine)
-    c = v(0, 0.098, 0.006)
-    k = n(fine, 16, 56)
-    m = m + turned([(0.007, 0.0310), (0.007, 0.0385), (0.003, 0.0410), (-0.003, 0.0410), (-0.007, 0.0385), (-0.007, 0.0310), (0.007, 0.0310)], k, "brass", tuple(c), 40)
-    for a in range(4):
-        t = a / 4 * TAU
-        s, q = v(math.cos(t), math.sin(t), 0), v(-math.sin(t), math.cos(t), 0)
-        m = m + hull([c + s * 0.033 + q * 0.0042, c + s * 0.033 - q * 0.0042, c + s * 0.033 + v(0, 0, 0.003), c + s * 0.033 - v(0, 0, 0.003), c + s * 0.0105], "steel2", 30)
-        o = around(t + TAU / 8, 1.0)
-        m = m + hull([c + o * 0.040 + v(-o[1], o[0], 0) * 0.0065, c + o * 0.040 - v(-o[1], o[0], 0) * 0.0065, c + o * 0.040 + v(0, 0, 0.005), c + o * 0.040 - v(0, 0, 0.005), c + o * 0.0560], "red" if a % 2 else "trimmed", 30)
-    # The eye sits on the ring's foot and looks where you look.
-    e = v(0, 0.0720, 0.014)
-    m = m + knob(tuple(e), 0.0150, "white", fine) + knob(tuple(e + v(0, 0.002, 0.0110)), (0.0078, 0.0078, 0.0050), "red", fine) + knob(tuple(e + v(0, 0.002, 0.0148)), (0.0038, 0.0038, 0.0022), "ink", fine)
-    return m + tube(curve([e + v(-0.0165, 0.001, 0.002), e + v(-0.008, 0.0125, 0.010), e + v(0.008, 0.0125, 0.010), e + v(0.0165, 0.001, 0.002)], n(fine, 2, 7)), 0.0032, n(fine, 4, 10), "leather", smooth=70)
+    """A spyglass from the first row of a theatre, where the hammer and the top of the gun were. It has lids, and it looks at you."""
+    k = n(fine, 12, 48)
+    y = 0.094
+    m = turned([(-0.160, 0.0), (-0.172, 0.0295), (-0.180, 0.0310), (-0.183, 0.0355), (-0.176, 0.0370), (-0.166, 0.0355), (-0.156, 0.0290), (-0.118, 0.0265), (-0.114, 0.0290), (-0.104, 0.0290), (-0.100, 0.0262)], k, ["ribbon", "ink"] + ["brass"] * 8, (0, y, 0), 40)
+    m = m + turned([(-0.101, 0.0252), (-0.046, 0.0252)], k, "leather2", (0, y, 0), 50)
+    m = m + turned([(-0.047, 0.0262), (-0.043, 0.0290), (-0.034, 0.0290), (-0.031, 0.0215), (-0.006, 0.0215), (-0.004, 0.0240), (0.004, 0.0240), (0.006, 0.0185), (0.020, 0.0185), (0.024, 0.0230), (0.030, 0.0265), (0.034, 0.0265), (0.034, 0.0215)], k, "brass", (0, y, 0), 40)
+    # The glass eye in the end, and two lids that are half shut over it.
+    c = v(0, y, 0.030)
+    g = n(fine, 9, 26)
+    m = m + turned([(0.030, 0.0218), (0.040, 0.0175), (0.0455, 0.0100)], k, "white", (0, y, 0), 80) + turned([(0.0455, 0.0100), (0.0475, 0.0052)], k, "ribbon", (0, y, 0), 80) + turned([(0.0475, 0.0052), (0.0485, 0.0)], k, "ink", (0, y, 0), 80)
+    for s in (1, -1):
+        def lid(u, w, r=0.0268):
+            # From the hinge line at the sides, up to where the lid stops. The lower one is shut less.
+            a = (u - 0.5) * math.pi
+            h = math.radians((92 - w * 64) if s > 0 else (92 - w * 46))
+            return tuple(c + v(math.sin(a) * r, s * math.cos(a) * math.sin(h) * r, max(math.cos(a) * math.cos(h) * r * 1.04, 0.0)))
+        out = sheet(lid, g, n(fine, 3, 9), "brass", smooth=70)
+        if (np.cross(out.pos[out.tri[g, 1]] - out.pos[out.tri[g, 0]], out.pos[out.tri[g, 2]] - out.pos[out.tri[g, 0]]) @ (out.pos[out.tri[g]].mean(0) - c)) < 0:
+            out.tri = out.tri[:, ::-1]
+        back = Mesh(c + (out.pos - c) * 0.95, out.tri[:, ::-1], "trimmed", 70)
+        m = m + out + back + tube([v(*lid(q, 1.0, 0.0265)) for q in np.linspace(0.02, 0.98, n(fine, 8, 24))], 0.0021, n(fine, 4, 9), "trimmed", smooth=70)
+    m = m + pin(c, 0.0062, 0.0285, fine)
+    # The arm that carries it: out of the slot of the hammer, and ahead below it.
+    p = curve([(0, -0.034, 0.000), (0, 0.044, 0.010), (0, 0.062, -0.004), (0, 0.0655, -0.050), (0, 0.0650, -0.112)], n(fine, 3, 9))
+    m = m + tube(p, [0.0098] * len(p), n(fine, 6, 18), "steel", flat=0.72, smooth=55)
+    for z in (-0.109, -0.0385):
+        m = m + turned([(z + 0.0060, 0.0285), (z + 0.0050, 0.0312), (z - 0.0050, 0.0312), (z - 0.0060, 0.0285)], k, "steel2", (0, y, 0), 35) + block((0, y - 0.029, z), (0.016, 0.010, 0.012), "steel2", None, 0.002)
+    return m
 
 
 def echo(fine):
-    """A shell from the beach. Hold it to your ear."""
-    m = neck(fine)
-    # A cone wound around itself, wide at the open end.
-    turns = 3.1
-    j, k = n(fine, 24, 120), n(fine, 6, 22)
-    pts, rad = [], []
-    for i in range(j):
-        t = i / (j - 1)
-        a = t * turns * TAU
-        r = 0.0025 + 0.0190 * t ** 1.35
-        pts.append(v(math.cos(a) * r, 0.0, math.sin(a) * r) + v(0, 0.050 * (1 - t) ** 1.0, 0))
-        rad.append(0.0030 + 0.0165 * t ** 1.25)
-    shell = tube(pts, rad, k, lambda u, w: "tooth" if int(w * 26) % 3 else "leather2", smooth=70)
-    for i in range(4, j, n(fine, 3, 9)):
-        a = i / (j - 1) * turns * TAU
-        out = v(math.cos(a), 0.35, math.sin(a))
-        o = pts[i] + out * rad[i] * 0.80
-        shell = shell + hull([o + v(0, 0, rad[i] * 0.28), o - v(0, 0, rad[i] * 0.28), o + v(0, rad[i] * 0.3, 0), o + v(rad[i] * 0.28, 0, 0), o + out * rad[i] * 0.55], "tooth", 40)
-    # The lip, pink inside.
-    d = pts[-1] - pts[-2]
-    d = d / np.linalg.norm(d)
-    shell = shell + tube([pts[-1] - d * 0.002, pts[-1] + d * 0.012, pts[-1] + d * 0.020], [rad[-1], rad[-1] * 1.25, rad[-1] * 1.45], n(fine, 8, 28), "tooth", smooth=70, caps=False) + tube([pts[-1] + d * 0.0205, pts[-1] + d * 0.006], [rad[-1] * 1.40, rad[-1] * 0.9], n(fine, 8, 28), "red", smooth=70)
-    m = m + shell.moved((0, 0.082, 0.012), turn(y=-125) @ turn(x=-62), 1.15)
-    return m + tube([(0, 0.046, 0.005), (0, 0.050, 0.006), (0, 0.058, 0.008), (0, 0.062, 0.009)], [0.0145, 0.0170, 0.0170, 0.0145], n(fine, 9, 30), "brass", smooth=45)
+    """A second gun, smaller and of bone, that grew out of the first one. It is a little askew, and always a little late."""
+    k = n(fine, 8, 34)
+    # In its own space: the bore along -z at y = 0.016, and the cylinder around the origin.
+    m = Mesh()
+    r, up = 0.0265, 0.0165
+    rows = n(fine, 5, 18)
+
+    def drum_(u, w):
+        a = u * TAU
+        deep = 0.0050 * max(0.0, math.cos(a * 6 + math.pi)) ** 1.4 * min(max((w - 0.22) * 7, 0), 1)
+        q = r - deep - max(0.0, 0.003 - min(w, 1 - w) * 0.050)
+        return tuple(around(a, q, 0.022 - 0.050 * w))
+    m = m + outward(sheet(drum_, 6 * n(fine, 3, 12), rows, "bone", wrap=True, smooth=45), "z")
+    for z, s in ((0.022, 1), (-0.028, -1)):
+        m = m + turned([(z, r - 0.003), (z + s * 0.001, 0.0)], n(fine, 18, 40), "bone")
+    for i in range(6):
+        c = around(i / 6 * TAU, up)
+        m = m + turned([(-0.0288, 0.0), (-0.0294, 0.0062), (-0.0286, 0.0068)], n(fine, 6, 18), "ink", tuple(c)) + turned([(0.0225, 0.0068), (0.0252, 0.0062), (0.0256, 0.0)], n(fine, 6, 18), "brass", tuple(c))
+    # The barrel, eight sides, with a tooth.
+    pts = lambda z, q: [v(math.cos((i + 0.5) / 8 * TAU) * q, up + math.sin((i + 0.5) / 8 * TAU) * q, z) for i in range(8)]
+    m = m + hull(pts(-0.030, 0.0160) + pts(-0.052, 0.0150), "bone", 25) + hull(pts(-0.050, 0.0132) + pts(-0.110, 0.0118), "bone", 25)
+    m = m + turned([(-0.104, 0.0115), (-0.106, 0.0152), (-0.117, 0.0152), (-0.119, 0.0135), (-0.119, 0.0072), (-0.095, 0.0065), (-0.094, 0.0)], k, ["brass"] * 4 + ["ink"] * 2, (0, up, 0))
+    m = m + hull([v(-0.003, up + 0.012, -0.102), v(0.003, up + 0.012, -0.102), v(-0.003, up + 0.012, -0.116), v(0.003, up + 0.012, -0.116), v(0, up + 0.028, -0.112)], "tooth", 40)
+    # Its frame has grown, nobody filed it: knobs where the bones meet.
+    m = m + sculpt([
+        (path([(0, -0.030, 0.030), (0, -0.0335, 0.0), (0, -0.0310, -0.030), (0, -0.010, -0.042)], [0.0110, 0.0072, 0.0072, 0.0100]), "bone", 0),
+        (stick((0, -0.010, -0.042), (0, 0.016, -0.042), 0.0115, 0.0140), "bone", 0.006),
+        (ball((0, 0.002, 0.036), (0.0215, 0.0270, 0.0125)), "bone", 0.006),
+        (path([(0, -0.024, 0.038), (0.002, -0.042, 0.034), (0.004, -0.060, 0.026), (0.004, -0.078, 0.022)], [0.0165, 0.0115, 0.0110, 0.0175]), "bone", 0.008),
+        (ball((-0.012, -0.030, 0.040), 0.0095), "bone", 0.008), (ball((0.013, -0.036, 0.034), 0.0080), "bone", 0.008),
+    ], n(fine, 0.0045, 0.0017), n(fine, 230, 2600), smooth=60)
+    # And its own small hammer.
+    p = curve([(0, 0.022, 0.040), (0, 0.038, 0.048), (0, 0.047, 0.042), (0, 0.044, 0.032)], n(fine, 2, 7))
+    m = m + tube(p, list(np.linspace(0.0062, 0.0042, len(p))), n(fine, 5, 14), "bone", smooth=60) + tube(curve([(0, 0.044, 0.044), (0, 0.053, 0.056), (0, 0.052, 0.066)], n(fine, 2, 7)), n(fine, 0.0048, 0.0046), n(fine, 5, 12), "bone", flat=0.6, smooth=60)
+    if fine:
+        for q in ([(-0.0215, 0.012, 0.036), (-0.0205, 0.002, 0.041), (-0.0212, -0.006, 0.035)], [(0.0212, 0.014, 0.034), (0.0205, 0.004, 0.040), (0.0165, -0.012, 0.043)]):
+            m = m + tube(curve(q, 6), 0.0006, 5, "ink", smooth=70)
+    m = m.moved(ECHO, turn(x=3, y=9, z=13))
+    # Its roots: out of the slot where the hammer was, and down both sides of the frame.
+    f = lambda *p: v(*p) - PIVOT
+    top = f(0.008, 0.094, 0.018)
+    m = m + sculpt([
+        (path([f(0.012, 0.106, 0.016), top, f(0, 0.062, 0.018), f(0, 0.000, 0.022)], [0.0125, 0.0165, 0.0135, 0.0110]), "bone", 0),
+        *[(path([top, f(d * 0.030, 0.082, 0.012 + z), f(d * 0.049, 0.056, 0.002 + z), f(d * 0.050, 0.026, 0.000 + z), f(d * 0.040, 0.002, 0.004 + z)], [0.0130, 0.0095, 0.0080, 0.0062, 0.0035]), "bone", 0.008) for d, z in ((-1, 0.0), (1, 0.002))],
+        *[(path([top, f(d * 0.018, 0.078, 0.034), f(d * 0.026, 0.050, 0.044), f(d * 0.0235, 0.024, 0.052)], [0.0120, 0.0090, 0.0072, 0.0035]), "bone", 0.008) for d in (-1, 1)],
+        (path([top, f(0.004, 0.072, 0.042), f(-0.002, 0.044, 0.064), f(0.002, 0.026, 0.068)], [0.0120, 0.0090, 0.0070, 0.0035]), "bone", 0.008),
+    ], n(fine, 0.0045, 0.0018), n(fine, 300, 2600), smooth=60)
+    return m
+
+
+ECHO = v(-0.004, 0.102, -0.020)
+RAYS = 6
+SUN = 0.0520
 
 
 def high_noon(fine):
-    """The sun at twelve. It looks at whoever holds this."""
-    m = neck(fine, "trimmed")
-    c = v(0, 0.104, 0.012)
-    k = n(fine, 18, 64)
-    face = turned([(-0.006, 0.0), (-0.006, 0.0270), (0.000, 0.0300), (0.005, 0.0270), (0.008, 0.0180), (0.0095, 0.0)], k, "trimmed", tuple(c), 60)
-    m = m + face
-    for i in range(16):
-        a = i / 16 * TAU
-        l = 0.0600 if i % 4 == 0 else 0.0500 if i % 2 == 0 else 0.0430
-        s, q = around(a, 1.0), v(math.cos(a), -math.sin(a), 0)
-        w = 0.0062 if i % 2 == 0 else 0.0046
-        m = m + hull([c + s * 0.0280 + q * w, c + s * 0.0280 - q * w, c + s * 0.0280 + v(0, 0, 0.0042), c + s * 0.0280 - v(0, 0, 0.0042), c + s * l], "red" if i % 2 else "trimmed", 30)
-    # Its face, on both sides, because it is carved through.
-    for side in (1, -1):
-        f = lambda x, y, z=0.0: c + v(x, y, side * (0.0085 + z) if side > 0 else -0.0062 - z)
-        for x in (-0.0095, 0.0095):
-            m = m + knob(tuple(f(x, 0.0065)), (0.0050, 0.0032, 0.0020), "ink", fine) + tube(curve([f(x - 0.0065, 0.0118), f(x, 0.0148, 0.0006), f(x + 0.0065, 0.0118)], n(fine, 1, 5)), 0.0013, n(fine, 4, 7), "ink", smooth=70)
-        m = m + tube(curve([f(-0.0110, -0.0080, -0.001), f(0, -0.0132), f(0.0110, -0.0080, -0.001)], n(fine, 2, 7)), 0.0018, n(fine, 4, 8), "ink", smooth=70) + hull([f(0, 0.004), f(-0.0032, -0.005), f(0.0032, -0.005), f(0, -0.004, 0.0040)], "trimmed", 40)
-    return m
+    """Half a sun behind the cylinder, like a crown: six long rays. In your hand every ray is a piece of its own."""
+    c = v(0, 0.004, -0.004)
+    k = n(fine, 12, 44)
+    arc = lambda q: math.radians(-90 + 180 * q)
+    at = lambda q, r, z: c + around(arc(q), r, z)
+    # The half disc it comes from, thick in the middle, with a rim. It takes the back of the frame between its hands.
+    m = Mesh()
+    for s in (1, -1):
+        d = sheet(lambda u, w: tuple(at(u, SUN - SUN * w, s * (0.0045 + 0.0140 * math.sin(w * math.pi / 2)) + 0.026)), k, n(fine, 2, 8), "trimmed", smooth=60)
+        if (np.cross(d.pos[d.tri[0, 1]] - d.pos[d.tri[0, 0]], d.pos[d.tri[0, 2]] - d.pos[d.tri[0, 0]]))[2] * s < 0:
+            d.tri = d.tri[:, ::-1]
+        m = m + d
+    m = m + tube([at(q, SUN, 0.026) for q in np.linspace(-0.02, 1.02, k + 1)], 0.0078, n(fine, 6, 14), "brass", smooth=60)
+    for q in (-0.02, 1.02):
+        m = m + knob(tuple(at(q, SUN, 0.026)), 0.0115, "brass", fine)
+    # The teeth of a comb that isn't there any more: where your thumb pulls.
+    rays = []
+    for i in range(RAYS):
+        a = arc((i + 0.5) / RAYS)
+        o, t = around(a, 1.0), v(math.cos(a), -math.sin(a), 0)
+        far = 0.134 if i in (0, RAYS - 1) else 0.148
+        z = v(0, 0, 0.026)
+        g = lambda r, x, h: c + z + o * r + t * x + v(0, 0, h)
+        ray = Mesh()
+        # A blade with a ridge on both sides, widest a third of the way out.
+        ray = ray + hull([g(0.0540, -0.0070, 0), g(0.0540, 0.0070, 0), g(0.0820, -0.0135, 0), g(0.0820, 0.0135, 0), g(0.0580, 0, 0.0065), g(0.0580, 0, -0.0065), g(0.0850, 0, 0.0080), g(0.0850, 0, -0.0080), g(far, 0, 0)], "trimmed" if i % 2 else "brass", 18)
+        ray = ray + knob(tuple(g(0.0570, 0, 0)), (0.0092, 0.0092, 0.0086), "brass", fine)
+        rays.append((f"ray_{i}", ray))
+    # The stem goes down into the slot of the hammer.
+    m = m + tube([(0, 0.000, 0.002), (0, 0.030, 0.014), (0, 0.050, 0.020)], [0.0085, 0.0095, 0.0110], n(fine, 6, 18), "brass", smooth=50)
+    # It is asleep on both sides until noon: two shut eyes, a nose and a mouth.
+    j = n(fine, 5, 12)
+    for s in (1, -1):
+        f = lambda x, y, up=0.0: c + v(x, y, 0.026 + s * (0.0045 + 0.0140 * math.cos(min(1.0, math.hypot(x, y) / SUN) * math.pi / 2) + up))
+        for d in (-1, 1):
+            m = m + tube([f(d * 0.0185 + q * 0.0105, 0.0260 - 0.0060 * (1 - q * q), 0.0010) for q in np.linspace(-1, 1, j)], n(fine, 0.0021, 0.0015), n(fine, 4, 7), "ink", smooth=70)
+            m = m + tube([f(d * 0.0185 + q * 0.0115, 0.0345 + 0.0030 * (1 - q * q), 0.0008) for q in np.linspace(-1, 1, j)], n(fine, 0.0030, 0.0026), n(fine, 4, 8), "trimmed", smooth=70)
+        m = m + hull([f(0, 0.0290, 0.001), f(-0.0062, 0.0120, 0.0), f(0.0062, 0.0120, 0.0), f(0, 0.0130, 0.0085)], "trimmed", 40)
+        m = m + tube([f(q * 0.0165, 0.0050 - 0.0040 * (1 - q * q), 0.0012) for q in np.linspace(-1, 1, j)], n(fine, 0.0024, 0.0017), n(fine, 4, 7), "ink", smooth=70)
+    if fine:
+        return m + sum((q for _, q in rays), Mesh())
+    return [("sun", m), *rays]
 
 
 # ---------- grip. From the middle of it ----------
@@ -449,115 +579,242 @@ BUTT = v(0, -0.168, 0.130) - HOLD
 DOWN = v(0, -0.83, 0.55)
 
 
+# Where every grip starts: the ring of brass below the frame.
+NECK = v(0, 0.004, 0.056) - HOLD
+
+
+def socket(fine, r=0.0290, mat="brass"):
+    """What holds a grip in the frame."""
+    d = v(*GRIP[1]) - v(*GRIP[0])
+    d = d / np.linalg.norm(d)
+    return tube([NECK - d * 0.012, NECK - d * 0.004, NECK + d * 0.012, NECK + d * 0.016], [r * 0.9, r, r, r * 0.9], n(fine, 10, 36), mat, flat=1.16, smooth=40)
+
+
 def twirl(fine):
-    """The ring from a door, on a pin through the guard, with two ribbons that fly."""
-    c = v(0, -0.082, -0.022) - HOLD + v(0, -0.050, -0.034)
-    k = n(fine, 16, 60)
-    m = Mesh()
-    m = m + tube([c + v(0, math.cos(a), math.sin(a)) * 0.0385 for a in np.arange(k + 1) / k * TAU], 0.0068, n(fine, 6, 16), "brass", caps=False, smooth=70)
-    if fine:
-        m = m + tube([c + v(0, math.cos(a), math.sin(a)) * 0.0385 + v(math.cos(a * 14) * 0.0068, math.sin(a * 14) * 0.0045 * math.cos(a), math.sin(a * 14) * 0.0045 * math.sin(a)) for a in np.linspace(0, TAU, 330)], 0.0014, 5, "trim", caps=False, smooth=70)
-    # What holds it to the guard.
-    top = c + v(0, 0.0385, 0.008)
-    m = m + knob(tuple(top + v(0, 0.004, 0)), (0.0115, 0.0135, 0.0135), "steel2", fine)
-    for d in (-1, 1):
-        m = m + knob(tuple(top + v(d * 0.0110, 0.004, 0)), (0.0045, 0.0070, 0.0070), "red", fine)
-    for i, (a, mat, l) in enumerate(((200, "red", 0.092), (240, "ribbon", 0.074), (165, "trimmed", 0.066))):
-        t = math.radians(a)
-        o = c + v(0, math.cos(t), math.sin(t)) * 0.0385
-        out = v(0, math.cos(t), math.sin(t)) * 0.6 + v(0, -0.25, -0.55)
-        out = out / np.linalg.norm(out)
-        w = np.cross(out, v(1, 0, 0)) * 0.0065
-        q = [o + out * l * f + v(0.007 * math.sin(f * 7 + i), 0, 0) + v(0, -0.012 * f * f, 0) for f in np.linspace(0, 1, n(fine, 4, 14))]
-        for p0, p1 in zip(q, q[1:]):
-            m = m + hull([p + s * w + e for p in (p0, p1) for s in (-1, 1) for e in (v(0.0012, 0, 0), v(-0.0012, 0, 0))], mat, 50)
+    """One large ring of iron, wound with leather where you hold it. You spin it on a finger."""
+    big = 0.0660
+    c = v(0, -0.0480, 0.1250) - HOLD
+    yaw = turn(y=24)
+    front = c + v(0, 0, -big)
+    at = lambda a, r=big: front + yaw @ (c + v(0, math.sin(a) * r, -math.cos(a) * r) - front)
+    k = n(fine, 22, 76)
+    m = tube([at(i / k * TAU) for i in range(k + 1)], 0.0112, n(fine, 7, 20), "steel2", caps=False, smooth=60)
+    # The leather, thicker where your palm is, turn after turn.
+    turns = n(fine, 9, 17)
+    a0, a1 = math.radians(-88), math.radians(30)
+    line = [at(q) for q in np.linspace(a0, a1, n(fine, 12, 50))]
+    m = m + tube(line, [0.0165 + 0.0035 * math.sin(i / (len(line) - 1) * math.pi) for i in range(len(line))], n(fine, 8, 24), "leather2", smooth=60)
+    for i in range(turns):
+        t = (i + 0.5) / turns
+        a = a0 + (a1 - a0) * t
+        o, d = at(a), at(a + 0.02) - at(a - 0.02)
+        d = d / np.linalg.norm(d)
+        x = yaw @ v(1, 0, 0)
+        y = np.cross(d, x)
+        r = 0.0168 + 0.0035 * math.sin(t * math.pi)
+        m = m + tube([o + (x * math.cos(q) + y * math.sin(q)) * r + d * 0.0026 * math.cos(q) for q in np.arange(n(fine, 8, 55)) / n(fine, 7, 54) * TAU], n(fine, 0.0030, 0.0019), n(fine, 3, 8), "leather", caps=False, smooth=70)
+    for a in (a0, a1):
+        d = at(a + 0.02) - at(a - 0.02)
+        d = d / np.linalg.norm(d)
+        m = m + tube([at(a) - d * 0.006, at(a) - d * 0.004, at(a) + d * 0.004, at(a) + d * 0.006], [0.0165, 0.0190, 0.0190, 0.0165], n(fine, 8, 26), "brass", smooth=40)
+    # From the frame into the ring.
+    top = at(math.radians(34), big + 0.002)
+    m = m + socket(fine) + tube([NECK, NECK + (top - NECK) * 0.5, top], [0.0240, 0.0190, 0.0170], n(fine, 8, 26), "steel2", smooth=50)
+    # Two short ribbons on the back of it.
+    for i, (a, mat, l) in enumerate(((138, "red", 0.062), (158, "trimmed", 0.050))):
+        a = math.radians(a)
+        o = at(a)
+        d = at(a + 0.02) - at(a - 0.02)
+        d = d / np.linalg.norm(d)
+        x = yaw @ v(1, 0, 0)
+        y = np.cross(d, x)
+        for e in (-0.0035, 0.0035):
+            m = m + tube([o + (x * math.cos(q) + y * math.sin(q)) * 0.0130 + d * e for q in np.arange(n(fine, 8, 25)) / n(fine, 7, 24) * TAU], n(fine, 0.0036, 0.0030), n(fine, 3, 8), mat, caps=False, smooth=70)
+        out = yaw @ v(-0.35 + 0.35 * i, 0.10, 1.0)
+        w = v(0.25, 1.0, 0.1) * 0.0075
+        q = [o + yaw @ v(0, 0, 0.010) + out * l * f + v(0.006 * math.sin(f * 6 + i * 2), 0.010 * math.sin(f * 5 + i) - 0.030 * f * f, 0) for f in np.linspace(0, 1, n(fine, 4, 12))]
+        for j, (p0, p1) in enumerate(zip(q, q[1:])):
+            m = m + hull([p + s * w * (0.6 if j == 0 and p is p0 else 1.0) + e for p in (p0, p1) for s in (-1, 1) for e in (v(0.0011, 0, 0), v(-0.0011, 0, 0))], mat, 50)
     return m
 
 
 def hot_foot(fine):
-    """A shoe under it, for kicking the ground, and what comes out of the sole."""
-    c = BUTT + DOWN * 0.014
-    m = Mesh()
-    parts = [
-        (stick((0, 0.022, 0.012), (0, -0.010, 0.012), 0.0290, 0.0265), "red", 0),
-        (ball((0, -0.014, -0.010), (0.0255, 0.0200, 0.0430)), "red", 0.014),
-        (ball((0, -0.012, -0.046), (0.0190, 0.0165, 0.0260)), "red", 0.012),
-        (box((0, -0.052, -0.02), (0.06, 0.018, 0.12)), "red", 0.002, "cut"),
-    ]
-    m = m + sculpt(parts, n(fine, 0.0065, 0.0024), n(fine, 170, 2000), smooth=55)
-    m = m + sculpt([(box((0, -0.0370, -0.018), (0.0250, 0.0050, 0.0520), 0.004), "leather", 0), (box((0, -0.0460, 0.020), (0.0220, 0.0080, 0.0150), 0.003), "leather", 0.002)], n(fine, 0.0060, 0.0024), n(fine, 60, 700), smooth=40)
-    m = m + tube([v(math.cos(a) * 0.0300, 0.0245, 0.012 + math.sin(a) * 0.0315) for a in np.arange(n(fine, 11, 45)) / n(fine, 10, 44) * TAU], 0.0052, n(fine, 5, 12), "trimmed", caps=False, smooth=70)
-    for i in range(n(fine, 2, 4)):
-        y = 0.004 - i * n(fine, 0.012, 0.0065)
-        for d in (-1, 1):
-            m = m + tube([(d * -0.012, y, -0.0190 - i * 0.006), (d * 0.012, y - 0.005, -0.0240 - i * 0.006)], 0.0022, n(fine, 4, 8), "white")
-    # Fire, on both sides and behind.
-    for x, z, a, l, mat in ((-0.026, -0.036, 24, 0.040, "ember"), (0.026, -0.030, -24, 0.044, "ember"), (-0.027, -0.004, 30, 0.052, "trimmed"), (0.027, 0.002, -30, 0.048, "trimmed"), (0.0, 0.040, 0, 0.050, "ember"), (-0.018, 0.034, 18, 0.036, "trimmed"), (0.018, 0.034, -18, 0.036, "trimmed")):
-        o = v(x * 0.92, -0.036, z)
-        d = turn(z=-a) @ v(0, -1, 0) + v(0, 0, 0.45)
-        w = np.cross(d, v(1, 0, 0)); w = w / np.linalg.norm(w) * 0.0100
-        m = m + hull([o + w, o - w, o + v(0.0050, 0, 0), o - v(0.0050, 0, 0), o + d * l * 0.45 + w * 0.8, o + d * l * 0.45 - w * 0.7, o + d * l + v(0, 0.004, 0.008)], mat, 45)
-    return m.moved(rot=turn(x=22)).moved(tuple(c + v(0, 0.004, 0)))
+    """A leg of the devil from the parade, the knee at the frame. It kicks back, with a split hoof."""
+    f = lambda x, y, z: v((1 if fine else -1) * x, y, z) - HOLD
+    hock, heel = f(0.0, -0.128, 0.112), f(0.0, -0.150, 0.122)
+    # On the table it kicks back, in your hand out to the side, or the hoof would stand in front of the rest.
+    foot, toe = (f(0.030, -0.072, 0.186), f(0.036, -0.030, 0.212)) if fine else (f(0.080, -0.056, 0.160), f(0.112, -0.020, 0.170))
+    m = sculpt([
+        # The knee, with its cap on top and behind.
+        (ball(f(0, 0.004, 0.070), (0.0330, 0.0300, 0.0300), turn(x=25)), "red", 0),
+        (ball(f(0, 0.022, 0.092), (0.0195, 0.0180, 0.0170)), "red", 0.005),
+        (ball(f(0.021, 0.004, 0.090), (0.0135, 0.0170, 0.0135)), "red", 0.006), (ball(f(-0.021, 0.004, 0.090), (0.0135, 0.0170, 0.0135)), "red", 0.006),
+        # The shin, with a calf that is all muscle, and thin above the heel.
+        (path([f(0, -0.012, 0.078), f(0, -0.030, 0.082), f(0, -0.064, 0.088), f(0, -0.102, 0.098), hock], [0.0190, 0.0195, 0.0285, 0.0190, 0.0165]), "red", 0.010),
+        (stick(hock, heel, 0.0165, 0.0095), "red", 0.008),
+        (path([hock, (hock + foot) / 2 + v(0, -0.012, 0.004), foot], [0.0165, 0.0120, 0.0140]), "red", 0.008),
+        (ball(foot, 0.0180), "red", 0.006),
+    ], n(fine, 0.0055, 0.0022), n(fine, 420, 4200), smooth=60)
+    # The hoof: two black halves with a gap, wider at the end.
+    d = (toe - foot) / np.linalg.norm(toe - foot)
+    side = np.cross(d, v(0, 0, 1.0) + v(0.4 if fine else -0.4, 0, 0))
+    side = side / np.linalg.norm(side)
+    u = np.cross(d, side)
+    o = foot + d * 0.010
+    for s in (-1, 1):
+        g = lambda x, y, z: o + side * s * x + u * y + d * z
+        m = m + hull([g(x, y, z) for z, x0, x1, y0, y1 in ((0.0, 0.0012, 0.0180, -0.0165, 0.0165), (0.044, 0.0050, 0.0270, -0.0200, 0.0240)) for x in (x0, x1) for y in (y0 + (0.006 if x == x1 else 0), y1 - (0.006 if x == x1 else 0))] + [g(0.010, 0.0275, 0.041)], "ink" if fine else "iron", 28)
+    m = m + tube([o - d * 0.008, o - d * 0.005, o + d * 0.003, o + d * 0.006], [0.0185, 0.0218, 0.0222, 0.0185], n(fine, 9, 34), "brass", smooth=40)
+    # Tufts at the heel, and a row of them down the back of the shin.
+    r = np.random.default_rng(4)
+    tufts = [(heel, v(0, -0.85, 0.35), n(fine, 5, 11), 0.034, 0.013), (foot + v(0, -0.012, -0.004), v(0, -0.9, 0.1), n(fine, 4, 9), 0.026, 0.012)]
+    for c, out, many, l, wide in tufts:
+        for i in range(many):
+            x = (i / (many - 1) - 0.5) * 2
+            e = c + v(x * wide, 0.004 * (1 - x * x), 0)
+            h = out + v(x * 0.45, r.uniform(-0.1, 0.1), r.uniform(-0.25, 0.25))
+            w = v(0.0062, 0, 0)
+            m = m + hull([e - w, e + w, e + v(0, 0, 0.0085), e - v(0, 0, 0.0085), e + h * l * r.uniform(0.8, 1.15)], "hair", 40)
+    return m + socket(fine, 0.0300)
+
+
+# The doll that looks: the middle of its head, the way its face looks, and the middle of the eye.
+HEAD = v(0, -0.0110, 0.1090) - HOLD
+EYE = 0.0310
+
+
+def looks(fine):
+    """In your hand it looks back at you, on the table out to the side. The three ways of its face: right, up and out."""
+    out = v(0.70, 0.42, 0.62) if fine else v(-0.20, 0.55, 0.80)
+    out = out / np.linalg.norm(out)
+    right = np.cross(v(0, 1, 0), out)
+    right = right / np.linalg.norm(right)
+    return np.column_stack([right, np.cross(out, right), out])
 
 
 def glass_eye(fine):
-    """Held by four claws where the butt was. It never blinks."""
-    c = BUTT + DOWN * 0.034
-    r = 0.0355
-    turn_to = np.column_stack([v(1, 0, 0), np.cross(DOWN / np.linalg.norm(DOWN), v(1, 0, 0)), DOWN / np.linalg.norm(DOWN)])
-    k = n(fine, 14, 56)
-    # A ball that looks along +z, painted.
-    rows = n(fine, 10, 44)
+    """The head of a doll, thrown back, on a long neck of porcelain. One eye, and it is far too large. The ball is a piece of its own."""
+    to = looks(fine)
+    f = lambda x, y, z: HEAD + to @ v(x, y, z)
+    eye = f(0.0, 0.006, 0.0260)
+    neck = [HEAD, v(0, -0.062, 0.088) - HOLD, v(0, -0.105, 0.098) - HOLD, v(0, -0.142, 0.114) - HOLD]
+    end = v(0, -0.160, 0.124) - HOLD
+    m = sculpt([
+        (ball(HEAD, (0.0470, 0.0490, 0.0440), to), "white", 0),
+        (ball(f(0, -0.0270, 0.0130), (0.0300, 0.0215, 0.0260), to), "white", 0.012),
+        (ball(f(0, -0.0285, 0.0390), (0.0046, 0.0045, 0.0055), to), "white", 0.006),
+        (path(neck, [0.0230, 0.0215, 0.0225, 0.0260]), "white", 0.012),
+        (stick(neck[-1], end, 0.0270, 0.0340), "white", 0.010),
+        (ball(eye, EYE * 1.03), "white", 0.0012, "cut"),
+    ], n(fine, 0.0048, 0.0019), n(fine, 460, 6500), smooth=65)
+    # The lids, cracks, and a brow that was painted on by a steady hand.
+    k = n(fine, 14, 48)
+    ringed = [eye + to @ v(math.cos(a) * EYE * 1.0, math.sin(a) * EYE * 0.98, 0.0060) for a in np.arange(k + 1) / k * TAU]
+    m = m + tube(ringed, n(fine, 0.0042, 0.0036), n(fine, 5, 10), "white", caps=False, smooth=70)
+    m = m + tube([eye + (q - eye) * 1.02 + to @ v(0, 0, 0.0044) for q in ringed], n(fine, 0.0024, 0.0018), n(fine, 4, 8), "ink", caps=False, smooth=70)
+    on = lambda a, b, r=0.0004: HEAD + to @ (v(math.sin(a) * math.cos(b) * 0.0470, math.sin(b) * 0.0490, math.cos(a) * math.cos(b) * 0.0440) * (1 + r / 0.045))
+    for q in ([(0.30, 0.80), (0.12, 1.02), (0.30, 1.20), (-0.10, 1.42)], [(0.30, 0.80), (0.55, 0.88), (0.80, 0.70), (1.10, 0.80)], [(-0.95, 0.10), (-1.15, -0.10), (-1.02, -0.32)]):
+        m = m + tube([on(a, b) for a, b in q] if not fine else [on(*(np.array(q[i]) * (1 - t) + np.array(q[i + 1]) * t)) for i in range(len(q) - 1) for t in np.linspace(0, 1, 5)], n(fine, 0.0011, 0.0007), n(fine, 3, 5), "ink", caps=False)
+    # Red cheeks and a mouth that is shut.
+    j = n(fine, 9, 28)
+    for d in (-1, 1):
+        m = m + hull([on(d * 0.74 + math.cos(a) * 0.19 * q, -0.52 + math.sin(a) * 0.17 * q, h) for q, h in ((1.0, 0.0002), (0.8, 0.0016)) for a in np.arange(j) / j * TAU], "red", 60)
+    for x in (-0.0048, 0.0048, 0.0):
+        m = m + knob(tuple(f(x, -0.0365 if x else -0.0400, 0.0385 if x else 0.0370)), (0.0068, 0.0034, 0.0030), "red", fine)
+    # Brass where it was broken once and put together again: below the head, and at the end.
+    d = (v(*neck[1]) - v(*neck[0])) / np.linalg.norm(v(*neck[1]) - v(*neck[0]))
+    o = neck[1] + v(0, 0.010, -0.002)
+    m = m + tube([o - d * 0.005, o - d * 0.003, o + d * 0.003, o + d * 0.005], [0.0215, 0.0245, 0.0245, 0.0215], n(fine, 10, 36), "brass", smooth=40)
+    w = (end - neck[-1]) / np.linalg.norm(end - neck[-1])
+    m = m + tube([end - w * 0.004, end, end + w * 0.008, end + w * 0.011], [0.0335, 0.0365, 0.0365, 0.0290], n(fine, 11, 38), "brass", smooth=40)
+    # The frame holds it by the back of its head.
+    return m + tube([NECK - v(0, 0, 0.006), NECK + v(0, -0.002, 0.012), NECK + v(0, -0.004, 0.022)], [0.0290, 0.0320, 0.0290], n(fine, 10, 36), "brass", flat=1.05, smooth=45)
+
+
+def glass_eye_ball(fine):
+    """The eye alone, around its own middle. It looks to -z."""
+    r = EYE
+    k, rows = n(fine, 14, 56), n(fine, 10, 44)
+
     def paint(u, w):
         a = w * 180
-        if a < 13: return "ink"
-        if a < 34: return "trimmed" if fine and int(u * 28) % 2 else "ribbon"
-        if a < 38: return "ink"
-        if fine and 38 < a < 82 and abs(math.sin(u * TAU * 3.5 + math.sin(a * 0.12) * 0.5)) < 0.035: return "red"
+        if a < 15: return "ink"
+        if a < 36: return "bottle" if fine and int(u * 28) % 2 else "ribbon"
+        if a < 41: return "ink"
+        if fine and 41 < a < 84 and abs(math.sin(u * TAU * 3.5 + math.sin(a * 0.12) * 0.5)) < 0.035: return "red"
         return "white"
-    eye = sheet(lambda u, w: (math.sin(w * math.pi) * math.cos(u * TAU) * r, math.sin(w * math.pi) * math.sin(u * TAU) * r, math.cos(w * math.pi) * r), k, rows, paint, wrap=True, smooth=80).turned_out((0, 0, 0))
-    m = eye + knob((0, 0, r * 0.90), (0.0125, 0.0125, 0.0060), "ink", fine)
-    # Look to the side a little, so that you see it from the table and from your hand.
-    m = m.moved(rot=turn(y=34, x=-18))
-    for i in range(4):
-        a = (i + 0.5) / 4 * TAU
-        o = v(math.cos(a), math.sin(a), 0)
-        q = curve([o * 0.026 + v(0, 0, -0.036), o * 0.0405 + v(0, 0, -0.016), o * 0.0400 + v(0, 0, 0.006), o * 0.0290 + v(0, 0, 0.0250)], n(fine, 2, 8))
-        m = m + tube(q, list(np.linspace(0.0072, 0.0016, len(q))), n(fine, 5, 14), "brass", smooth=70)
-    m = m + turned([(-0.028, 0.0), (-0.026, 0.0300), (-0.032, 0.0370), (-0.042, 0.0370), (-0.046, 0.0300)], n(fine, 12, 44), "brass")
-    return m.moved(rot=turn_to).moved(tuple(c + DOWN * 0.012))
+    m = sheet(lambda u, w: (math.sin(w * math.pi) * math.cos(u * TAU) * r, math.sin(w * math.pi) * math.sin(u * TAU) * r, -math.cos(w * math.pi) * r), k, rows, paint, wrap=True, smooth=80).turned_out((0, 0, 0))
+    # A little glass stands out over the black.
+    m = m + turned([(-r * 0.905, r * 0.42), (-r * 1.03, r * 0.24), (-r * 1.07, 0.0)], n(fine, 9, 32), ["ribbon", "ink"], smooth=80)
+    # In your hand not much of it is seen, so its veins are few and thick.
+    if not fine:
+        for i in range(5):
+            a = i / 5 * TAU + 0.4
+            p = [v(math.sin(b) * math.cos(a + 0.10 * (-1) ** j), math.sin(b) * math.sin(a + 0.10 * (-1) ** j), -math.cos(b)) * r * 1.004 for j, b in enumerate((0.80, 1.05, 1.30))]
+            m = m + tube(p, 0.0008, 3, "red", caps=False)
+    return m
+
+
+# Where the five cards come together, from the middle of the grip.
+FAN = v(-0.006, -0.034, 0.148) - HOLD
 
 
 def dead_mans_hand(fine):
-    """Two pairs, black, and whoever was dealt them is still holding on."""
+    """What is left of somebody who held on. The arm is what you hold, and the hand still waits for its cards."""
+    f = lambda *p: v(*p) - HOLD
     m = Mesh()
-    base = BUTT + DOWN * 0.012
-    # The cards are a fan behind the end of the grip, open to both sides.
-    for i in range(5):
-        a = (i - 2) * 21
-        rot = turn(x=-8) @ turn(z=-a)
-        lift = v(0, 0, (i - 2) * 0.0042)
-        def at(x, y, z=0.0):
-            return base + v(0, -0.010, 0.012) + lift + rot @ v(x, -0.030 - y, z)
-        corners = [(-0.0225, 0.004), (-0.0190, 0.0), (0.0190, 0.0), (0.0225, 0.004), (0.0225, 0.066), (0.0190, 0.070), (-0.0190, 0.070), (-0.0225, 0.066)]
-        m = m + hull([at(x, y, z) for x, y in corners for z in (-0.0014, 0.0014)], "white", 25)
-        mat = "ink" if i != 4 else "red"
-        for z in (-0.0019, 0.0019):
-            # An ace or an eight, as far as anybody can tell.
-            for x, y, s in ((0.0, 0.036, 1.7), (-0.0150, 0.060, 0.75), (0.0150, 0.060, 0.75)):
-                m = m + hull([at(x - 0.0052 * s, y, z), at(x + 0.0052 * s, y, z), at(x, y - 0.0066 * s, z), at(x, y + 0.0066 * s, z), at(x, y, z * 1.4)], mat, 40)
-    # Fingers of bone around them.
-    for j, x in enumerate((-0.021, -0.007, 0.007, 0.021)):
-        q = [base + v(x, 0.016, 0.026), base + v(x * 1.15, -0.010, 0.040), base + v(x * 1.25, -0.036, 0.036), base + v(x * 1.3, -0.052, 0.024)]
-        r = [0.0078, 0.0066, 0.0056]
-        for i, (a, b) in enumerate(zip(q, q[1:])):
-            m = m + tube([a, a + (b - a) * 0.18, a + (b - a) * 0.5, a + (b - a) * 0.82, b], [r[i] * 0.85, r[i] * 1.05, r[i] * 0.62, r[i] * 1.0, r[i] * 0.8], n(fine, 5, 16), "bone", smooth=60)
-    q = [base + v(0.010, 0.020, -0.014), base + v(0.004, -0.012, -0.018), base + v(-0.010, -0.036, -0.008)]
-    for a, b in zip(q, q[1:]):
-        m = m + tube([a, a + (b - a) * 0.18, a + (b - a) * 0.5, a + (b - a) * 0.82, b], [0.0075, 0.0088, 0.0052, 0.0084, 0.0060], n(fine, 5, 16), "bone", smooth=60)
-    # The wrist, in what is left of a good shirt.
-    end = BUTT
-    return m + tube([end - DOWN * 0.030, end - DOWN * 0.024, end + DOWN * 0.008, end + DOWN * 0.016], [0.0360, 0.0400, 0.0410, 0.0370], n(fine, 10, 36), "ink", flat=1.1, smooth=45) + tube([end - DOWN * 0.028, end - DOWN * 0.036], [0.0400, 0.0385], n(fine, 10, 36), "trimmed", flat=1.1, smooth=45)
+    # Two bones of the arm, bound with leather.
+    low, high = f(0, -0.166, 0.128), f(0, -0.030, 0.076)
+    mid = f(0, -0.098, 0.098)
+    for d in (-1, 1):
+        x = v(d * 0.0135, 0, 0)
+        m = m + tube([low + x * 1.05, low + x * 0.95 + (mid - low) * 0.18, mid + x, high + x * 0.9 + (mid - high) * 0.18, high + x * 0.6], [0.0135, 0.0145, 0.0125, 0.0140, 0.0120], n(fine, 7, 24), "bone", smooth=60)
+    turns = n(fine, 6, 13)
+    for i in range(turns):
+        t = 0.20 + 0.60 * i / (turns - 1)
+        o = high + (low - high) * t + v(0, 0, -0.004 * math.sin(t * math.pi))
+        q = [o + v(math.copysign(abs(math.cos(a)) ** 0.7, math.cos(a)) * 0.0275, 0.006 * math.sin(a), math.sin(a) * 0.0165) for a in np.arange(n(fine, 11, 49)) / n(fine, 10, 48) * TAU]
+        m = m + tube(q, n(fine, 0.0072, 0.0046), n(fine, 4, 9), "leather2" if i % 2 else "leather", caps=False, smooth=70)
+    d = (low - mid) / np.linalg.norm(low - mid)
+    m = m + tube([low - d * 0.010, low - d * 0.006, low + d * 0.006, low + d * 0.010], [0.0285, 0.0315, 0.0315, 0.0270], n(fine, 11, 38), "brass", flat=0.80, smooth=40)
+    # The wrist sits in the frame.
+    m = m + socket(fine, 0.0275)
+    for x, y, z in ((-0.012, -0.016, 0.078), (0.012, -0.016, 0.078), (0.0, -0.010, 0.088), (-0.017, -0.006, 0.090), (0.016, -0.006, 0.090)):
+        m = m + knob(tuple(f(x, y, z)), 0.0120, "bone", fine)
+    # The palm rises behind the cards on the side you see, and its fingers close in front of them, one over the other.
+    x = 1 if fine else -1
+    for i in range(4):
+        y = 0.016 - i * 0.0165
+        l = (0.90, 1.0, 0.96, 0.80)[i]
+        p = [f(x * 0.012, y * 0.3 - 0.008, 0.092), f(x * 0.050, y + 0.010, 0.118), f(x * (0.074 - 0.003 * i), y + 0.004, 0.146), f(x * (0.074 - 0.034 * l), y - 0.006, 0.169), f(x * (0.074 - 0.058 * l), y - 0.014, 0.172)]
+        for j, (a, b) in enumerate(zip(p, p[1:])):
+            m = m + bone(a, b, (0.0082, 0.0088, 0.0078, 0.0070)[j], fine, k=5)
+    # The thumb holds them from the other side.
+    p = [f(-x * 0.012, -0.014, 0.094), f(-x * 0.040, -0.006, 0.112), f(-x * 0.046, -0.006, 0.150), f(-x * 0.026, -0.014, 0.170)]
+    for j, (a, b) in enumerate(zip(p, p[1:])):
+        m = m + bone(a, b, (0.0092, 0.0092, 0.0082)[j], fine, k=5)
+    return m
+
+
+def dead_mans_card(fine):
+    """One card, standing on the origin, its face to +z. All five are the same one."""
+    w, h, z = 0.0235, 0.0760, n(fine, 0.0009, 0.0006)
+    c = [(-w, 0.004), (-w + 0.004, 0.0), (w - 0.004, 0.0), (w, 0.004), (w, h - 0.004), (w - 0.004, h), (-w + 0.004, h), (-w, h - 0.004)]
+    m = hull([v(x, y, d * z) for x, y in c for d in (-1, 1)], "white", 25)
+    s = 1.0
+    face = lambda x, y, q=0.0004: v(x, y, z + q)
+    # A spade in the middle, and one in two corners.
+    for x, y, k, way in ((0, 0.036, 1.0, 1), (-0.0165, 0.066, 0.34, 1), (0.0165, 0.010, 0.34, -1)):
+        g = lambda a, b: face(x + a * k * way, y + b * k * way)
+        m = m + hull([g(-0.0125, -0.003), g(-0.0095, -0.0085), g(-0.003, -0.007), g(0.003, -0.007), g(0.0095, -0.0085), g(0.0125, -0.003), g(0, 0.0170), g(-0.0070, 0.0065), g(0.0070, 0.0065), g(0, 0) + v(0, 0, 0.0010)], "ink", 40)
+        m = m + hull([g(-0.0050, -0.0160), g(0.0050, -0.0160), g(0, -0.004), g(0, -0.010) + v(0, 0, 0.0008)], "ink", 40)
+    # A line around it, so that you can tell one from the next.
+    e = 0.0022
+    for x0, y0, x1, y1 in ((-w + e, 0.0028, -w + 2 * e, h - 0.0028), (w - 2 * e, 0.0028, w - e, h - 0.0028), (-w + e, h - 0.0050, w - e, h - 0.0028)):
+        m = m + hull([face(x, y, q) for x in (x0, x1) for y in (y0, y1) for q in (0.0, 0.0005)], "red", 25)
+    # The back is red, with a frame.
+    back = lambda x, y, q=0.0004: v(x, y, -z - q)
+    return m + hull([back(x, y) for x in (-w + 0.0035, w - 0.0035) for y in (0.0035, h - 0.0035)] + [back(0, h / 2, 0.0008)], "red", 40)
 
 
 def _turned_out(m, c):
@@ -576,20 +833,44 @@ PLACES = {
     "Hammer": (cold_thumb, dead_eye, echo, high_noon),
     "Grip": (twirl, hot_foot, glass_eye, dead_mans_hand),
 }
-ALL = [f for l in PLACES.values() for f in l]
+# Pieces of parts that the game can move by themselves.
+PIECES = (lazy_susan_top, cold_thumb_hand, glass_eye_ball, dead_mans_card)
+ALL = [f for l in PLACES.values() for f in l] + list(PIECES)
 
 
-def card(shape, mid, size, rot):
+# On a card all pieces of a part are together.
+def whole_table(_):
+    return lazy_susan_foot(True) + lazy_susan_top(True)
+
+
+def whole_thumb(_):
+    return cold_thumb(True) + cold_thumb_hand(True)
+
+
+def whole_doll(_):
+    to = looks(True)
+    # The ball looks to -z, and here to where the face looks.
+    return glass_eye(True) + glass_eye_ball(True).moved(rot=to @ np.diag([-1.0, 1.0, -1.0])).moved(tuple(HEAD + to @ v(0, 0.006, 0.026)))
+
+
+def whole_fan(_):
+    m = dead_mans_hand(True)
+    for i in range(-2, 3):
+        m = m + dead_mans_card(True).moved((0.006 + 0.0032 * i, 0.078, 0.072 + 0.0014 * i), turn(y=62) @ turn(z=-19.0 * i))
+    return m
+
+
+def card(shape, mid, size, rot, name=None):
     def f():
         return shape(True).moved(-v(*mid)).moved(rot=rot, size=size)
-    f.__name__ = shape.__name__
+    f.__name__ = name or shape.__name__
     return f
 
 
 # On a card you look along +z, with +x to the left.
 CARDS = [
-    card(seventh_chamber, (0, 0, 0), 9.0, turn(x=-24, y=0) @ turn(y=138)), card(lazy_susan, (0, 0, 0), 9.0, turn(x=-24) @ turn(y=138)), card(merry_go_round, (0, 0, -0.012), 7.4, turn(x=62, z=0) @ turn(y=0)),
+    card(seventh_chamber, (0, 0, 0), 9.0, turn(x=-24, y=0) @ turn(y=138)), card(whole_table, (0, -0.006, 0), 6.6, turn(x=-22) @ turn(y=138), "lazy_susan"), card(merry_go_round, (0, 0, -0.012), 7.4, turn(x=62, z=0) @ turn(y=0)),
     card(long_nose, (0, 0.005, -0.250), 3.3, turn(z=-24) @ turn(y=78)), card(trick_shot, (0, 0.008, -0.175), 4.4, turn(z=-20) @ turn(y=84)), card(needles_eye, (0, -0.010, -0.310), 2.9, turn(z=-26) @ turn(y=80)),
-    card(cold_thumb, (0, 0.066, 0.008), 9.6, turn(y=152)), card(dead_eye, (0, 0.070, 0.004), 8.4, turn(y=200)), card(echo, (0, 0.070, 0.006), 9.6, turn(y=195)), card(high_noon, (0, 0.082, 0.008), 7.6, turn(y=192)),
-    card(twirl, tuple(v(0, -0.082, -0.022) - HOLD + v(0, -0.058, -0.045)), 9.0, turn(y=68)), card(hot_foot, tuple(BUTT + DOWN * 0.030), 8.4, turn(y=62)), card(glass_eye, tuple(BUTT + DOWN * 0.040), 9.8, turn(y=212) @ turn(x=-30)), card(dead_mans_hand, tuple(BUTT + v(0, -0.040, 0.014)), 6.6, turn(y=180)),
+    card(whole_thumb, (0, 0.062, 0.014), 7.2, turn(x=-8) @ turn(y=104), "cold_thumb"), card(dead_eye, (0, 0.066, -0.066), 5.4, turn(x=-6) @ turn(y=132)), card(echo, (0, 0.066, -0.020), 5.6, turn(y=70)), card(high_noon, (0, 0.066, 0.022), 5.4, turn(y=196)),
+    card(twirl, (0, 0.034, 0.045), 5.8, turn(y=76)), card(hot_foot, (0.010, 0.012, 0.048), 5.4, turn(y=78)), card(whole_doll, (0, 0.010, 0.014), 5.4, turn(y=116), "glass_eye"), card(whole_fan, (0, 0.030, 0.040), 5.0, turn(y=84), "dead_mans_hand"),
 ]

@@ -20,6 +20,10 @@ pub struct Controls {
     hit: BTreeMap<String, bool>,
     /// Presses the rules haven't seen yet. A tap shorter than a frame must still count.
     waiting: u8,
+    /// Buttons that are down, and the rules know it.
+    known: u8,
+    /// Buttons that were pressed in a menu. They don't count until you let go of them.
+    spent: u8,
     /// Which way the left stick was pushed last frame.
     pushed: (i32, i32),
     /// One step in a menu, from the arrows of the pad or a push of the stick: right and down are 1.
@@ -197,6 +201,8 @@ impl Controls {
             held: BTreeMap::new(),
             hit: BTreeMap::new(),
             waiting: 0,
+            known: 0,
+            spent: 0,
             pushed: (0, 0),
             nudge: (0, 0),
             mouse_scale: num("mouse", "degrees_per_dot", 0.005555),
@@ -253,10 +259,21 @@ impl Controls {
         }
         self.nudge = (self.nudge.0.clamp(-1, 1), self.nudge.1.clamp(-1, 1));
         for (a, b) in ACTIONS {
-            if self.hit(a) {
-                self.waiting |= b;
-            }
+            let (hit, held) = (self.hit(a), self.held(a));
+            self.button(b, hit, held);
         }
+    }
+    /// What one button did since the last frame.
+    fn button(&mut self, b: u8, hit: bool, held: bool) {
+        if hit || !held {
+            (self.known, self.spent) = (self.known & !b, self.spent & !b);
+        }
+        if hit {
+            self.waiting |= b;
+        }
+    }
+    fn down(&self) -> u8 {
+        ACTIONS.iter().filter(|(a, _)| self.held(a)).fold(0, |m, (_, b)| m | b)
     }
 
     pub fn held(&self, a: &str) -> bool {
@@ -266,9 +283,15 @@ impl Controls {
         self.hit.get(a).copied().unwrap_or(false)
     }
 
+    /// What counts right now: what is down and wasn't pressed in a menu, and presses that are already over.
+    fn give(&mut self) -> u8 {
+        let down = self.down() & !self.spent;
+        self.known |= down;
+        down | std::mem::take(&mut self.waiting)
+    }
     /// Buttons for the next tick of the rules.
     pub fn buttons(&mut self, sim: &sim::Sim) -> u8 {
-        let down = ACTIONS.iter().filter(|(a, _)| self.held(a)).fold(0, |m, (_, b)| m | b) | std::mem::take(&mut self.waiting);
+        let down = self.give();
         let run = sim.run.as_ref();
         let tap = if run.is_some_and(|r| r.item("snuffer")) { sim.data.run.burn.tap } else { 0.0 };
         let burns = self.kept.step(down & Input::BURN != 0, self.burns, run.is_some_and(|r| r.flame.burning), tap);
@@ -278,9 +301,15 @@ impl Controls {
     pub fn fuel(&mut self) -> Option<(f32, bool)> {
         (self.burns == Burns::Burst && self.kept.on).then(|| (self.kept.left / MOST, std::mem::take(&mut self.kept.fed)))
     }
-    /// Forgets presses made in a menu.
+    /// Forgets presses made in a menu, also the one that is still down. What you held before the menu goes on.
     pub fn forget(&mut self) {
         self.waiting = 0;
+        self.spent |= self.down() & !self.known;
+    }
+    /// A new night begins: nothing that is down now counts.
+    pub fn fresh(&mut self) {
+        self.known = 0;
+        self.forget();
     }
 
     pub fn walk(&self) -> (f32, f32) {
@@ -365,6 +394,41 @@ mod tests {
             burning = now;
         }
         out
+    }
+
+    /// One frame: whether the button for attacking went down, and whether it is down.
+    fn frame(k: &mut Controls, hit: bool, held: bool) {
+        k.held.insert("attack".into(), held);
+        k.button(Input::ATTACK, hit, held);
+    }
+
+    #[test]
+    fn a_click_in_a_menu_doesnt_attack() {
+        let raw = "[controls]\nkeys = { attack = [\"MOUSE_LEFT\"] }".parse().unwrap();
+        let mut k = Controls::load(&raw).unwrap();
+        // You click a card and keep the button down while the room begins.
+        frame(&mut k, true, true);
+        k.forget();
+        for _ in 0..30 {
+            frame(&mut k, false, true);
+            assert_eq!(k.give(), 0);
+        }
+        // Let go and press again: that's an attack, for as long as you hold it.
+        frame(&mut k, false, false);
+        assert_eq!(k.give(), 0);
+        frame(&mut k, true, true);
+        assert_eq!((k.give(), k.give()), (Input::ATTACK, Input::ATTACK));
+        // A card comes while you're attacking, and you take it with a number key: the attack goes on.
+        k.forget();
+        frame(&mut k, false, true);
+        assert_eq!(k.give(), Input::ATTACK);
+        // A new night begins with nothing.
+        k.fresh();
+        frame(&mut k, false, true);
+        assert_eq!(k.give(), 0);
+        // A tap that is shorter than a frame still counts.
+        frame(&mut k, true, false);
+        assert_eq!((k.give(), k.give()), (Input::ATTACK, 0));
     }
 
     #[test]

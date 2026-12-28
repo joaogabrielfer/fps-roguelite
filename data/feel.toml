@@ -489,6 +489,56 @@ pick = "off"
 1_off = { on = 0.0 }
 2_on = { on = 1.0 }
 
+[band_lineup]
+name = "The band grows with your kills"
+about = "Every kill without being hit brings one more player. A hit sends one home."
+group = "Sound"
+order = 94
+pick = "on"
+[band_lineup.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[band_tired]
+name = "Only the bass and a voice when the candle is low"
+about = "With the candle nearly out, the band thins to the bass and one voice until the light comes back."
+group = "Sound"
+order = 95
+pick = "on"
+[band_tired.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[band_solo]
+name = "A solo while you burn your candle"
+about = "The saxophone or the trumpet plays over the band as long as you burn."
+group = "Sound"
+order = 96
+pick = "on"
+[band_solo.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[band_calm]
+name = "A calm version of the song"
+about = "In a cleared street, in the shop and while you choose cards. The calm songs aren't written yet, so nothing changes for now."
+group = "Sound"
+order = 97
+pick = "on"
+[band_calm.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
+[band_acts]
+name = "Each act has its own song"
+about = "Low Town and The Slopes play the heavy song, The Avenue the fast one. Off, the songs take turns every two rooms."
+group = "Sound"
+order = 98
+pick = "on"
+[band_acts.options]
+1_off = { on = 0.0 }
+2_on = { on = 1.0 }
+
 [more_takes]
 name = "More takes of the same sound"
 about = "The reload has four instead of one and the revolver six instead of three. Also for a shell that goes in and the hammer."

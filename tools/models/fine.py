@@ -339,7 +339,7 @@ def save(name, pos, way, light, gloss, metal, pieces):
                 f.write(q.encode().ljust(16, b"\0") + struct.pack("<II", len(mine), len(tri)) + body(mine) + ids.astype("<u2").tobytes())
     print("%s: %d KB" % (name, os.path.getsize(file) // 1024))
 
-names = only or [*things.MASKS, *things.FINE, *(n for n in [*mounted.HAND, *mounted.LAID] if n not in ("on_spur_wheel", "on_bell"))]
+names = only or [*things.MASKS, *things.FINE, *(n for n in [*mounted.HAND, *mounted.LAID] if n not in ("on_spur_wheel", "on_bell") and not n.endswith("_left"))]
 if len(names) == 1:
     make(names[0])
 else:
