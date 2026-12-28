@@ -501,6 +501,7 @@ pub(crate) fn neighbour(sim: &mut Sim) {
         let from = n.at;
         r.health = (r.health - d.damage).max(0.0);
         r.since_hurt = 0.0;
+        r.clean = r.clean.saturating_sub(1);
         sim.events.push(Event::Harmed { damage: d.damage, from });
         sim.events.push(Event::Pulled);
         if r.health <= 0.0 {

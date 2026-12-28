@@ -583,10 +583,14 @@ loud = 0.42
 [band]
 loud = 0.6
 songs = ["stomp", "chase"] # which songs there are, the files band_stomp_drums.ogg and so on. "" is the first one we had
-song_rooms = 2           # they take turns, this many rooms each
+acts = ["stomp", "stomp", "chase"] # the song of each act, in the order of run.toml: Low Town, The Slopes, The Avenue
+song_rooms = 2           # with "Each act has its own song" off they take turns, this many rooms each
 beats = 140              # a minute. The files are made for this, so it only moves where the beat is
 come = 1                 # layers get louder on every beat
 go = 4                   # and quieter on every fourth
+players_start = 2        # how many players a fight starts with, in the order of the song's `players`. A hit never sends these home
+players_least = 0.6      # in the first rooms they play softer, see [band.few], but never softer than this
+players_loud = 1.0       # how loud one of them is while the band grows with kills without a hit
 heat_cools = 0.05        # how much of the heat is gone each second
 heat_people = 0.03       # but it never gets cooler than this for each one after you
 heat_near = 0.05         # and this for each one who is close
@@ -611,6 +615,11 @@ Bb C Dm Dm Bb C F A Gm A Dm Bb Eb Eb A A
 Dm Dm Eb Dm Dm Dm Eb A
 Dm Dm Dm Dm Bb C Gm A"""
 scale = [0, 3, 5, 7, 10] # when there's no plan. In piano keys above D, from the lowest
+
+[band.solo]              # while you burn your candle, over the band
+use = "heat"             # the solo layer of each song. Until a song has its own recording, this layer plays instead. "" is its own
+loud = 0.9               # how loud it joins the band
+tail = 0.35              # seconds it takes to fade when the burn ends
 
 [band.chords]            # the notes that go with each one, in piano keys above D
 Dm = [0, 3, 5, 7, 10]
@@ -643,7 +652,13 @@ B = [1, 4, 9]
 
 # How far a song goes. The first number is the bar it starts from, the second the first one it doesn't play any more. It
 # goes round in there, and at the end only once. small, middle and big are a third of an act each.
+# A song may also have a calm set of layers, in a [band.song.NAME.calm] table with the same keys as [band.calm]. It plays
+# in a cleared street, the shop, the Cane Field and while you choose cards, and the next bar brings the full song back.
+# Without one, [band.calm] and the rests play as they do now.
 [band.song.stomp]        # heavy and half as fast, the saxophones lead. A whole song too
+# The players of a fight, in the order kills in a row without a hit bring them in: the first and the last one are the
+# easiest to hear. A hit sends the last one home.
+players = ["bass", "drums", "guitars", "heat"]
 small = [0, 16]          # out of the haze, and the machine starts
 middle = [8, 24]         # the machine and its tune
 big = [8, 40]            # and the wide part
@@ -664,6 +679,7 @@ Bm Bm G G Em Em C B
 Em Em Bm Bm C C A7 A7
 G D D"""
 [band.song.chase]        # fast, in sevens. A whole song of more than two minutes
+players = ["drums", "bass", "guitars", "heat"]
 small = [0, 16]          # the beginning and the riff
 middle = [8, 24]         # the riff and the tune
 big = [8, 40]            # and the chorus
@@ -719,6 +735,9 @@ flow = { by = "flow", from = 0.15, full = 0.9 }
 drums = { by = "heat", from = 0.3, full = 0.6 }
 bass = { by = "heat", from = 0.2, full = 0.5 }
 heat = { by = "heat", from = 0.7, full = 0.9 }
+[band.tired]             # your candle is nearly out: only the bass and one voice, mixed in as the red quarter goes
+bass = 1.0
+pulse = 0.8
 [band.stall]
 stall = 1.0
 plan = "Dm Dm Bb C Dm Dm Gm A Bb C Dm Dm Gm A Dm Dm"

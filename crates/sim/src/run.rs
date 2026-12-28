@@ -181,6 +181,9 @@ pub struct Run {
     pub since_kill: f32,
     /// Kills that followed each other.
     pub streak: u32,
+    /// Kills since something last hurt you, less the hits. Each one brings a player into the band, each hit sends
+    /// one home.
+    pub clean: u32,
     pub(crate) sure_crit: bool,
     pub(crate) wave: usize,
     /// Who still has to come out.
@@ -372,6 +375,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         since_perfect: 9.0,
         since_kill: 9.0,
         streak: 0,
+        clean: 0,
         sure_crit: false,
         wave: 0,
         queue: vec![],
@@ -449,6 +453,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.wax = r.wax.max(data.run.candle.start.min(r.most_wax));
     r.neighbour = None;
     r.wave = 0;
+    r.clean = 0;
     r.queue.clear();
     r.nav = Arc::new(nav);
     r.field = Arc::default();
@@ -765,6 +770,7 @@ impl Sim {
         r.since_hurt = 0.0;
         r.quirks.close_row = 0;
         r.quirks.clean = 0.0;
+        r.clean = r.clean.saturating_sub(1);
         self.events.push(Event::Harmed { damage, from });
         if r.health <= 0.0 {
             r.phase = Phase::Over(End::Killed);
@@ -827,6 +833,7 @@ pub fn step(sim: &mut Sim) {
         if thrown {
             thrown_kills += 1;
         }
+        r.clean = r.clean.saturating_add(1);
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);

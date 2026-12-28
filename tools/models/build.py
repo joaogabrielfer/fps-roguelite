@@ -500,7 +500,8 @@ def whip():
 
 
 def shotgun():
-    m = Mesh()
+    # The birds and the plates are pieces of their own, because parts take their place.
+    m, birds, plates = Mesh(), Mesh(), Mesh()
     barrels = Mesh()
     for d in (-1, 1):
         x = d * 0.0335
@@ -510,17 +511,17 @@ def shotgun():
         barrels = barrels + lathe(rings, 14, mats, "z").moved((x, 0.045, 0))
         # A hammer like a bird's head.
         p = curve([(x * 0.9, 0.050, 0.055), (x * 0.95, 0.088, 0.074), (x * 0.95, 0.118, 0.072), (x * 0.95, 0.128, 0.050)], 4)
-        m = m + tube(p, list(np.linspace(0.013, 0.0055, len(p))), 6, "steel2", flat=0.75)
-        m = m + tube([(x * 0.95, 0.120, 0.068), (x * 0.95, 0.140, 0.092)], [0.008, 0.005], 6, "steel2")
+        birds = birds + tube(p, list(np.linspace(0.013, 0.0055, len(p))), 6, "steel2", flat=0.75)
+        birds = birds + tube([(x * 0.95, 0.120, 0.068), (x * 0.95, 0.140, 0.092)], [0.008, 0.005], 6, "steel2")
         # Engraved plates with a sun on them, and screws.
         c = v(d * 0.0545, 0.004, 0.018)
-        m = m + block(c, (0.006, 0.058, 0.115), "brass", bevel=0.004)
+        plates = plates + block(c, (0.006, 0.058, 0.115), "brass", bevel=0.004)
         for k in range(10):
             a = k / 10 * TAU
             s, t = math.cos(a), math.sin(a)
-            m = m + hull([c + v(d * 0.0045, s * 0.009, t * 0.009), c + v(d * 0.0045, math.cos(a + 0.45) * 0.009, math.sin(a + 0.45) * 0.009), c + v(d * 0.0060, s * 0.012, t * 0.012), c + v(d * 0.0032, math.cos(a + 0.22) * 0.022, math.sin(a + 0.22) * 0.022)], "steel2")
+            plates = plates + hull([c + v(d * 0.0045, s * 0.009, t * 0.009), c + v(d * 0.0045, math.cos(a + 0.45) * 0.009, math.sin(a + 0.45) * 0.009), c + v(d * 0.0060, s * 0.012, t * 0.012), c + v(d * 0.0032, math.cos(a + 0.22) * 0.022, math.sin(a + 0.22) * 0.022)], "steel2")
         for z in (-0.028, 0.064):
-            m = m + tube([c + v(0, 0.016, z), c + v(d * 0.006, 0.016, z)], 0.0055, 6, "steel2")
+            plates = plates + tube([c + v(0, 0.016, z), c + v(d * 0.006, 0.016, z)], 0.0055, 6, "steel2")
     # The rib between the barrels, and a tooth to aim with.
     barrels = barrels + block((0, 0.0745, -0.385), (0.017, 0.010, 0.70), "steel2", bevel=0.003)
     barrels = barrels + sculpt([(ball((0, 0.090, -0.722), (0.0055, 0.011, 0.008)), "tooth", 0)], 0.002, 50)
@@ -548,7 +549,7 @@ def shotgun():
     # Marks, one for each parade.
     for i in range(6):
         m = m + block((-0.0365, 0.004 - i * 0.0045, 0.118 + i * 0.013), (0.004, 0.020, 0.0035), "ink", turn(x=-20), 0.001)
-    return [("barrels", barrels), ("body", body), ("stock", m)]
+    return [("barrels", barrels), ("body", body), ("birds", birds), ("plates", plates), ("stock", m)]
 
 
 def pump():
