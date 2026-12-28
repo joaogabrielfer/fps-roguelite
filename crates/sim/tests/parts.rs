@@ -171,6 +171,54 @@ fn fish_hooks_stay_in_and_all_tear_out_at_six_metres() {
 }
 
 #[test]
+fn loose_screw_turns_out_hits_harder_and_blows_on_the_eighth() {
+    let mut s = with("shotgun", &[part("loose_screw")]);
+    s.step(&Input::default(), &[Command::Try { what: Thing::Stat(sim::data::Stat::Capacity), rank: 1 }]);
+    let id = put(&mut s, "dummy", 3.0, 0.0);
+    let mut base = vec![];
+    for turn in 1..=7 {
+        keep(&mut s, id, 3.0, 0.0);
+        let e = crack(&mut s);
+        assert_eq!(s.arms.screw, turn, "{e:?}");
+        let d: f32 = e
+            .iter()
+            .filter_map(|e| if let Event::Hit { enemy, damage, crit, .. } = e { (*enemy == id).then_some(if *crit { damage / 2.0 } else { *damage }) } else { None })
+            .sum();
+        base.push(d);
+    }
+    assert!(base[6] > base[0] * 2.2, "the seventh turn has to hit much harder: {base:?}");
+    assert!(base[6] < base[0] * 2.8, "but never more than two and a half times: {base:?}");
+    // The eighth goes off in your face: it hurts, throws you back, and can't kill.
+    keep(&mut s, id, 3.0, 0.0);
+    let r = s.run.as_mut().unwrap();
+    (r.health, r.since_hurt) = (5.0, 9.0);
+    let look = sim::look_dir(s.player.yaw, 0.0);
+    let mut e = go(&mut s, 0.02, Input::ATTACK);
+    let pushed = s.player.vel.dot(look);
+    e.extend(go(&mut s, 0.6, 0));
+    assert!(has(&e, |e| matches!(e, Event::Burst { yours: false, .. })), "{e:?}");
+    assert!(has(&e, |e| matches!(e, Event::Harmed { .. })), "{e:?}");
+    assert_eq!(damage(&e, id), 0.0, "the eighth shot didn't hit the dummy");
+    assert_eq!(s.arms.screw, 0);
+    assert!(s.run.as_ref().unwrap().health >= 1.0, "it killed by itself");
+    assert!(pushed < -2.0, "it didn't throw you back: {pushed}");
+
+    // A reload screws it back in, and a card that adds shells doesn't break any of it.
+    let mut s = with("shotgun", &[part("loose_screw")]);
+    for _ in 0..2 {
+        let _ = crack(&mut s);
+    }
+    assert_eq!(s.arms.screw, 2);
+    s.step(&Input::default(), &[Command::Try { what: Thing::Stat(sim::data::Stat::Capacity), rank: 2 }]);
+    assert_eq!(s.arms.screw, 2);
+    s.arms.loaded = 1;
+    s.step(&Input { yaw: s.player.yaw, buttons: Input::RELOAD, ..Default::default() }, &[]);
+    go(&mut s, 1.3, 0);
+    assert_eq!(s.arms.screw, 0);
+    assert_eq!(s.arms.loaded, s.weapon().unwrap().magazine);
+}
+
+#[test]
 fn bell_cord_starts_over_after_a_miss() {
     let mut s = with("whip", &[part("bell_cord")]);
     let id = put(&mut s, "dummy", 4.0, 0.0);

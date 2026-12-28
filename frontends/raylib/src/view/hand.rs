@@ -242,11 +242,18 @@ impl View {
         let leap = on.piece.jump * (-(reload * 5.0)).exp() * (reload * 40.0).min(1.0) * (1.0 + 0.35 * (reload * 34.0).cos()) * (reload > 0.0) as u8 as f32;
         let roll = if on.piece.driven == "spur" { self.spur.turn * TAU } else { turn(on.piece.roll) };
         let mut face = on.turn;
+        let mut at = on.at + Vec3::Y * leap;
         if on.piece.file == "on_claw_finger" {
             // Positive turns a finger out from the middle: open when nothing is caught, shut when it is.
             face = face * Quat::from_rotation_x(-0.30 + 0.85 * self.claw);
+        } else if on.piece.file == "on_giant_screw" {
+            // It turns around its own y and comes out along it as the shots go on.
+            let out = self.screw_show;
+            let rattle = (self.time * (36.0 + 10.0 * out)).sin() * 0.0018 * out;
+            at += on.turn * Vec3::Y * (0.0085 * out) + on.turn * Vec3::X * rattle;
+            face = on.turn * Quat::from_rotation_y(out * 1.15);
         }
-        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), face, on.at + Vec3::Y * leap) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
+        Mat4::from_scale_rotation_translation(Vec3::splat(on.size), face, at) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
     }
 
     /// The whip while you spin: stretched out as far as it hits, bent back by the turn, with a streak behind its end.
@@ -521,6 +528,17 @@ impl View {
                 }
             }
         }
+        // The Loose Screw rattles more the further it is out.
+        if sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
+            let out = self.screw_show;
+            let rattle = (self.time * (27.0 + 6.0 * out)).sin() * 0.0016 * out;
+            at.x += rattle;
+            at.y += rattle * 0.4;
+            turn.z += rattle * 2.2;
+            if out > 4.0 {
+                at.x += (self.time * 43.0).sin() * 0.0007 * (out - 4.0);
+            }
+        }
         // The boot comes from below, straight ahead, and goes back.
         let kick = !pair && def.second.as_ref().is_some_and(|s| s.flings) && a.since_second < 0.34;
         let leg = kick.then(|| {
@@ -683,6 +701,20 @@ impl View {
                     let t = (right * (ang + 0.5).cos() + up * (ang + 0.5).sin()) * r * 0.35;
                     loose.tri([muzzle, muzzle + s, muzzle + t], hex("#ffd070"), Paint::Glow);
                 }
+            }
+        }
+        // Steam from the Loose Screw, more the further it is out.
+        if !pair && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) && self.screw_show > 0.2 {
+            let out = self.screw_show;
+            let at = gun.transform_point3(Vec3::new(-0.012, 0.207 + 0.0085 * out, -0.004));
+            let puffs = (out * 2.2) as usize + 1;
+            for i in 0..puffs {
+                let t = (self.time * (0.45 + 0.05 * out) + i as f32 / puffs as f32).fract();
+                let side = (self.time * 2.1 + i as f32 * 2.3).sin() * 0.022 * t;
+                let up = TINY * (0.012 + 0.13 * t);
+                let p = at + Vec3::Y * up + right * side * TINY + fwd * side * 0.6 * TINY;
+                let r = TINY * (0.0045 + 0.012 * t) * (1.0 - t * 0.6);
+                loose.orb(p, r, self.time * 2.0 + i as f32, hex(if out > 4.5 { "#cfc5c8" } else { "#8f8588" }), Paint::Plain);
             }
         }
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(self.pic.weapon_fov, aspect) };

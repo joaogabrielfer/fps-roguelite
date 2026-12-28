@@ -467,6 +467,8 @@ pub struct View {
     tails: tail::Tails,
     /// The Wrecking Ball's claw opens to 1 and closes to 0.
     claw: f32,
+    /// How far the Loose Screw is turned out in the picture.
+    screw_show: f32,
     fists: fists::Fists,
     /// The wheel of the Spur: how far it turned and how fast, and the kicks in a row that raise its sound.
     spur: crate::mounted::Spur,
@@ -560,6 +562,7 @@ impl View {
             six: Default::default(),
             tails: Default::default(),
             claw: 1.0,
+            screw_show: 0.0,
             fists: Default::default(),
             spur: Default::default(),
             spur_steps: 0,
@@ -841,6 +844,15 @@ impl View {
                             self.kick += feel.get("recoil", "view") * if big { 1.8 } else { 1.0 };
                             self.shake = self.shake.max(if twin { 1.0 } else { 0.7 });
                             self.rumble = (0.8, 0.12);
+                            if sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
+                                let turns = sim.arms.screw as f32;
+                                if turns > 0.0 {
+                                    snd.play("spur_spin", 0.66 + 0.03 * turns, 0.84 + 0.09 * turns);
+                                    if turns >= 2.0 {
+                                        snd.play("hiss", 0.10 + 0.03 * turns, 0.95 + 0.06 * turns);
+                                    }
+                                }
+                            }
                         }
                     }
                     if let Some(n) = wall {
@@ -1827,6 +1839,7 @@ impl View {
         self.six(sim, dt);
         let holding = sim.arms.holding.is_some() && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("wrecking_ball"));
         self.claw = ease(self.claw, if holding { 0.0 } else { 1.0 }, if holding { 22.0 } else { 13.0 }, dt);
+        self.screw_show = ease(self.screw_show, sim.arms.screw as f32, 22.0, dt);
         let full = (m.run.speed + m.slide.boost).max(0.1);
         let push = if p.sliding && p.on_ground { speed / full } else { 0.0 };
         self.spur.step(dt, push);

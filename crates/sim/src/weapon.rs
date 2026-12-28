@@ -40,6 +40,8 @@ pub struct Arms {
     pub(crate) want: [f32; 2],
     /// The Tailwhip's sweep, while it is going around.
     pub tail: Option<Tail>,
+    /// Loose Screw: how many turns out the screw is, 0 to 7. The eighth goes off in your face.
+    pub screw: u32,
     /// Only for a gun with a cylinder.
     pub six: crate::revolver::Six,
 }
@@ -91,6 +93,7 @@ impl Arms {
             around: 0.0,
             want: [9.0; 2],
             tail: None,
+            screw: 0,
             six: Default::default(),
         }
     }
@@ -103,7 +106,7 @@ impl Arms {
     /// What stays of a weapon while it's on your back: its shells and its cooldown. A reload has to start again.
     pub fn put_away(mut self, data: &Data) -> Self {
         let fresh = Arms::new(&self.weapon, data);
-        self = Arms { loaded: self.loaded.min(fresh.loaded), cooldown: self.cooldown, hopped: self.hopped, ..fresh };
+        self = Arms { loaded: self.loaded.min(fresh.loaded), cooldown: self.cooldown, hopped: self.hopped, screw: self.screw, ..fresh };
         self
     }
 }
@@ -181,6 +184,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
         if a.reloading <= 0.0 && !matches!(sim.events.last(), Some(Event::Closed)) {
             a.reloading = 0.0;
             a.loaded = w.magazine;
+            a.screw = 0;
             if let Some(r) = sim.run.as_mut().filter(|_| full) {
                 r.twice = true;
             }
@@ -597,11 +601,25 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         return hit(sim, data, &def, second);
     }
     let part = |sim: &Sim, id: &str| sim.run.as_ref().is_some_and(|r| r.part(id));
-    if part(sim, "loose_screw") && sim.rng.unit() < 1.0 / 12.0 {
-        let from = sim.player.pos + crate::player::flat(sim.player.look());
-        sim.events.push(Event::Burst { at: sim.player.eye(&data.movement) + sim.player.look() * 0.8, wide: 0.6, yours: false });
-        sim.harm(10.0, from);
-        return;
+    let mut def = def;
+    if part(sim, "loose_screw") {
+        let turns = sim.arms.screw + 1;
+        if turns >= 8 {
+            sim.arms.screw = 0;
+            let eye = sim.player.eye(&data.movement);
+            let look = sim.player.look();
+            let from = sim.player.pos + crate::player::flat(look);
+            sim.events.push(Event::Burst { at: eye + look * 0.8, wide: 1.1, yours: false });
+            sim.events.push(Event::Bang { at: eye });
+            let back = crate::player::flat(-look).normalize_or_zero();
+            sim.player.push(back * 11.0 + Vec3::Y * 4.0, 22.0);
+            sim.player.on_ground = false;
+            sim.harm_spare(12.0, from);
+            return;
+        }
+        sim.arms.screw = turns;
+        // The first turn is one times as hard, and the seventh is two and a half times.
+        def.damage *= 1.0 + 1.5 * ((turns - 1) as f32 / 6.0).min(1.0);
     }
     let def = moved(sim, data, &def);
     if part(sim, "brass_horn") {

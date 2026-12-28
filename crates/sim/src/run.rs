@@ -731,6 +731,13 @@ impl Sim {
     }
     /// Something hurt you.
     pub fn harm(&mut self, damage: f32, from: Vec3) {
+        self.harm_by(damage, from, true);
+    }
+    /// Something hurt you, but it can't kill you by itself.
+    pub fn harm_spare(&mut self, damage: f32, from: Vec3) {
+        self.harm_by(damage, from, false);
+    }
+    fn harm_by(&mut self, damage: f32, from: Vec3, kill: bool) {
         if self.safe {
             return;
         }
@@ -748,10 +755,11 @@ impl Sim {
         let blocked = r.shield.min(damage);
         r.shield -= blocked;
         // In the grey room it hurts, but that's all.
-        r.health = (r.health - (damage - blocked)).max(if r.practice { 1.0 } else { 0.0 });
+        let least = if r.practice || !kill { 1.0 } else { 0.0 };
+        r.health = (r.health - (damage - blocked)).max(least);
         r.since_hurt = 0.0;
         self.events.push(Event::Harmed { damage, from });
-        if r.health <= 0.0 {
+        if kill && r.health <= 0.0 {
             r.phase = Phase::Over(End::Killed);
             self.events.push(Event::Over { end: End::Killed });
         }
