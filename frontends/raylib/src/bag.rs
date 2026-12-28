@@ -216,8 +216,8 @@ impl Bag {
     /// How long the mouse has to rest on this one before the camera goes there.
     fn wait(&self) -> f32 {
         match self.items.get(self.at).map(|i| &i.what) {
-            Some(What::Place(..)) if self.at_weapon() => 0.18,
-            Some(What::Place(..)) => 0.55,
+            Some(What::Place(..)) if self.at_weapon() => 0.10,
+            Some(What::Place(..)) => 0.30,
             // The whole weapon is right there already, and it would slip away from under the mouse.
             Some(What::Weapon) => f32::MAX,
             _ => 0.22,

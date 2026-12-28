@@ -573,7 +573,9 @@ impl<'a> Hud<'a> {
         let long = self.px(170.0);
         let part = r.health / r.most_health;
         let c = if part < 0.35 { RED } else { PAPER };
-        self.bar(x, y, long, self.px(12.0), part, c);
+        // It swells with your heart when there's little left.
+        let beat = self.px(7.0) * view.throb();
+        self.bar(x, y - beat * 0.5, long, self.px(12.0) + beat, part, c);
         if r.shield > 0.0 {
             self.block(x, y, long * (r.shield / r.most_health).min(1.0), self.px(4.0), [120, 190, 225], 1.0);
         }

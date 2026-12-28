@@ -130,7 +130,7 @@ pick = "rattle"
 
 [slam_sign]
 name = "Sign of a slam"
-about = "A ring where you'll land, as wide as the slam hits. Gold when it's hard enough to throw people."
+about = "The ground breaks up in a ring where you'll land, as wide as the slam hits. Higher when it's hard enough to throw people."
 group = "Camera"
 order = 8
 pick = "all"
@@ -188,6 +188,7 @@ pick = "swing"
 4_bounce = { side = 0.0, up = 0.024, rate = 13.0 }
 
 [weapon_slide]
+settled = true
 name = "Weapon while sliding"
 about = "How you hold it down there."
 group = "Weapon"
@@ -211,6 +212,7 @@ pick = "weapon and view"
 4_huge = { weapon = 2.2, view = 5.0 }
 
 [whip_trail]
+settled = true
 name = "How the whip looks"
 about = "The line it draws when it cracks."
 group = "Weapon"
@@ -316,6 +318,7 @@ pick = "reach"
 3_reach = { dot = 1.0, cross = 0.0, reach = 1.0 }
 
 [two_barrels]
+settled = true
 name = "Aim of Both Barrels"
 about = "Two circles, one for each barrel, open towards each other. They close when you stand where the two shots meet."
 group = "Speed"
@@ -337,6 +340,18 @@ pick = "small"
 1_off = { size = 0.0 }
 2_small = { size = 0.8 }
 3_large = { size = 1.5 }
+
+[health_low]
+name = "Health nearly gone"
+about = "Red at the edges of the view and a heart that beats, from a third of your health on. Faster the less there is."
+group = "Speed"
+order = 64
+pick = "all"
+[health_low.options]
+1_off = { edge = 0.0, sound = 0.0, grey = 0.0 }
+"2_only the edges" = { edge = 1.0, sound = 0.0, grey = 0.0 }
+"3_only the heart" = { edge = 0.35, sound = 1.0, grey = 0.0 }
+4_all = { edge = 1.0, sound = 1.0, grey = 0.45 }
 
 [candle_low]
 name = "Candle nearly out"
@@ -364,6 +379,7 @@ pick = "big"
 "4_add up" = { size = 1.0, pop = 0.8, total = 1.0 }
 
 [number_type]
+settled = true
 name = "Damage number letters"
 about = "What the numbers are written in."
 group = "Hits"

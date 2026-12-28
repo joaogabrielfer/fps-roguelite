@@ -2091,3 +2091,13 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 191. More at once, and the Fitting and gear in the next design, 2026-12-27
 
 > on the implementation round, lets also do more things at once. you can spawn many subagents. also, for this next design, start talking about the fittin and gear.
+
+### 192. Fewer Opus helpers, DeepSeek for the code, 2026-12-27
+
+> bro, dont spawn that many subagents. my limits are gone
+> and for code implementation you should have been using deepseek ones (the ones i said). those you can spawn a lot. only spawn other opus ones for modeling and design
+> Continue where you left off.
+
+### 193. Opus only for design and models, 2026-12-27
+
+> you got my message right? opus only for design/modeling

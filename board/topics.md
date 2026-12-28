@@ -2,7 +2,7 @@
 
 A way into [said.md](said.md). The numbers are its headings: `108` is `### 108.` Found by searching for words, so a message can be missing or only touch a topic. When it matters, search `said.md` too. If something here is different from `said.md` or `DESIGN.md`, those win.
 
-Up to message 191.
+Up to message 193.
 
 | Topic | Messages | In DESIGN.md | Where it stands |
 |---|---|---|---|
@@ -54,3 +54,4 @@ Up to message 191.
 | 184 | The report on the Judges, gauntlet parts and small bosses | `sprint.html` |
 | 190 | The report on the second design round | `sprint-2.html` |
 | 128 | The game was broken, and every part has to look and feel different | `parts.html` |
+| 192, 193 | Helpers: DeepSeek for code, Opus only for models and design | |

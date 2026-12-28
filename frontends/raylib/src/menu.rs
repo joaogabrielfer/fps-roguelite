@@ -212,7 +212,7 @@ impl Menu {
     /// The effect you're on, on the Picture page.
     pub fn picked(&self, feel: &Feel) -> Option<usize> {
         let lab = self.page.lab().filter(|l| self.open && *l == "picture")?;
-        (0..feel.list.len()).filter(|i| feel.list[*i].lab == lab).nth(self.row)
+        (0..feel.list.len()).filter(|i| feel.list[*i].lab == lab && !(feel.list[*i].settled && feel.list[*i].is_default())).nth(self.row)
     }
 
     /// Reads what was done and draws the result.

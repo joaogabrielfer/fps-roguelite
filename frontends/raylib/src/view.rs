@@ -155,6 +155,10 @@ struct Ring {
 }
 /// Seconds until it's as wide as it gets, and until it's gone.
 const RUNS: (f32, f32) = (0.22, 0.34);
+/// Seconds the ground stays up after a slam, until it has sunk back.
+const STAYS: f32 = 0.9;
+/// Below this part of your health the edges turn red and your heart beats.
+const LOW_HEALTH: f32 = 0.35;
 /// Seconds the thread between two rings shines after a wound went along it.
 const SHARED: f32 = 0.35;
 
@@ -410,6 +414,8 @@ pub struct View {
     /// Wounds that went over from one ring to the other, and how long ago.
     shared: Vec<(Vec3, Vec3, f32)>,
     rings: Vec<Ring>,
+    /// Where a slam broke up the ground: where, how wide, how high and how long ago.
+    broken: Vec<(Vec3, f32, f32, f32)>,
     /// How much everything sways after the Rum Cake, 0 to 1.
     drunk: f32,
     /// Where the iron ball is in this picture.
@@ -444,6 +450,8 @@ pub struct View {
     pub edge: f32,
     /// How close the candle is to going out, 0 to 1, and how far through a heartbeat we are.
     dying: f32,
+    /// The same for your health.
+    weak: f32,
     beat: f32,
     /// The candle as drawn. It follows the real one, so you see it grow.
     wax: f32,
@@ -544,6 +552,7 @@ impl View {
             numbers: vec![],
             lens_at: (Vec3::ZERO, Vec3::NEG_Z, Vec3::Y, 1.0),
             dying: 0.0,
+            weak: 0.0,
             beat: 0.9,
             wax: 0.85,
             most: 1.0,
@@ -560,6 +569,7 @@ impl View {
             souls: vec![],
             shared: vec![],
             rings: vec![],
+            broken: vec![],
             drunk: 0.0,
             iron: Default::default(),
             flare: 0.0,
@@ -750,9 +760,6 @@ impl View {
                     if *slam {
                         let hit = feel.get("slam_camera", "hit");
                         self.shake = self.shake.max(hit * (0.4 + k));
-                        for _ in 0..10 {
-                            self.puff(p.pos, 5.0);
-                        }
                         let wide = sim.movement().ram.land_reach;
                         if feel.get("slam_sign", "wave") > 0.0 {
                             self.slammed(p.pos, wide, fall * p.pays > sim.movement().ram.land_from);
@@ -1441,12 +1448,42 @@ impl View {
         }
     }
 
-    /// You came down in a slam. The wave goes as far as it hits.
+    /// You came down in a slam. The ground stands up as far as it hits.
     fn slammed(&mut self, at: Vec3, wide: f32, hard: bool) {
-        self.rings.push(Ring { at: at + Vec3::Y * 0.1, wide: if hard { wide } else { wide * 0.5 }, age: 0.0, color: hex(if hard { "#ffcf5a" } else { "#e8dcc8" }) });
-        if hard {
-            self.rings.push(Ring { at: at + Vec3::Y * 0.12, wide: wide * 0.62, age: -0.05, color: hex("#fff2c8") });
-            self.wave(at, wide);
+        self.broken.push((at, wide, if hard { 0.17 } else { 0.07 }, 0.0));
+    }
+
+    /// Ground pushed up in a ring: one low lip of dirt with a jagged edge.
+    fn spikes(&self, sim: &Sim, at: Vec3, wide: f32, high: f32, loose: &mut Loose) {
+        let n = (wide * 34.0) as usize;
+        let odd = |i: usize, s: f32| (((i % n) as f32 * 78.233 + s * 37.719).sin() * 43758.547).rem_euclid(1.0);
+        // The foot on both sides and the edge between them, on whatever is under it, also on steps.
+        let points: Vec<Option<[Vec3; 3]>> = (0..n)
+            .map(|i| {
+                let a = (i as f32 + (odd(i, 1.0) - 0.5) * 0.7) / n as f32 * TAU;
+                let out = Vec3::new(a.sin(), 0.0, a.cos());
+                let from = at + out * (wide + (odd(i, 2.0) - 0.5) * 0.10);
+                let (far, hit) = sim.solid.ray(from + Vec3::Y * 1.0, Vec3::NEG_Y, 2.4);
+                hit?;
+                let foot = from + Vec3::Y * (1.004 - far);
+                // Every other one is a tip, and now and then one is taller.
+                let tall = high * if i % 2 == 0 { 0.55 + 0.45 * odd(i, 3.0) + 0.35 * (odd(i, 4.0) > 0.85) as u8 as f32 } else { 0.12 + 0.2 * odd(i, 5.0) };
+                let thick = 0.03 + high * (0.35 + 0.35 * odd(i, 6.0));
+                Some([foot - out * thick, foot + out * tall * 0.35 + Vec3::Y * tall, foot + out * thick * 1.2])
+            })
+            .collect();
+        for i in 0..n {
+            let (Some(p), Some(q)) = (points[i], points[(i + 1) % n]) else { continue };
+            if (p[0].y - q[0].y).abs() > 0.12 {
+                continue;
+            }
+            // Lighter where it broke open, dark on the far side.
+            let c = [["#8a736a", "#3b3037"], ["#9a8472", "#443740"], ["#77625f", "#352b34"]][(odd(i, 7.0) * 3.0) as usize % 3];
+            for (l, c) in [(0, c[0]), (1, c[1])] {
+                let quad = [p[l], q[l], q[l + 1], p[l + 1]];
+                loose.quad(quad, hex(c), Paint::Plain);
+                loose.quad([quad[3], quad[2], quad[1], quad[0]], hex(c), Paint::Plain);
+            }
         }
     }
 
@@ -1462,22 +1499,9 @@ impl View {
             let floor = at + Vec3::Y * (0.34 - far);
             let hard = p.would_land(floor.y, &sim.data.movement) > m.ram.land_from;
             let wide = m.ram.land_reach;
-            let color = hex(if hard { "#ffcf5a" } else { "#cfc6da" });
-            // Outside it stands still, that's how far it hits. Inside one closes in until you're down.
-            let near = (1.0 - far / 9.0).clamp(0.0, 1.0);
-            let rows = [(wide, 0.075, 0.62), (wide * (0.25 + 0.75 * (1.0 - near)), 0.05, 0.5)];
-            for (row, (far, thick, long)) in rows.into_iter().enumerate().take(if hard { 2 } else { 1 }) {
-                let n = 28;
-                for i in 0..n {
-                    let turn = (i as f32 + self.time * if row == 0 { 1.5 } else { -3.0 }) / n as f32 * TAU;
-                    let to = |a: f32, r: f32| floor + Vec3::new((turn + a).sin(), 0.0, (turn + a).cos()) * r;
-                    let a = TAU / n as f32 * long;
-                    let w = f32::min(thick * if hard { 1.0 } else { 0.6 }, far * a * 0.2) * come;
-                    let q = [to(0.0, far), to(a * 0.5, far + w), to(a, far), to(a * 0.5, far - w)];
-                    loose.quad(q, color, Paint::Glow);
-                    loose.quad([q[3], q[2], q[1], q[0]], color, Paint::Glow);
-                }
-            }
+            // It rises the closer you are, and stays low when the slam won't throw anybody.
+            let near = (1.0 - far / 12.0).clamp(0.0, 1.0);
+            self.spikes(sim, floor, wide, come * if hard { 0.05 + 0.06 * near } else { 0.03 }, loose);
         }
         if sign.1 > 0.0 {
             // Thin lines that stay where they are while you fall past them.
@@ -1778,6 +1802,8 @@ impl View {
             }
         }
         self.souls.retain(|s| s.t < 1.0);
+        self.broken.iter_mut().for_each(|b| b.3 += dt);
+        self.broken.retain(|b| b.3 < STAYS);
         self.rings.iter_mut().for_each(|r| r.age += dt);
         self.rings.retain(|r| r.age < RUNS.1);
         self.shared.iter_mut().for_each(|s| s.2 += dt);
@@ -2050,6 +2076,11 @@ impl View {
             self.dangers(sim, k, &mut loose);
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
+            for (at, wide, high, age) in &self.broken {
+                // Up at once, and slowly back.
+                let up = (age / 0.04).min(1.0) * (1.0 - ((age - 0.35) / (STAYS - 0.35)).clamp(0.0, 1.0).powi(2));
+                self.spikes(sim, *at, *wide, high * up, &mut loose);
+            }
             self.slam_sign(sim, k, eye, (feel.get("slam_sign", "ring"), feel.get("slam_sign", "streaks")), &mut loose);
             let mut fire = Fire::default();
             self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
@@ -2204,13 +2235,26 @@ impl View {
         let now = sim.run.as_ref().filter(|r| r.phase == Phase::Fight && (r.wax > 0.0 || r.quirks.stub > 0.0) && r.wax < low).map_or(0.0, |r| 0.25 + 0.75 * (1.0 - r.wax / low));
         self.dying = ease(self.dying, now, 5.0, dt);
         if self.dying < 0.02 {
-            (self.dying, self.beat) = (0.0, 0.9);
+            self.dying = 0.0;
+        }
+        let part = sim.run.as_ref().filter(|r| r.health > 0.0).map_or(1.0, |r| r.health / r.most_health);
+        // In a street with nobody left it's only a reminder.
+        let calm = if sim.run.as_ref().is_some_and(|r| r.phase == Phase::Fight) { 1.0 } else { 0.4 };
+        let weak = if part < LOW_HEALTH { (0.35 + 0.65 * (1.0 - part / LOW_HEALTH)) * calm } else { 0.0 };
+        self.weak = ease(self.weak, weak, 5.0, dt);
+        if self.weak < 0.02 {
+            self.weak = 0.0;
+        }
+        if self.dying == 0.0 && self.weak == 0.0 {
+            self.beat = 0.9;
             return;
         }
+        let scared = self.dying.max(self.weak);
         // From a calm heart to a scared one. Never fast enough to be a strobe.
         let was = self.beat;
-        self.beat += dt * (1.0 + 1.3 * self.dying);
-        let loud = (0.35 + 0.65 * self.dying) * feel.get("candle_low", "sound");
+        self.beat += dt * (1.0 + 1.3 * scared);
+        let of = |k: f32, from: &str| if k > 0.0 { (0.35 + 0.65 * k) * feel.get(from, "sound") } else { 0.0 };
+        let loud = of(self.dying, "candle_low").max(if calm < 1.0 { 0.0 } else { of(self.weak, "health_low") });
         if self.beat >= 1.0 {
             self.beat -= 1.0;
             self.thump = loud;
@@ -2225,6 +2269,11 @@ impl View {
         let near = ((self.wax - low * 0.82) / (low * 0.36)).clamp(0.0, 1.0);
         let near = near * near * (3.0 - 2.0 * near);
         (1.0 - 0.72 * self.blaze.out) * (0.45 + 0.55 * (self.wax * 1.25).min(1.0)) * (0.30 + 0.70 * near) * (0.35 + 0.65 * (self.wax / low).min(1.0))
+    }
+
+    /// How hard your heart beats right now because your health is low. 0 to 1.
+    pub fn throb(&self) -> f32 {
+        self.weak.sqrt() * self.pulse()
     }
 
     /// One heartbeat, strong and then weaker. 0 to 1.
@@ -2250,6 +2299,7 @@ impl View {
         polish.mask = self.mask;
         // When time slows down the colours step back and the edges come in.
         polish.saturation *= 1.0 - 0.75 * self.six.slow;
+        polish.saturation *= 1.0 - self.weak * feel.get("health_low", "grey");
         let ash = ashen(sim);
         polish.saturation *= 1.0 - 0.88 * ash;
         for (w, most) in polish.wash.iter_mut().zip([0.02, 0.05, 0.03]) {
@@ -2270,7 +2320,7 @@ impl View {
             lines: (fast * feel.get("speed_lines", "amount")).max(self.blaze.on * 0.5 * (sim.player.speed() / 12.0).min(1.0)),
             edge: {
                 let hurt = self.hurts.iter().map(|h| 1.0 - h.1 / 0.6).fold(0.0f32, f32::max);
-                let weak = sim.run.as_ref().map_or(0.0, |r| (0.35 - r.health / r.most_health).max(0.0) * 1.6);
+                let weak = self.weak.sqrt() * feel.get("health_low", "edge") * (0.42 + 0.58 * self.pulse());
                 let bad = (hurt * 0.9).max(weak);
                 // The dark comes closer between two heartbeats.
                 let dark = self.dying.sqrt() * feel.get("candle_low", "edge") * (1.0 - 0.75 * self.pulse()) * 1.15;
@@ -2283,7 +2333,8 @@ impl View {
                         *w *= 1.0 - dim * 0.42 * (1.0 - p) + dim * warm * p;
                     }
                     f.lines = fast * feel.get("speed_lines", "amount");
-                    f.edge = [0.02, 0.0, 0.03, dark];
+                    // Both at once: the dark is red.
+                    f.edge = [0.02 + 0.40 * self.weak, 0.0, 0.03, dark];
                     return f;
                 }
                 if bad > self.edge { [0.85, 0.06, 0.16, bad] } else { [1.0, 0.78, 0.3, self.edge] }

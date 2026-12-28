@@ -124,6 +124,7 @@ pick = "light"
 4_blinding = { amount = 1.25, from = 0.4 }
 
 [prints]
+settled = true
 name = "Colours of the level-ups"
 about = "The inks the level-up cards are printed with. Each is a [deck.inks] in look.toml."
 order = 108
@@ -136,6 +137,7 @@ pick = "faded"
 5_velvet = { inks = "velvet" }
 
 [faces]
+settled = true
 name = "Masks and stitches"
 about = "Altar: the mask itself in a carved frame, and stitches embroidered on cloth. Card: the mask itself on a printed card. Woodcut: how they were printed before."
 order = 109
@@ -146,6 +148,7 @@ pick = "altar"
 3_woodcut = { solid = 0, altar = 0 }
 
 [badge]
+settled = true
 name = "The mask on a stitch"
 about = "How a stitch shows which mask it's for. Only with the altar above."
 order = 110
@@ -156,6 +159,7 @@ pick = "printed"
 3_woodcut = { kind = 2 }
 
 [parts]
+settled = true
 name = "Weapon parts"
 about = "On the bench: the parts themselves, next to your weapon, each with a paper tag. Cards: like everything else."
 order = 111
@@ -165,6 +169,7 @@ pick = "on the bench"
 2_cards = { bench = 0 }
 
 [behind]
+settled = true
 name = "What's behind the cards"
 about = "While you choose. Soft: the street goes out of focus and gets darker, so everything in front is easy to read."
 order = 112
@@ -175,6 +180,7 @@ pick = "soft"
 3_clear = { blur = 0.0, dark = 0.75 }
 
 [candle]
+settled = true
 name = "Your candle"
 about = "In your other hand, so you see all of your weapon. Or always on the weapon, as before."
 order = 113
@@ -184,6 +190,7 @@ pick = "in the other hand"
 "2_on the weapon" = { hand = 0 }
 
 [main_menu]
+settled = true
 name = "Main menu"
 about = "The workshop: a few words, and a room you see from fixed cameras. Or the booklets on strings, as before."
 order = 114

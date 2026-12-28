@@ -15,6 +15,8 @@ pub struct Effect {
     pub options: Vec<(String, Table)>,
     pub pick: usize,
     default: usize,
+    /// Decided for good. It isn't in the menu any more, only in the console and the file.
+    pub settled: bool,
     pub verdict: Verdict,
 }
 
@@ -142,6 +144,12 @@ pub struct Feel {
     pub sky: crate::weather::Sky,
 }
 
+impl Effect {
+    pub fn is_default(&self) -> bool {
+        self.pick == self.default
+    }
+}
+
 impl Feel {
     pub fn load(raw: &Table, kept: &Settings) -> Result<Feel, String> {
         let mut list = vec![];
@@ -185,6 +193,7 @@ impl Feel {
                 options,
                 pick,
                 default,
+                settled: v.get("settled").and_then(Value::as_bool).unwrap_or(false),
                 verdict,
             });
         }

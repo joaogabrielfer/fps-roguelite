@@ -125,8 +125,8 @@ impl Burns {
 /// How long it burns when one press is enough.
 const ONCE: f32 = 4.0;
 /// How long it burns for one press when presses add up, and the most that can be waiting.
-const BURST: f32 = 0.75;
-const MOST: f32 = 3.0;
+const BURST: f32 = 1.0;
+const MOST: f32 = 5.0;
 
 /// Keeps the button down for you. The rules only know a button that is held.
 #[derive(Default)]
