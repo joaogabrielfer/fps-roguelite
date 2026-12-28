@@ -159,53 +159,6 @@ def both_barrels():
     return m
 
 
-# ---------- shotgun: trigger. From the middle of the body ----------
-
-def loose_screw():
-    p = curve([(0, -0.030, 0), (0.0, 0.040, 0), (0.010, 0.085, 0), (0.016, 0.135, 0)], many(2, 8))
-    m = tube(p, 0.0170, many(7, 22), "steel", smooth=50)
-    n_ = many(40, 180)
-    q = []
-    for j in range(n_):
-        f = j / (n_ - 1) * (len(p) - 1.001)
-        i = int(f)
-        a = j / (n_ - 1) * 6 * TAU
-        q.append(p[i] + (p[i + 1] - p[i]) * (f - i) + v(math.cos(a), 0, math.sin(a)) * 0.0215)
-    m = m + tube(q, 0.0065, many(3, 8), "bone", smooth=60)
-    h = lathe([(0.130, 0.020), (0.136, 0.046), (0.150, 0.056), (0.166, 0.050), (0.174, 0.030), (0.175, 0.0)], many(10, 40), "steel", smooth=40)
-    h = h + block((0, 0.171, 0), (0.104, 0.012, 0.016), "ink", turn(y=32), 0.001) + tube([v(math.cos(a) * 0.0555, 0.151, math.sin(a) * 0.0555) for a in np.arange(many(11, 41)) / many(10, 40) * TAU], 0.0045, many(3, 8), "red", caps=False)
-    return m + h.moved((0.004, 0, 0), turn(z=-7))
-
-
-def hair_trigger():
-    m = Mesh()
-    r = random.Random(5)
-    # Wound around the body, then down the side as a plait with a bow.
-    for i in range(many(4, 9)):
-        z = -0.045 + i * many(0.016, 0.0070)
-        k = many(12, 40)
-        w = many(0.0095, 0.0050)
-        loop = []
-        for a in np.arange(k + 1) / k * TAU:
-            c, s = math.cos(a), math.sin(a)
-            e = (abs(c) ** 5 + abs(s) ** 5) ** (-1 / 5)
-            loop.append(v(c * e * (0.056 + 0.002 * r.random()), 0.012 + s * e * (0.066 + 0.002 * r.random()), z + s * 0.010))
-        m = m + tube(loop, w, many(4, 7), "hair", caps=False, smooth=70)
-    s = side()
-    line = np.array(curve([(s * 0.055, 0.074, -0.020), (s * 0.086, 0.060, -0.030), (s * 0.098, 0.000, -0.040), (s * 0.094, -0.080, -0.048), (s * 0.104, -0.150, -0.060)], many(4, 12)))
-    k = len(line)
-    m = m + braid(line, [0.0205 - 0.0085 * i / (k - 1) for i in range(k)], ["hair", "hair", "hair"], many(4, 8), many(1.0, 0.42))
-    for i in range(many(4, 9)):
-        e = line[-1]
-        m = m + tube([tuple(q) for q in curve([e, e + v(r.uniform(-0.012, 0.012), -0.030, r.uniform(-0.010, 0.010)), e + v(r.uniform(-0.026, 0.026), -0.066, r.uniform(-0.022, 0.022))], many(1, 5))], [0.0052, 0.0044, 0.0008] if not FINE else list(np.linspace(0.0040, 0.0006, 11)), many(3, 6), "hair", smooth=70)
-    for at, big in ((v(s * 0.066, 0.082, -0.022), 1.0), (line[-1] + v(s * 0.010, 0.006, 0), 0.62)):
-        for d in (-1, 1):
-            m = m + hull([at, at + v(s * 0.004, 0.030 * big, d * 0.052 * big), at + v(s * 0.004, -0.016 * big, d * 0.056 * big), at + v(s * 0.018 * big, 0.006 * big, d * 0.036 * big)], "red", 40)
-            m = m + hull([at, at + v(s * 0.004, -0.060 * big, d * 0.026 * big), at + v(s * 0.004, -0.050 * big, d * 0.044 * big), at + v(s * 0.008, -0.02 * big, d * 0.012 * big)], "red", 40)
-        m = m + knob(at + v(s * 0.006, 0, 0), 0.0115 * big, "red")
-    return m
-
-
 # ---------- shotgun: stock. From where it leaves the body ----------
 
 def rose(at, r, out, mat="red"):
@@ -336,37 +289,6 @@ def spur():
 def spur_wheel():
     """In your hand the wheel is a piece of its own, so that it can turn."""
     return rowel(0.100, 9, 0.009)
-
-
-def skid_plate():
-    n_, k = many(9, 40), many(4, 16)
-    def f(u, w, low=0.0):
-        z = 0.190 - u * 0.530
-        toe = max(0.0, u - 0.62) / 0.38
-        x = (w - 0.5) * 2
-        wide = 0.108 * (1 - 0.30 * max(0.0, toe - 0.5) ** 1.5) * (0.80 + 0.20 * min(1, u * 5))
-        return (x * wide, -0.088 + 0.120 * toe ** 1.9 + 0.020 * abs(x) ** 2.2 - low, z + 0.030 * toe ** 3)
-    paint = lambda u, w: "red" if (w < 0.13 or w > 0.87) else "steel"
-    # The lower side faces the other way.
-    low = sheet(lambda u, w: f(u, w, 0.012), n_, k, "steel2", smooth=40)
-    low.tri = low.tri[:, ::-1]
-    m = sheet(f, n_, k, paint, smooth=40) + low
-    for w in (0.0, 1.0):
-        m = m + tube([v(*f(u, w, 0.006)) for u in np.linspace(0, 1, n_ + 1)], 0.0100, many(4, 12), "steel", smooth=60)
-    m = m + tube([v(*f(1.0, w, 0.006)) for w in np.linspace(0, 1, k + 1)], 0.0110, many(4, 12), "brass", smooth=60)
-    for u in (0.10, 0.34, 0.58):
-        for w in (0.20, 0.80):
-            m = m + knob(v(*f(u, w)) + v(0, 0.004, 0), (0.0125, 0.0075, 0.0125), "brass")
-    for z in (0.110, -0.090):
-        for d in (-1, 1):
-            m = m + tube([(d * 0.078, -0.072, z), (d * 0.050, 0.020, z)], 0.0100, many(4, 12), "steel2") + knob((d * 0.050, 0.022, z), 0.0135, "brass")
-    if FINE:
-        # Scratches, all one way.
-        r = random.Random(3)
-        for i in range(16):
-            u, w = r.uniform(0.05, 0.7), r.uniform(0.2, 0.8)
-            m = m + tube([v(*f(u + q * 0.10, w)) + v(0, -0.0125, 0) for q in (0, 0.5, 1)], 0.0010, 4, "bone")
-    return m
 
 
 # ---------- whip: handle. From the middle of your hand ----------
@@ -509,18 +431,6 @@ def ball_and_chain():
     return seconds.shackle(FINE, FINE)
 
 
-def coat_hook():
-    return seconds.coat_hook(FINE)
-
-
-def both_feet():
-    return seconds.both_feet(FINE)
-
-
-def stomp():
-    return seconds.stomp(FINE)
-
-
 # ---------- the candle in your other hand ----------
 
 def candlestick():
@@ -603,8 +513,8 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
-HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, loose_screw, hair_trigger, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel, skid_plate,
-                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, ball_and_chain, coat_hook, both_feet, stomp)}
+HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel,
+                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, ball_and_chain)}
 
 # The parts of the revolver have a file of their own, together with it.
 import revolver
@@ -613,3 +523,7 @@ HAND |= {f"on_{f.__name__}": (lambda f=f: f(FINE)) for f in revolver.ALL}
 # And so have the ones of the gauntlets.
 import fists
 HAND |= fists.hands(lambda: FINE)
+
+# And the ones that take the place of a whole piece of the shotgun.
+import shotgun
+HAND |= {f"on_{f.__name__}": (lambda f=f: f(FINE)) for f in shotgun.ALL}
