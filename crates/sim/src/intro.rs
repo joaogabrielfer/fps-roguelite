@@ -69,16 +69,16 @@ pub fn step(sim: &mut Sim, input: &Input) {
     let Some(r) = &mut sim.run else { return };
     let Some(mut i) = r.intro.clone() else { return };
     i.age += DT;
-    let jump = input.has(Input::JUMP);
+    let jump = input.has(Input::JUMP) && sim.player.held & Input::JUMP == 0;
     if jump || i.age >= i.seconds {
         r.intro = None;
         r.phase = Phase::Fight;
-        if jump {
-            // The press was for ending the intro, not for a jump in the fight.
-            sim.player.held = input.buttons;
-        }
     } else {
         r.intro = Some(i);
+    }
+    if jump {
+        // The press was for ending the intro, not for a jump in the fight.
+        sim.player.held = input.buttons;
     }
 }
 

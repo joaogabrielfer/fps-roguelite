@@ -19,6 +19,7 @@ mod gfx;
 mod gl;
 mod grasp;
 mod hud;
+mod intro;
 mod light;
 mod menu;
 mod models;
@@ -1401,7 +1402,9 @@ fn play() -> Result<(), String> {
             Some(shot) => view.in_den(&mut g, &sim.data, &feel, window, shot, menu::words::known(&set.weapon), dt)?,
             None => {
                 let (seen, lens) = ending.as_ref().map_or((&sim, None), |e| (&e.sim, Some(e.lens())));
-                view.draw(&mut g, seen, &feel, &set, (yaw, pitch), if lens.is_some() { 1.0 } else { (behind / DT).min(1.0) }, laps.best.as_ref(), window, lens.as_ref());
+                let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
+                let auto = if lens.is_none() { intro::lens(&sim, (yaw, pitch), fov) } else { None };
+                view.draw(&mut g, seen, &feel, &set, (yaw, pitch), if lens.is_some() { 1.0 } else { (behind / DT).min(1.0) }, laps.best.as_ref(), window, lens.as_ref().or(auto.as_ref()));
                 let mut finish = view.finish(seen, &feel);
                 ending.iter().for_each(|e| e.polish(&mut finish));
                 finish
@@ -1660,6 +1663,9 @@ fn shown_again(still: &mut i32, choosing: bool) {
 
 #[allow(clippy::too_many_arguments)]
 fn view_hud(hud: &Hud, sim: &Sim, feel: &Feel, view: &View, ghost: Option<&Ghost>, meter: &Meter, set: &Settings, keys: Option<&Controls>) {
+    if intro::draw(hud, sim) {
+        return;
+    }
     hud.numbers(feel, view);
     hud.crosshair(sim, feel, view);
     hud.ammo(sim, keys);
@@ -2137,7 +2143,11 @@ fn shots(
             use std::io::Write;
             let k = (1.0 - (tick as f32 * DT - when) / DT).clamp(0.0, 1.0);
             let look = (before.yaw + sim::angle_diff(hands.yaw, before.yaw) * k, before.pitch + (hands.pitch - before.pitch) * k);
-            view.draw(g, sim, feel, set, look, k, None, size, frames.next().and_then(|f| f.lens.as_ref()));
+            let frame = frames.next();
+            let given = frame.as_ref().and_then(|f| f.lens.as_ref());
+            let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
+            let auto = if given.is_none() { intro::lens(sim, look, fov) } else { None };
+            view.draw(g, sim, feel, set, look, k, None, size, given.or(auto.as_ref()));
             let finish = view.finish(sim, feel);
             g.finish(&finish);
             unsafe {
@@ -2267,7 +2277,10 @@ fn shots(
             println!("{file}: the Gentleman walks by");
             continue;
         }
-        view.draw(g, sim, feel, set, (hands.yaw + if args.back { std::f32::consts::PI } else { 0.0 }, hands.pitch), 1.0, laps.best.as_ref(), size, None);
+        let shot_look = (hands.yaw + if args.back { std::f32::consts::PI } else { 0.0 }, hands.pitch);
+        let fov = if set.fov > 0.0 { set.fov } else { view.pic.fov };
+        let auto = intro::lens(sim, shot_look, fov);
+        view.draw(g, sim, feel, set, shot_look, 1.0, laps.best.as_ref(), size, auto.as_ref());
         print.letters(feel);
         if table.open {
             for _ in 0..20 {
