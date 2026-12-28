@@ -9,6 +9,7 @@ pub mod collide;
 pub mod data;
 pub mod enemy;
 pub mod gifts;
+pub mod glide;
 pub mod heavy;
 pub mod intro;
 pub mod items;

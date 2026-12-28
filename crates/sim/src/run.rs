@@ -197,6 +197,8 @@ pub struct Run {
     /// Who still has to come out.
     pub(crate) queue: Vec<(String, u32)>,
     next_out: f32,
+    /// The Flayed Kite and Pallbearers, from step to step.
+    pub glide: crate::glide::State,
     /// The weapon and the body with every card counted in.
     pub gear: Arc<Weapon>,
     pub legs: Arc<Movement>,
@@ -392,6 +394,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         wave: 0,
         queue: vec![],
         next_out: 0.0,
+        glide: Default::default(),
         gear: Arc::new(gear),
         legs: Arc::new(data.movement.clone()),
         nav: Arc::default(),
@@ -535,6 +538,9 @@ pub fn refresh(sim: &mut Sim) {
         m.run.speed *= crate::items::much(&data, "ballast", 1);
         m.ram.land_reach *= crate::items::much(&data, "ballast", 2);
         m.ram.land_push *= crate::items::much(&data, "ballast", 2);
+    }
+    if r.item("bone_stilts") {
+        m.body.step = m.body.step.max(crate::items::much(&data, "bone_stilts", 1));
     }
     m.slide.drag *= 1.0 - r.power("eel");
     m.slide.drag_min *= 1.0 - r.power("eel");
@@ -698,10 +704,14 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32) -> (f32, bool) {
     if let Some(e) = sim.enemy_mut(id) {
         e.touched = true;
     }
+    let air = !sim.player.on_ground;
     let Some(r) = &mut sim.run else { return (damage, false) };
     let l = &data.run.level;
     let (k, button) = crate::items::worth(&data, r, sim.arms.now_second);
     let mut d = damage * k * (1.0 + r.get(Stat::Damage));
+    if air && r.item("flayed_kite") {
+        d *= crate::items::much(&data, "flayed_kite", 5);
+    }
     if fresh && r.has(Stat::Damage) {
         d *= 2.0;
     }

@@ -244,6 +244,24 @@ name = "Comet Tail"
 text = "Every time you start to burn your candle, it throws you the way you're going. Harder every time in a row"
 much = [6.5, 5.0, 26, 1.1]      # first throw, more for every press after, the most, and steering in the air
 
+[flayed_kite]
+kind = "gear"
+name = "Flayed Kite"
+text = "Hold jump while you fall to glide: look down for speed, up for height, and slide closes it into a slam. 10% more damage from the air"
+much = [5.0, 3.0, 14.0, 20.0, 0.28, 1.1, 4.0] # gravity while gliding, how fast you turn to where you look, how hard looking down pushes you, the fastest it goes, drag each second, damage from the air, and the slowest speed at which you can still pull up
+
+[bone_stilts]
+kind = "gear"
+name = "Bone Stilts"
+text = "You're a head taller and step over low walls. You can't slide, but your slams are twice as hard. Nobody can grab your ankles, and it never goes together with Greased Soles"
+much = [0.6, 1.0, 2.0]          # how much taller you are, how high a step you climb, and how many times harder slams are
+
+[pallbearers]
+kind = "gear"
+name = "Pallbearers"
+text = "Hold slide as you land on people and they carry you over their heads. Jump to get off. The more there are, the further you go; in an empty street it does nothing"
+much = [7.0, 2.2, 0.2, 11.0, 12] # how far around people count, how far each one carries you, how far above their heads you go, how fast, and the most people that count
+
 [ballast]
 kind = "gear"
 name = "Ballast"

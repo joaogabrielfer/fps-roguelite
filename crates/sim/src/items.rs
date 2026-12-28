@@ -328,6 +328,15 @@ fn again(r: &mut Run, data: &Data, door: DoorKind) -> u32 {
 pub(crate) fn take(sim: &mut Sim, id: &str) {
     let data = sim.data.clone();
     let Some(r) = sim.run.as_mut().filter(|r| data.items.contains_key(id) && !r.item(id)) else { return };
+    // Two pieces that never go together: the one you put on sends the other away.
+    let other = match id {
+        "bone_stilts" => Some("greased_soles"),
+        "greased_soles" => Some("bone_stilts"),
+        _ => None,
+    };
+    if let Some(other) = other {
+        r.items.retain(|i| i != other);
+    }
     r.items.push(id.into());
     match id {
         "church_key" => r.quirks.key_act = None,
@@ -394,6 +403,7 @@ pub(crate) fn to_main(sim: &mut Sim) {
 
 /// You came into a room.
 pub(crate) fn enter(sim: &mut Sim) {
+    crate::glide::enter(sim);
     let Some(r) = &mut sim.run else { return };
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
@@ -570,7 +580,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, m: &mut crate::d
     }
     let jump = pressed & Input::JUMP != 0;
     let along = jump && q.flew.0 < much(&data, "rope_belt", 0) && r.item("rope_belt");
-    if !p.on_ground && !p.slamming && p.vel.y < 0.0 && input.has(Input::JUMP) && r.item("paper_umbrella") {
+    if !p.on_ground && !p.slamming && p.vel.y < 0.0 && input.has(Input::JUMP) && r.item("paper_umbrella") && !r.item("flayed_kite") {
         m.air.gravity *= much(&data, "paper_umbrella", 0);
         p.vel.y = p.vel.y.max(-much(&data, "paper_umbrella", 1));
     }

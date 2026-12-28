@@ -800,6 +800,13 @@ def pic_item_tightrope():
     return woodcut(m, 0, 4, lines=17, n=256, seed=56, chips=0, fill=0.96)
 
 
+def pic_item_coffin_springs():
+    """The small print of Coffin Springs next to the masks."""
+    from cuts import coffin_springs
+    m, _ = coffin_springs()
+    return woodcut(m, 0, 4, lines=17, n=256, seed=57, chips=0, fill=0.96)
+
+
 def pic_stitch():
     return woodcut(things.stitch(), 0, 6, lines=26, seed=52, chips=0)
 

@@ -364,6 +364,8 @@ pub struct View {
     neighbour: Mesh,
     /// There is ash on the ground here.
     in_ash: bool,
+    /// Your steps sound of bone, with Bone Stilts.
+    bone: bool,
     /// Seconds until the King breathes again, once it's quiet.
     breathes: f32,
     /// The faces of whoever waits, by the name of their map.
@@ -600,6 +602,7 @@ impl View {
             neighbour: models::thing(files, "neighbour")?,
             breathes: 0.0,
             in_ash: false,
+            bone: false,
             faces: faces(files, &sim.data)?,
             things: movers::things(files, &sim.data)?,
             print: movers::Posters::new(files, &sim.data)?,
@@ -754,6 +757,7 @@ impl View {
             (1.0 / (1.0 + to.length() / 9.0), to.normalize_or_zero().dot(right))
         };
         self.in_ash = ashen(sim) > 0.0;
+        self.bone = sim.run.as_ref().is_some_and(|r| r.item("bone_stilts"));
         self.six_clicks(snd);
         self.screw.sounds(snd);
         if sim::boss::quiet(sim) {
@@ -1414,6 +1418,15 @@ impl View {
                         (b.vel, b.size, b.left) = (Vec3::new(s, 0.05, c) * 17.0, b.size * 2.2, 0.55);
                     }
                 }
+                Event::Carried { at } => {
+                    snd.play("shove", 0.85, 1.15);
+                    self.shake = self.shake.max(0.5);
+                    self.rumble = (0.7, 0.12);
+                    self.wave(*at, 4.0);
+                    for _ in 0..12 {
+                        self.puff(*at + Vec3::Y * 0.2, 2.2);
+                    }
+                }
                 Event::Shock { at, wide, hard } => {
                     let k = (hard / 46.0).clamp(0.15, 1.0);
                     snd.play("quake", 0.55 + 0.45 * k, 0.85 + 0.25 * k);
@@ -1831,12 +1844,12 @@ impl View {
     /// Moves everything that isn't part of the rules. `dt` is real time.
     pub fn animate(&mut self, sim: &Sim, feel: &Feel, yaw: f32, pitch: f32, strafe: f32, dt: f32) {
         let p = &sim.player;
-        let m = &sim.data.movement;
+        let m = sim.movement();
         self.time += dt;
         let speed = p.speed();
         let right = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
 
-        let target = if p.low { m.body.slide_eye } else { m.body.eye };
+        let target = p.eye(m).y - p.pos.y;
         let drop = if p.sliding { feel.get("slide_camera", "drop_speed").max(8.0) } else { 14.0 };
         self.eye = ease(self.eye, target, drop, dt);
         self.splashes.iter_mut().for_each(|s| s.1 += dt);
@@ -2126,7 +2139,7 @@ impl View {
             snd.play("heart", self.thump, 1.0);
         }
         if self.tread {
-            snd.play("step", feel.get("steps", "volume"), 1.0);
+            snd.play("step", feel.get("steps", "volume"), if self.bone { 1.6 } else { 1.0 });
             if self.in_ash {
                 for _ in 0..5 {
                     self.puff(self.last_pos + Vec3::Y * 0.08, 1.6);

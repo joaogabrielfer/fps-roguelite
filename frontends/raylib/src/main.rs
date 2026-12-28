@@ -112,7 +112,7 @@ For tests, without showing a window:
                           or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind,
                           --turn 180 turns that far in the first 0.3 seconds
   --drop 12,-40           with --act: from this high in the air, looking this far up or down
-  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet, handstand or umbrella, this long
+  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet, handstand, umbrella or watch, this long
                           after it starts, also on the way back (held ones let go after 1 s)
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
