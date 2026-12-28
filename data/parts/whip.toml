@@ -67,7 +67,7 @@ set = { pellets = 3, fan = 26.0 }
 name = "Tailwhip"
 place = "Cord"
 rank = 1
-text = "The faster you move, the longer and harder it hits"
+text = "It swings with you. Turn while you hit and the tail sweeps through everyone on that side"
 [fish_hooks]
 name = "Fish Hooks"
 place = "Tip"

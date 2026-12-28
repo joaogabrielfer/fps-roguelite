@@ -247,6 +247,8 @@ pub enum Event {
     Bang { at: Vec3 },
     /// The Bell Cord rings the next note of the tune, counted from 0.
     BellNote { note: u32 },
+    /// The Tailwhip swept from one yaw to another, both in radians.
+    Tail { from: f32, to: f32, range: f32 },
     Neighbour { here: bool },
     /// They reached you and pulled at the mask. Now they come again from far away.
     Pulled,

@@ -27,6 +27,7 @@ use toml::{Table, Value};
 mod blaze;
 mod den;
 mod six;
+mod tail;
 mod fists;
 mod hand;
 mod movers;
@@ -462,6 +463,7 @@ pub struct View {
     pub fallen: Option<Fallen>,
     blaze: blaze::Blaze,
     six: six::Six,
+    tails: tail::Tails,
     fists: fists::Fists,
     /// The wheel of the Spur: how far it turned and how fast, and the kicks in a row that raise its sound.
     spur: crate::mounted::Spur,
@@ -553,6 +555,7 @@ impl View {
             goes_at: None,
             blaze: Default::default(),
             six: Default::default(),
+            tails: Default::default(),
             fists: Default::default(),
             spur: Default::default(),
             spur_steps: 0,
@@ -1215,6 +1218,10 @@ impl View {
                         snd.play("bell_row", 1.0, 1.0);
                     }
                 }
+                Event::Tail { from, to, range } => {
+                    self.tails.add(*from, *to, *range);
+                    snd.play("swing", 0.8, 1.12);
+                }
                 Event::Bell { at } | Event::Bang { at } => {
                     snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
                     self.shake = self.shake.max(1.0);
@@ -1840,6 +1847,7 @@ impl View {
             c.age += dt;
         }
         self.cracks.retain(|c| c.age < 0.4);
+        self.tails.animate(dt);
         for k in &mut self.markers {
             k.age += dt;
         }
@@ -1894,6 +1902,7 @@ impl View {
         self.markers.clear();
         self.hurts.clear();
         self.cracks.clear();
+        self.tails.clear();
         (self.freeze, self.flare, self.edge, self.kick, self.shake, self.weapon_kick) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         // Everything that follows slowly gets there at once.
         (self.last_yaw, self.last_pitch) = look;
@@ -2079,6 +2088,7 @@ impl View {
             let mut fire = Fire::default();
             self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
             self.streaks(eye, &mut loose);
+            self.tails.draw(sim, feet, self.time, eye, k, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);

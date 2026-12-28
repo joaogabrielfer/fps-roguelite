@@ -95,6 +95,47 @@ fn bell_cord_rings_the_tune_and_the_eighth_stops_everyone_near() {
     assert!(has(&e, |e| *e == Event::BellNote { note: 0 }), "{e:?}");
 }
 
+fn around(s: &mut Sim, yaw: f32, dist: f32) -> u32 {
+    let id = 1000 + s.enemies.len() as u32;
+    let at = s.player.pos + sim::look_dir(yaw, 0.0) * dist;
+    s.enemies.push(Enemy::new(id, "dummy", &s.data.enemies["dummy"], at, 0.0));
+    s.enemy_mut(id).unwrap().health = 9999.0;
+    id
+}
+
+#[test]
+fn tailwhip_sweeps_the_side_you_turn_through() {
+    // No turn: it's the crack in front, nothing more.
+    let mut s = with("whip", &[part("tailwhip")]);
+    let yaw = s.player.yaw;
+    let (front, left, right, behind) = (around(&mut s, yaw, 4.0), around(&mut s, yaw + 1.57, 4.0), around(&mut s, yaw - 1.57, 4.0), around(&mut s, yaw + std::f32::consts::PI, 4.0));
+    let e = crack(&mut s);
+    assert!(damage(&e, front) > 0.0, "the one in front wasn't hit");
+    for id in [left, right, behind] {
+        assert_eq!(damage(&e, id), 0.0);
+    }
+
+    // A quick half turn while it swings hits everybody from the front to the back.
+    let mut s = with("whip", &[part("tailwhip")]);
+    let yaw = s.player.yaw;
+    let (front, left, right, behind) = (around(&mut s, yaw, 4.0), around(&mut s, yaw + 1.57, 4.0), around(&mut s, yaw - 1.57, 4.0), around(&mut s, yaw + std::f32::consts::PI, 4.0));
+    let mut e = vec![];
+    s.step(&Input { yaw, buttons: Input::ATTACK, ..Default::default() }, &[]);
+    e.extend(s.events.clone());
+    for i in 1..=18 {
+        let turn = std::f32::consts::PI * i as f32 / 18.0;
+        s.step(&Input { yaw: yaw + turn, ..Default::default() }, &[]);
+        e.extend(s.events.clone());
+    }
+    let mut more = go(&mut s, 0.35, 0);
+    e.append(&mut more);
+    for id in [front, left, behind] {
+        assert!(damage(&e, id) > 0.0, "{id} wasn't swept: {e:?}");
+    }
+    assert_eq!(damage(&e, right), 0.0, "the right side wasn't swept");
+    assert!(has(&e, |e| matches!(e, Event::Tail { .. })), "no sweep was seen");
+}
+
 #[test]
 fn bell_cord_starts_over_after_a_miss() {
     let mut s = with("whip", &[part("bell_cord")]);

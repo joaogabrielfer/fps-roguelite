@@ -38,8 +38,34 @@ pub struct Arms {
     pub idle: f32,
     pub around: f32,
     pub(crate) want: [f32; 2],
+    /// The Tailwhip's sweep, while it is going around.
+    pub tail: Option<Tail>,
     /// Only for a gun with a cylinder.
     pub six: crate::revolver::Six,
+}
+
+/// The Tailwhip going around you as you turn.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Tail {
+    /// Where the first crack pointed, where the sweep has reached, and how long since the attack began.
+    pub from: f32,
+    pub last: f32,
+    pub age: f32,
+    pub delay: f32,
+    /// The next part of the turn has to be swept. No hit before the crack lands.
+    pub armed: bool,
+    pub range: f32,
+    pub damage: f32,
+    pub push: f32,
+    pub lift: f32,
+    pub sweet_from: Option<f32>,
+    pub sweet_damage: f32,
+    pub close_until: f32,
+    pub close_damage: f32,
+    pub snap: f32,
+    pub snap_damage: f32,
+    pub thickness: f32,
+    pub hit: Vec<u32>,
 }
 
 impl Arms {
@@ -64,6 +90,7 @@ impl Arms {
             idle: 9.0,
             around: 0.0,
             want: [9.0; 2],
+            tail: None,
             six: Default::default(),
         }
     }
@@ -110,6 +137,7 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
     let free = sim.run.as_ref().is_some_and(|r| r.has(Stat::Capacity)) && sim.rng.unit() < 0.1;
     let grace = data.movement.slide.hold_grace;
     let landed = sim.player.on_ground;
+    tail_step(sim, &data);
     let a = &mut sim.arms;
     a.now_second = false;
     a.hopped &= !landed;
@@ -249,10 +277,32 @@ pub fn step(sim: &mut Sim, input: &Input, pressed: u8) {
             crate::items::used_second(sim);
         }
         if !second {
+            let tailwhip = sim.run.as_ref().is_some_and(|r| r.part("tailwhip"));
             let a = &mut sim.arms;
             a.fist += 1;
             a.blow = a.next;
             a.next = if w.row.is_empty() { 0 } else { (a.next + 1) % w.row.len() };
+            if tailwhip {
+                a.tail = Some(Tail {
+                    from: sim.player.yaw,
+                    last: sim.player.yaw,
+                    age: 0.0,
+                    delay: def.windup,
+                    armed: false,
+                    range: def.range,
+                    damage: def.damage,
+                    push: def.push,
+                    lift: def.lift,
+                    sweet_from: def.sweet_from,
+                    sweet_damage: def.sweet_damage,
+                    close_until: def.close_until,
+                    close_damage: def.close_damage,
+                    snap: def.snap,
+                    snap_damage: def.snap_damage,
+                    thickness: def.thickness,
+                    hit: vec![],
+                });
+            }
             step_in(sim, &data, def);
             if skid && sim.player.sliding && sim.player.on_ground {
                 let m = sim.movement().clone();
@@ -344,11 +394,6 @@ fn moved(sim: &mut Sim, data: &Data, def: &Attack) -> Attack {
     let mut d = def.clone();
     let speed = sim.player.speed();
     let Some(r) = &mut sim.run else { return d };
-    if r.part("tailwhip") {
-        let k = 1.0 + (0.025 * (speed - 8.0)).clamp(0.0, 0.7);
-        d.range *= k;
-        d.damage *= k;
-    }
     if r.part("bell_cord") {
         let n = r.row.min(10) as f32;
         d.damage *= 1.0 + 0.07 * n;
@@ -401,6 +446,92 @@ pub(crate) fn bell_hit(sim: &mut Sim, _data: &Data, hit: bool) {
     }
 }
 
+/// How long the Tailwhip keeps sweeping after the crack lands.
+const TAIL_TIME: f32 = 0.24;
+
+/// The Tailwhip follows your turn: everyone in the arc you swept gets hit once.
+fn tail_step(sim: &mut Sim, data: &Data) {
+    let Some(mut t) = sim.arms.tail.clone() else { return };
+    t.age += DT;
+    if !t.armed || t.age < t.delay {
+        if t.age > t.delay + TAIL_TIME + 1.0 {
+            sim.arms.tail = None;
+        } else if let Some(x) = &mut sim.arms.tail {
+            x.age = t.age;
+        }
+        return;
+    }
+    if t.age > t.delay + TAIL_TIME {
+        if t.hit.is_empty() {
+            bell_hit(sim, data, false);
+        }
+        sim.arms.tail = None;
+        return;
+    }
+    let eye = sim.player.eye(&data.movement);
+    let from = t.last;
+    let to = sim.player.yaw;
+    let delta = crate::angle_diff(to, from);
+    if delta.abs() > 0.002 {
+        sim.events.push(Event::Tail { from, to, range: t.range });
+    }
+    let mut found: Vec<(u32, Vec3, f32)> = vec![];
+    for e in sim.enemies.iter().filter(|e| e.alive() && !e.grabbed && !t.hit.contains(&e.id)) {
+        let d = &data.enemies[&e.kind];
+        let mid = e.middle(d);
+        let off = mid - eye;
+        let dist = off.length();
+        if dist > t.range + d.width * 0.5 {
+            continue;
+        }
+        let flat_off = crate::player::flat(off);
+        let len = flat_off.length();
+        if len < 0.05 {
+            continue;
+        }
+        let ang = crate::angles_to(flat_off).0;
+        let rel = crate::angle_diff(ang, from);
+        let tol = libm::atan2f((d.width * 0.5 + t.thickness).max(0.0), len.max(0.2));
+        let inside = if delta >= 0.0 { rel >= -tol && rel <= delta + tol } else { rel <= tol && rel >= delta - tol };
+        if !inside || sim.solid.ray(eye, off.normalize_or_zero(), dist).1.is_some() {
+            continue;
+        }
+        found.push((e.id, mid, dist));
+    }
+    let def = Attack {
+        range: t.range,
+        sweet_from: t.sweet_from,
+        sweet_damage: t.sweet_damage,
+        close_until: t.close_until,
+        close_damage: t.close_damage,
+        snap: t.snap,
+        snap_damage: t.snap_damage,
+        ..Default::default()
+    };
+    let was_empty = t.hit.is_empty();
+    let mut snapped = vec![];
+    for (id, mid, dist) in found {
+        let (k, sweet) = strength(&def, dist);
+        let (damage, crit) = crate::run::worth(sim, id, t.damage * k);
+        let dir = crate::player::flat(mid - eye).normalize_or_zero();
+        let push = dir * t.push + Vec3::Y * t.lift;
+        sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false, burn: false });
+        t.hit.push(id);
+        if sweet && t.snap > 0.0 {
+            snapped.push(mid);
+        }
+    }
+    if !snapped.is_empty() {
+        snap(sim, data, &Attack { damage: t.damage, push: t.push, lift: t.lift, snap: t.snap, snap_damage: t.snap_damage, ..def }, &t.hit, &snapped);
+    }
+    if was_empty && !t.hit.is_empty() {
+        crate::items::landed(sim);
+        bell_hit(sim, data, true);
+    }
+    t.last = to;
+    sim.arms.tail = Some(t);
+}
+
 /// How many times harder something hits because you're fast. Falling counts too.
 pub fn run_up(sim: &Sim, def: &Attack) -> f32 {
     1.0 + (def.run_up * (sim.player.vel.length() - 8.0)).clamp(0.0, def.run_up_most)
@@ -447,6 +578,20 @@ fn blow(sim: &mut Sim, data: &Data, def: &Attack, second: bool) {
         hit(sim, data, &gust, false);
     }
     if crate::heavy::swing(sim, &def) {
+        return;
+    }
+    if part(sim, "tailwhip") {
+        let (eye, look) = (sim.player.eye(&data.movement), sim.player.look());
+        let (reach, wall) = sim.solid.ray(eye, look, def.range);
+        sim.events.push(Event::Line { from: eye, to: eye + look * reach, wall: wall.map(|h| h.n), enemy: false, second: false });
+        crate::boss::bat(sim, eye, look, def.range, 2.2);
+        if let Some(t) = &mut sim.arms.tail {
+            t.armed = true;
+            (t.range, t.damage, t.push, t.lift) = (def.range, def.damage, def.push, def.lift);
+            (t.sweet_from, t.sweet_damage) = (def.sweet_from, def.sweet_damage);
+            (t.close_until, t.close_damage) = (def.close_until, def.close_damage);
+            (t.snap, t.snap_damage, t.thickness) = (def.snap, def.snap_damage, def.thickness);
+        }
         return;
     }
     hit(sim, data, &def, false);
