@@ -560,3 +560,4 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - Rarity, parts, hooks, drinks and stitches easy to tell apart, and pointing at something tells more
 - Sounds and music that react to play
 - Your picture and feel settings as the defaults
+- [~] **The third design round:** `board/sprint-3.html`, waiting for João's report. Eight code tasks run with DeepSeek helpers next to it (see `board/handoff.md`)

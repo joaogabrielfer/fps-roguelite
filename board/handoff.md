@@ -39,6 +39,12 @@ Bloodshot (films written as code) runs on João's computer since 27 December: `~
 
 The second design round (acts, band, fair bosses, places on the fists, parts that feel new, what doesn't fit any more, menus). João answered it in message 190: https://claude.ai/artifact/KpUz6eDJs4yJSfFFizZwoW (made from `board/sprint-2.html` and `board/looks/sprint2/`, same rule about the ids).
 
+The third design round (the Fitting with a try-out, gear, the fists closed, more parts, critical hits, level-ups, the end of a night, new models), waiting for João's report: https://claude.ai/artifact/WGszdTiDzkujA7f2s8UnMt (made from `board/sprint-3.html`, pictures in `board/looks/sprint3/`). The report begins with "SPRINT REPORT 3".
+
+Helpers: code is written by DeepSeek V4.1 Flash (`delegate_task`, provider `opencode`, model `opencode-go/deepseek-v4.1-flash`, variant high, own worktree). Their tasks are in `~/.cache/fps-gaunt/tasks/ds-*.md`: judges, intros, small, gauntlets, six, masks, stilts, band. Read their code before merging. One Opus helper makes models (branch `t3/models-parts-redesign-and-first-gauntlet`).
+
+Not given to anybody yet, because it is design or sound: calm versions of the songs, the song for the Slopes, the solo, how the Long Stairs look, more realistic punches, models and cards for two masks and three items, the Entrudo's and the King's new attacks (code, after the Judges).
+
 The design round for this sprint (the Judges, gauntlet parts, small bosses, the music boss, open questions). João answered it in message 184: https://claude.ai/artifact/Chqy6LqKVSCDLtLughoDFQ (made from `board/sprint.html` and `board/looks/sprint/`, published with the same paths. Same rule about the ids).
 
 The teaser's second design round, answered: https://claude.ai/artifact/JspDyCEWG4zwL8dPTf5LzV (made from `board/teaser-2.html` and its pictures, sounds and clip in `board/looks/teaser/`, published with the same paths. Same rule about the ids).
