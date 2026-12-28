@@ -410,23 +410,6 @@ def faster_than_sound():
 
 # ---------- parts that bring another second attack, from seconds.py ----------
 
-def flail_grip():
-    return seconds.flail_grip(FINE)
-
-
-def fishermans_reel():
-    # In your hand the crank is a piece of its own, so that it can turn.
-    return seconds.fishermans_reel(FINE, FINE)
-
-
-def reel_crank():
-    return seconds.reel_crank(FINE)
-
-
-def wrecking_ball():
-    return seconds.wrecking_ball(FINE)
-
-
 def ball_and_chain():
     return seconds.shackle(FINE, FINE)
 
@@ -514,7 +497,7 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
 HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel,
-                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, flail_grip, fishermans_reel, reel_crank, wrecking_ball, ball_and_chain)}
+                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, ball_and_chain)}
 
 # The parts of the revolver have a file of their own, together with it.
 import revolver
@@ -527,3 +510,7 @@ HAND |= fists.hands(lambda: FINE)
 # And the ones that take the place of a whole piece of the shotgun.
 import shotgun
 HAND |= {f"on_{f.__name__}": (lambda f=f: f(FINE)) for f in shotgun.ALL}
+
+# And the handles of the whip.
+import whip
+HAND |= {f"on_{f.__name__}": (lambda f=f: f(FINE)) for f in whip.ALL}

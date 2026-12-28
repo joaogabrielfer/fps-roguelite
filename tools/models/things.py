@@ -1037,13 +1037,15 @@ def ball_and_chain():
     return m + handle((0.62, 0.80, 0.02), (-0.10, 0.62, 0.0), 0.070, "leather") + tube([(-0.02, 0.64, 0), (-0.20, 0.595, 0)], 0.105, 14, "steel2")
 
 
-PARTS += seconds.CARDS["whip"] + [ball_and_chain]
+PARTS += [ball_and_chain]
 # And so has the revolver, with everything that goes on it.
 import gauntlet
 import revolver
 PARTS += revolver.CARDS
 import shotgun
 PARTS += shotgun.CARDS
+import whip
+PARTS += whip.CARDS
 
 # What fine.py makes besides the masks.
 FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver, gauntlet.laid_gauntlets]}
