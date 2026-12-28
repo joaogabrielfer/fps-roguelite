@@ -243,3 +243,135 @@ fn every_boss_comes_within_reach_by_itself() {
         assert!(close, "{map}: never came close (waited {last:.1}s)");
     }
 }
+
+
+#[test]
+fn the_legs_are_harder_and_show_what_they_took() {
+    let mut s = fight("the_stand", "whip");
+    wait(&mut s, 0.5);
+    let legs: Vec<u32> = match &s.run.as_ref().unwrap().boss.as_ref().unwrap().kind {
+        Kind::Judges(j) => j.legs.clone(),
+        _ => panic!("not the Judges"),
+    };
+    let id = legs[0];
+    assert!(s.enemy(id).unwrap().health >= 600.0, "the legs still fall in a few hits");
+    assert_eq!(sim::boss::leg_broken(&s, id), Some(0.0));
+    s.hurt(id, Hurt { damage: 300.0, ..Default::default() });
+    wait(&mut s, 0.1);
+    let broken = sim::boss::leg_broken(&s, id).unwrap();
+    assert!(broken > 0.2 && broken < 0.7, "{broken}");
+    let before = s.enemy(id).unwrap().health;
+    s.hurt(id, Hurt { damage: 9999.0, ..Default::default() });
+    wait(&mut s, 0.1);
+    assert!(s.enemy(id).is_none_or(|e| !e.alive()) && before > 400.0);
+}
+
+/// Puts the judge with this rule on the ground, as if you had just broken it.
+fn bring_down(s: &mut Sim, rule: Rule) {
+    if let Some(b) = s.run.as_mut().unwrap().boss.as_mut()
+        && let Kind::Judges(j) = &mut b.kind
+    {
+        j.peace = 0.0;
+        j.fill[rule as usize] = 0.999;
+    }
+    s.step(&Input::default(), &[]);
+    assert!(s.events.iter().any(|e| matches!(e, Event::Broke { rule: r } if *r == rule)), "the rule did not break");
+}
+
+#[test]
+fn the_sweep_hurts_standing_and_misses_a_slide() {
+    let mut s = fight("the_stand", "whip");
+    bring_down(&mut s, Rule::Ground);
+    let mut hit = None;
+    let mut warning = false;
+    for _ in 0..(6.0 * HZ as f32) as u32 {
+        s.step(&Input::default(), &[]);
+        if s.events.iter().any(|e| matches!(e, Event::JudgeWarn { rule: Rule::Ground, .. })) {
+            warning = true;
+        }
+        if warning && let Some(Event::SignSweep { hit: h, .. }) = s.events.iter().find(|e| matches!(e, Event::SignSweep { .. })) {
+            hit = Some(*h);
+            break;
+        }
+    }
+    assert_eq!(hit, Some(true), "standing was not hit by the sweep");
+    // Now the same, sliding under it.
+    let mut s = fight("the_stand", "whip");
+    bring_down(&mut s, Rule::Ground);
+    let mut hit = None;
+    let mut warning = false;
+    for _ in 0..(6.0 * HZ as f32) as u32 {
+        let buttons = if warning { sim::Input::SLIDE } else { 0 };
+        s.step(&Input { buttons, ..Default::default() }, &[]);
+        if s.events.iter().any(|e| matches!(e, Event::JudgeWarn { rule: Rule::Ground, .. })) {
+            warning = true;
+        }
+        if warning && let Some(Event::SignSweep { hit: h, .. }) = s.events.iter().find(|e| matches!(e, Event::SignSweep { .. })) {
+            hit = Some(*h);
+            break;
+        }
+    }
+    assert_eq!(hit, Some(false), "sliding was hit by the sweep");
+}
+
+#[test]
+fn a_bad_mark_hit_back_finds_the_judge() {
+    let mut s = fight("the_stand", "whip");
+    wait(&mut s, 1.7);
+    // No second attack: the third judge comes down with bad marks.
+    let mut broke = false;
+    for _ in 0..6 {
+        s.step(&Input { buttons: sim::Input::SECOND, ..Default::default() }, &[]);
+        if s.events.iter().any(|e| matches!(e, Event::Broke { rule: Rule::Second })) {
+            broke = true;
+            break;
+        }
+        wait(&mut s, 0.1);
+    }
+    assert!(broke, "the second attack did not break its sign");
+    let judge = match &s.run.as_ref().unwrap().boss.as_ref().unwrap().kind {
+        Kind::Judges(j) => j.down.first().map(|g| g.id).expect("no judge came down"),
+        _ => panic!("not the Judges"),
+    };
+    let before = s.enemy(judge).unwrap().health;
+    // Wait for a mark, face it, and hit it with the whip.
+    let mut got_back = false;
+    for _ in 0..(8.0 * HZ as f32) as u32 {
+        if let Some(b) = s.balls.iter().find(|b| b.home == Some(judge) && !b.yours).copied() {
+            let to = b.at - s.player.eye(&s.data.movement);
+            let (yaw, pitch) = sim::angles_to(to);
+            s.step(&Input { yaw, pitch, buttons: sim::Input::ATTACK, ..Default::default() }, &[]);
+            got_back |= s.events.iter().any(|e| matches!(e, Event::Returned { .. }));
+            if got_back {
+                break;
+            }
+        } else {
+            s.step(&Input::default(), &[]);
+        }
+    }
+    assert!(got_back, "the mark never went back");
+    wait(&mut s, 1.0);
+    assert!(s.enemy(judge).is_some_and(|e| !e.alive() || e.health < before), "the judge was not hurt by its own mark");
+}
+
+
+#[test]
+fn staying_far_gets_more_thrown_at_you() {
+    let mut s = fight("the_stand", "whip");
+    if let Some(b) = s.run.as_mut().unwrap().boss.as_mut()
+        && let Kind::Judges(j) = &mut b.kind
+    {
+        // No rule breaks for a moment, so only being far brings them out.
+        j.peace = 999.0;
+    }
+    let mut spat = false;
+    for _ in 0..(4.0 * HZ as f32) as u32 {
+        if let Some(r) = s.run.as_mut() {
+            r.health = 100.0;
+        }
+        s.step(&Input::default(), &[]);
+        s.check().unwrap();
+        spat |= s.events.iter().any(|e| matches!(e, Event::Spat { enemy, .. } if s.enemy(*enemy).is_some_and(|e| e.kind == "judge")));
+    }
+    assert!(spat, "nobody threw anything at somebody who stayed far");
+}

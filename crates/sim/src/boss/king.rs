@@ -82,7 +82,7 @@ pub(super) fn drive(sim: &mut Sim) {
         let pz = sim.player.pos.z;
         let cur = d.seat.z + d.way.z * k.along;
         let toward = if (pz - cur).abs() < 0.1 { 1.0 } else { (pz - cur).signum() };
-        let target = (((pz - toward * 7.0) - d.seat.z) / d.way.z).clamp(-2.4, 2.4);
+        let target = (((pz - toward * 7.7) - d.seat.z) / d.way.z).clamp(-1.8, 1.8);
         let step = speed * 2.2 / long * DT;
         let d_along = target - k.along;
         if d_along.abs() > step {
@@ -90,7 +90,7 @@ pub(super) fn drive(sim: &mut Sim) {
         } else {
             k.along = target;
         }
-        k.along = k.along.clamp(-2.4, 2.4);
+        k.along = k.along.clamp(-1.8, 1.8);
         k.back = d_along > 0.0;
     } else {
         k.along += speed / long * DT * if k.back { -1.0 } else { 1.0 };

@@ -2224,7 +2224,7 @@ impl View {
 
     /// Someone, or something, that comes in one piece.
     #[allow(clippy::too_many_arguments)]
-    fn thing<'a>(&'a self, sim: &Sim, feel: &Feel, e: &Enemy, m: &'a Many, at: Vec3, yaw: f32, copy: usize, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
+    fn thing<'a>(&'a self, sim: &Sim, feel: &Feel, e: &Enemy, m: &'a Many, at: Vec3, yaw: f32, copy: usize, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>, loose: &mut Loose) {
         let d = &sim.data.enemies[&e.kind];
         let clock = self.still.filter(|_| !e.calm()).unwrap_or(self.time);
         let t = (clock * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
@@ -2276,7 +2276,11 @@ impl View {
         let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
         let c = hex("#ff3050").map(|c| c as f32 / 255.0);
         let look = crowd::Look { light: self.light_of(e.id), flash, tint: if warn > 0.0 && flash <= 0.0 { [c[0], c[1], c[2], warn] } else { [0.0; 4] } };
-        crowd.add(m, copy, Mat4::from_scale_rotation_translation(size, Quat::from_euler(EulerRot::YXZ, yaw, lean.x, lean.z), at + Vec3::Y * up), &look);
+        let mat = Mat4::from_scale_rotation_translation(size, Quat::from_euler(EulerRot::YXZ, yaw, lean.x, lean.z), at + Vec3::Y * up);
+        if d.model == "stand_leg" {
+            judges::leg_marks(sim, e.id, mat, loose);
+        }
+        crowd.add(m, copy, mat, &look);
         shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * 0.03, Vec3::Y, 0.0, d.width * 1.5), &look);
     }
 
@@ -2702,10 +2706,7 @@ impl View {
         let copy = Many::copy(distance * dots);
         let (colours, kind_of, wide) = models::who(&d.model, e.id);
         if let Some(m) = self.things.get(&d.model) {
-            if d.model == "stand_leg" {
-                judges::leg_marks(sim, e.id, at, yaw, loose);
-            }
-            return self.thing(sim, feel, e, m, at, yaw, copy, crowd, shadows);
+            return self.thing(sim, feel, e, m, at, yaw, copy, crowd, shadows, loose);
         }
         let who = self.who(kind_of, colours);
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
