@@ -122,6 +122,17 @@ fn both_feet_send_you_the_other_way_and_a_stomp_loads_the_gun() {
     assert!(all.iter().all(|a| damage(&e, *a) > 0.0));
     assert!(s.player.vel.dot(look) < -8.0, "{}", s.player.vel);
 
+    // With nobody there it doesn't hold you up: kicking downwards again and again, you come down as fast as without it.
+    let falls = |buttons: u8| {
+        let mut s = with("shotgun", &[Thing::Part("both_feet".into())]);
+        (s.player.pos.y, s.player.on_ground, s.player.pitch) = (s.player.pos.y + 30.0, false, -1.5);
+        for i in 0..80 {
+            s.step(&Input { yaw: s.player.yaw, pitch: -1.5, buttons: if i % 2 == 0 { buttons } else { 0 }, ..Default::default() }, &[]);
+        }
+        s.player.pos.y
+    };
+    assert!((falls(Input::SECOND) - falls(0)).abs() < 0.01, "{} {}", falls(Input::SECOND), falls(0));
+
     let mut s = with("shotgun", &[Thing::Part("stomp".into())]);
     let all: Vec<u32> = [(2.0, 0.0), (-2.0, 1.0), (0.0, -3.0)].iter().map(|(a, b)| put(&mut s, "dummy", *a, *b)).collect();
     s.arms.loaded = 1;
@@ -281,6 +292,14 @@ fn things_for_the_second_attack() {
         s.player.vel.y
     };
     assert!(drop(&[item("dancing_shoe")]) >= 0.0 && drop(&[]) < -3.0);
+    // But only once, until you land or hit somebody. Nobody flies by kicking the air.
+    let mut s = with("shotgun", &[item("dancing_shoe")]);
+    (s.player.pos.y, s.player.on_ground) = (s.player.pos.y + 8.0, false);
+    for _ in 0..4 {
+        go(&mut s, 0.03, Input::SECOND);
+        go(&mut s, 0.42, 0);
+    }
+    assert!(s.player.on_ground, "{}", s.player.pos);
 }
 
 #[test]

@@ -49,6 +49,8 @@ pub struct Quirks {
     pub(crate) spring: bool,
     /// Seconds the Dancing Shoe still holds you up.
     pub(crate) held_up: f32,
+    /// It has held you up already, since you left the ground or hit somebody.
+    pub(crate) danced: bool,
     /// How much of the Lead Sash is there, from 0 to 1.
     pub sash: f32,
     /// The two with the rings.
@@ -85,6 +87,7 @@ impl Default for Quirks {
             button: false,
             spring: true,
             held_up: 0.0,
+            danced: false,
             sash: 1.0,
             pair: None,
             sharing: false,
@@ -509,7 +512,7 @@ pub(crate) fn used_second(sim: &mut Sim) {
     let air = !sim.player.on_ground;
     let Some(r) = &mut sim.run else { return };
     r.quirks.button = true;
-    if air && r.item("dancing_shoe") {
+    if air && r.item("dancing_shoe") && !std::mem::replace(&mut r.quirks.danced, true) {
         r.quirks.held_up = much(&data, "dancing_shoe", 0);
         sim.player.slamming = false;
     }
@@ -518,6 +521,9 @@ pub(crate) fn used_second(sim: &mut Sim) {
 /// An attack of yours hit somebody.
 pub(crate) fn landed(sim: &mut Sim) {
     let data = sim.data.clone();
+    if let Some(r) = &mut sim.run {
+        r.quirks.danced = false;
+    }
     let beat = HZ as f32 * 60.0 / much(&data, "marching_drum", 4).max(20.0);
     let off = (sim.tick.saturating_sub(sim.beat) as f32).rem_euclid(beat);
     let me = sim.player.pos;
@@ -551,6 +557,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, m: &mut crate::d
     };
     p.strings = r.item("cut_strings");
     let q = &mut r.quirks;
+    q.danced &= !p.on_ground;
     q.held_up = if p.on_ground { 0.0 } else { (q.held_up - DT).max(0.0) };
     if q.held_up > 0.0 && !p.slamming {
         p.vel.y = p.vel.y.max(0.0);

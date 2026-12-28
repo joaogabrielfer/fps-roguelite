@@ -13,7 +13,7 @@ Up to message 195.
 | Items and relics | 1, 2, 3, 4, 5, 6, 9, 11, 31, 32, 34, 37, 39, 55, 56, 87, 92, 94, 96, 99, 106, 108, 109, 169, 184, 190 | Items | Set, to be built |
 | Masks | 1, 2, 3, 4, 9, 11, 32, 45, 47, 48, 50, 51, 56, 63, 66, 70, 77, 82, 87, 96, 99, 106, 108, 109, 130, 184, 190, 195 | Masks | Set, 10 levels |
 | Parts, sack, attachments | 1, 2, 3, 4, 9, 11, 35, 46, 56, 57, 58, 61, 63, 65, 66, 71, 73, 77, 78, 79, 80, 82, 86, 87, 88, 90, 94, 96, 98, 99, 106, 108, 109, 128, 130, 131, 132, 133, 143, 148, 151, 168, 172, 176, 177, 184, 186, 190 | Weapon | Set for all six weapons |
-| Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143, 151, 168, 172, 176, 186, 187 | Weapon | Set, to be built |
+| Second attacks | 19, 55, 66, 96, 99, 108, 109, 111, 130, 131, 133, 143, 151, 168, 172, 176, 186, 187, 196 | Weapon | Set, to be built |
 | Whip | 9, 11, 14, 19, 25, 28, 31, 55, 66, 94, 96, 99, 108, 109, 132, 133, 172, 176, 190 | Weapon | Built |
 | Shotgun | 1, 3, 4, 14, 25, 28, 31, 53, 66, 94, 99, 128, 133, 143, 148, 184, 186, 187, 190 | Weapon | Built |
 | Gauntlets | 1, 3, 4, 109, 143, 151, 152, 158, 159, 177, 178, 181, 182, 184, 190 | Weapon | Built without parts, hits in a row of four |
@@ -55,3 +55,4 @@ Up to message 195.
 | 190 | The report on the second design round | `sprint-2.html` |
 | 128 | The game was broken, and every part has to look and feel different | `parts.html` |
 | 192, 193 | Helpers: DeepSeek for code, Opus only for models and design | |
+| 197 | The card of Reverse Choke had its old picture | |
