@@ -416,6 +416,25 @@ fn rare_things_are_as_rare_as_they_should_be() {
 }
 
 #[test]
+fn censer_and_yo_yo_do_not_come_up_for_the_whip_and_stage_fright_waits() {
+    for weapon in ["whip", "shotgun"] {
+        let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+        s.step(&Input::default(), &[Command::Run(weapon.into())]);
+        let mut seen = vec![];
+        for _ in 0..600 {
+            if let Some(card) = sim::items::any_item(&mut s) {
+                if let Thing::Item(id) = card.what {
+                    seen.push(id);
+                }
+            }
+        }
+        assert!(seen.iter().any(|i| i == "rooster"), "{weapon}: no item came up");
+        assert!(!seen.iter().any(|i| i == "censer" || i == "yo_yo"), "{weapon}: {seen:?}");
+        assert!(!seen.iter().any(|i| i == "stage_fright"), "{weapon}: stage fright came up");
+    }
+}
+
+#[test]
 fn something_you_found_can_be_left_there() {
     let mut s = Sim::new(data(), "grey_room", 7).unwrap();
     s.step(&Input::default(), &[Command::Run("whip".into())]);

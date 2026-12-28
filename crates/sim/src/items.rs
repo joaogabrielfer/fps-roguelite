@@ -193,6 +193,8 @@ fn left(sim: &Sim, kind: ItemKind) -> Vec<Card> {
             && !d.boss
             && !r.item(id)
             && !r.quirks.gone.iter().any(|g| g == id)
+            && !d.waits
+            && !d.not.iter().any(|w| w == main)
             && (d.weapon.is_empty() || d.weapon == *main)
             && (!d.loads || w.magazine > 0)
             && (!d.fighting || w.second.is_some())

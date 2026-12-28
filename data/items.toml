@@ -2,7 +2,8 @@
 # kind: "item" comes up among the level-ups and at the stall. "relic" is rare, on a metal card, and lies behind a door.
 #       "single" is one of a kind: at most one in a run, and only behind a double door, a red one or a small boss.
 # much: the numbers it works with. second: the second attack it brings, from `others` in the weapon's file.
-# weapon: only for this one. loads: only for weapons that reload. fighting: only for weapons with a second attack.
+# weapon: only for this one. not: never for these weapons. loads: only for weapons that reload. fighting: only for weapons with a second attack.
+# waits: it doesn't come up for now. You can still try it in the grey room.
 
 # --- On its own -----------------------------------------------------------------
 
@@ -85,12 +86,14 @@ kind = "item"
 name = "Censer"
 text = "Second attack: hold to swing the one you caught through the others"
 weapon = "whip"
+not = ["whip"]                  # the whip has the same as parts
 second = "swing"
 [yo_yo]
 kind = "item"
 name = "Yo-Yo"
 text = "Second attack: you fly at each other, and they bounce to where you look"
 weapon = "whip"
+not = ["whip"]                  # the whip has the same as parts
 second = "yank"
 
 # --- Relics -------------------------------------------------------------------------
@@ -139,6 +142,7 @@ kind = "single"
 name = "Stage Fright"
 text = "Special ones become normal people. Every tenth normal one becomes special"
 much = [10]
+waits = true                    # until the acts have special enemies
 [crown_of_teeth]
 kind = "single"
 name = "Crown of Teeth"
