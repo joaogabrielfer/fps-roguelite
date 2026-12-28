@@ -130,11 +130,22 @@ pub struct Ideas {
     pub takes: bool,
     /// Every kind of enemy has its own warning.
     pub calls: bool,
+    /// Kills in a row without a hit bring one more player, and a hit sends one home.
+    pub lineup: bool,
 }
 impl Ideas {
     pub fn of(feel: &crate::feel::Feel) -> Ideas {
         let on = |id: &str| feel.get(id, "on") > 0.0;
-        Ideas { tune: on("song_tune"), end: on("song_end"), room: on("song_room"), brass: on("song_brass"), key: on("song_key"), takes: on("more_takes"), calls: on("enemy_calls") }
+        Ideas {
+            tune: on("song_tune"),
+            end: on("song_end"),
+            room: on("song_room"),
+            brass: on("song_brass"),
+            key: on("song_key"),
+            takes: on("more_takes"),
+            calls: on("enemy_calls"),
+            lineup: on("band_lineup"),
+        }
     }
 }
 
@@ -688,6 +699,8 @@ pub struct Scene {
     pub mood: &'static str,
     /// How many rooms of this run you have been in. The songs take turns.
     pub room: usize,
+    /// Kills in a row without a hit, less the hits. Each one brings a player into the band, each hit sends one home.
+    pub clean: u32,
     /// How far the song may go: `small`, `middle`, `big`, `boss` or `end`. Nothing if it doesn't matter.
     pub part: &'static str,
     /// How many are after you, and how many of them are close. Somebody at arm's length is 1.
@@ -1288,28 +1301,25 @@ impl Sounds {
         ASKED.part.store(bars.map_or(0, |b| pages(b[0] as usize, b[1] as usize, scene.part == "end")), Ordering::Relaxed);
         // In the first rooms not everybody is there yet.
         let few = table.filter(|_| self.show.as_ref().is_none_or(|s| !s.band)).and_then(|b| b.get("few")?.get(scene.part)?.as_table());
+        // The players of the song, in the order kills in a row without a hit bring them in.
+        let song_name = self.songs.get(song).map(String::as_str).unwrap_or("");
+        let song_def = table.and_then(|b| b.get("song")).and_then(|s| s.get(song_name)).and_then(|v| v.as_table());
+        let players: Vec<&str> = song_def.and_then(|s| s.get("players")).and_then(|p| p.as_array()).map(|l| l.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default();
+        let fights = scene.mood == "fight";
+        let lineup = self.ideas.lineup && matches!(scene.mood, "fight" | "ash") && !players.is_empty();
+        let count = (get("players_start", 1.0).max(0.0) as usize + scene.clean as usize).min(players.len());
+        let loud_players = get("players_loud", 1.0);
         for (i, name) in LAYERS.iter().enumerate().filter(|l| l.0 < NIGHT) {
-            let loud = rest.or(mood).and_then(|l| l.get(*name)).map_or(0.0, |v| match v.as_table() {
-                None => number(v).unwrap_or(0.0),
-                // Louder with something: nothing at `from`, all of it at `full`.
-                Some(t) => {
-                    let get = |key: &str, or: f32| t.get(key).and_then(number).unwrap_or(or);
-                    let x = match t.get("by").and_then(|b| b.as_str()) {
-                        Some("heat") => heat,
-                        Some("flow") => flow,
-                        Some("near") => near,
-                        Some("tired") => gone,
-                        _ => 1.0,
-                    };
-                    let (from, full) = (get("from", 0.0), get("full", 1.0));
-                    get("loud", 1.0) * ((x - from) / (full - from).max(0.001)).clamp(0.0, 1.0)
-                }
-            });
+            let loud = rest.or(mood).and_then(|l| l.get(*name)).map_or(0.0, |v| layer_at(Some(v), heat, flow, near, gone));
             // A storm wakes the band up, and on a dry night it plays less.
             let more = table.and_then(|b| b.get(if scene.storm > 0.0 { "storm" } else { "dry" })?.get(*name)).and_then(number).unwrap_or(0.0);
-            let fights = scene.mood == "fight";
-            let loud = loud * if fights { few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0) } else { 1.0 };
-            ASKED.layers[i].set((loud + if fights { more * scene.storm.abs() } else { 0.0 }).max(0.0));
+            let storm = if fights { more * scene.storm.abs() } else { 0.0 };
+            let loud = if lineup && let Some(k) = players.iter().position(|p| *p == *name) {
+                if k < count { loud_players + storm } else { 0.0 }
+            } else {
+                loud * if fights && !lineup { few.and_then(|f| number(f.get(*name)?)).unwrap_or(1.0) } else { 1.0 } + storm
+            };
+            ASKED.layers[i].set(loud.max(0.0));
         }
         let crowd = (scene.people as f32 / get("crowd", 24.0)).min(1.0);
         let all = get("loud", 1.0) * (1.0 + get("crowd_louder", 0.0) * crowd) * (1.0 - (1.0 - get("tired_loud", 0.7)) * gone);
@@ -1383,6 +1393,27 @@ fn files_of(songs: &[String]) -> Vec<String> {
     };
     let first = songs.first().map_or("", |s| s);
     (0..LAYERS.len()).map(|i| name(first, i)).chain(songs.iter().skip(1).flat_map(|s| (0..OWN).map(move |i| name(s, i)))).collect()
+}
+
+/// One layer of a mood: a number, or a table that grows with heat, flow, near or how tired the candle is.
+fn layer_at(v: Option<&toml::Value>, heat: f32, flow: f32, near: f32, gone: f32) -> f32 {
+    let Some(v) = v else { return 0.0 };
+    match v.as_table() {
+        None => number(v).unwrap_or(0.0),
+        // Louder with something: nothing at `from`, all of it at `full`.
+        Some(t) => {
+            let get = |key: &str, or: f32| t.get(key).and_then(number).unwrap_or(or);
+            let x = match t.get("by").and_then(|b| b.as_str()) {
+                Some("heat") => heat,
+                Some("flow") => flow,
+                Some("near") => near,
+                Some("tired") => gone,
+                _ => 1.0,
+            };
+            let (from, full) = (get("from", 0.0), get("full", 1.0));
+            get("loud", 1.0) * ((x - from) / (full - from).max(0.001)).clamp(0.0, 1.0)
+        }
+    }
 }
 
 fn number(v: &toml::Value) -> Option<f32> {
@@ -1465,6 +1496,8 @@ fn load(files: &Files, name: &str) -> Result<Sound, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The band's plan is kept in one place, so tests that ask it take turns.
+    static ASKED_LOCK: Mutex<()> = Mutex::new(());
 
     /// Two layers that count their own samples, one of them half as long as the other.
     fn counting() -> Vec<Piece> {
@@ -1610,11 +1643,12 @@ mod tests {
 
     #[test]
     fn after_a_fight_the_drums_stop_and_somebody_goes_on() {
+        let _lock = ASKED_LOCK.lock().unwrap();
         let mut s = filming(&[]);
         let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
         s.table = t;
         s.songs = vec!["stomp".into(), "chase".into()];
-        let at = |mood| Scene { mood, room: 0, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let at = |mood| Scene { mood, room: 0, clean: 0, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
         let mut last = None;
         for _ in 0..20 {
             s.heat = 1.0;
@@ -1628,6 +1662,33 @@ mod tests {
         s.band(&at("stall"), 0.016);
         s.band(&at("calm"), 0.016);
         assert_eq!(s.rest, None);
+    }
+
+    #[test]
+    fn kills_without_a_hit_bring_one_more_player_each() {
+        let _lock = ASKED_LOCK.lock().unwrap();
+        let mut s = filming(&[]);
+        let t: Table = std::fs::read_to_string(data().join("sound.toml")).unwrap().parse().unwrap();
+        s.table = t;
+        s.songs = vec!["stomp".into(), "chase".into()];
+        s.ideas = Ideas { lineup: true, ..Default::default() };
+        let at = |clean| Scene { mood: "fight", room: 0, clean, part: "", people: 0, near: 0.0, speed: 0.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.0, storm: 0.0, drunk: 0.0, burning: false };
+        let layer = |name: &str| ASKED.layers[LAYERS.iter().position(|l| *l == name).unwrap()].get();
+        let order = ["bass", "drums", "guitars", "heat"];
+        for clean in 0..=order.len() {
+            s.band(&at(clean as u32), 0.016);
+            for (i, name) in order.iter().enumerate() {
+                assert_eq!(layer(name) > 0.0, i <= clean, "clean {clean}: {name} is {}", layer(name));
+            }
+        }
+        assert!(layer("bass") > 0.5 && layer("heat") > 0.5, "the first and the last are clear");
+        // Turned off, the band follows the heat again and has everybody there even with no kills.
+        s.ideas.lineup = false;
+        s.heat = 1.0;
+        s.band(&at(0), 0.016);
+        for name in order {
+            assert!(layer(name) > 0.0, "off: {name}");
+        }
     }
 
     #[test]
@@ -1806,11 +1867,12 @@ mod tests {
 
     #[test]
     fn the_bells_stay_under_the_shots_and_the_music() {
+        let _lock = ASKED_LOCK.lock().unwrap();
         let mut s = filming(&["shot", "kill", "pop"]);
         // The band in a hot fight, eight seconds of it.
         let layers: Vec<Piece> = files_of(&["stomp".into()]).iter().map(|n| piece(&std::fs::read(data().join(format!("sounds/{n}.ogg"))).unwrap()).unwrap()).collect();
         (s.heat, s.flow) = (0.7, 0.5);
-        s.band(&Scene { mood: "fight", room: 0, part: "", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
+        s.band(&Scene { mood: "fight", room: 0, clean: 99, part: "", people: 40, near: 1.0, speed: 10.0, life: 1.0, under: false, volume: 1.0, night: 1.0, rain: 0.35, storm: 0.0, drunk: 0.0, burning: false }, 0.016);
         let mut music = vec![0.0; RATE as usize * 8 * 2];
         Player::new().add(&layers, &ASKED, &mut music, RATE as f32);
         let music: Vec<[f32; 2]> = music[RATE as usize * 4..].chunks(2).map(|c| [c[0], c[1]]).collect();

@@ -1863,6 +1863,7 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
         mood,
         part,
         room: run.map_or(0, |r| r.room as usize),
+        clean: run.map_or(0, |r| r.clean),
         people: sim.enemies.iter().filter(|e| e.alive()).count(),
         near: sim.enemies.iter().filter(|e| e.alive()).map(|e| (1.15 - e.pos.distance(sim.player.pos) / 13.0).clamp(0.0, 1.0)).sum(),
         speed: sim.player.vel.length(),

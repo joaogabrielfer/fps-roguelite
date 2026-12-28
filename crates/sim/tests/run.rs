@@ -91,6 +91,29 @@ fn the_candle_burns_and_every_kill_gives_some_back() {
 }
 
 #[test]
+fn kills_without_a_hit_bring_players_and_a_hit_sends_one_home() {
+    let mut s = quiet();
+    assert_eq!(the(&s).clean, 0);
+    kill(&mut s);
+    kill(&mut s);
+    assert_eq!(the(&s).clean, 2);
+    // One hit sends one home, not all of them.
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).clean, 1);
+    wait(&mut s, 0.5);
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).clean, 0);
+    wait(&mut s, 0.5);
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).clean, 0, "nobody left to send home");
+    // The next street starts with nobody more.
+    kill(&mut s);
+    assert_eq!(the(&s).clean, 1);
+    s.step(&Input::default(), &[Command::Room(1)]);
+    assert_eq!(the(&s).clean, 0);
+}
+
+#[test]
 fn a_full_street_burns_the_candle_faster_and_an_empty_one_hardly() {
     let mut s = quiet();
     crowd(&mut s);

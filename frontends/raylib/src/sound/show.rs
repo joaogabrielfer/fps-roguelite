@@ -24,8 +24,11 @@ pub(super) enum Does {
 }
 
 pub(super) struct Show {
-    /// Which one in the list of effects.
+    /// Which one in the list of effects, and its name.
     of: usize,
+    id: String,
+    /// Kills in a row in this show.
+    clean: u32,
     began: f64,
     list: Vec<(f32, Does)>,
     next: usize,
@@ -73,6 +76,7 @@ pub(super) fn plan(id: &str) -> Option<(Vec<(f32, Does)>, f32)> {
         "steps" => (after(0.31, &[Step; 8]), 3.4),
         "wind" => (vec![], 3.2),
         "band" => (vec![], 6.0),
+        "band_lineup" => (after(0.55, &[Kill; 6]), 5.0),
         _ => return None,
     })
 }
@@ -87,6 +91,8 @@ impl Sounds {
         let bell = of("kill_sound", "volume");
         self.show = Some(Show {
             of: i,
+            id: list[i].id.clone(),
+            clean: 0,
             began: self.time(),
             list: plan,
             next: 0,
@@ -138,7 +144,18 @@ impl Sounds {
     /// The band plays as in a fight, and as after one when the last of them is dead.
     pub(super) fn staged(&self, scene: &Scene) -> Scene {
         match &self.show {
-            Some(s) if s.band => Scene { mood: if s.empty { "calm" } else { "fight" }, under: false, people: 12, near: 0.5, speed: 0.0, life: 1.0, drunk: 0.0, burning: false, ..*scene },
+            Some(s) if s.band => Scene {
+                mood: if s.id == "band_calm" || s.empty { "calm" } else { "fight" },
+                under: false,
+                people: 12,
+                near: 0.5,
+                speed: 0.0,
+                life: if s.id == "band_tired" { 0.0 } else { 1.0 },
+                drunk: 0.0,
+                burning: s.id == "band_solo",
+                clean: if s.id == "band_lineup" { s.clean } else { 99 },
+                ..*scene
+            },
             _ => *scene,
         }
     }
@@ -160,6 +177,7 @@ impl Sounds {
             match what {
                 Does::Play(name) => self.play(name, 1.0, 1.0),
                 Does::Kill => {
+                    s.clean = s.clean.saturating_add(1);
                     self.play("kill", 0.9, 1.0);
                     self.kill(bell * 0.9, bright, 0.0);
                     if !self.sing(0.9, 0.0) {
@@ -209,6 +227,6 @@ mod tests {
             }
             n += 1;
         }
-        assert_eq!(n, 11);
+        assert_eq!(n, 12);
     }
 }
