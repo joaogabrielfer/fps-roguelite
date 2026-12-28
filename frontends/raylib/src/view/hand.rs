@@ -1342,6 +1342,7 @@ impl View {
                     whirl = Some(k);
                     left = (left.0 * (1.0 - k), left.1 + (1.5 - left.1) * k);
                 }
+                Name::Watch => {}
             }
         }
         if wear.pair() {

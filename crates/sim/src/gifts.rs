@@ -1502,7 +1502,7 @@ pub fn everything(sim: &Sim) -> Vec<Entry> {
         add(Thing::Part(id.clone()), p.rank);
     }
     for kind in [ItemKind::Item, ItemKind::Relic, ItemKind::Single, ItemKind::Gear] {
-        let fits = |d: &ItemDef| d.kind == kind && (d.weapon.is_empty() || d.weapon == r.weapon) && (loads || !d.loads) && (with_second || !d.fighting);
+        let fits = |d: &ItemDef| d.kind == kind && !d.waits && (d.weapon.is_empty() || d.weapon == r.weapon) && (loads || !d.loads) && (with_second || !d.fighting);
         for id in data.items.iter().filter(|(_, d)| fits(d)).map(|i| i.0) {
             add(Thing::Item(id.clone()), kind as usize);
         }

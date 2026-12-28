@@ -149,6 +149,10 @@ pub enum Event {
     Loaded,
     /// Kicked the ground, and everyone this close goes up.
     Stomp { at: Vec3, wide: f32 },
+    /// A heavy slam sent a wave out over the ground this far.
+    Shock { at: Vec3, wide: f32, hard: f32 },
+    /// Pallbearers picked you up over the crowd.
+    Carried { at: Vec3 },
     /// Something burning sticks to somebody.
     Lit { enemy: u32 },
     /// You sent a ball of fire back.
@@ -567,14 +571,17 @@ impl Sim {
         crate::boss::before(self);
         crate::rails::before(self);
         let along = items::before(self, &input, pressed, &mut m);
+        crate::glide::before(self, &input, pressed, &mut m);
         candle::before(self, &input, pressed, released, &mut m);
         self.player.step(&input, &m, &self.solid.clone(), &mut self.events);
-        candle::moved(self, &input);
+        candle::moved(self);
+        crate::glide::catch(self, &input);
         if along {
             items::fly_along(self);
         }
         self.stomp();
         crate::heavy::floors(self);
+        crate::heavy::slamwave(self);
         self.ram();
         self.bell();
         weapon::step(self, &input, pressed);
@@ -836,7 +843,8 @@ impl Sim {
         let kind = &data.enemies[&self.enemy(id).unwrap().kind];
         let whole = self.run.as_ref().map_or(kind.health, |r| r.small.as_ref().filter(|s| s.id == id).map_or(kind.health * r.tough(&data), |s| s.most));
         let breaks = if kind.slams > 0.0 { whole / kind.slams + 1.0 } else { 0.0 };
-        let damage = if slam { s.damage.max(breaks) } else { 0.0 };
+        let harder = if self.run.as_ref().is_some_and(|r| r.item("bone_stilts")) { crate::items::much(&data, "bone_stilts", 2) } else { 1.0 };
+        let damage = if slam { s.damage.max(breaks) * harder } else { 0.0 };
         if let Some(e) = self.enemy_mut(id).filter(|_| slam) {
             // All of you from above counts as two.
             e.shaken += 1.0;
@@ -1003,11 +1011,15 @@ impl Sim {
                 hits.push((e.id, dir * speed * d.push, speed));
             }
         }
+        // Ballast has its own wave from every slam, wider and harder the higher it was.
+        let heavy_wave = self.run.as_ref().is_some_and(|r| r.stands());
+        let stilt = self.run.as_ref().is_some_and(|r| r.item("bone_stilts"));
         let landed = self.events.iter().find_map(|e| match e {
-            Event::Land { fall, slam, .. } if *slam || self.player.sliding => Some(fall * self.player.pays),
+            Event::Land { fall, slam, .. } if (*slam && !heavy_wave) || self.player.sliding => Some((fall * self.player.pays, *slam)),
             _ => None,
         });
-        if let Some(fall) = landed.filter(|f| *f > d.land_from) {
+        if let Some((fall, slam)) = landed.filter(|(f, _)| *f > d.land_from) {
+            let fall = if slam && stilt { fall * crate::items::much(&self.data, "bone_stilts", 2) } else { fall };
             self.ring(fall, None, &mut hits, &close);
         }
         self.knock(hits, speed);

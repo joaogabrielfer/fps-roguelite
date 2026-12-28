@@ -279,6 +279,43 @@ pub(crate) fn floors(sim: &mut Sim) {
     crate::run::walk_again(sim);
 }
 
+/// A slam on the ground with Ballast sends a wave out. It is wider and harder the higher you fell.
+pub(crate) fn slamwave(sim: &mut Sim) {
+    if !sim.run.as_ref().is_some_and(|r| r.stands()) {
+        return;
+    }
+    let Some(fall) = sim.events.iter().find_map(|e| match e {
+        Event::Land { fall, slam: true, .. } => Some(*fall),
+        _ => None,
+    }) else {
+        return;
+    };
+    let data = sim.data.clone();
+    let at = sim.player.pos;
+    let a = |i: usize| much(&data, "ballast", i);
+    let wide = (a(6) + fall * a(7)).min(a(8));
+    let hard = (a(9) + fall * a(10)).min(a(11));
+    let lift = a(12);
+    sim.events.push(Event::Shock { at, wide, hard });
+    let near: Vec<(u32, Vec3)> = sim
+        .enemies
+        .iter()
+        .filter(|e| e.alive() && !e.grabbed)
+        .map(|e| (e.id, e.pos - at))
+        .filter(|(_, d)| flat(*d).length() < wide && d.y.abs() < 2.6)
+        .collect();
+    for (id, d) in near {
+        let far = flat(d).length();
+        let less = 1.0 - 0.4 * (far / wide).min(1.0);
+        let away = flat(d).normalize_or(sim.player.look().with_y(0.0).normalize_or(Vec3::X));
+        let push = away * hard * 0.35 * less + Vec3::Y * lift * (0.6 + 0.4 * less);
+        sim.hurt(id, Hurt { damage: hard * less, push, knock: true, ..Default::default() });
+        if let Some(e) = sim.enemy_mut(id).filter(|e| e.alive() && e.down > 0.0) {
+            e.fling();
+        }
+    }
+}
+
 // --- The Penitent ----------------------------------------------------------------
 
 /// On your feet, on your way, and no faster than they carry you.

@@ -1014,7 +1014,7 @@ pub struct ItemDef {
     /// Only a boss leaves it.
     #[serde(default)]
     pub boss: bool,
-    /// It doesn't come up for now. You can still try it in the grey room.
+    /// Something of it is still missing, like its model: it doesn't come up, and isn't on the grey room's table either.
     #[serde(default)]
     pub waits: bool,
     /// Not for these weapons.

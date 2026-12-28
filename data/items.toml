@@ -231,24 +231,45 @@ much = [0.12, 2.6, 0.9, 0.07, 0.16]   # part of the friction, seconds the fire s
 [false_step]
 kind = "gear"
 name = "False Step"
-text = "A quick dash. While you burn your candle a burning copy of you stays behind, and everyone runs at that"
-much = [27, 0.16, 0.9, 1.05, 2.0] # speed, seconds, seconds between two, running speed, and seconds the copy stays
+text = "A quick dash, longer the faster you already go. While you burn your candle a burning copy of you stays behind, and everyone runs at that"
+much = [30, 0.22, 0.9, 1.05, 2.0, 1.4] # speed at rest, seconds, seconds between two, running speed, seconds the copy stays, and how many times your speed you go while dashing
 [coffin_springs]
 kind = "gear"
 name = "Coffin Springs"
-text = "Hold jump as you land and you bounce. While you burn your candle twice as high, with a ring of fire"
-much = [0.78, 21, 1.07, 4.2, 34] # part of the fall, the most, jumping, how wide the ring is, how hard
+text = "Jump just as you land to bounce. A slam bounces twice as high, and each bounce in a row adds speed. While you burn your candle twice as high, with a ring of fire"
+much = [0.78, 21, 1.07, 4.2, 34, 3.0, 5, 12.5, 0.14] # part of the fall, the most, jumping, how wide the ring is, how hard, speed for each bounce in a row, how many in a row count, the least a bounce throws you, and seconds a press counts as timed
 [comet_tail]
 kind = "gear"
 name = "Comet Tail"
 text = "Every time you start to burn your candle, it throws you the way you're going. Harder every time in a row"
 much = [6.5, 5.0, 26, 1.1]      # first throw, more for every press after, the most, and steering in the air
 
+[flayed_kite]
+waits = true                   # until it has its own model
+kind = "gear"
+name = "Flayed Kite"
+text = "Hold jump while you fall to glide: look down for speed, up for height, and slide closes it into a slam. 10% more damage from the air"
+much = [5.0, 3.0, 14.0, 20.0, 0.28, 1.1, 4.0] # gravity while gliding, how fast you turn to where you look, how hard looking down pushes you, the fastest it goes, drag each second, damage from the air, and the slowest speed at which you can still pull up
+
+[bone_stilts]
+waits = true                   # until it has its own model
+kind = "gear"
+name = "Bone Stilts"
+text = "You're a head taller and step over low walls. You can't slide, but your slams are twice as hard. Nobody can grab your ankles, and it never goes together with Greased Soles"
+much = [0.6, 1.0, 2.0]          # how much taller you are, how high a step you climb, and how many times harder slams are
+
+[pallbearers]
+waits = true                   # until it has its own model
+kind = "gear"
+name = "Pallbearers"
+text = "Hold slide as you land on people and they carry you over their heads. Jump to get off. The more there are, the further you go; in an empty street it does nothing"
+much = [7.0, 2.2, 0.2, 11.0, 12] # how far around people count, how far each one carries you, how far above their heads you go, how fast, and the most people that count
+
 [ballast]
 kind = "gear"
 name = "Ballast"
-text = "Nothing pushes you, and a slam goes through wooden floors, with everybody on them. 20% more health, a bit slower. While you burn your candle the ground burns where you slam"
-much = [1.2, 0.95, 1.3, 40, 4.5, 3.0] # health, running speed, how wide and hard slams are, what a broken floor does, how wide the fire is, how long
+text = "Nothing pushes you, and every slam sends a wave along the ground that hurts and throws people down. A slam goes through wooden floors, with everybody on them. 20% more health, a bit slower. While you burn your candle the ground burns where you slam"
+much = [1.2, 0.9, 1.3, 40, 4.5, 3.0, 2.4, 0.10, 6.5, 10, 1.1, 46, 6.5] # health, running speed, how wide and hard slams are, what a broken floor does, how wide the fire is, how long, how wide the wave starts, more for every metre a second of the fall, the widest, how hard it starts, more for every metre a second, the hardest, and how high it throws people
 # --- For the revolver -------------------------------------------------------------
 
 [held_breath]

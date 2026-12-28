@@ -987,6 +987,50 @@ def comet_tail():
     return m + loop((-0.15, 0.62, -0.06)) + tube([(-0.15, 0.42, -0.06), (-0.15, 0.64, -0.06)], 0.020, 5, "iron"), (-0.15, 0.74, -0.06)
 
 
+def flayed_kite():
+    """A kite of skin on four bones, hanging from the top joint."""
+    m = slab([(0.0, 0.58), (0.34, 0.20), (0.0, -0.48), (-0.34, 0.20)], 0, 0.045, "dred", 0.02)
+    m = m + slab([(0.0, 0.44), (0.19, 0.17), (0.0, -0.28), (-0.19, 0.17)], -0.026, 0.018, "red", 0.012)
+    m = m + limb([(0.0, 0.64, -0.025), (0.0, 0.10, -0.045), (0.0, -0.5, -0.025)], [0.034, 0.026, 0.018], "bone", 6, 0.85, 0.2)
+    m = m + limb([(-0.38, 0.20, -0.035), (-0.12, 0.17, -0.055), (0.13, 0.16, -0.055), (0.38, 0.19, -0.035)], [0.022, 0.027, 0.027, 0.020], "bone", 6, 0.85, 0.2)
+    m = m + tube(curve([(0.0, -0.48, -0.01), (0.10, -0.62, 0.02), (-0.04, -0.78, 0.04), (-0.19, -0.9, 0.02)], 4), 0.016, 5, "rope")
+    for x, y in ((0.08, -0.58), (-0.02, -0.74), (-0.16, -0.86)):
+        m = m + ribbon([(x - 0.065, y + 0.035, 0.0), (x + 0.065, y - 0.035, 0.0)], 0.055, "cream", side=(0.4, 0.2, 1.0), thick=0.008)
+    return m + loop((0.0, 0.62, -0.02)), (0.0, 0.74, -0.02)
+
+
+def bone_stilts():
+    """Two long leg bones tied together with a red strap and rope."""
+    def bone(x, tilt):
+        pts = [(x, 0.52, 0.0), (x * 0.86, 0.12, 0.0), (x * 0.68, -0.26, 0.0), (x * 0.58, -0.64, 0.0)]
+        b = limb(pts, [0.115, 0.065, 0.052, 0.10], "bone", 8, 0.9, 0.25)
+        for y, r in ((0.2, 0.075), (-0.2, 0.07)):
+            b = b + tube([v(x + math.cos(a) * r, y + 0.02 * math.sin(a * 2), math.sin(a) * r * 0.8) for a in np.linspace(0, TAU, 12)], 0.022, 5, "rope", caps=False)
+        return b.moved((0, 0, 0), turn(z=tilt))
+    m = bone(-0.17, 7) + bone(0.17, -8)
+    m = m + ribbon([(-0.30, 0.44, 0.0), (-0.13, 0.60, -0.02), (0.13, 0.60, -0.02), (0.30, 0.44, 0.0)], 0.09, "dred", thick=0.022)
+    return m + loop((0.0, 0.64, -0.02)), (0.0, 0.76, -0.02)
+
+
+def pallbearers():
+    """Two grey hands reaching up out of a rope, for the card."""
+    m = Mesh()
+    for x, y, tilt in ((-0.19, -0.12, 10), (0.19, -0.20, -8)):
+        hand = limb([(0.0, -0.54, 0.0), (0.0, -0.24, 0.0), (0.0, 0.02, 0.0)], [0.10, 0.075, 0.085], "dark", 7, 0.8, 0.2)
+        hand = hand + hull([v(dx, dy + 0.15, z) for dx, dy, z in ((-0.10, -0.06, 0.055), (0.10, -0.06, 0.055), (0.12, 0.10, 0.048), (-0.12, 0.10, 0.048), (-0.09, -0.06, -0.055), (0.09, -0.06, -0.055), (0.11, 0.10, -0.048), (-0.11, 0.10, -0.048))], "lead")
+        for j in range(4):
+            fx = -0.09 + j * 0.06
+            fl = 0.20 + (0.03 if j in (1, 2) else 0.0)
+            hand = hand + limb([(fx, 0.24, 0.0), (fx + (j - 1.5) * 0.025, 0.24 + fl * 0.55, 0.008), (fx + (j - 1.5) * 0.04, 0.24 + fl, 0.0)], [0.028, 0.024, 0.018], "lead", 5, 0.85, 0.2)
+        hand = hand + limb([(-0.11, 0.12, 0.0), (-0.18, 0.21, 0.01), (-0.16, 0.31, 0.02)], [0.032, 0.026, 0.018], "lead", 5, 0.85, 0.2)
+        hand = hand + tube([v(math.cos(a) * 0.085, -0.08 + math.sin(a) * 0.02, math.sin(a) * 0.07) for a in np.linspace(0, TAU, 12)], 0.022, 5, "rope", caps=False)
+        m = m + hand.moved((x, y, 0), turn(z=tilt))
+    m = m + tube(curve([(-0.19, -0.58, 0.0), (-0.09, -0.74, 0.02), (0.0, -0.78, 0.03), (0.09, -0.73, 0.02), (0.19, -0.62, 0.0)], 3), 0.020, 5, "rope")
+    m = m + tube([(0.0, -0.70, 0.02), (0.0, 0.48, -0.03)], 0.014, 5, "rope")
+    return m + loop((0.0, 0.47, -0.03)), (0.0, 0.59, -0.03)
+
+
+
 # ---------- what they hang from ----------
 
 def steel():
@@ -1316,6 +1360,7 @@ ALL = {
     "third_arm": third_arm, "understudy": understudy, "cut_strings": strings, "stage_fright": stage_fright, "rewound": rewound,
     "candles": candles, "bellows": bellows, "second_wick": second_wick, "snuffer": snuffer, "black_wick": black_wick,
     "greased_soles": greased_soles, "false_step": false_step, "coffin_springs": coffin_springs, "comet_tail": comet_tail,
+    "flayed_kite": flayed_kite, "bone_stilts": bone_stilts, "pallbearers": pallbearers,
     "held_breath": held_breath, "sure_shot": sure_shot,
     "steel": steel, "ribbon": ribbon_loop, "gold": gold,
     "crown_of_teeth": crown,

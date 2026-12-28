@@ -38,3 +38,11 @@ back = 4.1
 up = 0.75
 side = 1.35
 turn = 0.0
+
+# Not an attack: holding the button to see yourself from outside. Behind and to the side, so you see the weapon,
+# its parts, the masks on your belt and the candle.
+[watch]
+back = 2.0
+up = 0.35
+side = -2.5
+turn = 0.0

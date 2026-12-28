@@ -608,11 +608,11 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] Later, its own round: how the game opens up ("lets later lay out the progression itself of the game")
   - Gear
     - [ ] First four: Meat Hook, Dead Man's Leap, Cat Nails, Thin Blood
-    - [ ] Then Flayed Kite ("just be careful to balance it. i dont think it should be full unrestricted flight"), Bone Stilts, Pallbearers
-    - [ ] Ballast: "i felt weak. i think it should create a shockwave. also should be a bit slower"
-    - [ ] Coffin Springs: "also weak, may need a rework, because it is faster now to just bunny hop. maybe a fix could be also when slamming i get thrown twice as high or something like this"
-    - [ ] False Step: "increase the dash distance and make it proportional to my speed"
-    - [ ] A button to see yourself in third person while you hold it
+    - [ ] Then Flayed Kite ("just be careful to balance it. i dont think it should be full unrestricted flight"), Bone Stilts, Pallbearers. **The rules are in, hidden (`waits` in items.toml) until they have their own models: `docs/MODELS_geartwo.md`**
+    - [x] Ballast: "i felt weak. i think it should create a shockwave. also should be a bit slower"
+    - [x] Coffin Springs: "also weak, may need a rework, because it is faster now to just bunny hop. maybe a fix could be also when slamming i get thrown twice as high or something like this"
+    - [x] False Step: "increase the dash distance and make it proportional to my speed"
+    - [x] A button to see yourself in third person while you hold it
   - The fists
     - [x] The four places are closed. The place "Masks" is called Cuffs now (our proposal)
     - [ ] Grindstone, Loud Mouth, Balloon Man

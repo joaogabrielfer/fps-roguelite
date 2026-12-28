@@ -196,6 +196,7 @@ pub fn fill(data: &Data, r: &Run, id: &str) -> Option<f32> {
             let most = much(data, id, 1).max(0.001);
             Some((r.quirks.clean * much(data, id, 0) / most).clamp(0.0, 1.0))
         }
+        "coffin_springs" => Some((r.flame.springs as f32 / much(data, id, 6).max(1.0)).clamp(0.0, 1.0)),
         _ => None,
     }
 }
@@ -224,6 +225,7 @@ pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
             let speed = (much(data, id, 0) * q.clean).min(much(data, id, 1)) * 100.0;
             if speed <= 0.0 { "Hit since you came in. It starts again".into() } else { format!("+{speed:.0}% attack speed until something hits you") }
         }
+        "coffin_springs" => format!("{} of {} bounces in a row", r.flame.springs, much(data, id, 6) as u32),
         "letter_to_yourself" if q.found_letter => "You found it".into(),
         "letter_to_yourself" if q.letter.is_some() => "It lies in this room".into(),
         _ => return None,
@@ -326,6 +328,15 @@ fn again(r: &mut Run, data: &Data, door: DoorKind) -> u32 {
 pub(crate) fn take(sim: &mut Sim, id: &str) {
     let data = sim.data.clone();
     let Some(r) = sim.run.as_mut().filter(|r| data.items.contains_key(id) && !r.item(id)) else { return };
+    // Two pieces that never go together: the one you put on sends the other away.
+    let other = match id {
+        "bone_stilts" => Some("greased_soles"),
+        "greased_soles" => Some("bone_stilts"),
+        _ => None,
+    };
+    if let Some(other) = other {
+        r.items.retain(|i| i != other);
+    }
     r.items.push(id.into());
     match id {
         "church_key" => r.quirks.key_act = None,
@@ -392,6 +403,7 @@ pub(crate) fn to_main(sim: &mut Sim) {
 
 /// You came into a room.
 pub(crate) fn enter(sim: &mut Sim) {
+    crate::glide::enter(sim);
     let Some(r) = &mut sim.run else { return };
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
@@ -568,7 +580,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, m: &mut crate::d
     }
     let jump = pressed & Input::JUMP != 0;
     let along = jump && q.flew.0 < much(&data, "rope_belt", 0) && r.item("rope_belt");
-    if !p.on_ground && !p.slamming && p.vel.y < 0.0 && input.has(Input::JUMP) && r.item("paper_umbrella") {
+    if !p.on_ground && !p.slamming && p.vel.y < 0.0 && input.has(Input::JUMP) && r.item("paper_umbrella") && !r.item("flayed_kite") {
         m.air.gravity *= much(&data, "paper_umbrella", 0);
         p.vel.y = p.vel.y.max(-much(&data, "paper_umbrella", 1));
     }

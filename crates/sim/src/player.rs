@@ -60,6 +60,10 @@ pub struct Player {
     pub slamming: bool,
     /// The body is in its short shape.
     pub low: bool,
+    /// How much taller the body is than usual, with Bone Stilts.
+    pub lift: f32,
+    /// Sliding is off, with Bone Stilts.
+    pub no_slide: bool,
     pub held: u8,
     /// Seconds since each thing happened.
     pub since_jump: f32,
@@ -119,6 +123,8 @@ impl Player {
             sliding: false,
             slamming: false,
             low: false,
+            lift: 0.0,
+            no_slide: false,
             held: 0,
             since_jump: LONG_AGO,
             since_slide: LONG_AGO,
@@ -151,14 +157,14 @@ impl Player {
     }
 
     pub fn half(&self, m: &Movement) -> Vec3 {
-        let h = if self.low { m.body.slide_height } else { m.body.height };
+        let h = if self.low { m.body.slide_height } else { m.body.height + self.lift };
         Vec3::new(m.body.width, h, m.body.width) * 0.5
     }
     pub fn middle(&self, m: &Movement) -> Vec3 {
         self.pos + Vec3::Y * self.half(m).y
     }
     pub fn eye(&self, m: &Movement) -> Vec3 {
-        self.pos + Vec3::Y * if self.low { m.body.slide_eye } else { m.body.eye }
+        self.pos + Vec3::Y * if self.low { m.body.slide_eye } else { m.body.eye + self.lift }
     }
     pub fn look(&self) -> Vec3 {
         look_dir(self.yaw, self.pitch)
@@ -208,6 +214,29 @@ impl Player {
         let to = if b > a && cap > 0.0 { a + (b - a) * (1.0 - a / cap).max(0.0) } else { b };
         let now = scale_to(now, to);
         self.vel = Vec3::new(now.x, self.vel.y + by.y, now.z);
+    }
+
+    /// A jump pressed just before or as you land, for Coffin Springs. It uses up the press.
+    pub(crate) fn spring_press(&mut self, window: f32) -> bool {
+        let timed = self.since_jump <= window;
+        if timed {
+            self.jump_ready = false;
+        }
+        timed
+    }
+
+    /// Off the ground again from a spring: it keeps your speed and adds a little.
+    pub(crate) fn spring(&mut self, up: f32, add: f32, m: &Movement) {
+        self.gain(add, m);
+        self.vel.y = up;
+        (self.on_ground, self.sliding, self.slamming) = (false, false, false);
+        self.jumped = true;
+        self.jump_ready = false;
+        self.since_ground = LONG_AGO;
+        self.peak = self.pos.y;
+        self.from = None;
+        self.fresh = 1.0;
+        self.kicked = None;
     }
 
     /// Thrown back up by something you landed on.
@@ -327,7 +356,10 @@ impl Player {
     fn ground_step(&mut self, wish: Vec3, slide_hit: bool, slide_held: bool, m: &Movement) {
         let mut v = flat(self.vel);
         let settled = self.since_land > m.landing.window || self.fall < 3.0;
-        if slide_hit && !self.sliding {
+        if self.no_slide {
+            self.sliding = false;
+        }
+        if slide_hit && !self.sliding && !self.no_slide {
             self.sliding = true;
             let speed = v.length();
             if speed < m.slide.boost_below && settled {
@@ -502,7 +534,7 @@ impl Player {
 
     /// Short while sliding or slamming, and tall again as soon as there is room.
     fn set_height(&mut self, m: &Movement, solid: &Solid) {
-        let want = self.sliding;
+        let want = self.sliding && !self.no_slide;
         if want == self.low {
             return;
         }
@@ -640,7 +672,7 @@ impl Player {
         self.judged_jump = false;
         self.vel = run;
         let mut gained = 0.0;
-        if slide_held || self.since_slide <= m.landing.window {
+        if !self.no_slide && (slide_held || self.since_slide <= m.landing.window) {
             self.sliding = true;
             if self.since_slide <= m.landing.window {
                 gained = self.gain(self.fall * m.landing.perfect_speed * self.pays, m);
@@ -654,7 +686,7 @@ impl Player {
                 self.fall_left = 0.5;
             }
         }
-        if self.fall >= 3.0 && !self.judged_slide && self.since_slide < 0.4 && !self.slamming {
+        if !self.no_slide && self.fall >= 3.0 && !self.judged_slide && self.since_slide < 0.4 && !self.slamming {
             self.judged_slide = true;
             events.push(Event::Timing { what: Timed::Slide, ms: -self.since_slide * 1000.0, good: false });
         }
