@@ -469,6 +469,7 @@ pub struct View {
     tails: tail::Tails,
     /// The Wrecking Ball's claw opens to 1 and closes to 0.
     claw: f32,
+    grapple: Option<hooks::Grapple>,
     /// How far the Loose Screw is turned out in the picture.
     screw_show: f32,
     fists: fists::Fists,
@@ -564,6 +565,7 @@ impl View {
             six: Default::default(),
             tails: Default::default(),
             claw: 1.0,
+            grapple: None,
             screw_show: 0.0,
             fists: Default::default(),
             spur: Default::default(),
@@ -887,6 +889,19 @@ impl View {
                         self.puff(*at, 6.0);
                         let b = self.bits.last_mut().unwrap();
                         (b.color, b.glow) = (hex("#ffd070"), true);
+                    }
+                }
+                Event::Grapple { enemy, at } => {
+                    self.grapple = Some(hooks::Grapple::new(*enemy, *at));
+                    let (loud, side) = heard(*at);
+                    snd.play_from("clang", 0.5 + 0.4 * loud, 1.5, side * 0.5);
+                    snd.play("reel", 1.0, 1.35);
+                    snd.play("dash", 0.7, 0.9);
+                    self.fov_extra += feel.get("perfect_sign", "kick") * 1.1;
+                    self.shake = self.shake.max(0.8);
+                    self.rumble = (1.0, 0.2);
+                    for _ in 0..8 {
+                        self.puff(*at, 5.0);
                     }
                 }
                 Event::Met { at, .. } => {
@@ -1999,6 +2014,7 @@ impl View {
         }
         self.cracks.retain(|c| c.age < 0.4);
         self.tails.animate(dt);
+        self.grapple = self.grapple.take().and_then(|mut g| g.step(sim, dt).then_some(g));
         for k in &mut self.markers {
             k.age += dt;
         }
@@ -2054,6 +2070,7 @@ impl View {
         self.hurts.clear();
         self.cracks.clear();
         self.tails.clear();
+        self.grapple = None;
         (self.freeze, self.flare, self.edge, self.kick, self.shake, self.weapon_kick) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         // Everything that follows slowly gets there at once.
         (self.last_yaw, self.last_pitch) = look;

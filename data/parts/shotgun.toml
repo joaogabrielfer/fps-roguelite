@@ -10,7 +10,7 @@ times = { recoil = 3.4, recoil_cap = 1.35 }
 name = "Reverse Choke"
 place = "Muzzle"
 rank = 1
-text = "Shots pull you to whoever they hit"
+text = "A hook flies out with every shot. The rope pulls you to whoever it hits, wherever they are"
 [brass_horn]
 name = "Brass Horn"
 place = "Muzzle"

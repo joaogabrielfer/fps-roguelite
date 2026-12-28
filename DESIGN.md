@@ -710,3 +710,4 @@ Two on the way, then the King.
 | 2026-12-27 | Comet Tail throws with every press of C, Church Key opens a door you didn't take, Overfull feeds the candle, Censer and Yo-Yo don't come up for the whip, Stage Fright waits for special enemies, the Beggar works for whip and fists too. New: masks Lantern and Strongman, items Coffin Nail, Lamp Oil and Tightrope. One press burns 1 second, 5 at most |
 | 2026-12-27 | The sign of a slam is a low, jagged lip of dirt in a ring, without particles. When health is low the edges go red and a heart beats |
 | 2026-12-28 | A kick in the air only throws you back when it hits somebody, so nobody can fly by kicking the air |
+| 2026-12-28 | Reverse Choke has to be felt and seen every time it works |

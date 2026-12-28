@@ -55,4 +55,4 @@ Up to message 195.
 | 190 | The report on the second design round | `sprint-2.html` |
 | 128 | The game was broken, and every part has to look and feel different | `parts.html` |
 | 192, 193 | Helpers: DeepSeek for code, Opus only for models and design | |
-| 197 | The card of Reverse Choke had its old picture | |
+| 197, 198 | Reverse Choke: its card had the old picture, and the effect is hard to notice | |

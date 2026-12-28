@@ -2119,3 +2119,7 @@ Every message about the game, in João's own words, from the first one on. Nothi
 > reverse choke still has the old image on the selecion (but not on the weapon)
 
 With a picture: the card shows the red magnet, the weapon below it the grappling hook with rope.
+
+### 198. Reverse Choke is hard to notice, 2026-12-28
+
+> and also the reverse choke feels too unnoticable, both on the effect per se and a visual indicator that i proc-ed

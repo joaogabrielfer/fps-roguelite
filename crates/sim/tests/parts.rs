@@ -294,3 +294,26 @@ fn bell_cord_starts_over_after_a_miss() {
     assert!(has(&e, |e| *e == Event::BellNote { note: 0 }), "{e:?}");
     assert_eq!(the(&s).row, 1);
 }
+
+#[test]
+fn reverse_choke_takes_you_all_the_way() {
+    // From the ground, from close and from far: you get there, and quickly.
+    for far in [6.0, 14.0, 24.0] {
+        let mut s = with("shotgun", &[part("reverse_choke")]);
+        let id = put(&mut s, "dummy", far, 0.0);
+        s.enemy_mut(id).unwrap().health = 9999.0;
+        let start = s.player.pos;
+        let mut e = go(&mut s, 0.03, Input::ATTACK);
+        assert!(has(&e, |e| matches!(e, Event::Grapple { enemy, .. } if *enemy == id)), "{far}: {e:?}");
+        let mut near = f32::MAX;
+        for _ in 0..HZ {
+            e = go(&mut s, 1.01 / HZ as f32, 0);
+            near = near.min(s.enemy(id).unwrap().pos.distance(s.player.pos));
+        }
+        assert!(near < 2.6, "{far} m: only got to {near} m, from {start} to {}", s.player.pos);
+    }
+    // Nobody there, nothing happens.
+    let mut s = with("shotgun", &[part("reverse_choke")]);
+    let e = go(&mut s, 0.2, Input::ATTACK);
+    assert!(!has(&e, |e| matches!(e, Event::Grapple { .. })) && s.player.speed() < 1.0);
+}

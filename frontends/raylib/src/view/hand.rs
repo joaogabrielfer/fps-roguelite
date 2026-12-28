@@ -58,6 +58,8 @@ impl Kit {
         let mut surfaces = Surfaces::default();
         let mut models = BTreeMap::new();
         let strung = |p: &crate::mounted::Part| p.cord.iter().filter_map(|c| Some(c.strung.as_ref()?.file.clone())).collect::<Vec<_>>();
+        // The one thing that leaves the weapon.
+        models.insert("on_grapnel".to_string(), models::pieces(files, "on_grapnel")?);
         for w in mounts.0.values() {
             for file in w.bare.models.iter().chain(&w.bare.left).cloned().chain(w.parts.values().flat_map(|p| p.hand.iter().map(|q| q.file.clone()).chain(strung(p)))) {
                 if !models.contains_key(&file) {
@@ -212,7 +214,7 @@ impl View {
             }
         }
         for on in wear.on(w.parts, false) {
-            if wear.bare.cord && wear.parts[on.part].place == "Tip" || on.piece.loaded && sim.arms.loaded == 0 {
+            if wear.bare.cord && wear.parts[on.part].place == "Tip" || on.piece.loaded && sim.arms.loaded == 0 || self.grapple.is_some() && on.piece.file == "on_reverse_choke" {
                 continue;
             }
             let moves = w.loosely.moves(wear, on.piece.with.as_ref().unwrap_or(&wear.parts[on.part].place), true);
@@ -726,6 +728,30 @@ impl View {
                 }
             }
         } else {
+            if let Some((to, out)) = self.grapple.as_ref().map(|g| g.out()) {
+                // Two strands twisted into one tight rope, from the muzzle to the hook in them.
+                let end = muzzle.lerp(self.near(eye, to, fwd, up), out);
+                let way = (end - muzzle).normalize_or(fwd);
+                let (x, y) = way.any_orthonormal_pair();
+                let n = 40;
+                let z = (to - eye).dot(fwd).max(1.5);
+                let small = (2.4 * self.lens * (end - eye).dot(fwd) / z).max(TINY * 0.35);
+                for (s, ink) in [(0.0, "#d8b47a"), (PI, "#a07842")] {
+                    let at = |i: usize| {
+                        let t = i as f32 / n as f32;
+                        let a = t * 46.0 + s;
+                        let r = 0.0075 * (TINY * (1.0 - t) + small * t);
+                        (muzzle.lerp(end, t) + (x * a.cos() + y * a.sin()) * r, r * 1.25)
+                    };
+                    for i in 0..n {
+                        let ((a, ra), (b, rb)) = (at(i), at(i + 1));
+                        loose.stick(a, b, ra, rb, hex(ink), Paint::Cloth);
+                    }
+                }
+                if let Some((_, m)) = self.kit.models.get("on_grapnel").and_then(|m| m.first()) {
+                    set.push((m, Mat4::from_translation(end) * along(way, up) * Mat4::from_scale(Vec3::splat(small * 1.3))));
+                }
+            }
             for c in self.cracks.iter().filter(|c| !c.whip && c.age < 0.06) {
                 let to = self.near(eye, c.to, fwd, up);
                 let (a, b) = (muzzle.lerp(to, 0.15 + c.age * 8.0), muzzle.lerp(to, 0.45 + c.age * 9.0));

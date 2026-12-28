@@ -828,9 +828,10 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     if !second {
         bell_hit(sim, !hurt.is_empty());
     }
-    if choke && !hurt.is_empty() {
-        sim.player.push(look * 13.0, 22.0);
-        sim.player.slamming = false;
+    // The hook goes into the one most of the shot hit.
+    let reeled = hits.iter().filter(|_| choke).max_by(|a, b| a.3.total_cmp(&b.3).then(b.0.cmp(&a.0))).map(|h| h.0);
+    if let Some(id) = reeled {
+        reel(sim, data, id);
     }
     let mut snapped = vec![];
     for (id, damage, sweet, k, glass) in hits {
@@ -851,6 +852,10 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
         let mut push = look * def.push * force + Vec3::Y * def.lift * force;
         if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {
             push = Vec3::new(-look.x * 9.0, push.y.max(3.0), -look.z * 9.0);
+        }
+        if reeled == Some(id) {
+            // They stay where the hook has them, and you come to them.
+            push *= 0.15;
         }
         sim.hurt(id, Hurt { damage, push, sweet, crit, knock: false, crash: false, burn: false });
         if glass {
@@ -877,6 +882,27 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
     }
     crate::revolver::after(sim, data, def, second, eye, look, before);
 }
+
+/// Reverse Choke: the rope pulls you off your feet and to them, faster the further away they are.
+fn reel(sim: &mut Sim, data: &Data, id: u32) {
+    let Some(at) = sim.enemy(id).map(|e| e.middle(&data.enemies[&e.kind])) else { return };
+    sim.events.push(Event::Grapple { enemy: id, at });
+    let p = &mut sim.player;
+    let to = at - p.middle(&data.movement);
+    let far = to.length();
+    if far < REEL_NEAR {
+        return;
+    }
+    let dir = to / far;
+    let fast = (REEL_SPEED.0 + far * REEL_SPEED.1).min(REEL_SPEED.2).max(p.vel.dot(dir));
+    // What you had to the sides stays by half. And a little up, so you come down where they are.
+    let aside = (p.vel - dir * p.vel.dot(dir)) * 0.5;
+    p.vel = dir * fast + aside.with_y(0.0) + Vec3::Y * (data.movement.air.gravity * far / fast * 0.5).clamp(2.5, 9.0);
+    (p.on_ground, p.slamming, p.sliding) = (false, false, false);
+}
+/// Closer than this there is nothing to pull. Then how fast at least, how much more for every metre, and at most, in m/s.
+const REEL_NEAR: f32 = 2.2;
+const REEL_SPEED: (f32, f32, f32) = (17.0, 0.7, 34.0);
 
 /// The ground shakes: everyone around your feet goes up.
 fn ring(sim: &mut Sim, data: &Data, def: &Attack) {

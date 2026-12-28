@@ -267,6 +267,8 @@ pub enum Event {
     BellNote { note: u32 },
     /// The Tailwhip swept from one yaw to another, both in radians.
     Tail { from: f32, to: f32, range: f32 },
+    /// The hook of the Reverse Choke bit into somebody, and the rope pulls you there.
+    Grapple { enemy: u32, at: Vec3 },
     /// A Fish Hook tore out.
     Torn { enemy: u32, at: Vec3 },
     /// A shot went through the Glass Eye's glowing spot.

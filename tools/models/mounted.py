@@ -97,6 +97,22 @@ def reverse_choke():
     return m
 
 
+def grapnel():
+    """The hook of the Reverse Choke on its way. It flies along -z, and the rope is tied to it at the origin."""
+    m = ahead([(0.012, 0.0), (0.010, 0.016), (-0.020, 0.018), (-0.024, 0.026), (-0.040, 0.026), (-0.044, 0.018), (-0.130, 0.015), (-0.160, 0.024), (-0.176, 0.0)], many(8, 24), "steel", smooth=40)
+    for i in range(4):
+        a = math.radians(45 + 90 * i)
+        out, t = v(math.cos(a), math.sin(a), 0), v(-math.sin(a), math.cos(a), 0)
+        at = lambda r, z: out * r + v(0, 0, z)
+        line = curve([at(0.012, -0.150), at(0.050, -0.182), at(0.100, -0.176), at(0.132, -0.130), at(0.138, -0.080)], many(2, 6))
+        m = m + tube(line, list(np.linspace(0.0140, 0.0085, len(line))), many(5, 14), "steel", flat=1.25, smooth=60)
+        c = at(0.138, -0.086)
+        m = m + hull([c + t * 0.024, c - t * 0.024, c + out * 0.007, c - out * 0.007, c + v(0, 0, -0.022), at(0.130, -0.022)], "steel2", 25)
+    # The knot, with its end sticking out.
+    m = m + knob((0, 0, 0.016), (0.022, 0.022, 0.020), "rope")
+    return m + tube([v(0.014, 0.004, 0.018), v(0.036, 0.018, 0.034), v(0.046, 0.012, 0.052)], [0.008, 0.007, 0.006], many(4, 8), "rope")
+
+
 def brass_horn():
     n = many(16, 56)
     m = ahead([(0.060, 0.066), (0.056, 0.080), (0.036, 0.082), (0.030, 0.076), (0.000, 0.074), (-0.040, 0.058), (-0.100, 0.056), (-0.150, 0.068), (-0.190, 0.092), (-0.222, 0.128), (-0.240, 0.168), (-0.246, 0.180), (-0.244, 0.187), (-0.250, 0.184),
@@ -496,7 +512,7 @@ LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, 
 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
-HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, brass_horn, long_tom, both_barrels, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel,
+HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, grapnel, brass_horn, long_tom, both_barrels, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel,
                                        riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, ball_and_chain)}
 
 # The parts of the revolver have a file of their own, together with it.
