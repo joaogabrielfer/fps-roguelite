@@ -192,7 +192,7 @@ fn sweep(sim: &mut Sim, data: &Data, s: &mut Swing, hand: Vec3, yaw: f32, was: f
         if let Some(e) = sim.enemy_mut(id) {
             e.fling();
             if hooks {
-                e.hooked = Some((0.55, damage * 0.45));
+                e.hooked = Some(damage);
             }
         }
         let at = sim.iron.as_ref().map_or(hand + out * 2.0, |i| i.at);

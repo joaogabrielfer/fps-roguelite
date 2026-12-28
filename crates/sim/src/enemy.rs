@@ -82,8 +82,8 @@ pub struct Enemy {
     pub loads: u32,
     /// Something burning on it: seconds left, how wide it goes off and how much it hurts.
     pub fuse: Option<(f32, f32, f32)>,
-    /// Hooks that tear out after this many seconds, and how much that hurts.
-    pub hooked: Option<(f32, f32)>,
+    /// A Fish Hook is in them: the damage of the hit that put it there.
+    pub hooked: Option<f32>,
     /// The speed it just lost against a wall or the floor.
     pub crash: f32,
     /// Seconds since you ran into it.

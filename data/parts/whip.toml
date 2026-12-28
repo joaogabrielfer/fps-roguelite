@@ -72,7 +72,7 @@ text = "It swings with you. Turn while you hit and the tail sweeps through every
 name = "Fish Hooks"
 place = "Tip"
 rank = 0
-text = "They stay in. A moment later they tear out and it hurts again"
+text = "They stay in on a line you can see. At six metres they all tear out, and going faster hurts them more"
 [needle]
 name = "Needle"
 place = "Tip"

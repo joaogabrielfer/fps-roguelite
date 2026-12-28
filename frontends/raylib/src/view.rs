@@ -28,6 +28,7 @@ mod blaze;
 mod den;
 mod six;
 mod tail;
+mod hooks;
 mod fists;
 mod hand;
 mod movers;
@@ -1222,6 +1223,14 @@ impl View {
                     self.tails.add(*from, *to, *range);
                     snd.play("swing", 0.8, 1.12);
                 }
+                Event::Torn { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("snap", 0.55 + 0.45 * loud, 1.25, side * 0.5);
+                    self.shake = self.shake.max(0.35);
+                    for _ in 0..7 {
+                        self.puff(*at, 3.6);
+                    }
+                }
                 Event::Bell { at } | Event::Bang { at } => {
                     snd.play(if matches!(e, Event::Bell { .. }) { "bell" } else { "bang" }, 1.0, 1.0);
                     self.shake = self.shake.max(1.0);
@@ -2089,6 +2098,7 @@ impl View {
             self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
             self.streaks(eye, &mut loose);
             self.tails.draw(sim, feet, self.time, eye, k, &mut loose);
+            hooks::draw(sim, feet, eye, self.time, k, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
                 g.fog(60.0);

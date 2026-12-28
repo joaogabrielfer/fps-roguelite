@@ -532,6 +532,38 @@ fn tail_step(sim: &mut Sim, data: &Data) {
     sim.arms.tail = Some(t);
 }
 
+/// Fish Hooks tear out together once you get this far away from any of them.
+const HOOK_REACH: f32 = 6.0;
+
+/// Fish Hooks stay in until you get away; then all of them tear out at once, harder the faster you go.
+pub(crate) fn hooks(sim: &mut Sim) {
+    let me = sim.player.pos;
+    let hooked: Vec<(u32, f32)> = sim.enemies.iter().filter(|e| e.alive() && e.hooked.is_some()).map(|e| (e.id, e.hooked.unwrap_or(0.0))).collect();
+    for e in sim.enemies.iter_mut().filter(|e| !e.alive() && e.hooked.is_some()) {
+        e.hooked = None;
+    }
+    if hooked.is_empty() {
+        return;
+    }
+    let far = hooked.iter().any(|(id, _)| sim.enemy(*id).is_some_and(|e| e.pos.distance(me) >= HOOK_REACH));
+    if !far {
+        return;
+    }
+    let speed = sim.player.speed();
+    let scale = (0.45 + 0.10 * speed).min(2.8);
+    let data = sim.data.clone();
+    for (id, base) in hooked {
+        if let Some(e) = sim.enemy_mut(id) {
+            e.hooked = None;
+        }
+        let Some(e) = sim.enemy(id) else { continue };
+        let at = e.middle(&data.enemies[&e.kind]);
+        let push = crate::player::flat(me - e.pos).normalize_or_zero() * 5.0 + Vec3::Y * 1.5;
+        sim.events.push(Event::Torn { enemy: id, at });
+        sim.hurt(id, Hurt { damage: base * scale, push, sweet: false, crit: false, knock: false, crash: false, burn: false });
+    }
+}
+
 /// How many times harder something hits because you're fast. Falling counts too.
 pub fn run_up(sim: &Sim, def: &Attack) -> f32 {
     1.0 + (def.run_up * (sim.player.vel.length() - 8.0)).clamp(0.0, def.run_up_most)
@@ -817,7 +849,7 @@ pub(crate) fn line(sim: &mut Sim, data: &Data, def: &Attack, second: bool, eye: 
         let (damage, crit) = crate::run::worth(sim, id, damage);
         let damage = crate::revolver::hand(sim, data, id, damage);
         if hooks && let Some(e) = sim.enemy_mut(id) {
-            e.hooked = Some((0.55, damage * 0.45));
+            e.hooked = Some(damage);
         }
         let mut push = look * def.push * force + Vec3::Y * def.lift * force;
         if pulls && sim.enemy(id).is_some_and(|e| e.pos.distance(eye) > def.range * 0.75) {

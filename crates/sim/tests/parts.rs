@@ -137,6 +137,40 @@ fn tailwhip_sweeps_the_side_you_turn_through() {
 }
 
 #[test]
+fn fish_hooks_stay_in_and_all_tear_out_at_six_metres() {
+    let mut s = with("whip", &[part("fish_hooks")]);
+    let (a, b) = (put(&mut s, "dummy", 3.0, 0.0), put(&mut s, "dummy", 4.2, 0.0));
+    s.enemy_mut(a).unwrap().health = 9999.0;
+    s.enemy_mut(b).unwrap().health = 9999.0;
+    let e = crack(&mut s);
+    assert!(s.enemy(a).unwrap().hooked.is_some() && s.enemy(b).unwrap().hooked.is_some(), "{e:?}");
+    // They stay in, not tearing out by themselves.
+    let later = go(&mut s, 1.5, 0);
+    assert!(!has(&later, |e| matches!(e, Event::Torn { .. })), "a hook tore out by itself");
+    assert!(s.enemy(a).unwrap().hooked.is_some() && s.enemy(b).unwrap().hooked.is_some());
+    // Getting six metres away tears every one of them out at once.
+    s.player.pos -= sim::look_dir(s.player.yaw, 0.0) * 4.0;
+    s.player.vel = Vec3::ZERO;
+    let e = go(&mut s, 0.05, 0);
+    assert_eq!(e.iter().filter(|e| matches!(e, Event::Torn { .. })).count(), 2, "{e:?}");
+    assert!(s.enemy(a).unwrap().hooked.is_none() && s.enemy(b).unwrap().hooked.is_none());
+    assert!(damage(&e, a) > 5.0 && damage(&e, b) > 5.0, "{e:?}");
+
+    // The faster you go when they tear, the more it hurts.
+    let torn = |fast: bool| {
+        let mut s = with("whip", &[part("fish_hooks")]);
+        let id = put(&mut s, "dummy", 3.0, 0.0);
+        s.enemy_mut(id).unwrap().health = 9999.0;
+        crack(&mut s);
+        s.player.pos -= sim::look_dir(s.player.yaw, 0.0) * 4.0;
+        s.player.vel = sim::look_dir(s.player.yaw, 0.0) * if fast { 16.0 } else { 0.0 };
+        damage(&go(&mut s, 0.05, 0), id)
+    };
+    let (slow, fast) = (torn(false), torn(true));
+    assert!(fast > slow * 1.5, "slow {slow}, fast {fast}");
+}
+
+#[test]
 fn bell_cord_starts_over_after_a_miss() {
     let mut s = with("whip", &[part("bell_cord")]);
     let id = put(&mut s, "dummy", 4.0, 0.0);
