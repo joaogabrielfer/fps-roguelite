@@ -561,3 +561,4 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - Sounds and music that react to play
 - Your picture and feel settings as the defaults
 - [~] **The third design round:** `board/sprint-3.html`, waiting for João's report. Eight code tasks run with DeepSeek helpers next to it (see `board/handoff.md`)
+- [x] **Message 194:** "when i press the button before going into some room (be that choosing from card, clicking from the main menu, etc) i also attack. fix this". Fixed: a button pressed in a menu only counts after you let go of it. A button you already held in the fight goes on
