@@ -388,15 +388,30 @@ impl<'a> Hud<'a> {
         let n = w.magazine.max(1);
         let step = 360.0 / n as f32;
         let gap = if n > 8 { 4.0 } else { 7.0 };
+        // The last one of the Ninth Chamber is gold and has a point on it, and it swells when its turn has come.
+        let ninth = sim.run.as_ref().is_some_and(|r| r.part("seventh_chamber"));
+        let next = ninth && a.loaded == 1 && a.reloading <= 0.0;
+        let beat = if next { 0.5 + 0.5 * (view.time * 9.0).sin() } else { 0.0 };
+        if ninth {
+            let on = a.loaded > 0;
+            let (c, k) = if on { (GOLD, if busy { 0.7 } else { 1.0 }) } else { (DIM, 0.4) };
+            let (low, tall, half) = (r + 3.5 * u, (if next { 6.0 + 2.0 * beat } else { 4.0 }) * u, if next { 4.5 } else { 3.5 } * u);
+            for (thick, c, k) in [(4.0, INK, if on { 0.6 } else { 0.35 }), (2.0, c, k)] {
+                stroke(x - half, y - low, x, y - low - tall, thick * u, c, k);
+                stroke(x + half, y - low, x, y - low - tall, thick * u, c, k);
+            }
+        }
         for i in 0..n {
             let mid = -90.0 + i as f32 * step;
             let (from, to) = (mid - step * 0.5 + gap, mid + step * 0.5 - gap);
             let on = i < a.loaded;
-            let thick = if on && c == GOLD { 3.0 } else { 2.0 } * u;
+            let last = ninth && i == 0;
+            let c = if last { GOLD } else { c };
+            let thick = if last && next { 4.0 } else if on && c == GOLD { 3.0 } else { 2.0 } * u;
             arc(x, y, r, thick + 2.0 * u, from - 2.0, to + 2.0, INK, if on { 0.6 } else { 0.35 });
             arc(x, y, r, thick, from, to, if on { c } else { DIM }, if on { if busy { 0.6 } else { 0.95 } } else { 0.35 });
         }
-        let out = r + 6.0 * u;
+        let out = r + if ninth { 14.0 } else { 6.0 } * u;
         let part = |from: f32, to: f32, k: f32, c: Rgb| {
             arc(x, y, out, 4.0 * u, from.min(to) - 2.0, from.max(to) + 2.0, INK, 0.55);
             arc(x, y, out, 2.0 * u, from.min(to), from.max(to), DIM, 0.35);

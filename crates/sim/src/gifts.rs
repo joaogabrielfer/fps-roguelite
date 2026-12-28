@@ -190,6 +190,10 @@ pub fn fit(data: &Data, seconds: &BTreeMap<String, String>, weapon: &str, parts:
             };
             attack.insert(k.clone(), new);
         }
+        if p.shells != 0 {
+            let old = raw.get("magazine").and_then(toml::Value::as_integer).unwrap_or(0);
+            raw.insert("magazine".into(), toml::Value::Integer(old + p.shells));
+        }
     }
     let new: Weapon = toml::Value::Table(raw).try_into().map_err(|e| format!("{e}"))?;
     (w.attack, w.magazine, w.reload) = (new.attack, new.magazine, new.reload);
@@ -222,16 +226,86 @@ impl Run {
             })
             .collect();
     }
-    /// Which part is in the same place as this one.
-    fn in_the_way(&self, all: &BTreeMap<String, PartDef>, id: &str) -> Option<usize> {
-        let place = &all.get(id)?.place;
-        let of = |p: &String| all.get(p).map(|d| &d.place);
+    /// Where a part on the weapon sits. Parts that fit more than one place take their preference or the first.
+    pub fn slot_of(&self, data: &Data, id: &str) -> Option<String> {
+        let p = data.parts.get(&self.weapon)?.get(id)?;
+        let mut ok = places_for(data, &self.weapon, id);
+        if ok.is_empty() {
+            ok.push(p.place.clone());
+        }
+        if let Some(place) = self.spots.get(id).filter(|place| ok.contains(place)) {
+            return Some(place.clone());
+        }
+        Some(if !p.prefers.is_empty() && ok.contains(&p.prefers) { p.prefers.clone() } else { ok[0].clone() })
+    }
+    /// Which part of the weapon is in a place.
+    pub fn in_place(&self, data: &Data, place: &str) -> Option<&String> {
+        self.parts.iter().find(|id| self.slot_of(data, id).as_deref() == Some(place))
+    }
+    /// Where in `parts` the part in a place is.
+    pub fn at_place(&self, data: &Data, place: &str) -> Option<usize> {
+        self.parts.iter().position(|id| self.slot_of(data, id).as_deref() == Some(place))
+    }
+    /// The first place a new part can go: its preference if free, then the first one that is free.
+    fn free_slot(&self, data: &Data, id: &str) -> Option<String> {
+        let p = data.parts.get(&self.weapon)?.get(id)?;
+        let ok = places_for(data, &self.weapon, id);
+        let mut order = vec![];
+        if !p.prefers.is_empty() && ok.contains(&p.prefers) {
+            order.push(p.prefers.clone());
+        }
+        order.extend(ok.iter().filter(|s| **s != p.prefers).cloned());
+        order.into_iter().find(|place| self.parts.iter().all(|part| self.slot_of(data, part).as_deref() != Some(place)))
+    }
+    /// Which part is in the way of this one: none if one of its places is free.
+    fn in_the_way(&self, data: &Data, id: &str) -> Option<usize> {
+        let all = data.parts.get(&self.weapon)?;
+        let p = all.get(id)?;
         // A third arm holds one more, wherever that is.
-        let doubled = (1..self.parts.len()).any(|i| self.parts[..i].iter().any(|p| of(p) == of(&self.parts[i])));
+        let doubled = (1..self.parts.len()).any(|i| self.parts[..i].iter().any(|other| self.slot_of(data, other) == self.slot_of(data, &self.parts[i])));
         if self.item("third_arm") && !doubled && !self.part(id) {
             return None;
         }
-        self.parts.iter().position(|p| of(p) == Some(place))
+        if self.free_slot(data, id).is_some() {
+            return None;
+        }
+        let ok = places_for(data, &self.weapon, id);
+        let place = if !p.prefers.is_empty() && ok.contains(&p.prefers) && self.in_place(data, &p.prefers).is_some() {
+            &p.prefers
+        } else {
+            ok.iter().find(|place| self.in_place(data, place).is_some())?
+        };
+        self.parts.iter().position(|part| self.slot_of(data, part).as_deref() == Some(place.as_str()))
+    }
+    /// The place a part on the weapon is in, or the one it would go to first.
+    pub fn place_for(&self, data: &Data, id: &str) -> String {
+        if self.part(id) {
+            if let Some(place) = self.slot_of(data, id) {
+                return place;
+            }
+        }
+        if let Some(place) = self.free_slot(data, id) {
+            return place;
+        }
+        let Some(p) = data.parts.get(&self.weapon).and_then(|all| all.get(id)) else { return String::new() };
+        let ok = places_for(data, &self.weapon, id);
+        if !p.prefers.is_empty() && ok.contains(&p.prefers) {
+            p.prefers.clone()
+        } else {
+            ok.first().cloned().unwrap_or_else(|| p.place.clone())
+        }
+    }
+    /// Puts a part on the weapon, in this place.
+    fn fit_at(&mut self, id: String, place: String) {
+        self.spots.insert(id.clone(), place);
+        if !self.parts.iter().any(|p| *p == id) {
+            self.parts.push(id);
+        }
+    }
+    /// Takes a part off the weapon, forgetting where it was.
+    fn unplace(&mut self, id: &str) {
+        self.parts.retain(|p| p != id);
+        self.spots.remove(id);
     }
     /// Into the sack. When that is full, the one that was in there longest falls out.
     fn stow(&mut self, part: String, most: usize, events: &mut Vec<Event>) {
@@ -780,22 +854,36 @@ pub fn give(sim: &mut Sim, what: &Thing) {
             }
         }
         Thing::Part(id) => {
-            let Some((all, p)) = data.parts.get(&r.weapon).and_then(|a| Some((a, a.get(id)?))).filter(|_| !r.part(id)) else { return };
+            let Some(_) = data.parts.get(&r.weapon).and_then(|a| a.get(id)).filter(|_| !r.part(id)) else { return };
             // A new one only goes straight on where nothing is. Changing parts is a weaponsmith's work.
             let known = r.sack.contains(id);
-            if !known && (r.in_the_way(all, id).is_some() || r.parts.len() >= r.most_parts(&data)) {
+            let way = r.in_the_way(&data, id);
+            if !known && (way.is_some() || r.parts.len() >= r.most_parts(&data)) {
                 r.stow(id.clone(), data.run.parts.sack, events);
                 return;
             }
             r.sack.retain(|p| p != id);
-            let place = p.place.clone();
-            if let Some(i) = r.in_the_way(all, id) {
+            let free = r.free_slot(&data, id);
+            if let Some(place) = free {
+                if r.parts.len() < r.most_parts(&data) {
+                    r.fit_at(id.clone(), place.clone());
+                    events.push(Event::Fitted { part: id.clone(), place });
+                } else {
+                    // The place is free, but the weapon is full. A smith asks what comes off.
+                    r.gifts.push_front(Gift::Swap(id.clone()));
+                }
+            } else if let Some(i) = way {
+                let place = r.place_for(&data, id);
                 let old = std::mem::replace(&mut r.parts[i], id.clone());
+                r.spots.remove(&old);
+                r.spots.insert(id.clone(), place.clone());
                 events.push(Event::Fitted { part: id.clone(), place: place.clone() });
                 events.push(Event::CameOff { part: old.clone(), place });
                 r.stow(old, data.run.parts.sack, events);
             } else if r.parts.len() < r.most_parts(&data) {
-                r.parts.push(id.clone());
+                // A third arm holds one more in a place that is taken.
+                let place = r.place_for(&data, id);
+                r.fit_at(id.clone(), place.clone());
                 events.push(Event::Fitted { part: id.clone(), place });
             } else {
                 r.gifts.push_front(Gift::Swap(id.clone()));
@@ -813,11 +901,14 @@ pub fn swap(sim: &mut Sim, new: &str, old: &Thing) {
     let data = sim.data.clone();
     let Sim { run: Some(r), events, .. } = sim else { return };
     let Thing::Part(old) = old else { return };
-    let place = |id: &str| data.parts.get(&r.weapon).and_then(|a| a.get(id)).map_or(String::new(), |p| p.place.clone());
     if let Some(i) = r.parts.iter().position(|p| p == old) {
-        events.push(Event::Fitted { part: new.into(), place: place(new) });
-        events.push(Event::CameOff { part: old.clone(), place: place(old) });
+        let new_place = r.free_slot(&data, new).or_else(|| r.slot_of(&data, new)).unwrap_or_default();
+        let old_place = r.slot_of(&data, old).unwrap_or_default();
+        events.push(Event::Fitted { part: new.into(), place: new_place.clone() });
+        events.push(Event::CameOff { part: old.clone(), place: old_place });
         r.parts[i] = new.into();
+        r.spots.remove(old);
+        r.spots.insert(new.into(), new_place);
         r.sack.retain(|p| p != new);
         r.stow(old.clone(), data.run.parts.sack, events);
     }
@@ -871,8 +962,9 @@ pub(crate) fn lay_out(sim: &mut Sim) {
 /// What you can do with a part at the smith's.
 pub enum Work<'a> {
     /// From the sack onto the weapon. Whatever is in its place goes into the sack.
+    /// `at` is the place to put it in, when a part fits more than one.
     /// If the weapon has all the parts it can take, `instead` says which one comes off.
-    PutOn { part: &'a str, instead: Option<&'a str> },
+    PutOn { part: &'a str, instead: Option<&'a str>, at: Option<&'a str> },
     /// Into the sack.
     TakeOff(&'a str),
     Sell(&'a str),
@@ -883,29 +975,88 @@ pub fn work(sim: &mut Sim, what: Work) {
     let data = sim.data.clone();
     let d = &data.run.parts;
     let Sim { run: Some(r), events, .. } = sim else { return };
-    if !(r.practice || r.ask == Ask::Smith && !r.cards.is_empty()) {
+    // Only a smith changes parts. But what is on one arm already can go to the other by itself.
+    let moves = matches!(&what, Work::PutOn { part, at: Some(_), .. } if r.part(part));
+    if !(r.practice || moves || r.ask == Ask::Smith && !r.cards.is_empty()) {
         return;
     }
     let Some(all) = data.parts.get(&r.weapon) else { return };
-    let place = |id: &str| all.get(id).map_or(String::new(), |p| p.place.clone());
     match what {
-        Work::PutOn { part, instead } => {
-            let Some(from) = r.sack.iter().position(|p| p == part) else { return };
-            let other = instead.and_then(|o| r.parts.iter().position(|p| p == o));
-            let full = r.parts.len() >= r.most_parts(&data);
-            if let Some(i) = r.in_the_way(all, part).or(other.filter(|_| full)) {
-                // They change places, so the sack never overflows.
-                std::mem::swap(&mut r.parts[i], &mut r.sack[from]);
-                let old = r.sack[from].clone();
-                events.push(Event::Fitted { part: part.into(), place: place(part) });
-                events.push(Event::CameOff { place: place(&old), part: old.clone() });
-                events.push(Event::Stowed { part: old, have: r.sack.len(), room: d.sack });
-            } else if full {
-                events.push(Event::NoRoom { sack: false });
+        Work::PutOn { part, instead, at } => {
+            let Some(def) = all.get(part) else { return };
+            let ok = places_for(&data, &r.weapon, part);
+            if at.is_some_and(|place| !ok.iter().any(|p| p == place)) {
                 return;
+            }
+            if r.part(part) {
+                // Moving one on the weapon to another place it fits.
+                let Some(target) = at else { return };
+                let target = target.to_string();
+                let old_place = r.slot_of(&data, part).unwrap_or_default();
+                if old_place == target {
+                    return;
+                }
+                if let Some(i) = r.at_place(&data, &target) {
+                    let other = r.parts[i].clone();
+                    if other == part || !places_for(&data, &r.weapon, &other).contains(&old_place) {
+                        events.push(Event::NoRoom { sack: false });
+                        return;
+                    }
+                    r.spots.insert(part.into(), target.clone());
+                    r.spots.insert(other.clone(), old_place.clone());
+                    events.push(Event::Fitted { part: part.into(), place: target });
+                    events.push(Event::Fitted { part: other, place: old_place });
+                } else {
+                    r.spots.insert(part.into(), target.clone());
+                    events.push(Event::Fitted { part: part.into(), place: target });
+                }
             } else {
-                r.parts.push(r.sack.remove(from));
-                events.push(Event::Fitted { part: part.into(), place: place(part) });
+                let Some(from) = r.sack.iter().position(|p| p == part) else { return };
+                let mut target = at.map(str::to_string).unwrap_or_else(|| r.place_for(&data, part));
+                if at.is_none() && r.free_slot(&data, part).is_none() {
+                    let occupied = if !def.prefers.is_empty() && ok.contains(&def.prefers) && r.in_place(&data, &def.prefers).is_some() {
+                        def.prefers.clone()
+                    } else {
+                        ok.iter().find(|place| r.in_place(&data, place).is_some()).cloned().unwrap_or_default()
+                    };
+                    target = occupied;
+                }
+                let full = r.parts.len() >= r.most_parts(&data);
+                if let Some(i) = r.at_place(&data, &target) {
+                    let old = r.parts[i].clone();
+                    if old == part {
+                        return;
+                    }
+                    r.parts[i] = part.to_string();
+                    r.spots.remove(&old);
+                    r.spots.insert(part.into(), target.clone());
+                    r.sack[from] = old.clone();
+                    events.push(Event::Fitted { part: part.into(), place: target.clone() });
+                    events.push(Event::CameOff { place: target, part: old.clone() });
+                    events.push(Event::Stowed { part: old, have: r.sack.len(), room: d.sack });
+                } else if full {
+                    let Some(old_id) = instead else {
+                        events.push(Event::NoRoom { sack: false });
+                        return;
+                    };
+                    let old_id = old_id.to_string();
+                    let Some(i) = r.parts.iter().position(|p| *p == old_id) else {
+                        events.push(Event::NoRoom { sack: false });
+                        return;
+                    };
+                    let old_place = r.slot_of(&data, &old_id).unwrap_or_default();
+                    r.parts[i] = part.to_string();
+                    r.spots.remove(&old_id);
+                    r.spots.insert(part.into(), target.clone());
+                    r.sack[from] = old_id.clone();
+                    events.push(Event::Fitted { part: part.into(), place: target });
+                    events.push(Event::CameOff { place: old_place, part: old_id.clone() });
+                    events.push(Event::Stowed { part: old_id, have: r.sack.len(), room: d.sack });
+                } else {
+                    r.sack.remove(from);
+                    r.fit_at(part.into(), target.clone());
+                    events.push(Event::Fitted { part: part.into(), place: target });
+                }
             }
         }
         Work::TakeOff(part) => {
@@ -914,15 +1065,18 @@ pub fn work(sim: &mut Sim, what: Work) {
                 events.push(Event::NoRoom { sack: true });
                 return;
             }
+            let old_place = r.slot_of(&data, part).unwrap_or_default();
             let old = r.parts.remove(i);
-            events.push(Event::CameOff { part: old.clone(), place: place(part) });
+            r.spots.remove(part);
+            events.push(Event::CameOff { part: old.clone(), place: old_place });
             r.stow(old, d.sack, events);
         }
         Work::Sell(part) => {
             if !r.part(part) && !r.sack.iter().any(|p| p == part) {
                 return;
             }
-            r.parts.retain(|p| p != part);
+            r.unplace(part);
+            r.spots.remove(part);
             r.sack.retain(|p| p != part);
             let got = d.sell[all.get(part).map_or(0, |p| p.rank.min(2))];
             r.teeth += got;
@@ -965,8 +1119,12 @@ pub struct Bench {
 
 /// Every place on a weapon a part can go to, in the order of its file.
 pub fn places(data: &Data, weapon: &str) -> Vec<String> {
-    let mut out = data.weapons.get(weapon).map_or(vec![], |w| w.places.clone());
+    let Some(w) = data.weapons.get(weapon) else { return vec![] };
+    let mut out = w.places.clone();
     for p in data.parts.get(weapon).into_iter().flat_map(|a| a.values()) {
+        if w.places.iter().any(|s| *s == p.place || w.fits.get(s) == Some(&p.place)) {
+            continue;
+        }
         if !out.contains(&p.place) {
             out.push(p.place.clone());
         }
@@ -974,18 +1132,57 @@ pub fn places(data: &Data, weapon: &str) -> Vec<String> {
     out
 }
 
+/// Every place on the weapon this part fits, in the order of the weapon's file.
+pub fn places_for(data: &Data, weapon: &str, id: &str) -> Vec<String> {
+    let Some(w) = data.weapons.get(weapon) else { return vec![] };
+    let Some(p) = data.parts.get(weapon).and_then(|a| a.get(id)) else { return vec![] };
+    let out: Vec<String> = w.places.iter().filter(|s| **s == p.place || w.fits.get(*s) == Some(&p.place)).cloned().collect();
+    if out.is_empty() {
+        vec![p.place.clone()]
+    } else {
+        out
+    }
+}
+
 pub fn bench(data: &Data, r: &Run) -> Bench {
     let d = &data.run.parts;
-    let piece = |id: &String| {
+    let piece = |id: &String, place: String| {
         let p = data.parts.get(&r.weapon)?.get(id)?;
-        Some(Piece { id: id.clone(), name: p.name.clone(), place: p.place.clone(), rank: p.rank, text: p.text.clone(), sells: d.sell[p.rank.min(2)] })
+        Some(Piece { id: id.clone(), name: p.name.clone(), place, rank: p.rank, text: p.text.clone(), sells: d.sell[p.rank.min(2)] })
     };
-    let on: Vec<Piece> = r.parts.iter().filter_map(piece).collect();
-    let slot = |place: String| Slot { part: on.iter().find(|p| p.place == place).cloned(), place };
+    let slot = |place: String| Slot { part: r.in_place(data, &place).and_then(|id| piece(id, place.clone())), place };
     let mut slots: Vec<Slot> = places(data, &r.weapon).into_iter().map(slot).collect();
     // The one a third arm holds.
-    slots.extend(on.iter().enumerate().filter(|(i, p)| on[..*i].iter().any(|o| o.place == p.place)).map(|(_, p)| Slot { place: p.place.clone(), part: Some(p.clone()) }));
-    Bench { slots, sack: r.sack.iter().filter_map(piece).collect(), most: r.most_parts(data), room: d.sack }
+    let extra: Vec<Slot> = r
+        .parts
+        .iter()
+        .enumerate()
+        .filter(|(i, id)| r.parts[..*i].iter().any(|other| r.slot_of(data, other) == r.slot_of(data, id) && r.slot_of(data, id).is_some()))
+        .filter_map(|(_, id)| {
+            let place = r.slot_of(data, id)?;
+            Some(Slot { part: piece(id, place.clone()), place })
+        })
+        .collect();
+    slots.extend(extra);
+    let sack = r.sack.iter().filter_map(|id| piece(id, r.place_for(data, id))).collect();
+    Bench { slots, sack, most: r.most_parts(data), room: d.sack }
+}
+
+/// Your weapon with one part added, and where every part sits, for a picture of what it would look like.
+pub fn preview(data: &Data, r: &Run, id: &str) -> (Vec<String>, BTreeMap<String, String>) {
+    let mut parts = r.parts.clone();
+    let mut spots = r.spots.clone();
+    if !r.part(id) {
+        let place = r.place_for(data, id);
+        if let Some(old) = r.in_place(data, &place).cloned() {
+            parts.retain(|p| *p != old);
+            spots.remove(&old);
+        }
+        parts.retain(|p| *p != id);
+        parts.push(id.to_string());
+        spots.insert(id.to_string(), place);
+    }
+    (parts, spots)
 }
 
 /// What happens to your weapon if you take a part.
@@ -1005,9 +1202,9 @@ pub struct Goes {
     pub lost: Option<String>,
 }
 pub fn goes(data: &Data, r: &Run, id: &str) -> Option<Goes> {
-    let all = data.parts.get(&r.weapon)?;
-    let place = all.get(id)?.place.clone();
-    let off = r.in_the_way(all, id).map(|i| r.parts[i].clone()).filter(|o| o != id);
+    data.parts.get(&r.weapon)?.get(id)?;
+    let place = r.place_for(data, id);
+    let off = r.in_place(data, &place).filter(|o| *o != id).cloned();
     let full = off.is_none() && !r.part(id) && r.parts.len() >= r.most_parts(data);
     let waits = (off.is_some() || full) && !r.sack.iter().any(|p| p == id);
     let (taken, off, asks) = if waits { (off, None, false) } else { (None, off, full) };
@@ -1295,11 +1492,14 @@ pub fn everything(sim: &Sim) -> Vec<Entry> {
             add(Thing::Stitch { mask: id.clone(), name: name.clone() }, 1);
         }
     }
-    let parts = data.parts.get(&r.weapon);
-    for place in places(data, &r.weapon) {
-        for (id, p) in parts.into_iter().flatten().filter(|(_, p)| p.place == place) {
-            add(Thing::Part(id.clone()), p.rank);
-        }
+    let order = places(data, &r.weapon);
+    let mut list: Vec<(&String, &PartDef)> = data.parts.get(&r.weapon).into_iter().flatten().collect();
+    list.sort_by_key(|(id, _)| {
+        let ok = places_for(data, &r.weapon, id);
+        order.iter().position(|place| ok.contains(place)).unwrap_or(order.len())
+    });
+    for (id, p) in list {
+        add(Thing::Part(id.clone()), p.rank);
     }
     for kind in [ItemKind::Item, ItemKind::Relic, ItemKind::Single, ItemKind::Gear] {
         let fits = |d: &ItemDef| d.kind == kind && (d.weapon.is_empty() || d.weapon == r.weapon) && (loads || !d.loads) && (with_second || !d.fighting);
@@ -1363,10 +1563,11 @@ pub fn try_out(sim: &mut Sim, what: &Thing, rank: usize) {
             }
         }
         Thing::Part(id) => {
-            let all = &data.parts[&r.weapon];
-            if !r.part(id) && r.in_the_way(all, id).is_none() && r.parts.len() >= r.most_parts(&data) {
+            if !r.part(id) && r.free_slot(&data, id).is_some() && r.parts.len() >= r.most_parts(&data) {
                 let old = r.parts.remove(0);
-                sim.events.push(Event::CameOff { place: all.get(&old).map_or(String::new(), |p| p.place.clone()), part: old.clone() });
+                let place = r.slot_of(&data, &old).unwrap_or_default();
+                r.spots.remove(&old);
+                sim.events.push(Event::CameOff { place, part: old.clone() });
                 r.stow(old, data.run.parts.sack, &mut sim.events);
             }
             // Out of the sack it goes on at once, whatever is there.
@@ -1404,7 +1605,8 @@ pub fn take_back(sim: &mut Sim, what: &Thing) {
         Thing::Mask(id) => r.masks.retain(|m| m.id != *id),
         Thing::Stitch { mask, name } => r.masks.iter_mut().filter(|m| m.id == *mask).for_each(|m| m.stitches.retain(|s| s != name)),
         Thing::Part(id) => {
-            r.parts.retain(|p| p != id);
+            r.unplace(id);
+            r.spots.remove(id);
             r.sack.retain(|p| p != id);
         }
         Thing::Hook => r.hooks = r.hooks.saturating_sub(1).max(r.masks.len()).max(data.run.masks.hooks),
@@ -1436,7 +1638,8 @@ pub(crate) fn change_weapon(sim: &mut Sim) {
     let old = std::mem::replace(&mut r.weapon, sim.arms.weapon.clone());
     let new = r.others.remove(&r.weapon).unwrap_or_default();
     let (parts, sack) = (std::mem::replace(&mut r.parts, new.0), std::mem::replace(&mut r.sack, new.1));
-    r.others.insert(old, (parts, sack));
+    let spots = std::mem::replace(&mut r.spots, new.2);
+    r.others.insert(old, (parts, sack, spots));
     refresh(sim);
 }
 
@@ -1498,8 +1701,9 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
         }
         Thing::Part(id) => {
             let Some(all) = data.parts.get(&run.weapon) else { return out };
-            let Some(p) = all.get(id) else { return out };
-            let old = run.in_the_way(all, id).map(|i| run.parts[i].clone()).filter(|o| o != id);
+            if all.get(id).is_none() { return out; }
+            let old = run.in_the_way(data, id).map(|i| run.parts[i].clone()).filter(|o| o != id);
+            let place = run.place_for(data, id);
             let mut parts: Vec<String> = run.parts.iter().filter(|o| Some(*o) != old.as_ref() && *o != id).cloned().collect();
             let before = fit(data, seconds, &run.weapon, &run.parts);
             parts.push(id.clone());
@@ -1526,12 +1730,12 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
             }
             let goes = goes(data, run, id).unwrap_or_default();
             match old.and_then(|o| all.get(&o)) {
-                Some(o) if goes.waits => out.push(line("Into your sack", format!("{} is on your {}. A weaponsmith can swap them", o.name, p.place))),
+                Some(o) if goes.waits => out.push(line("Into your sack", format!("{} is on your {}. A weaponsmith can swap them", o.name, place))),
                 None if goes.waits => out.push(line("Into your sack", format!("your weapon already has {} parts. A weaponsmith can swap one", run.most_parts(data)))),
                 Some(o) => out.push(Detail { head: "Comes off".into(), text: format!("{}, into your sack. {}", o.name, o.text), good: Some(false) }),
                 None if run.part(id) => {}
-                None if goes.asks => out.push(line(&p.place, "free, but your weapon is full. You choose what comes off".into())),
-                None => out.push(line(&p.place, "nothing there yet".into())),
+                None if goes.asks => out.push(line(&place, "free, but your weapon is full. You choose what comes off".into())),
+                None => out.push(line(&place, "nothing there yet".into())),
             }
             if let Some(o) = goes.lost.and_then(|o| all.get(&o)) {
                 out.push(Detail { head: "Your sack is full".into(), text: format!("{} falls out", o.name), good: Some(false) });
@@ -1611,17 +1815,18 @@ fn plain_words(data: &Data, run: &Run, c: &Card) -> Words {
             rank: "Stitch",
         }),
         Thing::Part(id) => data.parts.get(&run.weapon).and_then(|p| p.get(id)).map_or_else(Words::default, |p| {
-            let there = run.in_the_way(&data.parts[&run.weapon], id).filter(|_| !run.part(id));
+            let there = run.in_the_way(data, id).filter(|_| !run.part(id));
             let old = there.and_then(|i| data.parts[&run.weapon].get(&run.parts[i]));
+            let place = run.place_for(data, id);
             Words {
                 art: id.clone(),
                 name: p.name.clone(),
                 much: String::new(),
                 text: p.text.clone(),
                 more: match old {
-                    _ if !run.part(id) && goes(data, run, id).is_some_and(|g| g.waits) => format!("{}, into your sack", p.place),
-                    Some(o) => format!("{}, instead of {}", p.place, o.name),
-                    None => p.place.clone(),
+                    _ if !run.part(id) && goes(data, run, id).is_some_and(|g| g.waits) => format!("{}, into your sack", place),
+                    Some(o) => format!("{}, instead of {}", place, o.name),
+                    None => place,
                 },
                 rank: RANKS[p.rank.min(2)],
             }

@@ -141,6 +141,35 @@ fn both_feet_send_you_the_other_way_and_a_stomp_loads_the_gun() {
     assert!(all.iter().all(|a| s.enemy(*a).unwrap().pos.y > 0.8));
 }
 
+/// João: "make sure i can shoot while transitioning from first person to third and vice versa".
+#[test]
+fn what_is_seen_from_outside_doesnt_keep_you_from_shooting() {
+    let first = |e: &Event| matches!(e, Event::Attack { second: false });
+    let kicks = |e: &Event| matches!(e, Event::Attack { second: true });
+    for (weapon, part) in [("shotgun", "both_feet"), ("shotgun", "stomp"), ("whip", "wrecking_ball")] {
+        let mut s = with(weapon, &[Thing::Part(part.into())]);
+        put(&mut s, "dummy", 2.8, 0.0);
+        let mut e = go(&mut s, 0.1, Input::SECOND);
+        if s.arms.holding.is_some() {
+            // Let go of them.
+            e.extend(go(&mut s, 0.02, 0));
+            assert!(s.arms.holding.is_none());
+        }
+        // One click right after it is a shot, long before the camera is back.
+        let e = go(&mut s, 0.1, Input::ATTACK);
+        assert!(has(&e, first), "{part}: {e:?}");
+        // The attack itself still has to wait, also for somebody who presses it all the time.
+        s.arms.cooldown = 0.0;
+        let mut early = vec![];
+        for i in 0..12 {
+            early.extend(go(&mut s, 1.01 / HZ as f32, if i % 2 == 0 { Input::SECOND } else { 0 }));
+        }
+        assert!(!has(&early, kicks), "{part}: {early:?}");
+        go(&mut s, 0.8, 0);
+        assert!(has(&go(&mut s, 0.1, Input::SECOND), kicks), "{part}");
+    }
+}
+
 #[test]
 fn a_fishermans_reel_takes_you_to_heavy_ones() {
     let mut s = with("whip", &[Thing::Part("fishermans_reel".into())]);

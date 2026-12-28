@@ -393,7 +393,7 @@ fn at_the_smith(weapon: &str, parts: &[&str]) -> Sim {
 }
 
 fn put_on(s: &mut Sim, part: &str, instead: Option<&str>) {
-    s.step(&Input::default(), &[Command::PutOn { part: part.into(), instead: instead.map(String::from) }]);
+    s.step(&Input::default(), &[Command::PutOn { part: part.into(), instead: instead.map(String::from), at: None }]);
 }
 
 #[test]
@@ -790,6 +790,27 @@ fn a_worse_number_says_so() {
 
 /// Short Goodbye: one shell, no reloading, and a kick that hits puts it in.
 #[test]
+fn coat_hook_kicks_whoever_is_too_heavy() {
+    let mut s = shop("shotgun");
+    give(&mut s, Thing::Part("short_goodbye".into()));
+    give(&mut s, Thing::Part("coat_hook".into()));
+    wait(&mut s, 0.1);
+    assert!(the(&s).part("short_goodbye") && the(&s).part("coat_hook"));
+    sim::run::empty(&mut s);
+    s.enemies.clear();
+    s.arms.loaded = 0;
+    let look = sim::look_dir(s.player.yaw, 0.0);
+    let e = sim::enemy::Enemy::new(9001, "big_mouth", &s.data.enemies["big_mouth"], s.player.pos + look * 2.0, 0.0);
+    s.enemies.push(e);
+    let before = s.enemies[0].health;
+    let press = Input { buttons: Input::SECOND, yaw: s.player.yaw, ..Default::default() };
+    s.step(&press, &[]);
+    let still = Input { yaw: s.player.yaw, ..Default::default() };
+    (0..36).for_each(|_| s.step(&still, &[]));
+    assert!(s.arms.holding.is_none() && s.arms.loaded == 1 && s.enemies[0].health < before, "loaded {} health {}", s.arms.loaded, s.enemies[0].health);
+}
+
+#[test]
 fn short_goodbye_is_loaded_by_a_kick() {
     let mut s = shop("shotgun");
     give(&mut s, Thing::Part("short_goodbye".into()));
@@ -832,6 +853,8 @@ fn short_goodbye_is_loaded_by_a_kick() {
 #[test]
 fn both_barrels_still_shoots_with_one_shell() {
     let mut s = shop("shotgun");
+    // Both are barrels, so that takes a third arm.
+    give(&mut s, Thing::Item("third_arm".into()));
     give(&mut s, Thing::Part("both_barrels".into()));
     wait(&mut s, 0.1);
     give(&mut s, Thing::Part("short_goodbye".into()));

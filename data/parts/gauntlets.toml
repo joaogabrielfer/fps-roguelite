@@ -1,0 +1,39 @@
+# Parts for the gauntlets. See whip.toml for how they work.
+# Fists change both hands. Arm parts fit either arm, and say where they go first when both are free.
+# `act` names an attack in the weapon's `acts`. `much` holds the numbers the rules need, in order.
+
+[clap]
+name = "Clap"
+place = "Fists"
+rank = 1
+text = "The hook turns into a clap with both hands. A wave goes out between them, straight ahead, and throws a whole group onto their backs"
+act = "clap"
+
+[one_two]
+name = "One-Two"
+place = "Fists"
+rank = 0
+text = "The row never ends. No hook and no smash, only right and left, faster with every hit. Miss or wait, and you start slow again"
+much = [0.06, 0.45]     # faster by this much for each hit, up to this much faster
+
+[too_many_hands]
+name = "Too Many Hands"
+place = "Arm"
+rank = 2
+text = "Every blow comes a second time a moment later, on somebody else if there is somebody. The second smash falls on those who just got up"
+much = [0.28]           # seconds between a blow and its copy
+
+[handstand]
+name = "Handstand"
+place = "Arm"
+rank = 1
+text = "Slams land on your hands. Jump off again at once, higher. Seen from outside for half a second"
+
+[piston]
+name = "Piston"
+place = "Arm"
+rank = 0
+prefers = "Right arm"
+text = "Every hit builds steam. At the whistle, your next Lift launches you through everyone ahead"
+act = "launch"
+much = [10.0]           # hits to fill it

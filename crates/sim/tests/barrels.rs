@@ -29,6 +29,10 @@ size = [400.0, 1.0, 2000.0]
 fn armed(parts: &[&str], map: &str, seed: u64) -> Sim {
     let mut s = game(map, seed);
     s.step(&Input::default(), &[Command::Weapon("shotgun".into())]);
+    if parts.contains(&"short_goodbye") && parts.contains(&"both_barrels") {
+        // Two barrels only fit with a third arm.
+        s.step(&Input::default(), &[Command::Try { what: Thing::Item("third_arm".into()), rank: 0 }]);
+    }
     for p in parts {
         s.step(&Input { yaw: s.player.yaw, ..Default::default() }, &[Command::Try { what: Thing::Part((*p).into()), rank: 0 }]);
     }

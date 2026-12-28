@@ -160,9 +160,9 @@ def mount(name):
             for l in d.get("laid", []) if part != "places" else []:
                 if l["file"] == name:
                     with open(os.path.join(HERE, "../../data/parts", weapon + ".toml"), "rb") as f:
-                        place = tomllib.load(f)[part]["place"]
+                        place = l.get("on") or tomllib.load(f)[part]["place"]
                     # On the end of a cord, or somewhere else that isn't its own place.
-                    at = v(*all["places"][place]["laid"]) + v(*l.get("at", (0, 0, 0)))
+                    at = v(*all["places"][place]["laid"]) + v(*l.get("at", (0, 0, 0))) + v(*d.get("moves", {}).get(place, {}).get("laid", (0, 0, 0)))
                     return weapon, at, shapes.turn(*l.get("turn", (0, 0, 0))), l.get("size", 1.0), d.get("hides", [])
     raise SystemExit(f"{name} isn't in data/mounts.toml")
 
@@ -339,7 +339,7 @@ def save(name, pos, way, light, gloss, metal, pieces):
                 f.write(q.encode().ljust(16, b"\0") + struct.pack("<II", len(mine), len(tri)) + body(mine) + ids.astype("<u2").tobytes())
     print("%s: %d KB" % (name, os.path.getsize(file) // 1024))
 
-names = only or [*things.MASKS, *things.FINE, *(n for n in [*mounted.HAND, *mounted.LAID] if n not in ("on_spur_wheel", "on_bell", "on_grapnel") and not n.endswith("_left"))]
+names = only or [*things.MASKS, *things.FINE, *(n for n in [*mounted.HAND, *mounted.LAID] if n not in ("on_spur_wheel", "on_bell", "on_rope_bead", "on_grapnel") and not n.endswith("_left"))]
 if len(names) == 1:
     make(names[0])
 else:

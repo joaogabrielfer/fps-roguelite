@@ -669,6 +669,7 @@ impl Gfx {
             p.set("flash", &[0.0]);
             p.set("baked", &[0.0]);
             p.set("tint", &[0.0; 4]);
+            p.set("thin", &[0.0]);
             p.set("front", &[0.0]);
             p.set("dots", &[self.surface.dots as f32]);
             p.set("tile", &[4.0]);
@@ -728,6 +729,10 @@ impl Gfx {
             p.set("candle", &at.to_array());
             p.set("candlePower", &[power]);
         }
+    }
+    /// Leaves out this much of the next things, dot by dot, so you see through them. 0 is solid.
+    pub fn thin(&self, k: f32) {
+        self.scene.set("thin", &[k]);
     }
     pub fn tint(&self, c: Rgb, k: f32) {
         self.scene.set("tint", &[c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, k]);

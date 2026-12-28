@@ -309,31 +309,17 @@ def spur_wheel():
 
 # ---------- whip: handle. From the middle of your hand ----------
 
-def riding_crop():
-    end = many(-0.375, -0.235)
-    on = lambda z: v(0.0, 0.004 - (z - 0.16) * 0.07, z)
-    zs = np.linspace(0.20, end, many(8, 60))
-    n = many(7, 24)
-    m = tube([on(z) for z in zs], [0.0150 - 0.005 * i / (len(zs) - 1) for i in range(len(zs))], n, "ink" if not FINE else "leather", smooth=60)
-    # Red thread wound over the grip, and a loop for the wrist.
-    for i in range(many(4, 12)):
-        z = many(-0.100 - i * 0.050, 0.090 - i * 0.0125)
-        m = m + ring(on(z), 0.0165, many(0.0065, 0.0062), many(7, 26), "red", many(4, 8))
-    m = m + tube([on(0.190), on(0.200), on(0.216), on(0.226)], [0.016, 0.024, 0.024, 0.014], many(8, 28), "brass", smooth=50)
-    a = on(0.205)
-    m = m + tube(curve([a, a + v(-0.030, -0.060, 0.020), a + v(-0.010, -0.120, 0.0), a + v(0.026, -0.070, -0.016), a], many(2, 8)), 0.0058, many(4, 9), "red", smooth=70)
-    for z in (many(0.090, 0.140), end + 0.020):
-        m = m + tube([on(z + 0.010), on(z + 0.006), on(z - 0.006), on(z - 0.010)], [0.016, 0.0205, 0.0205, 0.016], many(8, 28), "brass", smooth=50)
-    # The flap that hits. Two pieces of leather, sewn together.
-    e = on(end)
+def crop_flap():
+    """The flap that hits. Two pieces of leather, sewn together. The stick comes in at the origin."""
+    m = tube([(0, 0, 0.016), (0, 0, 0.010), (0, 0, -0.008), (0, 0, -0.014)], [0.012, 0.0165, 0.0165, 0.012], many(8, 28), "brass", smooth=50)
     out = [(0.012, 0.006), (0.040, -0.030), (0.047, -0.090), (0.040, -0.140), (0.018, -0.160), (-0.018, -0.160), (-0.040, -0.140), (-0.047, -0.090), (-0.040, -0.030), (-0.012, 0.006)]
     for grow, w, mat in ((1.0, 0.0065, "leather2"), (0.74, 0.0095, "red")):
-        m = m + hull([e + v(d * w, y * grow, -0.077 + (z + 0.077) * grow) for y, z in out for d in (-1, 1)], mat, 25)
+        m = m + hull([v(d * w, y * grow, -0.077 + (z + 0.077) * grow) for y, z in out for d in (-1, 1)], mat, 25)
     if FINE:
         for i, (y, z) in enumerate(out):
             y1, z1 = out[(i + 1) % len(out)]
             for t in np.linspace(0, 1, 5)[:-1]:
-                m = m + pip(e + v(0.0062, (y + (y1 - y) * t) * 0.88, -0.077 + (z + (z1 - z) * t + 0.077) * 0.88), (0.0020, 0.0022, 0.0034), "bone")
+                m = m + pip((0.0062, (y + (y1 - y) * t) * 0.88, -0.077 + (z + (z1 - z) * t + 0.077) * 0.88), (0.0020, 0.0022, 0.0034), "bone")
     return m
 
 
@@ -357,7 +343,7 @@ def spinning_top():
 
 # ---------- whip: what is on the cord ----------
 
-def bell():
+def bell(all=True):
     """One big street bell. It hangs on the cord at the origin, and its mouth looks along -z."""
     n = many(14, 56)
     out = [(0.004, 0.0), (0.002, 0.010), (-0.010, 0.022), (-0.020, 0.034), (-0.046, 0.041), (-0.050, 0.044), (-0.054, 0.041), (-0.078, 0.046), (-0.094, 0.056), (-0.102, 0.070), (-0.108, 0.071)]
@@ -365,6 +351,8 @@ def bell():
     # Dark inside, with the clapper.
     m = m + lathe([(-0.108, 0.071), (-0.100, 0.062), (-0.080, 0.042), (-0.040, 0.030), (-0.030, 0.0)], n, "ink", "z", smooth=50)
     m = m + tube([v(0.004, 0.002, -0.030), v(0.010, 0.004, -0.096)], many(0.0050, 0.0042), many(4, 10), "steel") + knob((0.0115, 0.005, -0.108), (0.0150, 0.0150, 0.0165), "steel")
+    if not all:
+        return m
     # The yoke it hangs from, tied with a red rag.
     m = m + tube([v(math.cos(a) * 0.016, 0, 0.006 + math.sin(a) * 0.022) for a in np.linspace(-0.3, math.pi + 0.3, many(7, 25))], 0.0052, many(5, 12), "steel", smooth=60)
     for d, y in ((-1, 0.004), (1, -0.003)):
@@ -372,10 +360,10 @@ def bell():
     return m
 
 
-def rope_handle():
-    """The other end of a skipping rope. The cord comes in at the origin."""
+def rope_bead():
+    """A painted wooden bead of a skipping rope. The rope goes through it along z."""
     n = many(8, 30)
-    return ahead([(0.006, 0.0), (0.005, 0.014), (-0.004, 0.021), (-0.012, 0.021), (-0.013, 0.017), (-0.030, 0.023), (-0.060, 0.019), (-0.085, 0.024), (-0.086, 0.028), (-0.100, 0.028), (-0.104, 0.018), (-0.105, 0.0)], n, ["brass"] * 4 + ["red"] * 3 + ["trimmed"] * 4, smooth=45)
+    return ahead([(0.026, 0.008), (0.024, 0.017), (0.012, 0.0225), (-0.012, 0.0225), (-0.024, 0.017), (-0.026, 0.008)], n, ["trimmed", "red", "red", "red", "trimmed"], smooth=60)
 
 
 # ---------- whip: tip. From the end of the cord, which goes on to -z ----------
@@ -429,7 +417,17 @@ def faster_than_sound():
 # ---------- parts that bring another second attack, from seconds.py ----------
 
 def ball_and_chain():
-    return seconds.shackle(FINE, FINE)
+    """The end of the cord goes into an iron cuff. From there on it's a chain, and the ball hangs on it."""
+    m = ahead([(0.030, 0.0), (0.029, 0.018), (0.024, 0.026), (-0.004, 0.026), (-0.008, 0.031), (-0.016, 0.031), (-0.020, 0.024), (-0.022, 0.0)], many(9, 32), ["steel2", "steel2", "steel2", "brass", "brass", "brass", "steel2"], smooth=45)
+    line = [v(math.sin(i * 0.9) * 0.012, -0.055 * math.sin(i / 7 * math.pi), -0.034 - i * 0.036) for i in range(8)]
+    for i, p in enumerate(line):
+        w = line[min(i + 1, 7)] - line[max(i - 1, 0)]
+        w = w / np.linalg.norm(w)
+        x = np.cross(v(0, 1, 0), w)
+        x = x / np.linalg.norm(x)
+        r = np.stack([x, np.cross(w, x), w], axis=1) @ turn(z=90 * (i % 2) + 20)
+        m = m + seconds.link((0, 0, 0), 0.0125, 0.0165, 0.0065, FINE, r, "steel" if i % 2 else "steel2").moved(p)
+    return m + seconds.iron_ball(FINE).moved(line[-1] + v(0, 0.006, -0.125), turn(y=62) @ turn(x=8, z=12), 0.115)
 
 
 # ---------- the candle in your other hand ----------
@@ -463,17 +461,56 @@ def drovers_cord():
     return m
 
 
+def riding_crop():
+    """A stick instead of a cord: straight out of the handle, with red thread around it."""
+    a, b = v(-0.255, 0.0145, 0.0), v(-0.780, 0.012, 0.0)
+    n = 60
+    p = [a + (b - a) * i / (n - 1) for i in range(n)]
+    m = strung(np.array(p), 0.0185 * (1 - 0.40 * np.linspace(0, 1, n)), ["leather2", "leather", "leather2", "leather"], 6, 0.30)
+    for t, k in ((0.045, 1.40), (0.36, 1.32), (0.955, 1.45)):
+        c, q = a + (b - a) * t, 0.0185 * (1 - 0.40 * t) * k
+        m = m + tube([tuple(c + v(d, 0, 0)) for d in (0.012, 0.007, -0.007, -0.012)], [q * 0.85, q, q, q * 0.85], 30, "brass", smooth=50)
+    for i in range(14):
+        c = a + (b - a) * (0.40 + i * 0.012)
+        m = m + tube([tuple(c + v(0, math.cos(e), math.sin(e)) * 0.0195) for e in np.linspace(0, TAU, 27)], 0.0034, 8, "red", caps=False, smooth=70)
+    return m
+
+
+def along_line(p, k):
+    """The place and the way of the line `p` at these parts of its length."""
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    at = lambda t: np.array([np.interp(t * far[-1], far, p[:, i]) for i in range(3)])
+    for t in k:
+        w = at(min(t + 0.004, 1)) - at(t - 0.004)
+        yield at(t), w / np.linalg.norm(w)
+
+
 def skipping_rope():
     p = laid_line(turns=2.27)
-    return strung(p, np.full(len(p), 0.0205), ["white", "white", "red"], 9, 0.36) + pip(p[-1], (0.020, 0.022, 0.022), "brass")
+    m = strung(p, 0.0185 * (1 - 0.30 * np.linspace(0, 1, len(p))), ["white", "white", "red"], 9, 0.36)
+    for at, w in along_line(p, np.linspace(0.10, 0.93, 15)):
+        x = np.cross(w, v(0, 0, 1))
+        x = x / np.linalg.norm(x)
+        m = m + rope_bead().moved(tuple(at), np.stack([x, np.cross(-w, x), -w], axis=1), 1.35)
+    return m
 
 
 def bell_cord():
     p = laid_line(turns=2.27)
     t = np.linspace(0, 1, len(p))
     m = strung(p, 0.0205 * (1 - 0.35 * t), ["red", "leather2", "red", "leather"])
-    # One bell, and it lies on its side where the cord ends.
-    return m + bell().moved(tuple(p[-1]), turn(y=62, z=0), 2.5)
+    # Eight bells along it, one for every note. They all lie outside of the rings, where you can see them.
+    c = LAID_MID
+    for i, (at, w) in enumerate(along_line(p, (0.045, 0.16, 0.235, 0.31, 0.385, 0.745, 0.83, 0.915))):
+        out = at - c
+        out = v(out[0], out[1], 0) / np.linalg.norm(out[:2]) if i < 5 else v(0, -1.0, 0)
+        # Its mouth looks away from the cord, and a little to you.
+        z = -(out + v(0, 0, -0.35))
+        z = z / np.linalg.norm(z)
+        x = np.cross(v(0, 0, 1), z)
+        x = x / np.linalg.norm(x)
+        m = m + bell().moved(tuple(at + out * 0.016 + v(0, 0, -0.022)), np.stack([x, np.cross(z, x), z], axis=1), 0.62)
+    return m
 
 
 def three_tails():
@@ -508,12 +545,12 @@ def tailwhip():
     return m
 
 
-LAID = {f"on_{f.__name__}": f for f in (drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip)}
+LAID = {f"on_{f.__name__}": f for f in (riding_crop, drovers_cord, skipping_rope, bell_cord, three_tails, tailwhip)}
 
 
 # What build.py makes for your hand, and what fine.py makes for the table.
 HAND = {f"on_{f.__name__}": f for f in (kickback, reverse_choke, grapnel, brass_horn, long_tom, both_barrels, short_goodbye, short_pot, short_shell, ejector_seat, spur, spur_wheel,
-                                       riding_crop, spinning_top, bell, rope_handle, fish_hooks, needle, faster_than_sound, ball_and_chain)}
+                                       crop_flap, spinning_top, bell, rope_bead, fish_hooks, needle, faster_than_sound, ball_and_chain)}
 
 # The parts of the revolver have a file of their own, together with it.
 import revolver

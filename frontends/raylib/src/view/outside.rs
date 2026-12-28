@@ -29,18 +29,19 @@ const ROOM: f32 = 1.1;
 /// Kept clear of walls, floors and ceilings.
 const MARGIN: f32 = 0.3;
 
-/// What is seen from outside: four attacks, and falling under the Paper Umbrella.
+/// What is seen from outside: the big attacks, Handstand, and falling under the Paper Umbrella.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Name {
     WreckingBall,
     SpinningTop,
     Stomp,
     BothFeet,
+    Handstand,
     Umbrella,
 }
 
 impl Name {
-    const ALL: [Name; 5] = [Name::WreckingBall, Name::SpinningTop, Name::Stomp, Name::BothFeet, Name::Umbrella];
+    const ALL: [Name; 6] = [Name::WreckingBall, Name::SpinningTop, Name::Stomp, Name::BothFeet, Name::Handstand, Name::Umbrella];
 
     fn word(self) -> &'static str {
         match self {
@@ -48,6 +49,7 @@ impl Name {
             Name::SpinningTop => "spinning_top",
             Name::Stomp => "stomp",
             Name::BothFeet => "both_feet",
+            Name::Handstand => "handstand",
             Name::Umbrella => "umbrella",
         }
     }
@@ -61,6 +63,7 @@ impl Name {
         match self {
             Name::Stomp => 0.62,
             Name::BothFeet => 0.60,
+            Name::Handstand => 0.50,
             Name::WreckingBall | Name::SpinningTop | Name::Umbrella => HELD,
         }
     }
@@ -116,7 +119,7 @@ pub(super) struct Pose {
 }
 
 pub(super) struct Outside {
-    params: [Params; 5],
+    params: [Params; 6],
     mode: f32,
     /// For pictures: a state at a fixed time after an attack starts.
     force: Option<(Name, f32)>,
@@ -140,7 +143,7 @@ pub(super) struct Outside {
 }
 
 impl Outside {
-    fn new(params: [Params; 5]) -> Outside {
+    fn new(params: [Params; 6]) -> Outside {
         Outside {
             params,
             mode: 0.0,
@@ -166,8 +169,8 @@ impl Outside {
 
     pub(super) fn load(raw: &Table) -> Result<Outside, String> {
         let t = raw.get("outside").and_then(Value::as_table).ok_or("data/outside.toml is missing")?;
-        let mut params = [Params::default(); 5];
-        let mut seen = [false; 5];
+        let mut params = [Params::default(); 6];
+        let mut seen = [false; 6];
         for (name, v) in t {
             let n = Name::parse(name).ok_or_else(|| format!("data/outside.toml: there is no attack called \"{name}\""))?;
             let table = v.as_table().ok_or_else(|| format!("outside: {name} has to be a table"))?;
@@ -195,7 +198,7 @@ impl Outside {
 
     /// For `--outside NAME:SECONDS`.
     pub(super) fn force(&mut self, name: &str, at: f32) -> Result<(), String> {
-        let n = Name::parse(name).ok_or_else(|| format!("--outside has no attack \"{name}\", only wrecking_ball, spinning_top, stomp, both_feet and umbrella"))?;
+        let n = Name::parse(name).ok_or_else(|| format!("--outside has no attack \"{name}\", only wrecking_ball, spinning_top, stomp, both_feet, handstand and umbrella"))?;
         self.force = Some((n, at.max(0.0)));
         Ok(())
     }
@@ -425,7 +428,8 @@ impl Outside {
 
     fn active_name(&self, sim: &Sim, spin: bool) -> Option<Name> {
         let second = sim.weapon().and_then(|w| w.second.as_ref());
-        if sim.arms.holding.is_some() && second.is_some_and(|s| s.orbit > 0.0) {
+        // The claw shuts around them first, and you see that with your own eyes.
+        if sim.arms.holding.is_some() && second.is_some_and(|s| s.orbit > 0.0) && sim.arms.held_for >= super::catch::SEEN {
             return Some(Name::WreckingBall);
         }
         if spin || self.spin_grace > 0.0 {
@@ -437,6 +441,9 @@ impl Outside {
         }
         if sim.second_name().as_deref() == Some("both_feet") && sec < Name::BothFeet.duration() && self.both_air {
             return Some(Name::BothFeet);
+        }
+        if sim.player.since_hands < Name::Handstand.duration() {
+            return Some(Name::Handstand);
         }
         (self.glide > 0.0).then_some(Name::Umbrella)
     }
@@ -450,6 +457,7 @@ impl Outside {
         let p = self.params[n as usize];
         let age = match n {
             Name::Stomp | Name::BothFeet => sim.arms.since_second,
+            Name::Handstand => sim.player.since_hands,
             Name::WreckingBall => sim.arms.held_for,
             Name::SpinningTop | Name::Umbrella => 0.0,
         };
@@ -481,6 +489,16 @@ impl Outside {
                 }
                 return Some((Name::BothFeet, State::Back { t: sec - d, start: 1.0, params: p }, p.turn.to_radians() * d));
             }
+        }
+        if sim.player.since_hands < Name::Handstand.duration() + BACK {
+            let age = sim.player.since_hands;
+            let p = self.params[Name::Handstand as usize];
+            let d = Name::Handstand.duration();
+            if age < d {
+                let state = if age < OUT { State::Out(age) } else { State::Hold };
+                return Some((Name::Handstand, state, p.turn.to_radians() * age.min(d)));
+            }
+            return Some((Name::Handstand, State::Back { t: age - d, start: 1.0, params: p }, p.turn.to_radians() * d));
         }
         if sim.arms.holding.is_some() && second.is_some_and(|s| s.orbit > 0.0) {
             let (state, drift) = self.synced(Name::WreckingBall, sim);
@@ -545,6 +563,7 @@ impl Outside {
             self.pose_mix = ease(self.pose_mix, 1.0, 18.0, dt);
             self.pose_age = match n {
                 Name::Stomp | Name::BothFeet => forced.unwrap_or(sim.arms.since_second),
+                Name::Handstand => forced.unwrap_or(sim.player.since_hands),
                 Name::WreckingBall => forced.unwrap_or(sim.arms.held_for),
                 Name::SpinningTop | Name::Umbrella => 0.0,
             };
@@ -566,6 +585,7 @@ impl Outside {
             self.pose_mix = 1.0;
             self.pose_age = match n {
                 Name::Stomp | Name::BothFeet => forced.unwrap_or(sim.arms.since_second),
+                Name::Handstand => forced.unwrap_or(sim.player.since_hands),
                 Name::WreckingBall => forced.unwrap_or(sim.arms.held_for),
                 Name::SpinningTop | Name::Umbrella => 0.0,
             };

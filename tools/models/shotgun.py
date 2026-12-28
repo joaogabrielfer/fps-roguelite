@@ -319,11 +319,13 @@ def seat_turn(fine):
 def giant_screw(fine):
     """From where it goes into the body, along its own y. Turned around y it comes out."""
     top, r = 0.150, 0.0205
-    m = lathe([(-0.060, 0.0), (-0.050, 0.010), (-0.030, r), (top, r)], n(fine, 8, 30), "trimmed" if not fine else "brass", smooth=50)
-    # Its thread.
-    turns = n(fine, 6, 9)
-    k = n(fine, 9, 34) * turns
-    line = [v(math.cos(a) * (r + 0.0035), -0.034 + (top - 0.010 + 0.034) * i / k, math.sin(a) * (r + 0.0035)) for i, a in enumerate(np.arange(k + 1) / k * turns * TAU)]
+    # Short below, because in the game it sinks in up to its head, and must not come out under the lock.
+    m = lathe([(-0.014, 0.0), (-0.008, 0.010), (0.008, r), (top, r)], n(fine, 8, 30), "trimmed" if not fine else "brass", smooth=50)
+    # Its thread. One turn takes it 29 mm: view/screw.rs turns it by that.
+    low, high = 0.004, top - 0.010
+    turns = (high - low) / n(fine, 0.0290, 0.0193)
+    k = int(n(fine, 9, 34) * turns)
+    line = [v(math.cos(a) * (r + 0.0035), low + (high - low) * i / k, math.sin(a) * (r + 0.0035)) for i, a in enumerate(np.arange(k + 1) / k * turns * TAU)]
     m = m + tube(line, [0.0074 * min(1, (i + 1) / 5, (k + 1 - i) / 4) for i in range(k + 1)], n(fine, 4, 9), "brass", smooth=50)
     # A head as large as a coin for giants, and a slot somebody has slipped out of many times.
     slot = [(box((0, top - 0.024, 0), (0.090, 0.0200, 0.090)), "brass", 0.004, "cut"), (box((0, top + 0.046, 0), (0.090, 0.0150, 0.0085)), "ink", 0.0004, "cut")]

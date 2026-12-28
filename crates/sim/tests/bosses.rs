@@ -379,3 +379,34 @@ fn staying_far_gets_more_thrown_at_you() {
     }
     assert!(spat, "nobody threw anything at somebody who stayed far");
 }
+
+/// What the Entrudo's water costs in some seconds, at its second height, standing or hopping.
+fn soaked(weapon: &str, seconds: f32, hops: bool) -> f32 {
+    let mut s = fight("the_flood", weapon);
+    let mut lost = 0.0;
+    let mut wet = 0.0;
+    let mut t = 0;
+    while wet < seconds && t < HZ * 60 {
+        s.balls.clear();
+        let boss = s.run.as_ref().unwrap().boss.as_ref().unwrap().who.clone();
+        s.enemies.retain(|e| boss.contains(&e.id));
+        let buttons = if hops && s.player.on_ground { Input::JUMP } else { 0 };
+        s.step(&Input { buttons, yaw: s.player.yaw, ..Default::default() }, &[Command::Health(1.0)]);
+        let under = matches!(&s.run.as_ref().unwrap().boss.as_ref().unwrap().kind, sim::boss::Kind::Flood(f) if f.height > 0.3);
+        wet += if under { sim::DT } else { 0.0 };
+        lost += s.events.iter().filter_map(|e| if let Event::Harmed { damage, .. } = e { Some(*damage) } else { None }).sum::<f32>();
+        t += 1;
+    }
+    assert!(wet >= seconds, "the water never came: {wet} s, {:?}, {:?}", s.run.as_ref().unwrap().phase, s.run.as_ref().unwrap().boss.as_ref().map(|b| (b.age, &b.kind, b.freeing)));
+    lost
+}
+
+#[test]
+fn the_water_hurts_only_who_stays_in_it_and_whip_and_fists_much_less() {
+    for weapon in ["whip", "gauntlets", "shotgun"] {
+        assert_eq!(soaked(weapon, 6.0, true), 0.0, "{weapon}: touching it and jumping on is free");
+    }
+    let (near, far) = (soaked("whip", 5.0, false), soaked("shotgun", 5.0, false));
+    assert!(near > 0.0 && far > 0.0, "standing in it is still bad: {near}, {far}");
+    assert!(near < far * 0.4, "{near} with the whip and {far} with the shotgun");
+}

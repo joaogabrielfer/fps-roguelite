@@ -35,6 +35,45 @@ fn they_come_out_where_a_normal_jump_or_stairs_get_you() {
     }
 }
 
+/// Two test nights never ended because a Reveller was a hair inside a wall in the Stands, rose up over the roofs and came down
+/// behind the houses.
+#[test]
+fn whoever_is_a_bit_inside_a_wall_comes_out_at_the_side() {
+    let mut s = Sim::new(data(), "the_stands", 3).unwrap();
+    s.step(&Input::default(), &[Command::Run("gauntlets".into())]);
+    s.step(&Input::default(), &[Command::Visit("the_stands".into())]);
+    // The corner of the two rows of houses, on top of the stands.
+    for deep in [0.0, 0.05, 0.2, 0.35] {
+        s.enemies.clear();
+        s.enemies.push(Enemy::new(9000, "reveller", &s.data.enemies["reveller"], Vec3::new(-27.65 - deep, 6.41, 33.65 + deep), 0.0));
+        let mut top = 0.0f32;
+        for _ in 0..HZ * 2 {
+            s.step(&Input::default(), &[]);
+            top = top.max(s.enemy(9000).unwrap().pos.y);
+        }
+        let at = s.enemy(9000).unwrap().pos;
+        assert!(top < 7.5, "{deep}: went up to {top}");
+        assert!(at.x > -28.0 && at.z < 34.0, "{deep}: behind the houses at {at}");
+    }
+}
+
+/// Nobody falls into a place they can't walk out of again, not you and not them. In the Stands the corners behind the houses
+/// were like that, and a fight never ended there.
+#[test]
+fn there_is_a_way_out_of_every_hole() {
+    let d = data();
+    let mut bad = vec![];
+    for (name, map) in d.maps.iter().filter(|(_, m)| m.room.is_some()) {
+        let nav = known(&d, name);
+        let home = nav.field(nav.under(map.spawn.at), 1.45);
+        let holes: Vec<Vec3> = nav.everywhere().filter(|p| nav.easy(*p) && nav.far(&home, *p).is_none()).collect();
+        if !holes.is_empty() {
+            bad.push(format!("{name}: {} places, like {:?}", holes.len(), &holes[..holes.len().min(6)]));
+        }
+    }
+    assert!(bad.is_empty(), "no way out:\n{}", bad.join("\n"));
+}
+
 /// Puts one of each kind everywhere that is hard to get to, with you standing still in several places.
 #[test]
 fn nobody_stays_out_of_reach() {

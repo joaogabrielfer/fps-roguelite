@@ -136,6 +136,73 @@ fn tailwhip_sweeps_the_side_you_turn_through() {
     assert!(has(&e, |e| matches!(e, Event::Tail { .. })), "no sweep was seen");
 }
 
+/// Holding doesn't crack again. The tail stays out, and hits whoever you turn it through, again and again.
+#[test]
+fn tailwhip_stays_out_while_you_hold() {
+    let mut s = with("whip", &[part("tailwhip")]);
+    let yaw = s.player.yaw;
+    let side = around(&mut s, yaw + 0.9, 4.0);
+    let beat = |s: &mut Sim, turn: f32, buttons: u8| {
+        s.step(&Input { yaw: yaw + turn, buttons, ..Default::default() }, &[]);
+        s.events.clone()
+    };
+    let mut e = vec![];
+    for _ in 0..240 {
+        e.extend(beat(&mut s, 0.0, Input::ATTACK));
+    }
+    assert_eq!(e.iter().filter(|e| matches!(e, Event::Attack { second: false })).count(), 1, "it cracks once");
+    assert_eq!(damage(&e, side), 0.0, "a tail that lies still hurts nobody");
+    assert!(s.arms.tail.as_ref().is_some_and(|t| t.out()));
+    // Back and forth, half a second each way.
+    let mut e = vec![];
+    for i in 0..240 {
+        let t = (i % 120) as f32 / 60.0;
+        e.extend(beat(&mut s, if t < 1.0 { t } else { 2.0 - t } * 1.8, Input::ATTACK));
+    }
+    let hits = e.iter().filter(|e| matches!(e, Event::Hit { enemy, .. } if *enemy == side)).count();
+    assert_eq!(hits, 4, "once for every time it goes through them");
+    // Faster hurts more.
+    let one = |ticks: usize| {
+        let mut s = with("whip", &[part("tailwhip")]);
+        let side = around(&mut s, yaw + 0.9, 4.0);
+        let mut e = vec![];
+        for i in 0..90 + ticks {
+            e.extend(beat(&mut s, (i as f32 - 89.0).max(0.0) / ticks as f32 * 1.8, Input::ATTACK));
+        }
+        damage(&e, side)
+    };
+    let (slow, fast) = (one(70), one(14));
+    assert!(slow > 0.0 && fast > slow * 2.0, "slow {slow}, fast {fast}");
+    // Let go, and it comes home. The next press cracks again.
+    for _ in 0..60 {
+        beat(&mut s, 0.0, 0);
+    }
+    assert!(s.arms.tail.is_none());
+    let mut e = beat(&mut s, 0.0, Input::ATTACK);
+    e.extend(beat(&mut s, 0.0, 0));
+    assert!(has(&e, |e| matches!(e, Event::Attack { second: false })));
+}
+
+/// With both, the ball goes around once and then hangs out there on the tail.
+#[test]
+fn the_ball_hangs_on_the_tail() {
+    let mut s = with("whip", &[part("tailwhip"), part("ball_and_chain")]);
+    let yaw = s.player.yaw;
+    for _ in 0..180 {
+        s.step(&Input { yaw, buttons: Input::ATTACK, ..Default::default() }, &[]);
+    }
+    let (me, far) = (s.player.middle(&s.data.movement), s.weapon().unwrap().attack.range);
+    let ball = s.iron.as_ref().unwrap().at;
+    assert!(ball.distance(me + sim::look_dir(yaw, 0.0) * far) < 1.0, "{ball} {me}");
+    let side = around(&mut s, yaw + 1.2, 4.0);
+    let mut e = vec![];
+    for i in 0..30 {
+        s.step(&Input { yaw: yaw + i as f32 * 0.07, buttons: Input::ATTACK, ..Default::default() }, &[]);
+        e.extend(s.events.clone());
+    }
+    assert!(damage(&e, side) > 0.0);
+}
+
 #[test]
 fn fish_hooks_stay_in_until_one_line_is_at_its_end() {
     let mut s = with("whip", &[part("fish_hooks")]);

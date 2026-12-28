@@ -515,8 +515,9 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] The Entrudo and the King as on the page. All intros, always
     - [~] "we should have more indicators to when the health is low: red edges on the screen, heartbeat, etc". Built: red edges that beat with a heart, faded colours, the health bar swells. Can be turned down in the settings ("Low health")
   - The fists
-    - [ ] C, four places. "could be nice if any left arm part could also fit the right arm, so basically you get 2 slots for the same category. then, we can also have the masks serve for things that should be mutually exclusive. i want another round afterwards so we can close this"
-    - [ ] Piston: Pressure, "independent of the combo sequence, so it doesnt feel like just one more sequence part"
+    - [~] C, four places. Built on 28 December: both fists, right arm, left arm, masks, and an arm part fits either arm (drag it to the other one). **Still open: the round João wants to close it.** "could be nice if any left arm part could also fit the right arm, so basically you get 2 slots for the same category. then, we can also have the masks serve for things that should be mutually exclusive. i want another round afterwards so we can close this"
+    - [x] The first five gauntlet parts, built on 28 December, each with its own model: Clap, One-Two, Too Many Hands, Handstand, Piston. With bots: none 0 of 16 nights won, One-Two 7, Clap 2, Piston 2, Too Many Hands 1, Handstand 0. To be played. Their sounds are still borrowed from others
+    - [x] Piston: Pressure, "independent of the combo sequence, so it doesnt feel like just one more sequence part"
   - Parts that feel new
     - [x] Bell Cord ("it should still be hurting more"), Tailwhip, Fish Hooks, Wrecking Ball, Loose Screw, Glass Eye: "Build it". Built on 28 December, not played yet. Decided by us: the Loose Screw brings two more shells, or the eighth shot would never come. A Fish Hook's line is at least 6 metres and always 3 more than where they were hooked, because the whip itself reaches 9. The big bell doesn't stop bosses. The mark of the Glass Eye is an eye of candle light. Sounds are old ones at another pitch
     - [ ] Dead Man's Hand: "Change it. too much"
@@ -568,7 +569,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - Rarity, parts, hooks, drinks and stitches easy to tell apart, and pointing at something tells more
 - Sounds and music that react to play
 - Your picture and feel settings as the defaults
-- [~] **The third design round:** `board/sprint-3.html`, waiting for João's report. Eight code tasks run with DeepSeek helpers next to it (see `board/handoff.md`)
+- [x] **The third design round:** `board/sprint-3.html`, answered with message 219. Eight code tasks run with DeepSeek helpers next to it (see `board/handoff.md`)
 - [x] **Message 194:** "when i press the button before going into some room (be that choosing from card, clicking from the main menu, etc) i also attack. fix this". Fixed: a button pressed in a menu only counts after you let go of it. A button you already held in the fight goes on
 - [~] **The band reacts** (message 190): built and on main on 27 December, João hasn't heard it yet. A fight starts with drums and bass, each kill without a hit brings one more (guitars, then the saxophone or trumpet), a hit sends one home. Candle nearly out: bass and one voice. One song for each act, the Slopes play the heavy one until theirs exists. **Missing:** a solo of its own (the saxophone or trumpet layer stands in), calm versions of both songs, the song for the Slopes
 - [x] **Message 196:** "found a bug: the kick in the air from the shotgun allows you to fly indefinetly. it should only boost you up when you hit someone". Fixed: Both Feet only throws you back when the kick hits somebody, and the Dancing Shoe holds you up only once until you land or hit somebody (it had the same hole, my change). Check: a test kicks the air 30 metres up and falls just as fast
@@ -583,3 +584,52 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - [x] **Message 203:** "i just had the animation cancel because i was pressing W. make it so having to hold space or esc to cancel". Before, one press of jump was enough, also one from running into the room. Now you hold Space or Esc for 0.6 s, and what was already down doesn't count. The same for bosses coming in, the Gentleman and dying. A small sign at the bottom right shows it. W itself ended nothing in the code, so if it still happens, ask which animation it was
 - [~] **Message 204:** "enemies seem white-ish for some reason here". That was the wax of the Slopes (the first hit only cracks the shell), drawn as one flat pale film over everything. Now it is wax that runs down them in drips and stands in the light, and their own colours stay. The look is our proposal, to be looked at by João
 - [x] **Message 205:** "the tall guys would just fall to the ground and stay there. make sure this dont happen". The same as 201: they lie for 3 s and get up in 0.8 s. The check that runs in every test, bot night and random game now fails if one lies there longer
+- [x] **Message 206:** "on the entrudo, the floor dealing damage is way too punitive for the melee weapons". Built (the numbers are our proposal): the water only hurts after you stood in it for 0.9 s, and in the air you dry twice as fast. For the whip and the fists it takes twice as long and hurts less than half as much. With bots the fight costs the whip 57 health instead of 91, and the fists 24 instead of 48. To be played
+- [x] **Message 207:** "make sure i can shoot while transitioning from first person to third and vice versa. this is supposed to be more of a visual thing, not impact gameplay". The camera never stopped you, the wait after the attack did: 0.6 s after Both Feet, 0.9 s after Stomp, 0.45 s after the Wrecking Ball. Now only the attack itself waits, and you can shoot or crack the whip as soon as the blow is out. On the way back the gun is there at once if you shoot. Check: a test
+- [~] **Message 208:** the Loose Screw and stylish guns
+  - [x] "it should start more screwed and gets looser as i shoot, then when i take the damage, it goes off the weapon and other one appears in, with a nice animation of it being screwed". Built: `view/screw.rs`
+  - [ ] **On the next design page: ideas for stylish animations of the guns.** "work on the animations for the guns - like the "stylish" shotguns animations. actually, give ideas on the next design round". The revolver's reload is the bar: "i think the revolver reload animation is pretty nice" (210)
+- [x] **Message 209:** "on the revolver that you can hold m1, it is stronger than just spamming m1 (and make max hold time a little bit shorter". Cold Thumb: 0.7 s instead of 0.9, up to five times the damage instead of three, and fire rate makes it load faster. Check: a test compares holding with clicking, also with four fire rate cards
+- [x] **Message 210:** "dead eye is straght up blocking line of sight. you can make it like the eye almost dissaper when you aim with it". The spyglass is nearly gone while you aim
+- [x] Found by us: whoever was a hair inside a wall rose straight up, over the roofs, and could come down where nobody gets out. Two test nights never ended because of it. Now they come out at the side
+- [x] **Message 211:** "though lady suzan is bugged with the animation". Built: `view/susan.rs`, one shell after the other slides into the turning cylinder
+- [x] **Message 212:** the Ninth Chamber's crosshair shows the last shell as the special one
+- [x] **Message 213:** an animation for the Wrecking Ball's grab. The claw flies out, snaps shut and the cord winds in, before the camera goes out. When it misses you see that too
+- [x] **Messages 214, 216 and 218:** "go though all the parts and ensure they are all in a place they make sense mechanically and visually". All parts of all weapons were looked at. Changed (the places are our proposal): Riding Crop is a cord, Ball and Chain a tip, Short Goodbye a barrel, the shotgun's place "Trigger" is called Lock. Bell Cord has eight small bells along the cord and leaves the tip alone, Skipping Rope has wooden beads and no second handle at the tip. Check: a test puts every part next to every other one and looks that both can be seen
+- [x] **Message 215:** "i think there may be some old descriptions still. make sure all of them are up to date". Every text of parts, items, masks, level-ups and handicaps was compared with the rules. Old ones: Riding Crop, Faster Than Sound, Lamp Oil, Comet Tail, the Lantern (they said "C", but the button can be another one), Drowned Rosary, Coat Hook
+- [x] **Message 217:** "make it so, that when we have it on the weapon, holding m1 does not spam attack, but "leaves" it there and we can beat it with the tailwhip". Built: one crack, then the tail stays out. The faster you turn, the harder it hits (up to 1.6 times). To be played
+- [x] Found by us: with Short Goodbye and Coat Hook you could never load again in front of a boss, because it's too heavy to carry. Now it gets a kick
+- **Message 219, the report on `board/sprint-3.html`, in João's order.** The exact texts of what was agreed are on that page
+  - The Fitting
+    - [ ] First version (`ft-first`, `ft-place`, `ft-open`): in the workshop, everything is really on you. Weapon, gear, first level of nine perks, mask hooks, a mask or a part to start with, bans. All open for now
+    - [ ] Quick way out (`ft-quick`) and three hangers (`ft-suits`)
+    - [ ] A boss can leave you gear if you brought none (`ft-found`)
+    - [ ] **Next page:** "i feel like i have too much points ... maybe we need to add more and i think we should buff perks, there arent much i desperatly want to add ... 1 gun + hook is 4 points only. give a few ideas here". Also what was talked about before and is missing: second levels, wildcards, ash
+    - [ ] Later, its own round: how the game opens up ("lets later lay out the progression itself of the game")
+  - Gear
+    - [ ] First four: Meat Hook, Dead Man's Leap, Cat Nails, Thin Blood
+    - [ ] Then Flayed Kite ("just be careful to balance it. i dont think it should be full unrestricted flight"), Bone Stilts, Pallbearers
+    - [ ] Ballast: "i felt weak. i think it should create a shockwave. also should be a bit slower"
+    - [ ] Coffin Springs: "also weak, may need a rework, because it is faster now to just bunny hop. maybe a fix could be also when slamming i get thrown twice as high or something like this"
+    - [ ] False Step: "increase the dash distance and make it proportional to my speed"
+    - [ ] A button to see yourself in third person while you hold it
+  - The fists
+    - [x] The four places are closed. The place "Masks" is called Cuffs now (our proposal)
+    - [ ] Grindstone, Loud Mouth, Balloon Man
+    - [ ] Never the same part on both arms
+    - [ ] The rest that was agreed before: Tug of War, Bowling, Brass, Encore, Bare Bones, Backwards, Slingshot, Pickpocket, Uppercut, Winch
+  - Parts
+    - [ ] Four parts on a weapon. The Third Arm then gives a fifth
+    - [ ] Whip: Second Snake, Sleeve Knife, Let Go (new place, the wrist), Lamp Post, Wet Leather
+    - [ ] Revolver: Night Light, Upside Down (new place, the sight). **Next page:** "give me more of those on the next round"
+    - [ ] Shotgun: Room for One More, Black Stitches, Nail Bag, Trip Wire, Church Organ
+    - [ ] Dead Man's Hand: a card for every critical hit, and with five the next shot is special. **Next page:** what the special shot does ("lets work on this idea")
+    - [ ] Snuffer, the new idea
+  - Critical hits
+    - [ ] One rule, one card, the Cheat, and things that say they're critical (`cr-rule`, `cr-card`, `cr-cheat`, `cr-items`)
+  - Level-ups
+    - [ ] The list (`lv-list`) and the eight new ones: Second attack, Burning, Width, Step in, Weight, Fresh Load, Steady, Nerve
+  - The end of a night
+    - [ ] "just make something better than what we have (the animation now its ok i think). think of megabonk. with a better ending screen". On it: what killed you, how far you got compared to your best, which part or mask did the most
+    - [ ] One press skips everything, the next starts a new night with the same things
+  - [x] Models: "all them are good"

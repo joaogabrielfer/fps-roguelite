@@ -211,6 +211,7 @@ impl View {
             Event::Reloading => {
                 snd.play("opened", 1.0, 1.0);
                 (self.six.fell, self.six.fed) = (0.0, 9.0);
+                self.susan.spin();
                 self.six.empties = sim.weapon().map_or(0, |w| w.magazine - sim.arms.loaded.min(w.magazine));
             }
             Event::Loaded => {
@@ -220,7 +221,10 @@ impl View {
                 // A little higher with each, so you hear how many are in.
                 snd.play("chamber", 1.0, 0.92 + 0.22 * full);
             }
-            Event::Reloaded | Event::Closed => snd.play("shut", 1.0, 1.0),
+            Event::Reloaded | Event::Closed => {
+                self.susan.spin();
+                snd.play("shut", 1.0, 1.0);
+            }
             Event::Closer { on } => snd.play(if *on { "inhale" } else { "exhale" }, 1.0, 1.0),
             Event::Cocking => {
                 (self.six.cock, self.six.cocked) = (0.0, false);
@@ -266,12 +270,13 @@ impl View {
     }
 
     /// How it is held right now, on top of what every weapon does.
-    pub(super) fn six_pose(&self, a: &sim::weapon::Arms, apart: bool, at: &mut Vec3, turn: &mut Vec3) {
+    pub(super) fn six_pose(&self, a: &sim::weapon::Arms, apart: bool, susan: bool, at: &mut Vec3, turn: &mut Vec3) {
         let s = &self.six;
         // Open: up in front of you and on its side, so you look into the chambers. With the candle on it, upright.
         let o = s.open;
         *at += Vec3::new(-0.055, 0.050, 0.030) * o;
-        *turn += Vec3::new(0.42, 0.34, if apart { -0.52 } else { -0.10 }) * o;
+        // The Lazy Susan stays level, so that you look down on its table.
+        *turn += if susan { Vec3::new(0.50, 0.14, 0.0) } else { Vec3::new(0.42, 0.34, if apart { -0.52 } else { -0.10 }) } * o;
         // Every shell pushes it down a little.
         let fed = (-s.fed * 16.0).exp() * o;
         at.y -= 0.013 * fed;
@@ -302,6 +307,7 @@ impl View {
     /// The shells: empty ones fall out when it opens, and new ones come up from your belt one after the other.
     pub(super) fn six_shells(&self, sim: &Sim, w: &sim::data::Weapon, wear: &Weapon, gun: Mat4, unit: f32, l: &mut Loose) {
         let (a, s) = (&sim.arms, &self.six);
+        let susan = sim.run.as_ref().is_some_and(|r| r.part("lazy_susan"));
         let place = gun * self.loosely().moves(wear, "Cylinder", true);
         let mid = wear.places.get("Cylinder").map_or(Vec3::ZERO, |p| Vec3::from(p.hand));
         let shell = |l: &mut Loose, tail: Vec3, way: Vec3, full: bool| {
@@ -312,6 +318,14 @@ impl View {
                 round(l, tail + way * 0.046, tail + way * 0.066, 0.0112 * unit, 0.0040 * unit, hex("#77757f"), Paint::Plain);
             }
         };
+        if susan {
+            // They stand on its table, see `armed`. Only the empty ones that it throws off are drawn here.
+            let table = gun * Mat4::from_translation(mid);
+            for (at, turn) in self.susan.empties() {
+                shell(l, table.transform_point3(at), table.transform_vector3(turn * Vec3::Y), false);
+            }
+            return;
+        }
         // The Merry-Go-Round is wider.
         let (r, back) = if sim.run.as_ref().is_some_and(|r| r.part("merry_go_round")) { (0.050, 0.0665) } else { (0.0400, 0.0615) };
         let chamber = |i: u32| {

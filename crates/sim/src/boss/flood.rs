@@ -26,8 +26,9 @@ pub struct Flood {
     /// Seconds it is still open, and how much softer it is then.
     pub open: f32,
     pub soft: f32,
-    /// Seconds until the water hurts you again.
+    /// Seconds until the water hurts you again, and how long you have stood in it.
     sting: f32,
+    soak: f32,
     /// Balls that came back.
     pub got: u32,
 }
@@ -35,7 +36,7 @@ pub struct Flood {
 pub(super) fn enter(sim: &mut Sim, d: &FloodDef) -> (Kind, Vec<u32>) {
     let id = sim.add_enemy(&d.barrel, d.at + Vec3::X * d.out, 0.0);
     let height = d.levels[0];
-    let f = Flood { barrel: id, level: 0, height, next: d.every * 0.6, throw: 2.0, more: vec![], open: 0.0, soft: d.soft, sting: 0.0, got: 0 };
+    let f = Flood { barrel: id, level: 0, height, next: d.every * 0.6, throw: 2.0, more: vec![], open: 0.0, soft: d.soft, sting: 0.0, soak: 0.0, got: 0 };
     (Kind::Flood(f), vec![id])
 }
 
@@ -117,14 +118,19 @@ pub(super) fn step(sim: &mut Sim, d: &FloodDef, f: &mut Flood, fight: bool, tric
         }
     }
 
-    // Whoever stands in it. Out with the next jump and it's nothing.
+    // Whoever stands in it for a while. Out with the next jump and it's nothing. The barrel floats on it, so whoever
+    // has to stand close to hit gets more time, and it hurts them less.
     f.sting = (f.sting - DT).max(0.0);
     let wet = f.height > d.levels[0] + 0.3 && sim.player.pos.y < f.height + 0.15;
-    if wet && sim.player.on_ground && f.sting <= 0.0 {
+    let stands = wet && sim.player.on_ground;
+    let near = sim.weapon().is_some_and(|w| w.magazine == 0);
+    let (dry, hurts) = if near { (d.dry * d.near[0], d.hurts * d.near[1]) } else { (d.dry, d.hurts) };
+    f.soak = if stands { f.soak + DT } else { (f.soak - DT * 2.0).max(0.0) };
+    if stands && f.soak > dry && f.sting <= 0.0 {
         f.sting = d.again;
         let from = sim.player.pos - Vec3::Y;
         sim.events.push(Event::Wet { at: sim.player.pos });
-        sim.harm(d.hurts, from);
+        sim.harm(hurts, from);
     }
 
     // Balls of wax.

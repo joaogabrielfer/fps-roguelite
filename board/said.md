@@ -2153,3 +2153,122 @@ With a picture: the Long Stairs from above, Revellers and Stilt Walkers all in o
 ### 205. The tall people have to get up, 2026-12-28
 
 > i think i also found the reason i though there were no more enemies that time: the tall guys would just fall to the ground and stay there. make sure this dont happen
+
+### 206. The floor in the Entrudo's fight, 2026-12-28
+
+> also on the entrudo, the floor dealing damage is way too punitive for the melee weapons.
+
+### 207. Shooting while the camera goes out and back, 2026-12-28
+
+> and also make sure i can shoot while transitioning from first person to third and vice versa. this is supposed to be more of a visual thing, not impact gameplay
+
+### 208. The Loose Screw's look, and stylish gun animations, 2026-12-28
+
+> and improve the visuals on the loose screw. it should start more screwed and gets looser as i shoot, then when i take the damage, it goes off the weapon and other one appears in, with a nice animation of it being screwed. also work on the animations for the guns - like the "stylish" shotguns animations. actually, give ideas on the next design roung
+
+### 209. Holding the revolver's shot has to be worth it, 2026-12-28
+
+> also make sure, on the revolver that you can hold m1, it is stronger than just spamming m1 (and make max hold time a little bit shorter()
+
+### 210. Dead Eye blocks the view, and the revolver's reload is nice, 2026-12-28
+
+> and dead eye is straght up blocking line of sight. you can make it like the eye almost dissaper when you aim with it. and talking about it, i think the revolver reload animation is pretty nice
+
+### 211. The Lazy Susan's animation is broken, 2026-12-28
+
+> though lady suzan is bugged with the animation
+
+(Right after saying that the revolver's reload animation is pretty nice.)
+
+### 212. The Ninth Chamber's last shell at the crosshair, 2026-12-28
+
+> and on the ninth chamber, make so the crosshair (where shows the ammo) show that the last one is special
+
+### 213. The Wrecking Ball grabbing somebody, 2026-12-28
+
+> and on the whip with the wrecking ball, make sure on snd attack there is an animation of the whip grabbing the person
+
+### 214. The Ball and Chain is no handle, 2026-12-28
+
+> and why is the ball and chain a handle? it makes no sense, there even is some of the other parts that dont even change the weapon's look thanks to this
+
+### 215. Old descriptions, 2026-12-28
+
+> and i think there may be some old descriptions still. make sure all of them are up to date
+
+### 216. The Bell Cord changes the tip, 2026-12-28
+
+> also, the bell cord changes the tip. make sure all the parts have look that make sense on where they are
+
+### 217. The Tailwhip stays out while you hold, 2026-12-28
+
+> on the tailwhip, it also dont work well because the whip is so fast. make it so, that when we have it on the weapon, holding m1 does not spam attack, but "leaves" it there and we can beat it with the tailwhip
+
+### 218. Every part where it makes sense, 2026-12-28
+
+> other part that dont make sense where it is is the handle that halves the distance and increase attack speed, because i can pair it with the cord that triples distance. go though all the parts and ensure they are all in a place they make sense mechanically and visually
+
+### 219. SPRINT REPORT 3, 2026-12-28
+
+(Pasted from `board/sprint-3.html`.)
+
+> SPRINT REPORT 3
+>
+> The Fitting
+> - [ft-build] Loadouts I'd take: Shotgun, Meat Hook, 4 hooks, Start with a part, Ban (9 pins, 1 reroll), Gauntlets, Thin Blood, Born on Tuesday, Not Yet, 4 hooks, Start with a part, Start with a mask (10 pins, 0 rerolls). i feel like i have too much points. do we have everything here we talked about? maybe we need to add more and i think we should buff perks, there arent much i desperatly want to add. maybe with second levels, wildcards, ashes, etc will get more, but there arent many things to spend now: 1 gun + hook is 4 points only. give a few ideas here
+> - [ft-place] Where it happens: On you, in the workshop
+> - [ft-first] What's in the first version: Yes
+> - [ft-open] Is everything open: All open for now. lets later lay out the progression itself of the game
+> - [ft-quick] Quick way out: Yes
+> - [ft-suits] Saved loadouts: Yes
+> - [ft-found] Can you also find gear in a night: Your pick
+>
+> Gear
+> - [ge-hook] Meat Hook: Build it
+> - [ge-leap] Dead Man's Leap: Build it
+> - [ge-kite] Flayed Kite: Build it. just be careful to balance it. i dont think it should be full unrestricted flight
+> - [ge-nails] Cat Nails: Build it
+> - [ge-blood] Thin Blood: Build it
+> - [ge-stilts] Bone Stilts: Build it
+> - [ge-bearers] Pallbearers: Build it
+> - [ge-first] Which ones first: Your four
+> - [ge-five] The five that are in: Ballast, Coffin Springs. ballast i felt weak. i think it should create a shockwave. also should be a bit slower
+>
+> coffin springs i think is also weak, may need a rework, because it is faster now to just bunny hop. maybe a fix could be also when slamming i get thrown twice as high or something like this
+> false step can be buffed a bit, increase the dash distance and make it proportional to my speed, because when im very fast there is no incentive to dash
+>
+> unrelated note: there should be a bind where i can see myself in third person while i hold it
+>
+> The fists, to close it
+> - [fi-close] Is this how it ends: Yes, close it. just change the name to another thing, to not get mistaken with the masks
+> - [fi-new] The new ones: Grindstone, Loud Mouth, Balloon Man
+> - [fi-same] The same part on both arms: No, always different
+>
+> More parts, and more places
+> - [pa-limit] How many parts at once: 4 parts
+> - [pa-whip] For the whip: Second Snake, Sleeve Knife, Let Go, Lamp Post, Wet Leather
+> - [pa-revolver] For the revolver: Night Light, Upside Down. give me more of those on the next round
+> - [pa-shotgun] For the shotgun: Room for One More, Black Stitches, Nail Bag, Trip Wire, Church Organ
+> - [pa-ace] Dead Man's Hand, simpler: Change it. very similar to the ninth chamber. i like the old idea, just think its too complex. make something like this: every crit/headshot (they should be the same thing next, right?) you collect a card - like it is today, and make sure we see it visually - and when you have 5 cards, your next shot is special, and could be things like bigger shot, more shots, idk. just thing plain damage increase is too weak for this. lets work on this idea. 
+> - [pa-snuffer] Snuffer, a new idea: Build it
+>
+> Critical hits
+> - [cr-rule] One rule for all: Yes
+> - [cr-card] One card: Yes
+> - [cr-cheat] The Cheat: Yes
+> - [cr-items] Things that said they're critical: Yes
+>
+> Level-ups
+> - [lv-list] Is this the list: Yes
+> - [lv-new] Which new ones you want: Second attack, Burning, Width, Step in, Weight, Fresh Load, Steady, Nerve
+>
+> The end of a night
+> - [en-idea] Coming home: No. no need for complex thing, just make something better than what we have (the animation now its ok i think). think of megabonk. with a better ending screen
+> - [en-what] What do you want to read there: What killed you, How far you got, compared to your best, Which part or mask did the most
+> - [en-fast] How long it takes: Yes
+>
+> The new models
+> - [mo-good] Which ones are good: all them are good. i aint clicking that all.
+>
+>
+> updated report also

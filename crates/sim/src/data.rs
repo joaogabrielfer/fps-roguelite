@@ -43,6 +43,15 @@ pub struct Movement {
     pub slope: Slope,
     pub ram: Ram,
     pub crash: Crash,
+    pub handstand: Handstand,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handstand {
+    /// Speeds of the jump from your hands, and seconds after a slam landing it is there.
+    pub jump: f32,
+    pub window: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -236,6 +245,13 @@ pub struct Weapon {
     /// Where parts go on it, in the order one sees them. Places that only a part names come after these.
     #[serde(default)]
     pub places: Vec<String>,
+    /// Places that share parts with another place: for each such place, what its parts call their place.
+    /// A part whose `place` is not a place of its own fits every place mapped to it.
+    #[serde(default)]
+    pub fits: BTreeMap<String, String>,
+    /// Extra attacks a part uses, by the name in its `act`.
+    #[serde(default)]
+    pub acts: BTreeMap<String, Attack>,
 }
 
 /// One blow in a row. Numbers that are left out stay as they are in `[attack]`.
@@ -397,6 +413,9 @@ pub struct Attack {
     pub above: f32,
     /// Whoever it hits flies, and hurts those they hit.
     pub flings: bool,
+    /// A second attack that doesn't keep you from shooting: it only waits for itself. For the ones seen from outside, where
+    /// the camera going out and back must not cost you a shot.
+    pub free: bool,
     /// How many blows it counts as for somebody who only falls after a few. 0 is the same as 1.
     pub topples: f32,
     /// Somebody just out of reach in front of you: you step in this fast.
@@ -433,6 +452,9 @@ pub struct Attack {
     /// Hold, and it finds somebody this many degrees around where you look. In the air up to `marks` of them.
     pub finds: f32,
     pub marks: u32,
+    /// Throws you along where you look: this many metres a second, and this much upwards.
+    pub launch: f32,
+    pub launch_up: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -938,9 +960,21 @@ pub struct PartDef {
     /// Numbers of the weapon itself that are replaced.
     #[serde(default)]
     pub weapon: Table,
+    /// How many more shells fit in.
+    #[serde(default)]
+    pub shells: i64,
     /// The second attack it brings, one of `others` in the weapon's file.
     #[serde(default)]
     pub second: String,
+    /// When more than one place would take it, it goes here first.
+    #[serde(default)]
+    pub prefers: String,
+    /// An attack in the weapon's `acts` that it uses.
+    #[serde(default)]
+    pub act: String,
+    /// Numbers the rules need for what it does, in the order they read them.
+    #[serde(default)]
+    pub much: Vec<f32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize)]
@@ -1318,6 +1352,10 @@ pub struct FloodDef {
     pub rise: f32,
     pub hurts: f32,
     pub again: f32,
+    /// How long you can stand in it before it hurts. For weapons that have to be close: so many times longer, and this
+    /// much of the hurt.
+    pub dry: f32,
+    pub near: [f32; 2],
     /// Balls of wax: seconds between two, how many with the extra trick, how fast, what they do to you, how wide.
     pub throws: f32,
     pub many: u32,
@@ -1633,11 +1671,34 @@ impl Data {
             return Err(format!("run: the shop \"{shop}\" has to be a map with a [room], an exit and a stall"));
         }
         for (weapon, all) in &self.parts {
-            for id in all.keys() {
+            let Some(def) = self.weapons.get(weapon) else {
+                return Err(format!("parts/{weapon}: there is no weapon called \"{weapon}\""));
+            };
+            for (id, p) in all {
                 crate::gifts::fit(self, &BTreeMap::new(), weapon, &[id.clone()]).map_err(|e| format!("parts/{weapon}: {id}: {e}"))?;
-                let second = &all[id].second;
-                if !second.is_empty() && !self.weapons[weapon].others.contains_key(second) {
+                let second = &p.second;
+                if !second.is_empty() && !def.others.contains_key(second) {
                     return Err(format!("parts/{weapon}: {id}: the weapon has no second attack \"{second}\""));
+                }
+                let fits = def.places.iter().any(|place| place == &p.place || def.fits.get(place) == Some(&p.place));
+                if !fits {
+                    return Err(format!("parts/{weapon}: {id}: the weapon has no place \"{}\"", p.place));
+                }
+                if !p.prefers.is_empty() && !def.places.iter().any(|place| place == &p.prefers && (place == &p.place || def.fits.get(place) == Some(&p.place))) {
+                    return Err(format!("parts/{weapon}: {id}: it prefers \"{}\", which is not a place it fits", p.prefers));
+                }
+                if !p.act.is_empty() && !def.acts.contains_key(&p.act) {
+                    return Err(format!("parts/{weapon}: {id}: the weapon has no attack \"{}\" in its acts", p.act));
+                }
+            }
+        }
+        for (weapon, w) in &self.weapons {
+            for (place, kind) in &w.fits {
+                if !w.places.contains(place) {
+                    return Err(format!("weapons.{weapon}: fits names \"{place}\", which is not one of its places"));
+                }
+                if w.places.contains(kind) {
+                    return Err(format!("weapons.{weapon}: fits says \"{place}\" shares parts with \"{kind}\", which is a place of its own"));
                 }
             }
         }

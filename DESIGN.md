@@ -149,7 +149,11 @@ Picked in the feel lab. All of it can be changed in the menu.
 ### Movement gear
 
 - **The 10 launch pieces:** Meat Hook (Hook), False Step (Dash), Dead Man's Leap (Double jump), Greased Soles (Skates. Hard to stop, and hard to steer on the ground. You mostly move with them in the air), Cat Nails (Wall claws), Thin Blood (Ghost step), Coffin Springs (Pogo), Flayed Kite (Kite), Bone Stilts (tall, can't slide, slams twice as hard) and Pallbearers (Crowd surf, enemies carry you).
-- **Ballast is in:** you're heavy. Nothing pushes you, slams break weak floors, 20% more health and a bit slower.
+- **Ballast is in:** you're heavy. Nothing pushes you, slams break weak floors, 20% more health. **It felt weak (message 219): a slam also sends out a shockwave, and you're a bit slower than before.**
+- **Coffin Springs need a rework,** because jumping again and again is faster today. One idea from João: a slam throws you twice as high.
+- **False Step:** a longer dash, and it grows with your speed, or there's no reason to dash when you're fast.
+- **All seven missing pieces get built** as on `board/sprint-3.html`. First Meat Hook, Dead Man's Leap, Cat Nails and Thin Blood. **Flayed Kite has to be balanced: never full free flight.**
+- **A button to see yourself from outside for as long as you hold it.**
 - **Three pieces get better while the candle burns:** Greased Soles leave a trail of fire. False Step leaves a burning copy of you behind, and everyone runs at that one for two seconds. Coffin Springs bounce twice as high, and each landing throws a ring of fire.
 - **Comet Tail, the eleventh piece,** is made for burning: every press of C throws you the way you're going, and each press in a row throws harder.
 - Maybe later: Bone rail, Heart in a jar.
@@ -262,7 +266,7 @@ There are three kinds, and all of them are items. No other new kinds of powerups
     - **Drowned Rosary:** every tenth kill, the whole room kneels for a second
     - **The Thirteenth Chair:** there's a small boss in every act, and what they leave is always Royal
 - **One-of-a-kind item.** Turns a run upside down. **Only about once in 15 to 20 runs,** and stronger than what's written here, because it's that rare. At most one per run, only behind a double door, a red one or a small boss:
-  - **Third Arm:** a fourth part in any place
+  - **Third Arm:** one more part than usual, in any place
   - **Black Powder:** two loads at once
   - **The Understudy:** a second weapon you don't choose
   - **Cut Strings:** jump in the air as often as you like, but the candle burns 50% faster
@@ -330,16 +334,16 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - **For any second attack** (items): Left Glove (kills with it feed the candle twice), Loose Button (the first normal hit after it is critical), Spare Spring (use it twice before you have to wait), Dancing Shoe (in the air you don't fall for a moment), Rope Belt.
   - With two weapons there is no second attack, so parts that bring one never come up.
 - **Later:** nailgun, bow, saw launcher, throwing knives, chain scythe, minigun, flamethrower, cannon. Maybe: rocket launcher, railgun, disc.
-- **Parts** are unique to one weapon, with rarities. **At most 3 per weapon.** The loadout can raise that, and so can a very rare item found in a run.
+- **Parts** are unique to one weapon, with rarities. **At most 4 on a weapon** (message 219. It was 3). The loadout can raise that, and so can a very rare item found in a run.
   - Each part fits a place on the weapon. The number of places, and of parts per place, is different for every weapon. Movement parts may exclude each other on one weapon and stack on another.
   - **Everyone has a sack** for 3 parts. A new part goes straight on if its place is empty. If something is already there, it goes into the sack, and only the weaponsmith swaps them. You see the sack while you choose, and what would fall out of it. A sewn patch of a sack with an arrow says where the part goes, not a sentence, and it moves and sounds nice when the part goes in.
-  - With 3 parts on, a fourth one goes into the sack even if its place is empty.
+  - With 4 parts on, a fifth one goes into the sack even if its place is empty.
   - **The weaponsmith stands in the shop.** There's no room with only a weaponsmith. He also buys parts.
   - **Secret parts:** Thirteenth Shell, Second Mouth, Same Face, Nameless, Heavy Heart, Applause from Below, The Drum, Gallows. The book shows an outline and a hint.
   - **Shotgun in:** Kickback, Reverse Choke, Long Tom, Both Barrels, Loose Screw, Widow Maker, Spur, Meat Grinder, Hair Trigger, Brass Horn, Nail Bag, Ejector Seat, Skid Plate. Maybe: Rubber Shot, Bruiser.
   - **The aim of Both Barrels:** two circles side by side, open towards each other, with nothing filled in the middle.
-  - **For slow builds:** Ball and Chain (whip, handle, Royal: a third slower, and the whip drags an iron ball that sweeps wide and stops for nobody).
-  - **Whip in** (handle 5, cord 6, tip 4; movement parts in handle and cord work together): Riding Crop, Spinning Top, Lamp Post, Drover's Cord, Three Tails, Skipping Rope, Tailwhip, Bell Cord, Wet Leather, Fish Hooks, Needle, Lasso, Faster Than Sound. Secret: The Endless Cord, Old Grudge. Maybe: Horse Breaker.
+  - **For slow builds:** Ball and Chain (whip, **tip**, Royal: you run a third slower, and an iron ball on a chain hangs on the end of the cord. It sweeps wide and stops for nobody).
+  - **Whip in** (handle, cord, tip, and a new place, the wrist): Spinning Top, Lamp Post, Drover's Cord, Riding Crop (a cord, so it never goes with the one that makes the whip longer), Three Tails, Skipping Rope, Tailwhip, Bell Cord, Wet Leather, Fish Hooks, Needle, Lasso, Faster Than Sound. Secret: The Endless Cord, Old Grudge. Maybe: Horse Breaker.
   - **Revolver:** eight heavy exact shots, twice the damage to the head. While you slide there's no spread and no kick. Reloading takes a while, but shells you didn't fire stay in. Its first second attack is Fan the Hammer: the rest of the cylinder in a second, for as long as you hold the button. Let go and it stops. Every shot is wilder than the one before, so holding it all the time has a bad side.
     - Held Breath (item): hold to look closer, the mouse gets slower and time a third slower, for a second and a half, then it needs a while (it was five seconds, João wants less). Dead Eye is the better version
     - Glass Eye (grip, Fine): every shot you aim while in the air is critical
@@ -348,17 +352,23 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - **Revolver in:**
     - Cylinder: Ninth Chamber (one more shot, always critical and half again as hard. It was called Seventh Chamber when there were six shots), Lazy Susan (in the air a shell comes back every half second), Merry-Go-Round (holds twelve, can't be reloaded, kills put two bullets back, a hit on the head one, and Fan the Hammer stays exact with it for as long as you hold it)
     - Barrel: Long Nose (harder the further away they are), Trick Shot (a miss bounces off the wall to somebody), Needle's Eye (goes through everyone in a line, stronger with each)
-    - Hammer: Cold Thumb (hold to load up a shot, up to three times the damage), Dead Eye (half speed while you slide and aim, two seconds at most), Echo (every shot again half a second later, from where you were)
+    - Hammer: Cold Thumb (hold to load up a shot. It has to be stronger than clicking as fast as you can: up to five times the damage after 0.7 seconds, and faster with fire rate), Dead Eye (half speed while you slide and aim, two seconds at most), Echo (every shot again half a second later, from where you were)
     - Grip: Twirl (hold reload in the air: you fall slower and it's loaded when you land), Hot Foot (shoot the ground and you go up), Dead Man's Hand (five kills without a miss, and the next shot kills anyone who isn't a boss)
   - **Facão in:** Crescent, Bone Saw, Falling Star, Return to Sender, Open Wound, Quiet Blade, Shadow Hand, Draw Cut, Headsman, Long Step, Pendulum, Red Thread, Wind Cutter, Paper Charm. Maybe: Needlepoint.
     - **Second attacks:** it starts with Turn Aside (half a second in which hits bounce off, and the next cut is critical. Return to Sender is the better version). Lunge (dash up to 7 metres and cut through, a kill gives it back) is too strong to start with, and is an item or a part. Come Back (tip, Fine: throw it and it flies back to you), One Line (sheath, Royal: up to 15 metres, you're at its end)
   - **Gauntlets in:** Bowling, Brass, Clap, Uppercut, Winch, Piston, Bare Bones, Too Many Hands, Pickpocket, Slingshot, Handstand, One-Two, Tug of War. Maybe: Grab, Borrowed Face.
   - **What each gauntlet part does to the row of blows is agreed as on `board/sprint.html`,** except Piston. Bowling: both fists almost together, into the chest. First come Clap, One-Two, Too Many Hands, Handstand and the new Piston.
-  - **The fists get four places:** both fists, right arm, left arm, and the masks on the cuffs. **João's idea:** an arm part fits either arm, so there are two places for the same kind, and the masks are for things that shouldn't go together. One more round to close this.
+  - **The fists have four places, and it's closed:** both fists, right arm, left arm, and the cuffs. An arm part fits either arm, and the same part never goes on both. The cuffs were called masks, João wanted another name so nobody mixes them up with the masks on your belt ("Cuffs" is a proposal). The full list of parts is on `board/sprint-3.html`. **New ones that are in:** Grindstone, Balloon Man (arms) and Loud Mouth (cuffs). Borrowed Face wasn't chosen.
   - **Piston is pressure:** every hit builds up steam, and at the whistle your next Lift is a launch. It has nothing to do with where you are in the row.
   - **Attacks should move like real ones,** less like a cartoon.
-  - **New effects, agreed as on `board/sprint-2.html`:** Bell Cord (rings the song, and still hurts more with every hit), Tailwhip, Fish Hooks, Wrecking Ball (a claw, no ball), Loose Screw, Glass Eye. **Dead Man's Hand is still open:** the hand of five cards is too much. All new looks are good.
+  - **New effects, agreed as on `board/sprint-2.html`:** Bell Cord (rings the song, and still hurts more with every hit), Tailwhip, Fish Hooks, Wrecking Ball (a claw, no ball), Loose Screw, Glass Eye. **Dead Man's Hand is being worked on:** every critical hit gives you a card, and you can see the cards. With five of them your next shot is special: bigger, or more shots, or something like that. More damage alone is too weak. The black ace is turned down, too close to the Ninth Chamber. All new looks are good.
   - **Range on the revolver makes the bullets thicker.** More parts for every weapon are wanted, maybe more places too.
+  - **New parts that are in** (texts on `board/sprint-3.html`):
+    - Whip: Second Snake, Sleeve Knife and Let Go (wrist), Lamp Post (handle), Wet Leather (cord). Puppet Strings wasn't chosen
+    - Revolver, a new place, the sight: Night Light, Upside Down. João wants more ideas for it in the next round. Watchdog and Two Rings weren't chosen
+    - Shotgun: Room for One More (underside, instead of the Meat Grinder), Black Stitches (stock), Nail Bag and Church Organ (barrel), Trip Wire (lock, Cursed)
+  - **Every part sits where it makes sense, by how it works and by how it looks.** Two parts that pull against each other share one place. Nothing in one place hides or changes another place. The shotgun's place "trigger" is called lock now.
+  - **Tailwhip:** holding the button leaves the tail out, and you beat people with it by turning.
     - **Second attacks:** they start with Lift (hits somebody up into the air. Uppercut is the better version). Grab (item: hold somebody weak as a shield, then throw them), Winch and Piston (parts)
   - **War hammer in:** Meteor, Church Bell, Tenderiser, Nail Head, Pole Vault, Long Handle, Homecoming, Unpaid Debt, Wrecking Swing, Hot Iron, Gravedirt, Weather Vane, Hollow Head. Maybe: Aftershock, Loose Neck.
     - **Second attacks:** it starts with a blow straight down, slower and harder. Upswing (knocks somebody straight up) is too close to the gauntlets to start with. Merry Widow (item: hold and you turn, faster with every round, then one last blow. Maybe seen from behind). Homecoming (part). One that hits the ground in front of you without aiming, with a shockwave that throws you up, and a wait after it. Pole Vault stays a part for the normal attack: hit the floor, or slam, and it pushes you back up
@@ -369,9 +379,9 @@ Longer and harder nights are for people who have already won, like heat in Hades
   - Families don't have to match. Some weapons have exclusive types, and some have more types than others, as long as it's balanced.
 - Every upgrade changes the physical model.
 - **A weapon part has to feel different and look different.** Not a pin strapped to the gun, not a slightly different stock, nothing that doesn't alter much. João is very strict about this. Which of the 42 parts pass is being judged on `board/parts.html`.
-- **Short Goodbye takes the Widow Maker's place** (Royal, stock): the stock is sawn off, the barrel short and as wide as a pot. One huge shell that clears everything in front of you and throws you back. No reload: a kick that hits somebody loads it. Room for One More and Black Stitches come later, The Hearse doesn't come.
+- **Short Goodbye takes the Widow Maker's place** (Royal, **barrel**): the barrel is short and as wide as a pot. One huge shell that clears everything in front of you and throws you back. No reload: a kick that hits somebody loads it. The Hearse doesn't come.
 - **A redone part replaces its piece and changes the outline of the whole weapon.** João went through all 42: which ones get a new look, a new effect or stay is in `board/todo.md`, message 133. Crits are almost useless on people who die from one shot anyway, so parts that only give crits get something better. The whip doesn't get two heavy metal balls.
-- **Some attacks are seen from outside** (third person): second attacks and maybe weapons with certain parts, with a cool animation on the way back into your own eyes. Which ones is being tried. João also wanted it for Merry Widow (hammer), for the Paper Umbrella while you fall slowly, and for your own death. Sliding from outside needs its own good movement.
+- **Some attacks are seen from outside** (third person): second attacks and maybe weapons with certain parts, with a cool animation on the way back into your own eyes. Which ones is being tried. **It is only a picture: while the camera goes out and back you can shoot as always.** João also wanted it for Merry Widow (hammer), for the Paper Umbrella while you fall slowly, and for your own death. Sliding from outside needs its own good movement.
 - **Guns get better idle animations,** for when you aren't shooting, next to the reloads.
 - **One press is one shot with the revolver,** also with the Merry-Go-Round. That part only makes the second attack better and gives its special bullets.
 - **Wrecking Ball** goes on for as long as you hold the button. Fisherman's Reel has a faint sound of a fishing reel.
@@ -379,6 +389,18 @@ Longer and harder nights are for people who have already won, like heat in Hades
 - **No card ever gives the revolver more bullets.** It has eight, and only a part changes that.
 - **Mutations** are late-game and must feel very strong, because they cost 3 pins and only come near the end: find the recipe page, bring ash to the run, collect the parts, and have the smith do it. The smith has different tents for the different jobs, see [The tents](#the-tents). One can appear late in act 2, from the second boss on, for those who rush it. The recipe parts are absorbed, which frees their places.
   - In: Event Horizon and Brood Mother (shotgun), Constellation and Tax Collector (facão), Right of Way and Carousel (whip), Puppeteer and Applause (gauntlets), Cathedral and Sinkhole (hammer), all at the full strength described in round 4. Also Power Grid, Everywhere. Maybe: Helicopter, Full House.
+
+### Critical hits
+
+- **A critical hit is something you do, not luck.** Always critical: the tip of the whip, the shotgun closer than 3 metres, the head with the revolver, the last blow of the fists. It does twice the damage. The 5% everybody had are gone, and the head isn't counted twice.
+- **One card:** critical damage, 12, 22 or 35%. Its Royal: critical kills hurt everybody around them. There is no card for the chance.
+- **The Cheat** lets normal hits be critical, 10% of them, up to 35% when it's grown. It grows with critical hits, and its three stitches stay.
+- Things that say they're critical (Ninth Chamber's last shell and the like) stay always critical. Luck never touches critical hits.
+
+### Level-ups
+
+- **For everybody:** Damage, Attack speed, Critical damage, Shove, Speed, Health, Wax, Luck, Difficulty, Reach (thicker bullets for the revolver), Second attack, Burning.
+- **Only melee:** Width, Step in, Weight, Nerve. **Only guns:** Handling, Capacity (never the revolver), Fresh Load, Steady. Numbers and Royals as on `board/sprint-3.html`.
 
 ### Masks
 
@@ -398,7 +420,11 @@ Longer and harder nights are for people who have already won, like heat in Hades
 
 Black Ops 2's Pick 10, at a tailor's. **You wear a costume. The costume gives you pins. Everything you bring is pinned to it and uses up pins.** Any mix is allowed.
 
-- **It comes after "Go out" in the main menu.** For now you only choose your weapon there. Later the whole loadout is in that place.
+- **It comes after "Go out" in the main menu,** in the workshop, and everything you choose is really on you.
+- **The first version:** weapon, gear, the first level of all nine perks, mask hooks, a mask or a part to start with, and bans. Costumes, wildcards, ash and second levels come later. Everything is open for now, how the game opens up gets its own round.
+- **Quick way out:** the game remembers what you took with each weapon. **Three hangers** keep loadouts you like.
+- **Gear can be found too:** if you bring none, a boss can leave you one. If you bring one, you never find another.
+- **There's too little to spend pins on.** Perks have to get better, so you really want them. Ideas come in the next round.
 - The default costume, the Bedsheet, gives **10 pins,** and everyone has all 10 from the start.
 - A pin you don't spend becomes a reroll in the run.
 - The heart of any build costs 6 pins or less, so 4 are always free. Point costs must never make a kind of build too hard to put together.
@@ -453,7 +479,7 @@ Nine are in. Each has a second level for 2 more pins, behind a lock that teaches
 |---|---|---|---|---|
 | The Bedsheet | 10 | The default | Nothing | Nothing. It's where you use the others |
 | The Frevo Costume | 9 | Two pieces of gear, the cheaper one is free | One mask hook, and no way to get more | Two Gears |
-| The Butcher's Apron | 10 | A fourth part from the start | Every gun, and any hook past the third | Gunsmith |
+| The Butcher's Apron | 10 | A fifth part from the start | Every gun, and any hook past the third | Gunsmith |
 | The Shared Sheet | 8 | Someone else is under there. Two weapons, one on each attack button, sharing 3 parts | Second attacks and starting parts | Akimbo |
 | The Mask Maker's Coat | 10 | Masks hold 3 stitches, and both start already grown | Any mask past the second | Deep Ink |
 | The King's Livery | 12 | Double money | The exits | All In |
@@ -473,7 +499,7 @@ Each costs 1 pin.
 | Wildcard | What it does | Comes from winning with |
 |---|---|---|
 | Two Gears | A second piece of movement gear | The Frevo Costume |
-| Gunsmith | A fourth part, but only 3 mask hooks at most | The Butcher's Apron |
+| Gunsmith | A fifth part, but only 3 mask hooks at most | The Butcher's Apron |
 | Akimbo | Two weapons that share 3 parts. The candle is tied to your arm: you can't burn it, and it never gets taller. Kills still feed it, and wax behind doors turns into teeth | The Shared Sheet |
 | Deep Ink | Masks take 3 stitches, but you can wear only 2 | The Mask Maker's Coat |
 | All In | No exits, double money | The King's Livery |
@@ -490,6 +516,7 @@ Playing makes something available, then money buys it. Gear: reach the first bos
 
 ## Between runs
 
+- **The end of a night:** something simple, better than today. Think of Megabonk, with a better screen. The animation is fine now. It tells you what killed you, how far you got compared to your best, and which part or mask did the most. One press skips everything, the next starts a new night with the same loadout.
 - **Money** feeds meta-progression. It unlocks options, not raw power.
 - **Exit after each boss:** leave with everything, or push on. Dying keeps only part of it.
 - **Weapon mastery:** some items unlock by doing specific things.
@@ -622,6 +649,9 @@ Two on the way, then the King.
 - Corners that wobble in the 3D picture
 - Looks: clean papier-mâché, woodcut and stage lights for the 3D world
 
+- Coming home: a whole scene at the bench with everything you brought back as the end of a night (message 219, "no need for complex thing")
+- The black ace for Dead Man's Hand
+
 ## Not decided yet
 
 - **How everything you can get looks.** João on the first full run: the doors with pictures are far from the quality this needs, and you can't tell a mask from a part from a level-up. It has to be as cohesive as Hades and as polished as Black Jacket, where cards, sound and menus feel like one thing. The first proposals are in `board/concepts/`
@@ -715,3 +745,15 @@ Two on the way, then the King.
 | 2026-12-28 | With two shells a shot, one shell left reloads like none |
 | 2026-12-28 | You have to hold Space or Esc to end an animation. A press alone does nothing |
 | 2026-12-28 | A Stilt Walker that fell gets up again. Nobody stays on the ground for good |
+| 2026-12-28 | The Entrudo's floor must not punish the whip and the fists so much |
+| 2026-12-28 | Third person is only a picture. You can shoot while the camera goes out and back |
+| 2026-12-28 | The Loose Screw starts screwed in and comes out shot by shot. When it goes off, it flies away and a new one is screwed in. Ideas for stylish gun animations come in the next round, and the revolver's reload is already nice |
+| 2026-12-28 | Holding a shot on the revolver is stronger than clicking fast, and the longest hold is a bit shorter |
+| 2026-12-28 | The Dead Eye nearly disappears while you aim |
+| 2026-12-28 | Lazy Susan's animation was broken, the Ninth Chamber's crosshair shows which shot is the special one, and the Wrecking Ball grabs with a real claw you see |
+| 2026-12-28 | Every part has a place that makes sense by how it works and how it looks: Riding Crop is a cord, Ball and Chain a tip. No old descriptions anywhere |
+| 2026-12-28 | Tailwhip: holding leaves the tail out, and you beat people with it by turning |
+| 2026-12-28 | Third sprint report: four parts on a weapon, the fists are closed with Grindstone, Loud Mouth and Balloon Man, ten new parts for the other weapons, all seven missing pieces of gear, and the first Fitting with everything open |
+| 2026-12-28 | Critical hits come from skill only, one card, and the Cheat lets normal hits be critical. Eight new level-ups |
+| 2026-12-28 | The end of a night stays simple, like Megabonk. No scene of coming home |
+| 2026-12-28 | Snuffer: the next hit blows out your candle instead of hurting you. In the dark you're slow until you kill somebody. It can save you again when the candle is half full |

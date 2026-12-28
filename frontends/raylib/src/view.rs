@@ -35,6 +35,9 @@ mod hand;
 mod judges;
 mod movers;
 mod outside;
+mod catch;
+mod screw;
+mod susan;
 pub use hand::fallen::Fallen;
 pub(crate) use outside::cover;
 
@@ -428,6 +431,10 @@ pub struct View {
     layer: u32,
     cracks: Vec<Crack>,
     dust_due: f32,
+    /// The Piston's launch: waiting on the Lift, time since it started, and time since it fired.
+    piston_armed: bool,
+    piston_launch: f32,
+    piston_fired: f32,
     pub markers: Vec<Marker>,
     pub numbers: Vec<Number>,
     /// The camera of the last picture: where it was, ahead, up, and how wide a slope it sees.
@@ -472,8 +479,9 @@ pub struct View {
     /// The Wrecking Ball's claw opens to 1 and closes to 0.
     claw: f32,
     grapple: Option<hooks::Grapple>,
-    /// How far the Loose Screw is turned out in the picture.
-    screw_show: f32,
+    catch: catch::Catch,
+    screw: screw::Screw,
+    susan: susan::Susan,
     fists: fists::Fists,
     /// The wheel of the Spur: how far it turned and how fast, and the kicks in a row that raise its sound.
     spur: crate::mounted::Spur,
@@ -569,7 +577,9 @@ impl View {
             tails: Default::default(),
             claw: 1.0,
             grapple: None,
-            screw_show: 0.0,
+            catch: Default::default(),
+            screw: Default::default(),
+            susan: Default::default(),
             fists: Default::default(),
             spur: Default::default(),
             spur_steps: 0,
@@ -644,6 +654,9 @@ impl View {
             layer: 0,
             cracks: vec![],
             dust_due: 0.0,
+            piston_armed: false,
+            piston_launch: 9.0,
+            piston_fired: 9.0,
             markers: vec![],
             aim: None,
             sight: RESTS,
@@ -742,6 +755,7 @@ impl View {
         };
         self.in_ash = ashen(sim) > 0.0;
         self.six_clicks(snd);
+        self.screw.sounds(snd);
         if sim::boss::quiet(sim) {
             self.breathes -= DT;
             if self.breathes <= 0.0 {
@@ -851,7 +865,7 @@ impl View {
                             self.kick += feel.get("recoil", "view") * if big { 1.8 } else { 1.0 };
                             self.shake = self.shake.max(if twin { 1.0 } else { 0.7 });
                             self.rumble = (0.8, 0.12);
-                            if sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
+                            if loose_screw(sim) {
                                 let turns = sim.arms.screw as f32;
                                 if turns > 0.0 {
                                     snd.play("spur_spin", 0.66 + 0.03 * turns, 0.84 + 0.09 * turns);
@@ -1112,6 +1126,10 @@ impl View {
                     snd.play_from("spit", 0.2 + loud * 0.8, 1.0, side);
                 }
                 Event::Burst { at, wide, yours } => {
+                    // The Loose Screw, right in front of your eyes.
+                    if !*yours && loose_screw(sim) && sim.arms.screw == 0 && sim.arms.since_attack < 0.05 && at.distance(p.eye(&sim.data.movement)) < 1.5 {
+                        self.screw.bursts();
+                    }
                     let (loud, side) = heard(*at);
                     snd.play_from("burst", 0.3 + loud * 0.7, if *yours { 0.85 } else { 1.1 }, side);
                     for i in 0..26 {
@@ -1361,8 +1379,9 @@ impl View {
                     }
                 }
                 Event::Tail { from, to, range } => {
-                    self.tails.add(*from, *to, *range);
-                    snd.play("swing", 0.8, 1.12);
+                    if self.tails.add(*from, *to, *range) {
+                        snd.play("swing", 0.8, 1.12);
+                    }
                 }
                 Event::Torn { at, .. } => {
                     let (loud, side) = heard(*at);
@@ -1564,9 +1583,47 @@ impl View {
                 }
                 Event::Lap { best, .. } => snd.play(if *best { "streak" } else { "landed" }, 1.0, 1.0),
                 Event::Wave => snd.play("wave", 1.0, 1.0),
+                Event::Handstand { at } => {
+                    for i in 0..10 {
+                        self.puff(*at + Vec3::Y * 0.08, 2.0);
+                        let b = self.bits.last_mut().unwrap();
+                        let (s, c) = (i as f32 * 0.628).sin_cos();
+                        (b.vel, b.color, b.size) = (Vec3::new(s * 4.0, 0.6, c * 4.0), hex("#c9a888"), b.size * 1.1);
+                    }
+                    self.rumble = (1.0, 0.12);
+                }
+                Event::Whistle { .. } => {
+                    snd.play("ready", 1.0, 1.08);
+                }
+                Event::Launch { .. } => {
+                    snd.play("hiss", 1.0, 1.12);
+                    snd.play("swing", 1.0, 0.78);
+                    self.shake = self.shake.max(0.85);
+                    self.fov_extra += feel.get("perfect_sign", "kick") * 0.8;
+                    self.rumble = (1.0, 0.16);
+                    self.freeze = self.freeze.max(feel.get("hit_stop", "hit") / 1000.0);
+                }
                 _ => {}
             }
         }
+        let piston_on = sim.run.as_ref().is_some_and(|r| r.part("piston"));
+        let starting = sim.events.iter().any(|e| matches!(e, Event::Attack { second: true })) && sim.arms.launch;
+        if piston_on && starting {
+            self.piston_armed = true;
+            self.piston_launch = 0.0;
+        }
+        if sim.events.iter().any(|e| matches!(e, Event::Launch { .. })) {
+            self.piston_armed = false;
+            self.piston_fired = 0.0;
+        }
+        if !piston_on {
+            self.piston_armed = false;
+            self.piston_fired = 9.0;
+        }
+        if self.piston_armed {
+            self.piston_launch = (self.piston_launch + DT).min(9.0);
+        }
+        self.piston_fired = (self.piston_fired + DT).min(9.0);
         self.six_nose(snd);
         self.bell(sim, snd);
         self.markers.truncate(40);
@@ -1988,7 +2045,18 @@ impl View {
         self.six(sim, dt);
         let holding = sim.arms.holding.is_some() && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("wrecking_ball"));
         self.claw = ease(self.claw, if holding { 0.0 } else { 1.0 }, if holding { 22.0 } else { 13.0 }, dt);
-        self.screw_show = ease(self.screw_show, sim.arms.screw as f32, 22.0, dt);
+        self.screw.step(&sim.arms, dt);
+        if self.catch.step(sim, dt) {
+            // It snaps shut around them.
+            self.shake = self.shake.max(0.45);
+            self.rumble = (0.8, 0.10);
+            if let Some((at, _)) = self.catch.end(p.eye(&sim.data.movement)) {
+                (0..9).for_each(|_| self.puff(at, 3.2));
+            }
+        }
+        if let Some(w) = sim.weapon().filter(|w| w.by_one > 0.0) {
+            self.susan.step(&sim.arms, w.magazine, dt);
+        }
         let full = (m.run.speed + m.slide.boost).max(0.1);
         let push = if p.sliding && p.on_ground { speed / full } else { 0.0 };
         self.spur.step(dt, push);
@@ -2023,7 +2091,7 @@ impl View {
             c.age += dt;
         }
         self.cracks.retain(|c| c.age < 0.4);
-        self.tails.animate(dt);
+        self.tails.animate(sim, dt);
         self.grapple = self.grapple.take().and_then(|mut g| g.step(sim, dt).then_some(g));
         for k in &mut self.markers {
             k.age += dt;
@@ -2099,6 +2167,9 @@ impl View {
         self.bits.clear();
         self.outside.reset();
         self.mask = 0.0;
+        self.piston_armed = false;
+        self.piston_launch = 9.0;
+        self.piston_fired = 9.0;
     }
 
     /// Ends the outside camera at once, for going into photo mode.
@@ -2271,6 +2342,10 @@ impl View {
             self.embers(g, sim, feel, eye, look, &mut loose, &mut fire);
             self.streaks(eye, &mut loose);
             self.tails.draw(eye, &mut loose);
+            if self.catch.out() {
+                let right = Vec3::new(yaw.cos(), 0.0, -yaw.sin());
+                self.caught(g, sim.player.eye(&sim.data.movement) - Vec3::Y * 0.35 + right * 0.30, &mut loose);
+            }
             glass::draw(sim, self.time, eye, &mut loose);
             if let Some(n) = sim.run.as_ref().and_then(|r| r.neighbour) {
                 // The one thing the fog doesn't hide.
@@ -2291,7 +2366,9 @@ impl View {
                 });
             }
         });
-        let drop = if shaking_outside { self.outside.weapon_drop() } else { None };
+        // Whoever shoots on the way back sees the weapon at once.
+        let shoots = sim.arms.since_attack < 0.25;
+        let drop = if shaking_outside { self.outside.weapon_drop().map(|d| if shoots { 0.0 } else { d }) } else { None };
         if given.is_none() && !shaking_outside {
             self.weapon(g, sim, feel, my_eye, my_fwd, my_up, aspect, 0.0);
         } else if let Some(drop) = drop {
@@ -3286,4 +3363,9 @@ mod tests {
         assert_eq!(bell_change(3, 1, true), None);
         assert_eq!(bell_change(3, 3, true), None);
     }
+}
+
+/// The Loose Screw is on the weapon in your hand.
+fn loose_screw(sim: &Sim) -> bool {
+    sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw"))
 }

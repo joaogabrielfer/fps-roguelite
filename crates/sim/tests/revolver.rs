@@ -396,6 +396,46 @@ fn what_the_hammer_does() {
     assert_eq!(hits(&go(&mut s, 1.0, 0)).len(), 0, "an echo has no echo");
 }
 
+/// João: "make sure, on the revolver that you can hold m1, it is stronger than just spamming m1".
+#[test]
+fn holding_a_shot_beats_clicking_fast() {
+    // Damage in five seconds, holding each shot until it is loaded this far, and then letting go for a moment. 0 is clicking.
+    let deals = |hold: f32, rate: u32| {
+        let mut s = with(&[part("cold_thumb")]);
+        for _ in 0..rate {
+            s.step(&Input::default(), &[Command::Try { what: Thing::Stat(sim::data::Stat::Rate), rank: 2 }]);
+        }
+        let id = put(&mut s, 4.0, 0.0);
+        let chest = at(&s, id, 0.9);
+        face(&mut s, chest);
+        // Without any part a click goes off at once, so clicking is measured with a bare revolver.
+        if hold == 0.0 {
+            s.step(&Input::default(), &[Command::TakeOff("cold_thumb".into())]);
+        }
+        let mut sum = 0.0;
+        for t in 0..HZ * 5 {
+            let e = s.enemy_mut(id).unwrap();
+            (e.health, e.vel, e.down) = (5000.0, Vec3::ZERO, 0.0);
+            // Shells and aim don't count here, so clicking looks better than it is.
+            (s.arms.loaded, s.arms.six.bloom) = (8, 0.0);
+            face(&mut s, chest);
+            let on = if hold == 0.0 { t % 4 < 2 } else { s.arms.six.thumb.unwrap_or(0.0) < hold };
+            let e = go(&mut s, 1.01 / HZ as f32, if on { Input::ATTACK } else { 0 });
+            sum += hits(&e).iter().map(|h| h.1).sum::<f32>();
+        }
+        sum
+    };
+    for rate in [0, 4] {
+        let click = deals(0.0, rate);
+        // Longer is better, and even a short hold beats clicking.
+        for (hold, least) in [(0.35, 1.1), (0.7, 1.2), (1.0, 1.3)] {
+            let k = deals(hold, rate) / click;
+            println!("rate {rate}, held {hold}: {k:.2} times clicking ({click:.0})");
+            assert!(k > least, "rate {rate}, held {hold}: {k:.2} times clicking");
+        }
+    }
+}
+
 #[test]
 fn what_the_grip_does() {
     let mut s = with(&[part("twirl")]);

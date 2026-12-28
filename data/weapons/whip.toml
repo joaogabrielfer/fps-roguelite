@@ -118,6 +118,7 @@ shape = "grab"
 range = 11.0
 thickness = 0.9
 windup = 0.05
+free = true             # seen from outside, so it doesn't hold back your whip
 cooldown = 0.45
 hold = 7.0              # it never circles longer than this
 orbit = 3.4             # how far away

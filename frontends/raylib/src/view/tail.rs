@@ -4,8 +4,11 @@ use super::*;
 
 /// How long the air still shows where it went.
 const STAYS: f32 = 0.22;
-/// The tail hangs this far behind your turn, in seconds.
-const BEHIND: f32 = 0.05;
+/// How quickly the tail follows your turn, in parts a second, and how far behind it can hang, in radians.
+const FOLLOWS: f32 = 15.0;
+const BEHIND: f32 = 1.1;
+/// The least time between two swishes.
+const SWISH: f32 = 0.24;
 
 struct Sweep {
     from: f32,
@@ -17,30 +20,53 @@ struct Sweep {
 #[derive(Default)]
 pub(super) struct Tails {
     sweeps: Vec<Sweep>,
+    /// Where it lies while it's out: yaw and pitch, how far away its end is, and since when.
+    out: Option<([f32; 2], f32, f32)>,
+    /// How far it hangs behind you, to the left.
+    lag: f32,
+    quiet: f32,
 }
 
 impl Tails {
-    pub(super) fn add(&mut self, from: f32, to: f32, range: f32) {
+    /// It went from here to there. True if that needs a swish.
+    pub(super) fn add(&mut self, from: f32, to: f32, range: f32) -> bool {
         self.sweeps.push(Sweep { from, to, range, age: 0.0 });
+        let loud = self.quiet <= 0.0;
+        if loud {
+            self.quiet = SWISH;
+        }
+        loud
     }
-    pub(super) fn animate(&mut self, dt: f32) {
+    pub(super) fn animate(&mut self, sim: &Sim, dt: f32) {
+        self.quiet -= dt;
+        let p = &sim.player;
+        let far = sim.arms.tail.as_ref().and_then(|t| t.def.as_ref()).map(|d| {
+            let from = p.eye(&sim.data.movement);
+            (d.range * 0.8).min((sim.solid.ray(from, p.look(), d.range).0 - 0.2).max(0.8))
+        });
+        self.out = far.map(|far| {
+            let (mut at, was, since) = self.out.unwrap_or(([p.yaw, p.pitch], far, 0.0));
+            let k = 1.0 - (-FOLLOWS * dt).exp();
+            self.lag = sim::angle_diff(at[0], p.yaw).clamp(-BEHIND, BEHIND) * (1.0 - k);
+            at = [p.yaw + self.lag, at[1] + (p.pitch - at[1]) * k];
+            (at, was + (far - was) * k, since + dt)
+        });
         for s in &mut self.sweeps {
             s.age += dt;
         }
         self.sweeps.retain(|s| s.age < STAYS);
     }
     pub(super) fn clear(&mut self) {
-        self.sweeps.clear();
+        *self = Tails::default();
     }
-    /// It isn't going around right now.
-    pub(super) fn is_calm(&self) -> bool {
-        self.end(Vec3::ZERO).is_none()
-    }
-    /// Where the end of the tail is, and which way it goes: 1 to the left, -1 to the right.
+    /// Where the end of the tail is while it's out, and how far it bends to the right on its way there, up to 1.
     pub(super) fn end(&self, eye: Vec3) -> Option<(Vec3, f32)> {
-        self.sweeps.last().filter(|s| s.age < 0.12)?;
-        let s = self.sweeps.iter().find(|s| s.age <= BEHIND + 0.12 * 0.5)?;
-        Some((eye + look_dir(s.to, -0.05) * s.range * 0.8, sim::angle_diff(s.to, s.from).signum()))
+        let ([yaw, pitch], far, since) = self.out?;
+        // Lying still it flicks a little, like a cat's.
+        let calm = 1.0 - (self.lag.abs() * 5.0).min(1.0);
+        let flick = ((since * 2.3).sin() * 0.05 + (since * 5.9).sin().powi(5) * 0.03) * calm;
+        let dir = look_dir(yaw + flick, pitch - 0.07 + (since * 1.7).sin() * 0.02 * calm);
+        Some((eye + dir * far, (self.lag * 3.0).clamp(-1.0, 1.0) + flick * 4.0))
     }
 
     /// A torn stripe in the air where the tail went.

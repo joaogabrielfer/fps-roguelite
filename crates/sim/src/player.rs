@@ -76,6 +76,9 @@ pub struct Player {
     pub blur: bool,
     /// Jumps in the air as often as you like.
     pub strings: bool,
+    /// Handstand is on, and seconds since a slam landed on your hands.
+    pub hands: bool,
+    pub since_hands: f32,
     /// The highest point since leaving the ground.
     pub peak: f32,
     /// What your own jumps still pay when you land, from 1 down to nearly nothing. See `again` in movement.toml.
@@ -127,6 +130,8 @@ impl Player {
             bend: 0.0,
             blur: false,
             strings: false,
+            hands: false,
+            since_hands: LONG_AGO,
             peak: pos.y,
             fresh: 1.0,
             pays: 1.0,
@@ -232,6 +237,7 @@ impl Player {
             &mut self.since_slide_up,
             &mut self.since_land,
             &mut self.since_ground,
+            &mut self.since_hands,
             &mut self.hit_wall.1,
         ] {
             *t = (*t + DT).min(LONG_AGO);
@@ -260,7 +266,8 @@ impl Player {
             self.since_ground = 0.0;
             self.judge_late(pressed, m, events);
             self.ground_step(wish, slide_hit, slide_held, m);
-            if self.jump_ready && self.since_jump <= m.jump.buffer {
+            let buffer = if self.hands && self.since_hands <= m.handstand.window { m.handstand.window.max(m.jump.buffer) } else { m.jump.buffer };
+            if self.jump_ready && self.since_jump <= buffer {
                 self.jump(m, events);
             }
         } else if self.jump_ready && !self.jumped && pressed & Input::JUMP != 0 && self.since_ground <= m.jump.coyote {
@@ -383,6 +390,9 @@ impl Player {
         // Straight out of a landing, the extra height of a slide wears off too.
         let k = if just_landed { self.pays } else { 1.0 };
         let mut up = m.jump.speed + if from_slide { (m.jump.from_slide - m.jump.speed) * k } else { 0.0 };
+        if self.hands && self.since_hands <= m.handstand.window {
+            up = up.max(m.handstand.jump);
+        }
         if self.sliding && self.slid >= m.jump.slide_first {
             self.gain(m.jump.slide_gain, m);
         }
@@ -474,6 +484,20 @@ impl Player {
         }
         let g = m.air.gravity * if self.slamming { m.slam.gravity } else { 1.0 };
         self.vel = Vec3::new(v.x, self.vel.y - g * DT, v.z);
+    }
+
+    /// Thrown along where you look, like the Piston does.
+    pub fn launch(&mut self, dir: Vec3, speed: f32, up: f32) {
+        let go = flat(dir).normalize_or(look_dir(self.yaw, 0.0));
+        self.vel = go * speed + Vec3::Y * up.max(self.vel.y);
+        (self.on_ground, self.sliding, self.slamming) = (false, false, false);
+        self.jumped = true;
+        self.jump_ready = false;
+        self.since_ground = LONG_AGO;
+        self.peak = self.pos.y;
+        self.from = None;
+        self.fresh = 1.0;
+        self.kicked = None;
     }
 
     /// Short while sliding or slamming, and tall again as soon as there is room.
@@ -640,7 +664,12 @@ impl Player {
             events.push(Event::Timing { what: Timed::Jump, ms: -self.since_jump * 1000.0, good: false });
         }
         self.landed_low = self.sliding || self.slamming;
+        let hands = self.slamming && self.hands;
         events.push(Event::Land { fall: self.fall, slam: self.slamming, gained });
+        if hands {
+            self.since_hands = 0.0;
+            events.push(Event::Handstand { at: self.pos });
+        }
         self.slamming = false;
         self.vel = along(flat(self.vel), n);
     }
@@ -705,8 +734,8 @@ pub fn slide_move(
         }
         let h = solid.trace(at, vel * left, half);
         if h.stuck && h.t == 0.0 {
-            // Inside something, which only a changed map can cause. Climb out.
-            at.y += 0.05;
+            // Inside something: a changed map, or somebody let go of too close to a wall.
+            at = solid.out(at, half);
             break;
         }
         at += vel * left * h.t;

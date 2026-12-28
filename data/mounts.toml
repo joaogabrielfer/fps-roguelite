@@ -26,6 +26,7 @@
 #     file, and if you want: at = [x, y, z] from its place, turn = [x, y, z] in degrees, size.
 #     In the hand also: spin = turns a second around the way the weapon points (roll = around its own x instead),
 #     driven = "spur" gives it the speed of the Spur's wheel instead of its own spin or roll,
+#     on = another place that it sits in instead of its own, unless = only there while no part is in that place,
 #     jump = how far it leaps up when you reload, with = the place it swings open with, loaded = only there while a shell is in.
 #   hides = [...]   pieces of the weapon it takes the place of: hand, handle, barrels, body, birds, plates, stock, pump, wood, cord or tip
 #                   a place with a capital letter hides whatever sits there
@@ -52,10 +53,10 @@ left = { at = [0.0, 0.004, -0.455], kind = "under" }
 [shotgun.places]
 Muzzle = { hand = [0.0, 0.045, -0.748], laid = [-0.750, 0.046, 0.0], point = [0.0, 0.0, -0.08], show = -6.0, tall = 0.78 }
 Barrel = { hand = [0.0, 0.045, -0.400], laid = [-0.400, 0.046, 0.0], mark = [-0.24, 0.050, 0.0], show = 6.0, tall = 1.0 }
-Trigger = { hand = [0.0, 0.0, 0.020], laid = [0.020, 0.0, 0.0], mark = [0.005, -0.055, 0.0], point = [-0.04, 0.03, -0.01], show = 12.0, tall = 0.72 }
+Lock = { hand = [0.0, 0.0, 0.020], laid = [0.020, 0.0, 0.0], mark = [0.020, 0.010, 0.0], point = [-0.04, 0.03, -0.01], show = 12.0, tall = 0.72 }
 Stock = { hand = [0.0, 0.0, 0.090], laid = [0.095, 0.0, 0.0], mark = [0.32, -0.080, 0.0], point = [0.0, -0.08, 0.20], show = 17.0, tall = 0.95 }
 Underside = { hand = [0.0, 0.002, -0.455], laid = [-0.455, -0.004, 0.0], point = [0.0, -0.05, -0.02], show = 3.0, tall = 0.86 }
-Candle = { hand = [0.0, 0.092, -0.140] }
+Candle = { hand = [0.0, 0.092, -0.140], shown = false }
 
 [shotgun.kickback]
 hand = [{ file = "on_kickback" }]
@@ -91,12 +92,12 @@ hand = [{ file = "on_hair_trigger" }]
 laid = [{ file = "on_hair_trigger" }]
 hides = ["birds"]
 
-# The barrel is a pot. What sits on barrels moves in with it, and fits around it.
+# The barrel is a pot. What sits on barrels moves in with it, and fits around it. The stock is sawn off, unless you put another one there.
 [shotgun.short_goodbye]
-hand = [{ file = "on_short_goodbye" }, { file = "on_short_pot", with = "Barrel" }, { file = "on_short_shell", with = "Barrel", loaded = true }]
-laid = [{ file = "on_short_goodbye", at = [0.170, -0.035, 0.0] }, { file = "on_short_pot", at = [0.170, -0.035, 0.0] }, { file = "on_short_shell", at = [0.170, -0.035, 0.0] }]
+hand = [{ file = "on_short_goodbye", on = "Stock", unless = "Stock" }, { file = "on_short_pot", on = "Stock", with = "Barrel" }, { file = "on_short_shell", on = "Stock", with = "Barrel", loaded = true }]
+laid = [{ file = "on_short_goodbye", on = "Stock", unless = "Stock" }, { file = "on_short_pot", on = "Stock" }, { file = "on_short_shell", on = "Stock" }]
 hides = ["stock", "barrels", "wood", "pump"]
-moves = { Muzzle = { hand = [0.0, -0.009, 0.400], laid = [0.400, -0.009, 0.0], size = 1.05 }, Stock = { laid = [-0.170, 0.035, 0.0] }, Barrel = { hand = [0.0, -0.010, 0.120], laid = [0.120, -0.010, 0.0], size = 0.92 }, long_tom = { hand = [0.0, 0.0, 0.270], laid = [0.270, 0.0, 0.0] }, both_barrels = { hand = [0.0, 0.012, -0.110], laid = [-0.110, 0.012, 0.0] }, Underside = { hand = [0.0, -0.028, 0.235], laid = [0.235, -0.028, 0.0] }, Candle = { hand = [0.0, 0.055, -0.060] } }
+moves = { Muzzle = { hand = [0.0, -0.009, 0.400], laid = [0.400, -0.009, 0.0], size = 1.05 }, Barrel = { hand = [0.0, -0.010, 0.120], laid = [0.120, -0.010, 0.0], size = 0.92 }, long_tom = { hand = [0.0, 0.0, 0.270], laid = [0.270, 0.0, 0.0] }, both_barrels = { hand = [0.0, 0.012, -0.110], laid = [-0.110, 0.012, 0.0] }, Underside = { hand = [0.0, -0.028, 0.235], laid = [0.235, -0.028, 0.0] }, Candle = { hand = [0.0, 0.055, -0.060] } }
 grips = { left = { at = [0.0, 0.0, -0.200] } }
 holds = [0.02, -0.015, -0.07]
 
@@ -155,16 +156,17 @@ Cylinder = { hand = [0.0, 0.030, -0.090], laid = [-0.090, 0.030, 0.0], point = [
 Barrel = { hand = [0.0, 0.066, -0.156], laid = [-0.156, 0.066, 0.0], mark = [-0.34, 0.070, 0.0], point = [0.0, 0.03, -0.16], show = 5.0, tall = 0.95 }
 Hammer = { hand = [0.0, 0.030, 0.030], laid = [0.030, 0.030, 0.0], mark = [0.034, 0.090, 0.0], point = [0.0, 0.06, 0.0], show = 20.0, tall = 0.74 }
 Grip = { hand = [0.0, -0.080, 0.088], laid = [0.088, -0.080, 0.0], point = [0.0, -0.05, 0.03], show = 16.0, tall = 0.80 }
-Candle = { hand = [0.0, 0.092, -0.270] }
+Candle = { hand = [0.0, 0.092, -0.270], shown = false }
 
 [revolver.seventh_chamber]
 hand = [{ file = "on_seventh_chamber" }]
 laid = [{ file = "on_seventh_chamber" }]
 hides = ["cylinder"]
 
-# The table lies level, so it doesn't turn and swing open like a cylinder does. The frame gets a slot for its rim.
+# The table lies level, so it doesn't swing open like a cylinder does: view/susan.rs turns it and puts the shells on it.
+# The frame gets a slot for its rim.
 [revolver.lazy_susan]
-hand = [{ file = "on_lazy_susan", with = "Grip" }, { file = "on_lazy_susan_top", with = "Grip" }]
+hand = [{ file = "on_lazy_susan", with = "Grip" }, { file = "on_lazy_susan_top", with = "Grip" }, { file = "on_lazy_susan_shell", with = "Grip" }]
 laid = [{ file = "on_lazy_susan" }, { file = "on_lazy_susan_top", turn = [-13.0, 0.0, 0.0] }]
 hides = ["cylinder", "body", "block"]
 
@@ -264,16 +266,10 @@ cord = true
 right = { at = [0.0, 0.014, 0.020], along = [0.0, 0.07, -1.0], kind = "around" }
 
 [whip.places]
-Candle = { hand = [0.0, 0.028, -0.180] }
+Candle = { hand = [0.0, 0.028, -0.180], shown = false }
 Handle = { hand = [0.0, 0.0, 0.0], laid = [0.0, 0.0, 0.0], mark = [0.02, 0.012, 0.0], point = [0.0, 0.01, -0.13], show = 12.0, tall = 0.8 }
 Cord = { hand = [0.0, 0.034, -0.270], laid = [0.0, 0.0, 0.0], mark = [-0.58, -0.140, 0.0], show = 6.0, tall = 1.05 }
 Tip = { hand = [0.0, 0.0, 0.0], laid = [-1.215, -0.073, 0.0], show = 3.0, tall = 0.8 }
-
-[whip.riding_crop]
-hand = [{ file = "on_riding_crop", turn = [0.0, 0.0, 55.0] }]
-laid = [{ file = "on_riding_crop" }]
-hides = ["handle"]
-moves = { Cord = { hand = [0.0, 0.006, -0.110] } }
 
 [whip.spinning_top]
 hand = [{ file = "on_spinning_top", at = [0.0, 0.026, -0.150], turn = [4.0, 0.0, 0.0], spin = 0.6 }]
@@ -297,29 +293,30 @@ hand = [{ file = "on_wrecking_ball" }, { file = "on_claw_finger", at = [-0.0, 0.
 laid = [{ file = "on_wrecking_ball" }, { file = "on_claw_finger", at = [-0.236, 0.0576, 0.0], turn = [0.0, 0.0, 0.0] }, { file = "on_claw_finger", at = [-0.236, -0.0024, 0.0346], turn = [120.0, 0.0, 0.0] }, { file = "on_claw_finger", at = [-0.236, -0.0024, -0.0346], turn = [240.0, 0.0, 0.0] }]
 hides = ["handle"]
 
-[whip.ball_and_chain]
-hand = [{ file = "on_ball_and_chain" }]
-laid = [{ file = "on_ball_and_chain" }]
-# The chain takes the place of the cord, and of whatever kind of cord you had.
-hides = ["cord", "Cord", "tip"]
-moves = { Tip = { laid = [0.425, 0.060, 0.0] }, Cord = { laid = [0.10, 0.085, 0.0] } }
+# A short, stiff one. It ends in a flap, unless something else is on the tip.
+[whip.riding_crop]
+hand = [{ file = "on_crop_flap", on = "Tip", unless = "Tip" }]
+laid = [{ file = "on_riding_crop", on = "Handle" }, { file = "on_crop_flap", on = "Tip", unless = "Tip" }]
+hides = ["cord", "tip"]
+moves = { Tip = { laid = [0.435, 0.085, 0.0] } }
+cord = { thick = 1.5, thin = 0.45, colours = ["#5a3420", "#5a3420", "#a8302c"], stiff = 0.40 }
 
 [whip.drovers_cord]
 laid = [{ file = "on_drovers_cord" }]
 hides = ["cord"]
 cord = { thick = 1.45, colours = ["#b98d52", "#8a5f33"], loops = 3.4, wide = 1.30 }
 
+# Wooden beads are threaded on it.
 [whip.skipping_rope]
-laid = [{ file = "on_skipping_rope" }, { file = "on_rope_handle", at = [-1.215, -0.073, 0.0], turn = [0.0, 0.0, 30.0] }]
+laid = [{ file = "on_skipping_rope" }]
 hides = ["cord"]
-moves = { Tip = { laid = [-0.090, -0.052, 0.0] } }
-cord = { thick = 1.5, thin = 0.0, colours = ["#efe6cf", "#efe6cf", "#b3262a"], strung = { file = "on_rope_handle", at = [1.0], size = 1.1 } }
+cord = { thick = 1.4, thin = 0.35, colours = ["#efe6cf", "#efe6cf", "#b3262a"], strung = { file = "on_rope_bead", at = [0.16, 0.24, 0.32, 0.40, 0.48, 0.56, 0.64, 0.72, 0.80, 0.88], size = 1.0, threaded = true } }
 
 [whip.bell_cord]
 laid = [{ file = "on_bell_cord" }]
 hides = ["cord"]
-# One big bell at the end of the cord.
-cord = { thick = 1.1, colours = ["#8f2226", "#5a3420"], strung = { file = "on_bell", at = [1.0], size = 1.0 } }
+# Eight bells hang along it, one for every note.
+cord = { thick = 1.1, colours = ["#8f2226", "#5a3420"], strung = { file = "on_bell", at = [0.14, 0.25, 0.36, 0.47, 0.58, 0.69, 0.80, 0.91], size = 0.34 } }
 
 [whip.three_tails]
 laid = [{ file = "on_three_tails" }]
@@ -347,6 +344,12 @@ hand = [{ file = "on_faster_than_sound" }]
 laid = [{ file = "on_faster_than_sound", turn = [0.0, 32.0, 30.0], size = 1.45 }]
 hides = ["tip"]
 
+# The end of the cord turns into a chain, with the ball on it. It's too heavy to be coiled up.
+[whip.ball_and_chain]
+laid = [{ file = "on_ball_and_chain" }]
+hides = ["tip"]
+drags = true
+
 # ---------- gauntlets ----------
 # One for each hand. Everything is written for the right one, the left one is its mirror image and carries the candle.
 
@@ -356,31 +359,44 @@ left = ["gauntlet_left"]
 held = [0.300, -0.175, -0.92]
 
 [gauntlets.places]
-Fists = { hand = [0.0, 0.030, -0.095], laid = [-0.095, 0.030, 0.0], point = [0.0, 0.03, -0.03], show = 8.0, tall = 0.80 }
-Arms = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85 }
-Candle = { hand = [0.0, 0.050, -0.030] }
+Fists = { hand = [0.0, 0.030, -0.095], laid = [-0.095, 0.030, 0.0], point = [0.0, 0.03, -0.03], show = 8.0, tall = 0.80, both = true }
+"Right arm" = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], mark = [0.140, 0.112, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85 }
+"Left arm" = { hand = [0.0, 0.0, 0.140], laid = [0.140, 0.0, 0.0], mark = [0.205, -0.112, 0.0], point = [0.0, 0.05, 0.03], show = 14.0, tall = 0.85, left = true }
+Cuffs = { hand = [0.0, 0.077, 0.138], laid = [0.140, 0.0, 0.0], mark = [0.075, 0.148, 0.0], point = [0.0, 0.05, 0.0], show = 14.0, tall = 0.85 }
+Candle = { hand = [0.0, 0.050, -0.030], shown = false }
 
 [gauntlets.clap]
 hand = [{ file = "on_clap" }]
+left = [{ file = "on_clap_left" }]
 laid = [{ file = "on_clap" }]
 hides = ["knuckles", "right_knuckles", "left_knuckles"]
 
 [gauntlets.one_two]
 hand = [{ file = "on_one_two" }]
+left = [{ file = "on_one_two_left" }]
 laid = [{ file = "on_one_two" }]
 hides = ["knuckles", "right_knuckles", "left_knuckles"]
 
 # You hit with the sole. What sits on the fists goes in front of it, and the candle on top of the shoe.
 [gauntlets.handstand]
 hand = [{ file = "on_handstand" }]
+left = [{ file = "on_handstand_left" }]
 laid = [{ file = "on_handstand" }]
 hides = ["hand", "right_hand", "left_hand", "knuckles", "right_knuckles", "left_knuckles"]
 moves = { Fists = { hand = [0.0, 0.0, -0.050], laid = [-0.050, 0.0, 0.0] }, Candle = { hand = [0.0, 0.045, 0.030] } }
 
-# Only on your right arm.
+# Two dead arms float beside you and copy you. They are not on the gauntlets.
+[gauntlets.too_many_hands]
+hand = [{ file = "on_too_many_hands_0", at = [0.200, 0.110, -0.330], turn = [4.0, 14.0, -24.0] }, { file = "on_too_many_hands_1", at = [-0.865, -0.040, -0.400], turn = [4.0, -2.0, 24.0] }]
+laid = [{ file = "on_too_many_hands_0", at = [0.300, 0.130, 0.0], turn = [-62.0, 0.0, 10.0] }, { file = "on_too_many_hands_1", at = [0.260, -0.130, 0.0], turn = [-62.0, 0.0, -10.0] }]
+float = true
+
+# One arm. The cuff of the other arm stays visible. on_piston_rod slides along z.
 [gauntlets.piston]
-hand = [{ file = "on_piston" }, { file = "on_piston_rod" }]
-laid = [{ file = "on_piston" }, { file = "on_piston_rod" }]
+hand = [{ file = "on_piston" }, { file = "on_piston_rod", driven = "piston" }]
+left = [{ file = "on_piston", flip = true }, { file = "on_piston_rod", driven = "piston", flip = true }]
+laid = [{ file = "on_piston" }, { file = "on_piston_rod", driven = "piston" }]
+laid_left = [{ file = "on_piston", flip = true }, { file = "on_piston_rod", driven = "piston", flip = true }]
 hides = ["cuff", "right_cuff"]
 
 # ---------- the candle in your other hand ----------

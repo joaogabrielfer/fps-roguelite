@@ -3,8 +3,9 @@
 
 use super::*;
 use crate::grasp::{self, Body, FINGERS, Glove, Hold, Surfaces};
-use crate::mounted::{Cord, Grip, Mounts, On, Weapon};
+use crate::mounted::{Cord, Grip, Mounts, On, Weapon, turned};
 use crate::models::Model;
+use super::fists::Fist;
 use super::six::Loosely;
 use super::outside::Name;
 
@@ -41,7 +42,7 @@ struct Fit {
 /// Everything a weapon can wear, and the hands that hold it.
 pub struct Kit {
     mounts: Mounts,
-    models: BTreeMap<String, Vec<(String, Mesh)>>,
+    pub(super) models: BTreeMap<String, Vec<(String, Mesh)>>,
     surfaces: Surfaces,
     body: Body,
     glove: Model,
@@ -61,7 +62,7 @@ impl Kit {
         // The one thing that leaves the weapon.
         models.insert("on_grapnel".to_string(), models::pieces(files, "on_grapnel")?);
         for w in mounts.0.values() {
-            for file in w.bare.models.iter().chain(&w.bare.left).cloned().chain(w.parts.values().flat_map(|p| p.hand.iter().map(|q| q.file.clone()).chain(strung(p)))) {
+            for file in w.bare.models.iter().chain(&w.bare.left).cloned().chain(w.parts.values().flat_map(|p| p.hand.iter().map(|q| q.file.clone()).chain(p.left.iter().map(|q| q.file.clone())).chain(strung(p)))) {
                 if !models.contains_key(&file) {
                     surfaces.0.insert(file.clone(), Model::read(files, &file)?.surfaces());
                     models.insert(file.clone(), models::pieces(files, &file)?);
@@ -169,7 +170,7 @@ struct Shown {
 }
 
 /// Something that points along `d`, like the weapon points to -z.
-fn along(d: Vec3, up: Vec3) -> Mat4 {
+pub(super) fn along(d: Vec3, up: Vec3) -> Mat4 {
     let z = -d.normalize_or(Vec3::NEG_Z);
     let x = up.cross(z).normalize_or(z.any_orthonormal_vector());
     Mat4::from_cols(x.extend(0.0), z.cross(x).extend(0.0), z.extend(0.0), Vec3::ZERO.extend(1.0))
@@ -177,6 +178,10 @@ fn along(d: Vec3, up: Vec3) -> Mat4 {
 
 /// The cord at your side, from the end of the handle, in metres. `tail` is 0, or 1 and -1 for the ones next to it.
 fn coil(c: &Cord, start: Vec3, tail: f32, lag: f32) -> Vec<Vec3> {
+    if c.stiff > 0.0 {
+        // A stick, that bends a little when you turn.
+        return (0..=14).map(|i| i as f32 / 14.0).map(|t| start + Vec3::new(lag * t * t * 0.04, 0.02 * t, -c.stiff * t)).collect();
+    }
     let r = 0.080 * c.wide;
     let mid = start + Vec3::new(-0.030, -r * 1.05, -0.020);
     let loops = c.loops.max(1.0).floor() + 0.70;
@@ -208,13 +213,27 @@ impl View {
     fn armed<'a>(&'a self, w: &Gun, sim: &Sim, set: &mut Set<'a>) {
         let wear = self.kit.weapon(w.name);
         let slid = w.to_world * Mat4::from_translation(Vec3::Z * w.slid);
+        // With one for each hand, each carries only the parts that sit on it.
+        let parts: Vec<String> = if wear.pair() {
+            w.parts
+                .iter()
+                .filter(|id| {
+                    let place = sim.run.as_ref().and_then(|r| r.slot_of(&sim.data, id)).or_else(|| wear.parts.get(*id).map(|p| p.place.clone())).unwrap_or_default();
+                    wear.places.get(&place).is_some_and(|p| p.both || p.left == w.left)
+                })
+                .cloned()
+                .collect()
+        } else {
+            w.parts.to_vec()
+        };
         for (name, m) in if w.left { &wear.bare.left } else { &wear.bare.models }.iter().filter_map(|m| self.kit.models.get(m)).flatten() {
-            if !wear.hides(w.parts, name) {
+            if !wear.hides(&parts, name) {
                 set.push((m, if wear.bare.slides.contains(name) { slid } else { w.to_world * w.loosely.moves(wear, name, false) }));
             }
         }
-        for on in wear.on(w.parts, false) {
-            if wear.bare.cord && wear.parts[on.part].place == "Tip" || on.piece.loaded && sim.arms.loaded == 0 || self.grapple.is_some() && on.piece.file == "on_reverse_choke" {
+        let spots = sim.run.as_ref().map(|r| &r.spots);
+        for on in wear.on_side(&parts, spots, false, w.left) {
+            if wear.bare.cord && on.seat == "Tip" || on.piece.loaded && sim.arms.loaded == 0 || self.grapple.is_some() && on.piece.file == "on_reverse_choke" || self.catch.out() && on.piece.file == "on_claw_finger" {
                 continue;
             }
             let moves = w.loosely.moves(wear, on.piece.with.as_ref().unwrap_or(&wear.parts[on.part].place), true);
@@ -234,8 +253,19 @@ impl View {
                     pose = Mat4::from_scale_rotation_translation(scale, delta * rot, at);
                 }
             }
+            if on.piece.file == "on_lazy_susan_shell"
+                && let Some(def) = sim.weapon()
+            {
+                // One for every shell that is left, and the next one that you put on it.
+                let shells = self.susan.shells(&sim.arms, def.magazine, def.by_one, self.six.fed);
+                for (_, m) in self.kit.models.get(&on.piece.file).into_iter().flatten() {
+                    set.extend(shells.iter().map(|at| (m, w.to_world * pose * *at)));
+                }
+                continue;
+            }
+            let flip = if on.flip { Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) } else { Mat4::IDENTITY };
             for (_, m) in self.kit.models.get(&on.piece.file).into_iter().flatten() {
-                set.push((m, w.to_world * pose));
+                set.push((m, w.to_world * pose * flip));
             }
         }
     }
@@ -264,14 +294,156 @@ impl View {
         if on.piece.file == "on_claw_finger" {
             // Positive turns a finger out from the middle: open when nothing is caught, shut when it is.
             face = face * Quat::from_rotation_x(-0.30 + 0.85 * self.claw);
+        } else if on.piece.file.starts_with("on_lazy_susan_") {
+            face = on.turn * Quat::from_rotation_y(self.susan.turned());
         } else if on.piece.file == "on_giant_screw" {
-            // It turns around its own y and comes out along it as the shots go on.
-            let out = self.screw_show;
-            let rattle = (self.time * (36.0 + 10.0 * out)).sin() * 0.0018 * out;
-            at += on.turn * Vec3::Y * (0.0085 * out) + on.turn * Vec3::X * rattle;
-            face = on.turn * Quat::from_rotation_y(out * 1.15);
+            (at, face) = self.screw.sits(at, on.turn, self.time);
         }
+        // The piston's rod slides out behind the elbow as steam builds, and shoots forward on the launch.
+        let slide = if on.piece.driven == "piston" {
+            if self.piston_armed {
+                0.070 + 0.070 * (self.piston_launch / 0.07).clamp(0.0, 1.0)
+            } else if self.piston_fired < 0.36 {
+                let t = self.piston_fired;
+                if t < 0.045 {
+                    0.140 - 0.360 * (t / 0.045)
+                } else {
+                    let k = ((t - 0.045) / 0.315).clamp(0.0, 1.0);
+                    -0.220 * (1.0 - k * k * (3.0 - 2.0 * k))
+                }
+            } else {
+                sim.run.as_ref().map_or(0.0, |r| r.steam) * 0.045
+            }
+        } else {
+            0.0
+        };
+        at += Vec3::Z * slide;
         Mat4::from_scale_rotation_translation(Vec3::splat(on.size), face, at) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
+    }
+
+    /// The Piston's dial, needle and steam, built on the right place of the gauntlet in your hand.
+    fn piston_face(&self, m: Mat4, sim: &Sim, eye: Vec3, loose: &mut Loose) {
+        let steam = sim.run.as_ref().map_or(0.0, |r| r.steam.clamp(0.0, 1.0));
+        let needle = if self.piston_armed {
+            1.0
+        } else if self.piston_fired < 0.20 {
+            1.0 - self.piston_fired / 0.20
+        } else {
+            steam
+        };
+        let smoke = if self.piston_armed {
+            1.0
+        } else if self.piston_fired < 0.36 {
+            1.0 - self.piston_fired / 0.36
+        } else {
+            steam
+        };
+        let c = Vec3::new(0.0, 0.158, 0.095);
+        let radius = 0.036;
+        let at = |x: f32, z: f32, lift: f32| m.transform_point3(c + Vec3::new(x, lift, z));
+        let disc = |rad: f32, lift: f32, color: Rgb, paint: Paint, loose: &mut Loose| {
+            let n = 20;
+            let center = at(0.0, 0.0, lift);
+            for i in 0..n {
+                let a0 = i as f32 / n as f32 * TAU;
+                let a1 = (i + 1) as f32 / n as f32 * TAU;
+                loose.tri([center, at(a0.cos() * rad, a0.sin() * rad, lift), at(a1.cos() * rad, a1.sin() * rad, lift)], color, paint);
+            }
+        };
+        let ring = |lo: f32, hi: f32, lift: f32, color: Rgb, paint: Paint, loose: &mut Loose| {
+            let n = 20;
+            for i in 0..n {
+                let a0 = i as f32 / n as f32 * TAU;
+                let a1 = (i + 1) as f32 / n as f32 * TAU;
+                loose.quad(
+                    [at(a0.cos() * lo, a0.sin() * lo, lift), at(a1.cos() * lo, a1.sin() * lo, lift), at(a1.cos() * hi, a1.sin() * hi, lift), at(a0.cos() * hi, a0.sin() * hi, lift)],
+                    color,
+                    paint,
+                );
+            }
+        };
+        let sector = |lo: f32, hi: f32, from: f32, to: f32, lift: f32, color: Rgb, paint: Paint, loose: &mut Loose| {
+            let steps = ((to - from).abs() * 0.35).ceil().max(1.0) as usize;
+            for i in 0..steps {
+                let a0 = (from + (to - from) * i as f32 / steps as f32).to_radians();
+                let a1 = (from + (to - from) * (i + 1) as f32 / steps as f32).to_radians();
+                loose.quad(
+                    [at(a0.cos() * lo, a0.sin() * lo, lift), at(a1.cos() * lo, a1.sin() * lo, lift), at(a1.cos() * hi, a1.sin() * hi, lift), at(a0.cos() * hi, a0.sin() * hi, lift)],
+                    color,
+                    paint,
+                );
+            }
+        };
+        let bar = |a: Vec3, b: Vec3, wide: f32, lift: f32, color: Rgb, loose: &mut Loose| {
+            let d = (b - a).normalize_or(Vec3::X);
+            let side = Vec3::new(-d.z, 0.0, d.x) * wide * 0.5;
+            let m = Mat4::from_translation(c + Vec3::Y * lift);
+            let (a, b) = (m.transform_point3(a), m.transform_point3(b));
+            let side = m.transform_vector3(side);
+            loose.quad([a - side, a + side, b + side, b - side], color, Paint::Glow);
+            loose.quad([a + side, a - side, b - side, b + side], color, Paint::Glow);
+        };
+        let full = needle >= 0.999;
+        disc(radius + 0.004, 0.0, hex("#211611"), Paint::Glow, loose);
+        disc(radius, 0.0008, hex("#d9c9a2"), Paint::Glow, loose);
+        ring(radius - 0.0018, radius + 0.0005, 0.0018, hex("#b37f31"), Paint::Glow, loose);
+        // The filled part of the dial.
+        if needle > 0.005 {
+            sector(radius * 0.76, radius * 0.89, 150.0, 150.0 + 240.0 * needle, 0.0018, if full { hex("#ffd873") } else { hex("#c9862c") }, Paint::Glow, loose);
+        }
+        for k in 0..=4 {
+            let a = (150.0 + 60.0 * k as f32).to_radians();
+            let (cx, sz) = (a.cos(), a.sin());
+            let p = |r: f32| Vec3::new(cx * r, 0.0, sz * r);
+            let on = full && k == 4;
+            bar(p(radius * 0.90), p(radius * 0.98), 0.0038, 0.0022, if on { hex("#ffd873") } else { hex("#3b2a20") }, loose);
+        }
+        // The needle.
+        let a = (150.0 + 240.0 * needle).to_radians();
+        let tip = Vec3::new(a.cos() * radius * 0.86, 0.0, a.sin() * radius * 0.86);
+        let back = Vec3::new(-a.cos() * radius * 0.20, 0.0, -a.sin() * radius * 0.20);
+        bar(back, tip, 0.0080, 0.0028, hex("#21130f"), loose);
+        bar(back, tip, 0.0034, 0.0034, if full { hex("#ffd873") } else { hex("#e2b96c") }, loose);
+        disc(0.0072, 0.0038, hex("#21130f"), Paint::Glow, loose);
+        disc(0.0038, 0.0045, hex("#d29a45"), Paint::Glow, loose);
+        // Steam rising from the chimney of the part itself.
+        if smoke > 0.02 {
+            let k = m.transform_vector3(Vec3::Y).length().max(1e-5);
+            let up = m.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+            let side = m.transform_vector3(Vec3::X).normalize_or(Vec3::X);
+            let hole = m.transform_point3(Vec3::new(0.0, 0.184, 0.1675));
+            let n = if smoke >= 0.999 { 9 } else { 5 };
+            for i in 0..n {
+                let phase = (self.time * (1.05 + 0.35 * smoke) + i as f32 / n as f32).fract();
+                let drift = ((i % 3) as f32 - 1.0) * 0.005 + (i as f32 * 1.9).sin() * 0.003;
+                let at = hole + up * ((0.003 + phase * (0.040 + 0.032 * smoke)) * k) + side * (drift * (0.35 + phase) * k);
+                let r = (0.005 + 0.010 * phase) * (0.50 + 0.50 * smoke) * k;
+                let alpha = ((1.0 - phase).powf(0.65) * (0.20 + 0.40 * smoke)).clamp(0.0, 0.65);
+                let pale = if full { hex("#ffe9ba") } else { hex("#eee9df") };
+                loose.thread(at, at + up * r * 1.05, r * 2.4, eye, pale, alpha * 0.55);
+                loose.thread(at, at + side * r * 0.85, r * 1.9, eye, pale, alpha * 0.40);
+            }
+        }
+    }
+
+    /// The dead arms of Too Many Hands, floating on their own beside you.
+    fn floating<'a>(&'a self, wear: &'a Weapon, sim: &Sim, parts: &[String], base: Mat4, set: &mut Set<'a>) {
+        if !wear.pair() || !sim.run.as_ref().is_some_and(|r| r.part("too_many_hands")) {
+            return;
+        }
+        let Some(p) = wear.parts.get("too_many_hands") else { return };
+        let place = wear.place(parts, "Right arm", false).0;
+        let lunge = (1.0 - (self.fists.copy / 0.24).clamp(0.0, 1.0)) * 0.10;
+        for (i, piece) in p.hand.iter().enumerate() {
+            let sway = (self.time * 1.5 + i as f32 * 1.8).sin() * 0.045;
+            let bob = (self.time * 1.9 + i as f32 * 2.3).sin() * 0.012;
+            let at = place + Vec3::from(piece.at) + Vec3::new(sway * 0.5, bob + lunge * 0.15, -lunge);
+            let turn = turned(piece.turn) * Quat::from_euler(EulerRot::YXZ, sway, 0.0, 0.0);
+            let m = base * Mat4::from_scale_rotation_translation(Vec3::splat(piece.size), turn, at);
+            for (_, mesh) in self.kit.models.get(&piece.file).into_iter().flatten() {
+                set.push((mesh, m));
+            }
+        }
     }
 
     /// The whip while you spin: stretched out as far as it hits, bent back by the turn, with a streak behind its end.
@@ -343,17 +515,20 @@ impl View {
                 if t >= 1.0 {
                     set.push((m, Mat4::from_translation(end) * along(way, up) * Mat4::from_scale(Vec3::splat(size))));
                     end += way * 0.105 * size;
+                } else if s.threaded {
+                    let (p, d) = at(t);
+                    set.push((m, Mat4::from_translation(p) * along(d, up) * Mat4::from_scale(Vec3::splat(size))));
                 } else {
                     let (p, d) = at(t);
                     // It hangs, whichever way the cord goes.
                     let d = (d - up * d.dot(up)).normalize_or(up.any_orthonormal_vector());
-                    set.push((m, Mat4::from_translation(p - up * fat(t) * 0.8) * along(d.cross(up), up) * Mat4::from_scale(Vec3::splat(size))));
+                    set.push((m, Mat4::from_translation(p - up * fat(t) * 0.8) * along(-up, d) * Mat4::from_scale(Vec3::splat(size))));
                 }
             }
         }
-        let mut bare = true;
+        let mut bare = !wear.hides(parts, "tip");
         for on in wear.on(parts, false) {
-            let Some((_, m)) = self.kit.models.get(&on.piece.file).and_then(|m| m.first()).filter(|_| wear.parts[on.part].place == "Tip") else { continue };
+            let Some((_, m)) = self.kit.models.get(&on.piece.file).and_then(|m| m.first()).filter(|_| on.seat == "Tip") else { continue };
             bare = false;
             set.push((m, Mat4::from_translation(end) * along(way, up) * Mat4::from_scale(Vec3::splat(unit * big)) * Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at)));
         }
@@ -502,7 +677,7 @@ impl View {
             at.y += back * if six { 0.050 } else { 0.025 };
             turn.x += back * if six { 0.40 } else { 0.26 };
             if six {
-                self.six_pose(a, apart, &mut at, &mut turn);
+                self.six_pose(a, apart, sim.run.as_ref().is_some_and(|r| r.part("lazy_susan")), &mut at, &mut turn);
             }
             if kick_soon {
                 // Out of the way of the boot.
@@ -547,8 +722,13 @@ impl View {
             }
         }
         // The Loose Screw rattles more the further it is out.
-        if sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
-            let out = self.screw_show;
+        if loose_screw(sim) {
+            let out = self.screw.loose() * 7.0;
+            // The new one lands in its hole, and every pull that screws it in turns the gun a little.
+            let jolt = self.screw.jolt();
+            at.y -= 0.012 * jolt;
+            turn.z += 0.055 * jolt;
+            turn.x -= 0.020 * jolt;
             let rattle = (self.time * (27.0 + 6.0 * out)).sin() * 0.0016 * out;
             at.x += rattle;
             at.y += rattle * 0.4;
@@ -593,6 +773,10 @@ impl View {
         // On your finger it goes around, and your hand doesn't.
         let gun = if self.six.spin > 0.0 && six { to_world * six::around(Vec3::from(wear.bare.spins), Mat4::from_rotation_x(-self.six.spin * TAU)) } else { to_world };
         self.armed(&Gun { name: &def.model, parts, to_world: gun, unit: TINY, left: false, slid, reload, loosely: self.loosely() }, sim, &mut set);
+        if pair {
+            let rest = Fist { at: Vec3::from(wear.bare.held), turn: Vec3::new(0.36, 0.16, -0.16) };
+            self.floating(wear, sim, parts, tiny * rest.mat(), &mut set);
+        }
         if six {
             self.six_shells(sim, def, wear, to_world, TINY, &mut loose);
         }
@@ -607,7 +791,7 @@ impl View {
             lines.push(vec![to_world.transform_point3(Vec3::ZERO), wrist, wrist.lerp(bend, 0.5), bend]);
         }
         if let Some(f) = fists {
-            self.armed(&Gun { name: &def.model, parts: &[], to_world: tiny * f[1], unit: TINY, left: true, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
+            self.armed(&Gun { name: &def.model, parts, to_world: tiny * f[1], unit: TINY, left: true, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
             for (i, side) in [1.0, -1.0].into_iter().enumerate() {
                 let m = tiny * f[i];
                 let wrist = m.transform_point3(WRIST);
@@ -651,6 +835,12 @@ impl View {
         if pair {
             let sways = Mat4::from_translation(at - Vec3::from(wear.bare.held));
             self.fist_light(def, Vec3::from(wear.bare.held), false, [tiny * sways; 2], TINY, &mut loose);
+            if let Some(f) = fists.filter(|_| sim.run.as_ref().is_some_and(|r| r.part("piston"))) {
+                let left = sim.run.as_ref().and_then(|r| r.slot_of(&sim.data, "piston")).is_some_and(|p| p == "Left arm");
+                let m = tiny * f[if left { 1 } else { 0 }];
+                let m = if left { m * Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) } else { m };
+                self.piston_face(m, sim, eye, &mut loose);
+            }
             if let Some((q, hard)) = self.fist_flash() {
                 // Where you look, right behind the knuckles.
                 let c = eye + (fwd * 1.45 - up * 0.05) * TINY;
@@ -677,15 +867,25 @@ impl View {
                 let to = self.near(eye, end, fwd, up);
                 let slack = (2.6 - ball.distance(eye)).clamp(0.0, 1.6) * if sim.iron.as_ref().is_some_and(|i| i.swing.is_some()) { 0.0 } else { 0.10 };
                 let small = self.lens * (0.12 + (z / 30.0).min(1.0) * 0.2) / z;
-                chain(&rope(muzzle, to, up, right, -slack * TINY * 2.0 - 0.001, 0.0), (TINY * 0.46, small), &mut loose);
+                let line = rope(muzzle, to, up, right, -slack * TINY * 2.0 - 0.001, 0.0);
+                self.cord(wear, parts, &line[..=LINKS], TINY, thick, 1.0, up, &mut loose, &mut set);
+                chain(&line[LINKS..], 9, (TINY * 0.46 * 0.4 + small * 0.6, small), &mut loose);
+            } else if let Some((to, swings)) = self.catch.end(eye - up * 0.35 + right * 0.30) {
+                // The claw is out there, and the cord runs to it.
+                let line = rope(muzzle, self.near(eye, to, fwd, up), up, right, 0.012 + 0.030 * swings, 0.35 * swings);
+                self.cord(wear, parts, &line, TINY, thick, big, up, &mut loose, &mut set);
             } else if let Some(e) = hold {
                 let d = &sim.data.enemies[&e.kind];
                 let line = rope(muzzle, self.near(eye, e.pos + Vec3::Y * d.height * 0.25, fwd, up), up, right, 0.02, 0.0);
                 self.cord(wear, parts, &line, TINY, thick, big, up, &mut loose, &mut set);
+            } else if let Some((to, bent)) = self.tails.end(eye).filter(|_| newest.is_none_or(|age| age > 0.09)) {
+                // The tail lies out there. It trails behind your turn, so it bends the other way.
+                let line = rope(muzzle, self.near(eye, to, fwd, up), right * bent - up * 0.35, right, 0.034, 0.25);
+                self.cord(wear, parts, &line, TINY, thick, big, up, &mut loose, &mut set);
             } else if let Some(age) = newest {
                 let q = age / time;
                 let reach = (q * 3.2).min(1.0);
-                for c in self.cracks.iter().filter(|c| c.whip && c.age == age && self.tails.is_calm()) {
+                for c in self.cracks.iter().filter(|c| c.whip && c.age == age) {
                     let end = muzzle.lerp(self.near(eye, c.to, fwd, up), reach);
                     let bend = (1.0 - q * 2.2).max(0.0) * curl * 0.045;
                     let line = rope(muzzle, end, up, right, bend, c.side);
@@ -693,11 +893,6 @@ impl View {
                     if reach >= 1.0 && feel.get("whip_trail", "tip") > 0.0 {
                         star(&mut loose, end, up, right, q);
                     }
-                }
-                if let Some((to, turn)) = self.tails.end(eye) {
-                    // Dragged behind the turn, so it bends the other way.
-                    let line = rope(muzzle, self.near(eye, to, fwd, up), right * turn, right, 0.030, 0.0);
-                    self.cord(wear, parts, &line, TINY, thick, big, up, &mut loose, &mut set);
                 }
             } else {
                 // Coiled at your side.
@@ -767,8 +962,8 @@ impl View {
                 }
             }
         }
-        if !pair && self.screw_show > 0.2 && sim.run.as_ref().is_some_and(|r| r.weapon == sim.arms.weapon && r.part("loose_screw")) {
-            self.steam(gun.transform_point3(Vec3::new(-0.012, 0.092, -0.024)), eye, right, self.screw_show / 7.0, TINY, &mut loose);
+        if !pair && self.screw.loose() > 0.03 && loose_screw(sim) {
+            self.steam(gun.transform_point3(Vec3::new(-0.012, 0.092, -0.024)), eye, right, self.screw.loose(), TINY, &mut loose);
         }
         let cam = Camera { at: eye, to: eye + fwd, up, fov: Self::tall(self.pic.weapon_fov, aspect) };
         // Everything here is tiny, so the flame's light is the same strength on all of it.
@@ -787,7 +982,18 @@ impl View {
         }
         g.in_front(if whip { 0.5 } else { 0.7 });
         g.camera(&cam, 0.004, 40.0, |g| {
-            set.iter().for_each(|(m, at)| g.draw(m, *at));
+            // The Dead Eye sits right where you look along the barrel, so it's nearly gone while you aim.
+            let spyglass = self.kit.models.get("on_dead_eye").filter(|_| self.six.closer > 0.01);
+            for (m, at) in &set {
+                let thin = spyglass.is_some_and(|all| all.iter().any(|(_, e)| std::ptr::eq(e, *m)));
+                if thin {
+                    g.thin(0.90 * self.six.closer);
+                }
+                g.draw(m, *at);
+                if thin {
+                    g.thin(0.0);
+                }
+            }
             self.candle(g, feel, candle, wide, TINY, &mut loose);
             self.fly(candle.transform_point3(Vec3::Y * (self.high(wide) + 0.045)), eye, fwd, up, &mut loose);
             if let Some(leg) = leg {
@@ -874,9 +1080,10 @@ impl View {
         let wear = self.kit.weapon(&def.model);
         let you = Mat4::from_rotation_y(yaw);
         let to_world = you * self.kit.held(&def.model, parts, true)?.present;
+        let left_hand = you * Self::fists_shown()[1];
         let mut out = Shown { to_world, unit: to_world.x_axis.truncate().length(), line: vec![], left: None, ball: None, places: vec![] };
         let mut put = |name: &str, at: Vec3| out.places.push((name.into(), at));
-        if wear.bare.cord && wear.hides(parts, "Cord") {
+        if wear.bare.cord && wear.drags(parts) {
             // Your other hand carries the chain, and the ball waits on the ground.
             let s = you.inverse().transform_point3(to_world.transform_point3(wear.place(parts, "Cord", false).0));
             let hand = Vec3::new(-0.33, 1.10, s.z.min(-0.50));
@@ -889,6 +1096,13 @@ impl View {
             put("Handle", to_world.transform_point3(wear.place(parts, "Handle", false).0 + wear.places.get("Handle").map_or(Vec3::ZERO, |p| Vec3::from(p.point))));
             put("Cord", you.transform_point3(hand.lerp(end, 0.4)));
             put("Tip", you.transform_point3(ball));
+        } else if wear.bare.cord && wear.cord(parts).stiff > 0.0 {
+            // A stick, straight out of the handle.
+            let start = wear.place(parts, "Cord", false).0;
+            out.line = coil(&wear.cord(parts), start, 0.0, 0.0).into_iter().map(|p| to_world.transform_point3(p)).collect();
+            put("Handle", to_world.transform_point3(wear.place(parts, "Handle", false).0 + wear.places.get("Handle").map_or(Vec3::ZERO, |p| Vec3::from(p.point))));
+            put("Cord", out.line[out.line.len() / 2]);
+            put("Tip", *out.line.last().unwrap());
         } else if wear.bare.cord {
             let c = wear.cord(parts);
             // From the handle to your left hand, in loops down from there, and the end hangs free.
@@ -912,8 +1126,10 @@ impl View {
             put("Cord", you.transform_point3(hand - Vec3::Y * ry * 1.7));
             put("Tip", you.transform_point3(hand + Vec3::new(-0.104, -0.29, 0.0)));
         } else {
-            for (name, p) in wear.places.iter().filter(|(name, _)| wear.parts.values().any(|p| p.place == **name)) {
-                put(name, to_world.transform_point3(wear.place(parts, name, false).0 + Vec3::from(p.point)));
+            let on = if wear.pair() { left_hand } else { to_world };
+            for (name, p) in wear.places.iter().filter(|(_, p)| p.shown) {
+                let at = (if p.left && wear.pair() { left_hand } else if p.left { on } else { to_world }).transform_point3(wear.place(parts, name, false).0 + Vec3::from(p.point));
+                put(name, at);
             }
         }
         Some(out)
@@ -1049,6 +1265,7 @@ impl View {
         let mut whirl = None;
         let mut umbrella = 0.0;
         let (mut feet_first, mut nod) = (0.0, 0.0);
+        let mut headstand = 0.0;
         if let Some(p) = pose {
             let k = p.mix;
             match p.name {
@@ -1089,6 +1306,20 @@ impl View {
                     lift += (0.12 * tuck - lift) * k;
                     left = (left.0 + (0.5 - left.0) * tuck * k, left.1 + (1.5 - left.1) * tuck * k);
                 }
+                Name::Handstand => {
+                    // Down onto your hands, hold the weight for a breath, then turn over and come off them.
+                    let age = p.age;
+                    let down = smooth(age / 0.14);
+                    let over = smooth((age - 0.18) / 0.27);
+                    let up = down * (1.0 - over);
+                    bent = if age < 0.18 { who.hands.at(down, (self.time * 11.0) as usize) } else { who.rolls.nearest(over, 0) };
+                    headstand = up * k;
+                    lean.y += (0.35 * (down - over) - lean.y) * k;
+                    // A small drop when the hands catch you, and a lift as you come off them.
+                    let dip = smooth(age / 0.09) * (1.0 - smooth((age - 0.14) / 0.12));
+                    lift += (0.09 * up - 0.06 * dip - lift) * k;
+                    left = (left.0 + (0.3 - left.0) * down * k, left.1 + (2.4 - left.1) * down * k);
+                }
                 Name::WreckingBall => {
                     let to = a
                         .holding
@@ -1125,7 +1356,7 @@ impl View {
         self.belt(g, sim, base, lean.z * 6.0 + (t * 1.6).sin() * 0.1);
         // The head looks where you look, however the body leans.
         let neck = base.transform_point3(NECK);
-        let head = Quat::from_euler(EulerRot::YXZ, look.0 + spin_yaw + lean.y * nod, look.1 * 0.7 + nod, 0.0);
+        let head = Quat::from_euler(EulerRot::YXZ, look.0 + spin_yaw + lean.y * nod, look.1 * 0.7 + nod, 0.0) * Quat::from_rotation_x(headstand * PI);
         g.draw(&who.head, Mat4::from_scale_rotation_translation(Vec3::splat(s), head, neck));
         let arm = |mirror: f32, (swing, raise): (f32, f32), long: f32| {
             let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
@@ -1147,7 +1378,7 @@ impl View {
             let elbow = |mirror: f32| side * Vec3::new(0.9 * mirror, -1.0, 0.25);
             if wear.pair() {
                 let left = to * Mat4::from_rotation_y(look.0) * Self::fists_shown()[1];
-                self.armed(&Gun { to_world: left, left: true, parts: &[], loosely: Loosely::rest(), ..gun }, sim, &mut set);
+                self.armed(&Gun { to_world: left, left: true, parts, loosely: Loosely::rest(), ..gun }, sim, &mut set);
                 for (mirror, m) in [(1.0, to * shown.to_world), (-1.0, left)] {
                     self.reach(shoulder(mirror), m.transform_point3(WRIST), elbow(mirror), s, &mut set);
                 }
@@ -1163,7 +1394,9 @@ impl View {
             }
             if let Some(b) = shown.ball {
                 let line: Vec<Vec3> = shown.line.iter().map(|p| to.transform_point3(*p)).collect();
-                chain(&line, (0.7, 0.8), loose);
+                let k = line.len() * 6 / 10;
+                self.cord(wear, parts, &line[..=k], gun.unit, 1.25, 1.0, Vec3::Y, loose, &mut set);
+                chain(&line[k..], 9, (0.75, 0.8), loose);
                 if let Some(m) = self.things.get("iron_ball") {
                     let turn = Mat4::from_mat3(super::movers::faces(Vec3::ZERO, Vec3::new(0.0, 0.7, -1.0)));
                     set.push((m.first(), to * Mat4::from_rotation_y(look.0) * Mat4::from_translation(b) * turn * Mat4::from_scale(Vec3::splat(BALL))));
@@ -1200,9 +1433,10 @@ impl View {
                 slid = (reload * PI * 4.0).sin().max(0.0) * 0.1;
             }
         }
-        // The weapon is out of the way of your legs.
-        at += (Vec3::new(0.12, 0.02, -0.42) - at) * feet_first;
-        turn += 0.75 * feet_first;
+        // The weapon is out of the way of your legs, unless you shoot.
+        let away = feet_first * smooth((a.since_attack - 0.22) / 0.16);
+        at += (Vec3::new(0.12, 0.02, -0.42) - at) * away;
+        turn += 0.75 * away;
         if aim_yaw.is_some() {
             at = Vec3::new(0.0, -0.05, -1.0);
             turn = 0.0;
@@ -1222,6 +1456,11 @@ impl View {
         let to_world = pair.map_or(to_world, |f| f[0]);
         let apart = apart && pair.is_none();
         self.armed(&Gun { name: &def.model, parts, to_world, unit, left: false, slid, reload, loosely: self.loosely() }, sim, &mut set);
+        if pair.is_some() {
+            let rest = Fist { at: Vec3::new(-0.08, -0.02, -0.52), turn: Vec3::new(0.55, 0.30, -0.25) };
+            let base = Mat4::from_scale_rotation_translation(Vec3::splat(unit), Quat::from_rotation_y(look.0), shoulder(1.0)) * rest.mat();
+            self.floating(wear, sim, parts, base, &mut set);
+        }
         let elbow = |mirror: f32| side * Vec3::new(0.7 * mirror, -1.0, 0.3);
         let fit = self.kit.held(&def.model, parts, false);
         if let Some(h) = fit.and_then(|f| f.right.as_ref()) {
@@ -1246,7 +1485,7 @@ impl View {
             let on = pair.map_or(to_world * Mat4::from_translation(foot), |f| f[1] * Mat4::from_translation(foot * Vec3::new(-1.0, 1.0, 1.0)));
             self.candle(g, feel, on, wide, unit, loose);
             if let Some(f) = pair {
-                self.armed(&Gun { name: &def.model, parts: &[], to_world: f[1], unit, left: true, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
+                self.armed(&Gun { name: &def.model, parts, to_world: f[1], unit, left: true, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
                 for (mirror, m) in [(1.0, f[0]), (-1.0, f[1])] {
                     self.reach(shoulder(mirror), m.transform_point3(WRIST), elbow(mirror), unit, &mut set);
                 }
@@ -1268,13 +1507,16 @@ impl View {
         }
 
         let muzzle = to_world.transform_point3(wear.place(parts, if whip { "Cord" } else { "Muzzle" }, false).0);
-        let held = a.holding.and_then(|id| sim.enemy(id)).map(|e| (e.pos + Vec3::Y * 0.6, 1.0));
+        let out = self.tails.end(feet + Vec3::Y * 1.5).filter(|_| whip && !posing && self.iron.get().is_none());
+        let held = self.catch.end(muzzle).map(|c| (c.0, 1.0)).or(out.map(|t| (t.0, 0.5))).or_else(|| a.holding.and_then(|id| sim.enemy(id)).map(|e| (e.pos + Vec3::Y * 0.6, 1.0)));
         let newest = self.cracks.iter().rev().find(|c| c.whip && c.age < 0.22).map_or(9.0, |c| c.age);
         let all: Vec<(Vec3, f32)> = held.map_or_else(|| self.cracks.iter().filter(|c| c.whip && c.age == newest).map(|c| (c.to, c.age / 0.22)).collect(), |h| vec![h]);
         let ball = self.iron.get().filter(|_| whip && !posing && held.is_none());
         if let Some(b) = ball {
             let end = super::movers::eye_of(b, feet + Vec3::Y);
-            chain(&rope(muzzle, end, Vec3::Y, Vec3::X, -0.25, 0.0), (0.7, 1.0), loose);
+            let line = rope(muzzle, end, Vec3::Y, Vec3::X, -0.25, 0.0);
+            self.cord(wear, parts, &line[..=LINKS], unit, 2.0, 1.4, Vec3::Y, loose, &mut set);
+            chain(&line[LINKS..], 9, (0.9, 1.0), loose);
         }
         for &(to, q) in all.iter().filter(|_| whip && ball.is_none() && whirl.is_none()) {
             let end = muzzle.lerp(to, (q * 3.2).min(1.0));
@@ -1293,7 +1535,7 @@ impl View {
         if let Some(k) = whirl.filter(|_| whip) {
             self.whirl((wear, parts), muzzle, feet, look.0 + spin_yaw, def.attack.range * 0.55 * k, unit, loose, &mut set);
         }
-        if whip && whirl.is_none() && all.is_empty() && ball.is_none() && !(posing && wear.hides(parts, "cord")) {
+        if whip && whirl.is_none() && all.is_empty() && ball.is_none() && !(posing && wear.drags(parts)) {
             let c = wear.cord(parts);
             let start = wear.place(parts, "Cord", false).0;
             for tail in [0.0, 1.0, -1.0].into_iter().take(c.tails.clamp(1, 3)) {
@@ -1341,9 +1583,11 @@ fn rope(a: Vec3, b: Vec3, up: Vec3, right: Vec3, bend: f32, side: f32) -> Vec<Ve
 /// How thick the iron ball is when you show it. Smaller, or nobody would see your feet.
 const BALL: f32 = 0.27;
 
-/// Links along a line, each turned against the last. `size` is a metre at its start and at its end.
-fn chain(line: &[Vec3], size: (f32, f32), l: &mut Loose) {
-    let n = 17;
+/// From here on, of the 18 pieces of a `rope`, the cord with the iron ball is a chain.
+const LINKS: usize = 10;
+
+/// This many links along a line, each turned against the last. `size` is a metre at its start and at its end.
+fn chain(line: &[Vec3], n: usize, size: (f32, f32), l: &mut Loose) {
     let at = |t: f32| {
         let f = t.clamp(0.0, 0.9999) * (line.len() - 1) as f32;
         line[f as usize].lerp(line[f as usize + 1], f.fract())

@@ -92,40 +92,64 @@ sewn = [
     { cloth = "#c98a2e", thread = "#e2714c" },
 ]
 
-# Where a part goes on the weapon that lies on the bench: x to the end that hurts is negative, y is up. In metres.
-# `from` is the box around everything that belongs to it, which lights up.
+# Where a part goes, on the small picture of your weapon on its card. `from` is the box around everything that lights up,
+# in metres: left, low, right, high. The end that hurts is at -x. `weapon` is only needed when two weapons have a place with the same name.
 [[deck.places]]
 name = "Handle"
-at = [0.06, 0.0]
 from = [-0.255, -0.12, 0.34, 0.09]
 [[deck.places]]
 name = "Cord"
-at = [-0.56, -0.03]
 from = [-0.99, -0.25, -0.265, 0.20]
 [[deck.places]]
 name = "Tip"
-at = [-1.20, -0.08]
 from = [-1.40, -0.20, -0.99, 0.08]
 [[deck.places]]
 name = "Stock"
-at = [0.32, -0.07]
 from = [0.112, -0.25, 0.50, 0.05]
 [[deck.places]]
-name = "Trigger"
-at = [0.0, -0.05]
-from = [-0.075, -0.13, 0.112, -0.030]
+name = "Lock"
+from = [-0.075, -0.13, 0.112, 0.17]
 [[deck.places]]
 name = "Barrel"
-at = [-0.24, 0.05]
 from = [-0.70, 0.012, -0.075, 0.12]
 [[deck.places]]
 name = "Underside"
-at = [-0.47, -0.02]
 from = [-0.60, -0.08, -0.32, 0.012]
 [[deck.places]]
 name = "Muzzle"
-at = [-0.73, 0.045]
 from = [-0.80, -0.03, -0.70, 0.12]
+[[deck.places]]
+weapon = "revolver"
+name = "Grip"
+from = [0.022, -0.40, 0.30, 0.040]
+[[deck.places]]
+weapon = "revolver"
+name = "Hammer"
+from = [-0.006, 0.040, 0.12, 0.20]
+[[deck.places]]
+weapon = "revolver"
+name = "Cylinder"
+from = [-0.165, -0.030, -0.018, 0.11]
+[[deck.places]]
+weapon = "revolver"
+name = "Barrel"
+from = [-0.462, 0.0, -0.172, 0.12]
+[[deck.places]]
+weapon = "revolver"
+name = "Muzzle"
+from = [-0.60, 0.0, -0.450, 0.16]
+[[deck.places]]
+name = "Fists"
+from = [-0.17, -0.14, -0.04, 0.16]
+[[deck.places]]
+name = "Right arm"
+from = [0.0, 0.01, 0.27, 0.22]
+[[deck.places]]
+name = "Left arm"
+from = [0.0, -0.28, 0.25, -0.01]
+[[deck.places]]
+name = "Cuffs"
+from = [0.07, -0.17, 0.22, 0.20]
 
 # The paint on a mask's carved frame, and the cloth its stitches are sewn on.
 [deck.wood]

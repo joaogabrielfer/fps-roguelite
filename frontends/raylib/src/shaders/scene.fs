@@ -41,6 +41,7 @@ uniform vec3 around;
 uniform vec3 lamps;
 uniform float moonSeen;
 uniform vec4 tint;
+uniform float thin;           // this much of it is left out, dot by dot
 #endif
 uniform vec3 candle;
 uniform float candlePower;
@@ -128,6 +129,15 @@ vec3 houses(vec3 n) {
     return sum;
 }
 void main() {
+#ifndef CROWD
+    if (thin > 0.0) {
+        // An even pattern of 4 by 4 dots, so it never crawls.
+        ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+        int a = q.x ^ q.y, b = q.y;
+        float even = (float(((a & 1) << 3) | ((b & 1) << 2) | (a & 2) | ((b & 2) >> 1)) + 0.5) / 16.0;
+        if (even < thin) discard;
+    }
+#endif
     vec3 c = color.rgb;
     if (kind == 4) { result = vec4(c, color.a); return; }
     if (kind == 5) {

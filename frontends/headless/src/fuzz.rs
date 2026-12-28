@@ -128,8 +128,8 @@ fn any_work(g: &Game, r: &mut Rng) -> Command {
     match r.next_u32() % 5 {
         0 => Command::Sell(part),
         1 => Command::TakeOff(part),
-        2 => Command::PutOn { part, instead: None },
-        _ => Command::PutOn { part, instead: Some(other) },
+        2 => Command::PutOn { part, instead: None, at: None },
+        _ => Command::PutOn { part, instead: Some(other), at: None },
     }
 }
 

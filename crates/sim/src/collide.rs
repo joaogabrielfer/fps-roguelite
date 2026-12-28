@@ -126,6 +126,9 @@ fn corners(planes: &[Plane]) -> Vec<Vec3> {
     out
 }
 
+/// How deep somebody may be in a wall to come out at its side.
+const NEAR_SIDE: f32 = 0.7;
+
 #[derive(Clone, Debug, Default)]
 pub struct Solid {
     pub brushes: Vec<Brush>,
@@ -196,6 +199,23 @@ impl Solid {
     /// Whether a box at `at` overlaps something, and what.
     pub fn inside(&self, at: Vec3, half: Vec3) -> Option<usize> {
         self.brushes.iter().position(|b| b.planes.iter().all(|p| (at - self.off(b)).dot(p.n) - p.d - p.n.abs().dot(half) < -0.001))
+    }
+
+    /// Out of whatever a box is in: the shortest way to a side, if it's near and free there. Otherwise a bit upwards, again and
+    /// again. Only upwards took people over the roofs and down behind the houses, where nobody gets out.
+    pub fn out(&self, at: Vec3, half: Vec3) -> Vec3 {
+        let deep = |b: &Brush, p: &Plane, at: Vec3| p.d + p.n.abs().dot(half) - (at - self.off(b)).dot(p.n);
+        // Every side of everything it is in, or nothing if it's free.
+        let ways = |at: Vec3| -> Vec<Vec3> {
+            let of = |b: &Brush| b.planes.iter().map(|p| (deep(b, p, at), p.n)).filter(|w| w.0 < NEAR_SIDE).map(|w| w.1 * (w.0 + 0.002)).collect::<Vec<_>>();
+            self.brushes.iter().filter(|b| b.planes.iter().all(|p| deep(b, p, at) >= 0.0)).flat_map(of).collect()
+        };
+        let free = |at: Vec3| !self.brushes.iter().any(|b| b.planes.iter().all(|p| deep(b, p, at) >= 0.0));
+        // In a corner it takes two: out of one wall, then out of the other.
+        let one = ways(at);
+        let two = one.iter().filter(|a| !free(at + **a)).flat_map(|a| ways(at + *a).into_iter().map(move |b| *a + b));
+        let all = one.iter().copied().chain(two).filter(|w| free(at + *w));
+        all.min_by(|a, b| a.length_squared().total_cmp(&b.length_squared())).map_or(at + Vec3::Y * 0.05, |w| at + w)
     }
 
     /// Distance to the first solid thing along `dir`, up to `max`.

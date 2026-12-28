@@ -125,6 +125,8 @@ pub struct Run {
     /// What each of them does at its level.
     pub powers: BTreeMap<String, f32>,
     pub parts: Vec<String>,
+    /// Which place on the weapon each part sits in, for places that share parts. Missing is its preferred place.
+    pub spots: BTreeMap<String, String>,
     /// Parts that aren't on the weapon.
     pub sack: Vec<String>,
     /// Items, relics and what is one of a kind, in the order you got them.
@@ -151,8 +153,8 @@ pub struct Run {
     pub(crate) at_work: bool,
     /// Only for trying things out: no rooms, no doors, nothing burns and nobody dies.
     pub practice: bool,
-    /// The parts and the sack of the weapons you aren't holding, in the grey room.
-    pub(crate) others: BTreeMap<String, (Vec<String>, Vec<String>)>,
+    /// The parts, where they are and the sack of the weapons you aren't holding, in the grey room.
+    pub(crate) others: BTreeMap<String, (Vec<String>, Vec<String>, BTreeMap<String, String>)>,
     /// This room has this many times more people.
     pub fuller: f32,
     /// On your feet, no faster than they carry you.
@@ -174,6 +176,10 @@ pub struct Run {
     pub row: u32,
     pub since_row: f32,
     pub since_bang: f32,
+    /// Piston: how much steam is built up, from 0 to 1.
+    pub steam: f32,
+    /// Too Many Hands: the blows on their way to happen again, and who the first one hit.
+    pub(crate) echoes: Vec<crate::weapon::Echo>,
     /// The second wave of a slam: when, where and how hard.
     pub(crate) after: Option<(f32, Vec3, f32)>,
     pub(crate) veil_torn: bool,
@@ -342,6 +348,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         hooks: d.masks.hooks,
         powers: BTreeMap::new(),
         parts: vec![],
+        spots: BTreeMap::new(),
         sack: vec![],
         items: vec![],
         quirks: Default::default(),
@@ -372,6 +379,8 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         row: 0,
         since_row: 9.0,
         since_bang: 99.0,
+        steam: 0.0,
+        echoes: vec![],
         after: None,
         veil_torn: false,
         twice: false,
@@ -799,6 +808,9 @@ const SOONER: f32 = 1.7;
 pub fn step(sim: &mut Sim) {
     let data = sim.data.clone();
     let d = &data.run;
+    // What the Piston's own launch hits doesn't fill it again.
+    let launched = sim.events.iter().any(|e| matches!(e, Event::Launch { .. }));
+    let hits = if launched { 0.0 } else { sim.events.iter().filter(|e| matches!(e, Event::Hit { .. })).count() as f32 };
     let Some(r) = &mut sim.run else { return };
     if matches!(r.phase, Phase::Over(_)) {
         return;
@@ -806,6 +818,14 @@ pub fn step(sim: &mut Sim) {
     night::clock(r);
     for t in [&mut r.since_hurt, &mut r.since_perfect, &mut r.since_kill] {
         *t = (*t + DT).min(9.0);
+    }
+    if r.part("piston") && hits > 0.0 {
+        let need = data.parts.get(&r.weapon).and_then(|all| all.get("piston")).and_then(|p| p.much.first()).copied().unwrap_or(10.0).max(1.0);
+        let was = r.steam;
+        r.steam = (r.steam + hits / need).min(1.0);
+        if was < 1.0 && r.steam >= 1.0 {
+            sim.events.push(Event::Whistle { at: sim.player.middle(&data.movement) });
+        }
     }
 
     // What this step's kills are worth.

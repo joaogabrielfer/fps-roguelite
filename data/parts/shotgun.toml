@@ -32,19 +32,19 @@ times = { damage = 9.0, push = 1.35, recoil = 1.8, fade_from = 2.0 }
 set = { pellets = 2, spread = 0.6, thickness = 0.24, cost = 2, apart = 0.42, meets = 12.0, meets_damage = 1.5 }
 [loose_screw]
 name = "Loose Screw"
-place = "Trigger"
+place = "Lock"
 rank = 2
 text = "Two more shells. Every shot turns the screw out and hits harder, up to two and a half times. The eighth goes off in your face. A reload screws it back in"
-weapon = { magazine = 8 }
+shells = 2
 [hair_trigger]
 name = "Hair Trigger"
-place = "Trigger"
+place = "Lock"
 rank = 0
 text = "Every shot in a row comes sooner than the last"
 # reload = 0: you can't load it yourself. A kick does, see `strike` in weapon.rs.
 [short_goodbye]
 name = "Short Goodbye"
-place = "Stock"
+place = "Barrel"
 rank = 2
 text = "One huge shell clears everything in front of you and throws you back. No reloading: a kick that hits loads it"
 times = { pellets = 2.8, spread = 3.4, range = 0.4, push = 2.2, lift = 1.6, recoil = 5.6, recoil_cap = 1.35, cooldown = 0.75, fade_from = 0.75 }
@@ -69,7 +69,7 @@ text = "Shooting while you slide makes you faster"
 name = "Coat Hook"
 place = "Stock"
 rank = 1
-text = "Second attack: hold to carry somebody in front of you. They take the hits. Let go to kick them off"
+text = "Second attack: hold to carry somebody in front of you. They take the hits. Let go to kick them off. Whoever is too heavy only gets a kick"
 second = "coat_hook"
 [both_feet]
 name = "Both Feet"

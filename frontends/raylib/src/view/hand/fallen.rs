@@ -56,7 +56,7 @@ impl View {
                 let hand = chest.transform_point3(at + q * Vec3::new(0.02 * mirror, -0.60, -0.05));
                 let turn = chest.to_scale_rotation_translation().1 * q * Quat::from_rotation_x(-FRAC_PI_2);
                 let to_world = Mat4::from_scale_rotation_translation(Vec3::splat(unit), turn, hand);
-                self.armed(&Gun { name: &def.model, parts: if mirror > 0.0 { parts } else { &[] }, to_world, unit, left: mirror < 0.0, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
+                self.armed(&Gun { name: &def.model, parts, to_world, unit, left: mirror < 0.0, slid: 0.0, reload: 0.0, loosely: Loosely::rest() }, sim, &mut set);
                 self.reach(chest.transform_point3(at), to_world.transform_point3(WRIST), chest.transform_vector3(Vec3::new(mirror, -0.4, 0.4)), unit, &mut set);
             } else {
                 g.draw(&who.arm, chest * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, at));
@@ -65,7 +65,7 @@ impl View {
         if let Some((at, turn)) = f.weapon.filter(|_| !wear.pair()) {
             let to_world = Mat4::from_scale_rotation_translation(Vec3::splat(unit), turn, at);
             self.armed(&Gun { name: &def.model, parts, to_world, unit, left: false, slid: 0.0, reload: 0.0, loosely: self.loosely() }, sim, &mut set);
-            if wear.bare.cord && !wear.hides(parts, "Cord") {
+            if wear.bare.cord && !wear.drags(parts) {
                 self.dropped(wear, parts, to_world, f, unit, loose, &mut set);
             }
         }
@@ -93,6 +93,9 @@ impl View {
             .iter()
             .enumerate()
             .map(|(i, p)| {
+                if c.stiff > 0.0 {
+                    return hand.transform_point3(*p);
+                }
                 let u = i as f32 / n as f32;
                 let mut lies = from + ahead * u * 1.5 + side * ((u * 8.5).sin() * 0.26 * u + u * u * 0.5);
                 lies.y = floor + (from.y - floor).max(0.0) * (1.0 - (u * 4.0).min(1.0)).powi(2);

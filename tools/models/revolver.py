@@ -265,11 +265,16 @@ def lazy_susan_top(fine):
     m = m + lathe([(low + 0.002, TABLE - 0.004), (low + 0.002, TABLE), (0.0055, TABLE), (0.0072, TABLE - 0.0015), (0.0072, TABLE - 0.0042), (0.0055, TABLE - 0.0055), (top, TABLE - 0.0055)], k, "brass", smooth=35)
     # What you turn it with.
     m = m + lathe([(top, 0.0140), (0.007, 0.0110), (0.012, 0.0055), (0.018, 0.0055), (0.023, 0.0100), (0.030, 0.0100), (0.035, 0.0)], n(fine, 8, 30), "brass", smooth=60)
+    # In your hand only the shells that are left stand on it, so there they are a piece of their own: see view/susan.rs.
     for i in range(HOLES):
         a = i / HOLES * TAU
         c = (math.sin(a) * 0.0415, top, math.cos(a) * 0.0415)
-        m = m + lathe([(0.0, 0.0128), (0.0030, 0.0128), (0.0038, 0.0112), (0.0330, 0.0112), (0.0335, 0.0095), (0.0440, 0.0075), (0.0490, 0.0)], n(fine, 8, 26), ["brass"] * 3 + ["brass", "steel2", "steel2"], smooth=45).moved(c)
+        m = m + (lazy_susan_shell(fine).moved(c) if fine else lathe([(0.0004, 0.0136), (0.0008, 0.0128), (0.0008, 0.0)], 8, ["brass", "ink"], smooth=30).moved(c))
     return m
+
+
+def lazy_susan_shell(fine):
+    return lathe([(0.0, 0.0128), (0.0030, 0.0128), (0.0038, 0.0112), (0.0330, 0.0112), (0.0335, 0.0095), (0.0440, 0.0075), (0.0490, 0.0)], n(fine, 8, 26), ["brass"] * 4 + ["steel2", "steel2"], smooth=45)
 
 
 def merry_go_round(fine):
@@ -834,7 +839,7 @@ PLACES = {
     "Grip": (twirl, hot_foot, glass_eye, dead_mans_hand),
 }
 # Pieces of parts that the game can move by themselves.
-PIECES = (lazy_susan_top, cold_thumb_hand, glass_eye_ball, dead_mans_card)
+PIECES = (lazy_susan_top, lazy_susan_shell, cold_thumb_hand, glass_eye_ball, dead_mans_card)
 ALL = [f for l in PLACES.values() for f in l] + list(PIECES)
 
 

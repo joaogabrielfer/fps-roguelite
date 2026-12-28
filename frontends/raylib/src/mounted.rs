@@ -38,9 +38,16 @@ pub struct Piece {
     pub jump: f32,
     /// It swings along with what sits in this place, not with its own.
     pub with: Option<String>,
+    /// It sits in this place, not in its own.
+    pub on: Option<String>,
+    /// Only there while no part is in this place.
+    pub unless: Option<String>,
     /// Only there while something is loaded.
     #[serde(default)]
     pub loaded: bool,
+    /// Mirrored across x. For a piece made for the right hand that sits on the left one.
+    #[serde(default)]
+    pub flip: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -60,6 +67,18 @@ pub struct Place {
     pub show: f32,
     #[serde(default = "one")]
     pub tall: f32,
+    /// Whether it is a place of a part, with a label on the bench. Off for places like the candle.
+    #[serde(default = "yes")]
+    pub shown: bool,
+    /// On the left one, when a weapon has one for each hand.
+    #[serde(default)]
+    pub left: bool,
+    /// On both hands at once, like parts on the fists.
+    #[serde(default)]
+    pub both: bool,
+}
+fn yes() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -80,6 +99,9 @@ pub struct Strung {
     pub at: Vec<f32>,
     #[serde(default = "one")]
     pub size: f32,
+    /// The cord goes through it. The others hang from the cord.
+    #[serde(default)]
+    pub threaded: bool,
 }
 
 /// How a cord looks in your hand.
@@ -94,10 +116,12 @@ pub struct Cord {
     pub tails: usize,
     pub spikes: Option<String>,
     pub strung: Option<Strung>,
+    /// It's a stick this long, and never coiled. 0 is a soft one.
+    pub stiff: f32,
 }
 impl Default for Cord {
     fn default() -> Cord {
-        Cord { thick: 1.0, thin: 0.6, colours: vec!["#5a3420".into(), "#7a4a2e".into()], loops: 2.3, wide: 1.0, tails: 1, spikes: None, strung: None }
+        Cord { thick: 1.0, thin: 0.6, colours: vec!["#5a3420".into(), "#7a4a2e".into()], loops: 2.3, wide: 1.0, tails: 1, spikes: None, strung: None, stiff: 0.0 }
     }
 }
 
@@ -167,13 +191,23 @@ impl Default for Bare {
 #[serde(deny_unknown_fields, default)]
 pub struct Part {
     pub hand: Vec<Piece>,
+    /// Pieces for the left hand, when they are not the right ones in a mirror.
+    pub left: Vec<Piece>,
     pub laid: Vec<Piece>,
+    /// Pieces on the table when the part is on the left one.
+    #[serde(default)]
+    pub laid_left: Vec<Piece>,
+    /// Its pieces float beside you instead of sitting on the weapon.
+    #[serde(default)]
+    pub float: bool,
     pub hides: Vec<String>,
     pub moves: BTreeMap<String, Move>,
     pub holds: [f32; 3],
     /// Hands that go somewhere else because of it: "right" and "left".
     pub grips: BTreeMap<String, Grip>,
     pub cord: Option<Cord>,
+    /// Something heavy at the end of the cord lies on the ground, so the cord is never coiled at your side.
+    pub drags: bool,
     /// More ends of the cord on the table, from the first one. What sits on the tip sits on these too.
     pub ends: Vec<[f32; 3]>,
     /// Its place on the weapon, from data/parts.
@@ -195,10 +229,14 @@ pub struct Mounts(pub BTreeMap<String, Weapon>);
 /// A model, its place on the weapon, how it's turned and how large it is.
 pub struct On<'a> {
     pub part: &'a str,
+    /// The place it sits in.
+    pub seat: &'a str,
     pub piece: &'a Piece,
     pub at: Vec3,
     pub turn: Quat,
     pub size: f32,
+    /// Mirrored across x.
+    pub flip: bool,
 }
 
 impl Mounts {
@@ -218,7 +256,20 @@ impl Mounts {
                     continue;
                 }
                 let mut p: Part = v.clone().try_into().map_err(bad)?;
-                p.place = raw.get("parts").and_then(|t| t.get(weapon)?.get(id)?.get("place")?.as_str()).unwrap_or_default().into();
+                let part = raw.get("parts").and_then(|t| t.get(weapon)).and_then(|w| w.get(id));
+                let mut place = part.and_then(|p| p.get("place")?.as_str()).unwrap_or_default().to_string();
+                if let Some(def) = raw.get("weapons").and_then(|t| t.get(weapon)) {
+                    let places: Vec<String> = def.get("places").and_then(Value::as_array).map(|a| a.iter().filter_map(|v| Some(v.as_str()?.into())).collect()).unwrap_or_default();
+                    if !places.is_empty() && !places.contains(&place) {
+                        let prefers = part.and_then(|p| p.get("prefers")?.as_str()).unwrap_or_default();
+                        if !prefers.is_empty() && places.contains(&prefers.to_string()) {
+                            place = prefers.into();
+                        } else if let Some(slot) = places.iter().find(|s| def.get("fits").and_then(|f| f.get(s.as_str())).and_then(Value::as_str) == Some(place.as_str())) {
+                            place = slot.clone();
+                        }
+                    }
+                }
+                p.place = place;
                 w.parts.insert(id.clone(), p);
             }
             out.0.insert(weapon.clone(), w);
@@ -252,25 +303,53 @@ impl Weapon {
     pub fn hides(&self, ids: &[String], piece: &str) -> bool {
         self.worn(ids).any(|(_, p)| p.hides.iter().any(|h| h == piece))
     }
+    /// Something hangs on the end that is too heavy to carry.
+    pub fn drags(&self, ids: &[String]) -> bool {
+        self.worn(ids).any(|(_, p)| p.drags)
+    }
     /// Where a place is now that these parts are on, and how much larger what sits there has to be.
     pub fn place(&self, ids: &[String], name: &str, laid: bool) -> (Vec3, f32) {
         let pick = |hand: [f32; 3], on_table: [f32; 3]| Vec3::from(if laid { on_table } else { hand });
         let start = self.places.get(name).map_or(Vec3::ZERO, |p| pick(p.hand, p.laid));
         self.worn(ids).filter_map(|(_, p)| p.moves.get(name)).fold((start, 1.0), |(at, size), m| (at + pick(m.hand, m.laid), size * m.size))
     }
+    /// Which place a part is in, from the slots it was put in or its own place.
+    fn spot<'a>(&'a self, id: &str, spots: Option<&'a BTreeMap<String, String>>) -> &'a str {
+        spots.and_then(|s| s.get(id)).map(String::as_str).unwrap_or_else(|| self.parts.get(id).map_or("", |p| p.place.as_str()))
+    }
     /// Every model on it.
     pub fn on<'a>(&'a self, ids: &'a [String], laid: bool) -> Vec<On<'a>> {
+        self.on_side(ids, None, laid, false)
+    }
+    /// Every model on one hand of it. `left` picks the pieces made for the left one, or the right ones mirrored.
+    pub fn on_side<'a>(&'a self, ids: &'a [String], spots: Option<&'a BTreeMap<String, String>>, laid: bool, left: bool) -> Vec<On<'a>> {
         let ends: Vec<Vec3> = std::iter::once(Vec3::ZERO).chain(self.worn(ids).flat_map(|(_, p)| p.ends.iter().map(|e| Vec3::from(*e)))).collect();
         let mut out = vec![];
-        for (id, p) in self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)) {
-            let (mut place, big) = self.place(ids, &p.place, laid);
-            // Another part can also push just this one.
-            for m in self.worn(ids).filter_map(|(_, other)| other.moves.get(id)) {
-                place += Vec3::from(if laid { m.laid } else { m.hand });
+        for (id, p) in self.worn(ids).filter(|(_, p)| !(p.float && !laid)) {
+            let place_name = self.spot(id, spots);
+            if self.hides(ids, place_name) || self.hides(ids, &p.place) {
+                continue;
             }
-            for piece in if laid { &p.laid } else { &p.hand } {
-                for end in ends.iter().take(if laid && p.place == "Tip" { ends.len() } else { 1 }) {
-                    out.push(On { part: id, piece, at: place + *end + Vec3::from(piece.at) * big, turn: turned(piece.turn), size: piece.size * big });
+            let pieces = if laid {
+                if self.places.get(place_name).is_some_and(|place| place.left) && !p.laid_left.is_empty() { &p.laid_left } else { &p.laid }
+            } else if left {
+                if p.left.is_empty() { &p.hand } else { &p.left }
+            } else {
+                &p.hand
+            };
+            for piece in pieces {
+                if piece.unless.as_ref().is_some_and(|there| self.worn(ids).any(|(other, _)| other != id && self.spot(other, spots) == there)) {
+                    continue;
+                }
+                let seat = piece.on.as_deref().unwrap_or(place_name);
+                let (mut place, big) = self.place(ids, seat, laid);
+                // Another part can also push just this one.
+                for m in self.worn(ids).filter_map(|(_, other)| other.moves.get(id)) {
+                    place += Vec3::from(if laid { m.laid } else { m.hand });
+                }
+                for end in ends.iter().take(if laid && seat == "Tip" { ends.len() } else { 1 }) {
+                    let flip = piece.flip || left && !laid && p.left.is_empty();
+                    out.push(On { part: id, seat, piece, at: place + *end + Vec3::from(piece.at) * big, turn: turned(piece.turn), size: piece.size * big, flip });
                 }
             }
         }
@@ -283,7 +362,12 @@ impl Weapon {
     /// Where "right" or "left" goes with these parts on.
     pub fn grip(&self, ids: &[String], hand: &str) -> Option<Grip> {
         let start = self.grips.get(hand).cloned();
-        self.worn(ids).filter_map(|(_, p)| p.grips.get(hand)).fold(start, |g, o| Some(g.unwrap_or_default().with(o)))
+        self.worn(ids).filter_map(|(id, p)| Some((id, p, p.grips.get(hand)?))).fold(start, |g, (id, p, o)| {
+            // If another part moved it, your hand goes along.
+            let moved: Vec3 = self.worn(ids).filter(|(other, _)| *other != id).filter_map(|(_, other)| Some(Vec3::from(other.moves.get(&p.place)?.hand))).sum();
+            let o = Grip { at: o.at.map(|at| (Vec3::from(at) + moved).to_array()), ..o.clone() };
+            Some(g.unwrap_or_default().with(&o))
+        })
     }
     pub fn cord(&self, ids: &[String]) -> Cord {
         self.worn(ids).filter(|(_, p)| !self.hides(ids, &p.place)).find_map(|(_, p)| p.cord.clone()).unwrap_or_default()
@@ -342,5 +426,43 @@ mod tests {
             w.step(1.0 / 240.0, 1.0);
         }
         assert!((w.speed - SPUR_SLIDE).abs() < 0.001, "{}", w.speed);
+    }
+
+    /// Whatever else is on the weapon, you see every part: a model of its own, or another cord.
+    #[test]
+    fn every_part_shows_next_to_every_other() {
+        let data = sim::data::Data::load(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))).unwrap();
+        let mounts = Mounts::load(&data.raw).unwrap();
+        for (name, w) in &mounts.0 {
+            let ids: Vec<&String> = w.parts.keys().collect();
+            for a in &ids {
+                for b in &ids {
+                    let on: Vec<String> = if a == b { vec![a.to_string()] } else { vec![a.to_string(), b.to_string()] };
+                    if a != b && w.parts[*a].place == w.parts[*b].place {
+                        continue;
+                    }
+                    for id in &on {
+                        assert!(w.on(&on, true).iter().any(|o| o.part == id), "{name}: {id} doesn't show on the table with {on:?}");
+                        let (p, cord) = (&w.parts[id], w.cord(&on));
+                        let corded = p.cord.as_ref().is_some_and(|c| c.colours == cord.colours && c.tails == cord.tails && c.stiff == cord.stiff);
+                        assert!(w.on(&on, false).iter().any(|o| o.part == id) || corded || p.drags || p.float, "{name}: {id} doesn't show in your hand with {on:?}");
+                    }
+                }
+                assert!(keeps_to_itself(w, a), "{name}: {a} takes away something in a place that isn't its own");
+            }
+        }
+    }
+    /// What a part takes away belongs to its own place. The Short Goodbye saws off the stock too, but any other stock goes on it,
+    /// and the Riding Crop ends in a flap, but any other tip goes on it.
+    fn keeps_to_itself(w: &Weapon, id: &str) -> bool {
+        let p = &w.parts[id];
+        let ok: &[&str] = match p.place.as_str() {
+            "Handle" => &["handle"],
+            "Cord" => if p.cord.as_ref().is_some_and(|c| c.stiff > 0.0) { &["cord", "tip"] } else { &["cord"] },
+            "Tip" => &["tip"],
+            "Stock" => &["stock"],
+            _ => return true,
+        };
+        p.hides.iter().all(|h| ok.contains(&h.as_str()))
     }
 }

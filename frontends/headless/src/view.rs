@@ -61,7 +61,15 @@ pub fn observe(g: &Game) -> Value {
             Some(json!({ "name": d.name, "level": m.level, "grown": format!("{:.0} of {:.0}", m.got, r.needs(&s.data, m)), "grows": d.grows,
                          "does": d.text, "amount": r2(r.power(&m.id)), "stitches": m.stitches.iter().filter_map(|n| d.stitch.get(n)).map(|n| format!("{}: {}", n.name, n.text)).collect::<Vec<_>>() }))
         }).collect();
-        let parts = |l: &[String]| l.iter().filter_map(|p| s.data.parts.get(&r.weapon)?.get(p)).map(|p| format!("{} ({}): {}", p.name, p.place, p.text)).collect::<Vec<_>>();
+        let parts = |l: &[String]| {
+            l.iter()
+                .filter_map(|id| {
+                    let p = s.data.parts.get(&r.weapon)?.get(id)?;
+                    let place = r.slot_of(&s.data, id).unwrap_or_else(|| r.place_for(&s.data, id));
+                    Some(format!("{} ({}): {}", p.name, place, p.text))
+                })
+                .collect::<Vec<_>>()
+        };
         let room = s.map_def().room.as_ref();
         // Your weapon by its places, where you can change it.
         let bench = (r.practice || r.ask == sim::gifts::Ask::Smith || sim::gifts::at_smith(s)).then(|| sim::gifts::bench(&s.data, r));

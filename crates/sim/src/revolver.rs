@@ -20,9 +20,10 @@ const BOUNCED: f32 = 1.5;
 /// Needle's Eye: this much more for everyone it went through already. Long Nose: from here on, this much more a metre, and at most.
 const LINE: f32 = 0.5;
 const NOSE: (f32, f32, f32) = (4.0, 0.07, 1.8);
-/// Seconds to load up a shot with Cold Thumb, and how much harder it gets.
-const THUMB: f32 = 0.9;
-const LOADED_UP: f32 = 2.0;
+/// Seconds to load up a shot with Cold Thumb, and how much harder it gets. However long you hold, it has to be worth more
+/// than clicking as fast as you can in that time, so what makes you shoot faster also makes this faster.
+const THUMB: f32 = 0.7;
+const LOADED_UP: f32 = 4.0;
 /// Kills without a miss for Dead Man's Hand.
 pub const HAND: u32 = 5;
 /// How many degrees wilder emptying the whole cylinder can get.
@@ -108,7 +109,7 @@ pub(crate) fn step(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input, presse
     if fan(sim, data, w, input) || find(sim, data, w, input, pressed) {
         return true;
     }
-    thumb(sim, w, input);
+    thumb(sim, data, w, input);
     false
 }
 
@@ -357,7 +358,7 @@ fn sure(sim: &mut Sim, data: &Data, def: &Attack, id: u32) {
     counted(sim, before, true);
 }
 
-fn thumb(sim: &mut Sim, w: &Weapon, input: &Input) {
+fn thumb(sim: &mut Sim, data: &Data, w: &Weapon, input: &Input) {
     if !part(sim, "cold_thumb") {
         sim.arms.six.thumb = None;
         return;
@@ -375,7 +376,7 @@ fn thumb(sim: &mut Sim, w: &Weapon, input: &Input) {
         return;
     }
     let was = a.six.thumb.unwrap_or(0.0);
-    let k = (was + DT / THUMB).min(1.0);
+    let k = (was + DT / THUMB * sim.run.as_ref().map_or(1.0, |r| r.rate(data))).min(1.0);
     a.six.thumb = Some(k);
     if was < 1.0 && k >= 1.0 {
         sim.events.push(Event::Cocked);

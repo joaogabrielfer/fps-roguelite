@@ -373,6 +373,8 @@ pub(crate) fn drop(sim: &mut Sim, id: &str) {
         "third_arm" => {
             let most = sim.data.run.parts.most;
             r.parts.truncate(most);
+            let keep = r.parts.clone();
+            r.spots.retain(|id, _| keep.contains(id));
         }
         _ => {}
     }
@@ -556,6 +558,7 @@ pub(crate) fn before(sim: &mut Sim, input: &Input, pressed: u8, m: &mut crate::d
         return false;
     };
     p.strings = r.item("cut_strings");
+    p.hands = r.part("handstand");
     let q = &mut r.quirks;
     q.danced &= !p.on_ground;
     q.held_up = if p.on_ground { 0.0 } else { (q.held_up - DT).max(0.0) };
@@ -613,7 +616,7 @@ pub(crate) fn notice(sim: &mut Sim, kills: &[(u32, Vec3)]) {
     }
     let by_second = kills.iter().any(|k| sim.enemies.iter().any(|e| e.id == k.0 && e.second));
     if by_second && r.item("good_hand") {
-        sim.arms.cooldown = 0.0;
+        (sim.arms.cooldown, sim.arms.again) = (0.0, 0.0);
         sim.events.push(Event::Again);
     }
 

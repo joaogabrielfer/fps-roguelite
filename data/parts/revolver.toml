@@ -6,7 +6,7 @@ name = "Ninth Chamber"
 place = "Cylinder"
 rank = 0
 text = "One more shot. The last one is always critical and hits half again as hard"
-weapon = { magazine = 9 }
+shells = 1
 [lazy_susan]
 name = "Lazy Susan"
 place = "Cylinder"
@@ -39,7 +39,7 @@ set = { pierce = true }
 name = "Cold Thumb"
 place = "Hammer"
 rank = 0
-text = "Hold to load up a shot, up to three times the damage"
+text = "Hold to load up a shot, up to five times the damage"
 [dead_eye]
 name = "Dead Eye"
 place = "Hammer"

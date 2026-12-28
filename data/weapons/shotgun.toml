@@ -4,7 +4,7 @@ magazine = 6
 reload = 1.1
 draw = 0.25
 second_name = "kick"    # what [second] is called. The others come with parts
-places = ["Muzzle", "Barrel", "Underside", "Trigger", "Stock"]
+places = ["Muzzle", "Barrel", "Underside", "Lock", "Stock"]
 
 [attack]
 shape = "line"
@@ -67,6 +67,7 @@ angle = 75.0
 range = 4.4
 damage = 18.0
 windup = 0.05
+free = true             # seen from outside, so it doesn't hold back your gun
 cooldown = 0.6
 push = 30.0
 lift = 5.5
@@ -84,6 +85,7 @@ shape = "ring"
 range = 5.0
 damage = 12.0
 windup = 0.06
+free = true             # seen from outside, so it doesn't hold back your gun
 cooldown = 0.9
 push = 3.0
 lift = 13.0

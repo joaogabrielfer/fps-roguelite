@@ -10,7 +10,7 @@ use raylib::ffi;
 use sim::Vec3;
 use toml::Table;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// How a thing is held in front of the camera, in radians.
 #[derive(Clone, Copy, Default)]
@@ -172,10 +172,10 @@ impl Fine {
     /// // The same with one more, that glows:
     /// fine.laid(&mut picture, "shotgun", &fine.with("shotgun", &run.parts, "long_tom"), &Laid { new: Some("long_tom"), ..Default::default() });
     /// ```
-    pub fn laid(&self, on: &mut ffi::RenderTexture2D, weapon: &str, parts: &[String], o: &Laid) {
+    pub fn laid(&self, on: &mut ffi::RenderTexture2D, weapon: &str, parts: &[String], spots: Option<&BTreeMap<String, String>>, o: &Laid) {
         let base = format!("laid_{weapon}");
         let wide = on.texture.width as f32 / on.texture.height.max(1) as f32;
-        let frame = o.frame.unwrap_or_else(|| self.frame(weapon, parts, wide));
+        let frame = o.frame.unwrap_or_else(|| self.frame(weapon, parts, spots, wide));
         self.begin(on);
         if self.has(&base) {
             let whole = whole(&o.held, frame);
@@ -185,7 +185,7 @@ impl Fine {
             p.set("dark", &[if o.held.light > 0.0 { o.held.light } else { 1.0 }]);
             self.spot(&o.held, mid, half);
             let w = self.mounts.0.get(weapon);
-            let on = w.map_or(vec![], |w| w.on(parts, true));
+            let on = w.map_or(vec![], |w| w.on_side(parts, spots, true, false));
             for q in &on {
                 self.has_on(&q.piece.file, half);
             }
@@ -201,24 +201,20 @@ impl Fine {
                 } else {
                     self.spot(&o.held, mid, half);
                 }
-                m.pieces.iter().for_each(|s| unsafe { ffi::DrawMesh(s.mesh.raw, self.material, matrix(whole * mount(q, mid, half))) });
+                let flip = if q.flip { Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) } else { Mat4::IDENTITY };
+                m.pieces.iter().for_each(|s| unsafe { ffi::DrawMesh(s.mesh.raw, self.material, matrix(whole * mount(q, mid, half) * flip)) });
             }
         }
         self.end(on);
     }
-    /// These parts and one more, which takes the place of the one that was there.
-    pub fn with(&self, weapon: &str, parts: &[String], new: &str) -> Vec<String> {
-        let place = |id: &str| self.mounts.0.get(weapon).and_then(|w| w.parts.get(id)).map(|p| p.place.as_str());
-        parts.iter().filter(|p| *p != new && (place(p).is_none() || place(p) != place(new))).cloned().chain([new.to_string()]).collect()
-    }
     /// What `laid` shows of a weapon with these parts, for a picture that is `wide` times as wide as it's high.
-    pub fn frame(&self, weapon: &str, parts: &[String], wide: f32) -> Frame {
+    pub fn frame(&self, weapon: &str, parts: &[String], spots: Option<&BTreeMap<String, String>>, wide: f32) -> Frame {
         let base = format!("laid_{weapon}");
         let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
         if self.has(&base) {
             let (mid, half) = self.models.borrow()[&base].as_ref().map_or((Vec3::ZERO, 1.0), |m| (m.mid, m.half));
             let w = self.mounts.0.get(weapon);
-            let on = w.map_or(vec![], |w| w.on(parts, true));
+            let on = w.map_or(vec![], |w| w.on_side(parts, spots, true, false));
             for q in &on {
                 self.has_on(&q.piece.file, half);
             }
@@ -227,7 +223,8 @@ impl Fine {
                 (low, high) = (low.min(q.low), high.max(q.high));
             }
             for q in &on {
-                let at = mount(q, mid, half);
+                let flip = if q.flip { Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) } else { Mat4::IDENTITY };
+                let at = mount(q, mid, half) * flip;
                 for s in models.get(&q.piece.file).and_then(Option::as_ref).iter().flat_map(|m| &m.pieces) {
                     for i in 0..8 {
                         let c = Vec3::new(if i & 1 > 0 { s.low.x } else { s.high.x }, if i & 2 > 0 { s.low.y } else { s.high.y }, if i & 4 > 0 { s.low.z } else { s.high.z });
@@ -244,10 +241,15 @@ impl Fine {
         // A little air, for when it moves.
         Frame { mid: ((low + high) * 0.5).with_z(0.0), size: (wide / size.x).min(1.0 / size.y) * 0.94 }
     }
+    /// Where a bare weapon has to be for `several`, and how large, so that all of it is in a picture this much wider than high.
+    pub fn fits(&self, weapon: &str, wide: f32) -> (Vec3, f32) {
+        let f = self.frame(weapon, &[], None, wide);
+        (Vec3::new(f.mid.x, -f.mid.y, 0.0) * f.size, f.size)
+    }
     /// Where every place of the weapon is on the picture that `laid` draws: 0, 0 is its top left corner and 1, 1 the other one.
-    pub fn places(&self, weapon: &str, parts: &[String], wide: f32, o: &Laid) -> Vec<(String, [f32; 2])> {
+    pub fn places(&self, weapon: &str, parts: &[String], spots: Option<&BTreeMap<String, String>>, wide: f32, o: &Laid) -> Vec<(String, [f32; 2])> {
         let base = format!("laid_{weapon}");
-        let frame = o.frame.unwrap_or_else(|| self.frame(weapon, parts, wide));
+        let frame = o.frame.unwrap_or_else(|| self.frame(weapon, parts, spots, wide));
         self.has(&base);
         let (mid, half) = self.models.borrow().get(&base).and_then(Option::as_ref).map_or((Vec3::ZERO, 1.0), |m| (m.mid, m.half));
         let whole = whole(&o.held, frame);
@@ -255,7 +257,7 @@ impl Fine {
         let Some(w) = self.mounts.0.get(weapon) else { return vec![] };
         w.places
             .iter()
-            .filter(|(name, _)| w.parts.values().any(|p| p.place == **name))
+            .filter(|(_, p)| p.shown)
             .map(|(name, p)| {
                 let at = w.place(parts, name, true).0 + p.mark.map_or(Vec3::ZERO, |m| Vec3::from(m) - Vec3::from(p.laid));
                 let q = whole.transform_point3((at - mid) / half);
@@ -298,14 +300,14 @@ impl Fine {
                 ffi::UnloadRenderTexture(on);
                 return if done { Ok(()) } else { Err(format!("{} can't be written", file.display())) };
             } else {
-                self.laid(&mut fine, weapon, &parts, &o);
+                self.laid(&mut fine, weapon, &parts, None, &o);
             }
             ffi::BeginTextureMode(on);
             ffi::ClearBackground(ffi::Color { r: 58, g: 40, b: 34, a: 255 });
             let (w, h) = (size.0 as f32, size.1 as f32);
             let all = ffi::Rectangle { x: 0.0, y: 0.0, width: w * 2.0, height: -h * 2.0 };
             ffi::DrawTexturePro(fine.texture, all, ffi::Rectangle { x: 0.0, y: 0.0, width: w, height: h }, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, ffi::Color { r: 255, g: 255, b: 255, a: 255 });
-            for (_, at) in self.places(weapon, &parts, w / h, &o) {
+            for (_, at) in self.places(weapon, &parts, None, w / h, &o) {
                 ffi::DrawCircleLines((at[0] * w) as i32, (at[1] * h) as i32, 5.0, ffi::Color { r: 255, g: 220, b: 120, a: 255 });
             }
             ffi::EndTextureMode();

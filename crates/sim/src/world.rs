@@ -43,11 +43,14 @@ pub enum Command {
     Talk,
     /// Gives you something, for testing: `{"part":"needle"}`, `{"mask":"eel"}`.
     Give(gifts::Thing),
-    /// At the smith's: a part from the sack goes on. With a full weapon, `instead` is the one that comes off.
+    /// At the smith's: a part from the sack goes on. `at` is the place, when it fits more than one.
+    /// With a full weapon, `instead` is the one that comes off.
     PutOn {
         part: String,
         #[serde(default)]
         instead: Option<String>,
+        #[serde(default)]
+        at: Option<String>,
     },
     /// At the smith's: a part goes into the sack.
     TakeOff(String),
@@ -259,6 +262,14 @@ pub enum Event {
     Blocked { from: Vec3 },
     /// You spin the whip around you.
     Spin { at: Vec3 },
+    /// The dead arms come for a blow a moment late.
+    CopyHands { at: Vec3 },
+    /// A slam landed on your hands.
+    Handstand { at: Vec3 },
+    /// The Piston is full of steam.
+    Whistle { at: Vec3 },
+    /// The Piston drags you forward.
+    Launch { at: Vec3 },
     /// You slammed on a bell.
     Bell { at: Vec3 },
     /// So loud that everybody stops.
@@ -614,7 +625,7 @@ impl Sim {
             Command::Pick(i) => run::pick(self, *i),
             Command::Leave => gifts::leave(self),
             Command::Talk => gifts::knock(self),
-            Command::PutOn { part, instead } => gifts::work(self, gifts::Work::PutOn { part, instead: instead.as_deref() }),
+            Command::PutOn { part, instead, at } => gifts::work(self, gifts::Work::PutOn { part, instead: instead.as_deref(), at: at.as_deref() }),
             Command::TakeOff(p) => gifts::work(self, gifts::Work::TakeOff(p)),
             Command::Sell(p) => gifts::work(self, gifts::Work::Sell(p)),
             Command::Try { what, rank } => gifts::try_out(self, what, *rank),
@@ -754,6 +765,7 @@ impl Sim {
             old.loaded = shells;
         }
         old.cooldown = old.cooldown.min(2.0);
+        old.again = old.again.min(2.0);
         self.arms.hopped |= old.hopped;
         self.arms.cooldown = self.arms.cooldown.max(draw);
         self.bag.push(old);
@@ -1326,6 +1338,7 @@ impl Sim {
         for arms in self.bag.iter().chain([&self.arms]) {
             add(arms.loaded as u64);
             add(arms.cooldown.to_bits() as u64);
+            add(arms.again.to_bits() as u64);
         }
         add(self.rng.0);
         add(self.tick);

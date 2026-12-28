@@ -95,7 +95,7 @@ For tests, without showing a window:
   --wax 0.25              with this much of the candle left
   --mouse X,Y             where the mouse is
   --from X,Y,Z,YAW,PITCH  stand and look like this, in metres and degrees
-  --meet 6                look at whoever is big in this room, from this close
+  --meet 6                look at whoever is big in this room, from this close, or at somebody ordinary if there is nobody big
   --buy 2                 with --talk: buys what lies in this place on the stall, counted from 1
   --dying 1.0             you die, this many seconds after the last blow, with --end killed or unmasked
   --passing 1.2           the Gentleman walks by, this many seconds after everything stood still
@@ -112,7 +112,7 @@ For tests, without showing a window:
                           or two at once: burn+gear. --hold keeps it down, --ahead runs, --back looks behind,
                           --turn 180 turns that far in the first 0.3 seconds
   --drop 12,-40           with --act: from this high in the air, looking this far up or down
-  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet or umbrella, this long
+  --outside NAME:SECONDS  show the outside camera of wrecking_ball, spinning_top, stomp, both_feet, handstand or umbrella, this long
                           after it starts, also on the way back (held ones let go after 1 s)
   --look-at Barrel        with --bag, a place of the weapon
   --bag 0                 what you carry, pointing at the first thing. Or --bag none, or --bag left,left,up
@@ -986,8 +986,19 @@ fn play() -> Result<(), String> {
                 step: bag::arrows(&keys),
                 pull: keys.hit("talk"),
                 stage: view.places_on_stage(),
+                swap: keys.hit("reload") || keys.hit("swap"),
             };
             bag.run(&hud, &did, &keys, &sim, &deck, dt);
+            if let Some(cmd) = bag.command.take() {
+                let from_menu = bag.from_menu;
+                let (input, cmds) = (Input { yaw, pitch, ..Default::default() }, [cmd]);
+                view.before_tick(&sim);
+                record.add(&input, &cmds);
+                past.note(&sim, &view, &input, &cmds);
+                sim.step(&input, &cmds);
+                view.after_tick(&sim, &feel, &mut snd);
+                bag.show(&sim, from_menu);
+            }
             if keys.hit("picture") {
                 toast = save_picture(&root);
             }
@@ -1902,9 +1913,15 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
 }
 
 /// For pictures: something an item does, as if it just happened.
-fn see(sim: &mut Sim, what: &str) {
+fn see(sim: &mut Sim, what: &str, ago: f32) {
     let (me, ahead) = (sim.player.pos, sim.player.look().with_y(0.0).normalize_or_zero());
     let q = sim.run.as_ref().and_then(|r| r.quirks.pair);
+    if what == "steam" {
+        if let Some(r) = &mut sim.run {
+            r.steam = ago.clamp(0.0, 1.0);
+        }
+        return;
+    }
     let e = match what {
         "kneel" => {
             sim.enemies.iter_mut().for_each(|e| (e.kneel, e.act) = (1.0, sim::enemy::Act::Rest(1.0)));
@@ -2055,8 +2072,8 @@ fn shots(
                 if inputs.is_empty() {
                     hands.yaw = sim.player.yaw;
                 }
-                if let Some((what, _)) = args.see.as_ref().filter(|s| (when - tick as f32 * DT - s.1).abs() < DT * 0.5) {
-                    see(sim, what);
+                if let Some((what, when_ago)) = args.see.as_ref().filter(|s| (when - tick as f32 * DT - s.1).abs() < DT * 0.5) {
+                    see(sim, what, *when_ago);
                 }
                 view.after_tick(sim, feel, snd);
                 if film.is_some() {
@@ -2102,6 +2119,12 @@ fn shots(
             for l in args.first.iter().filter(|_| tick == 4).flat_map(|t| t.split(';')).filter(|l| !l.trim().is_empty()) {
                 let acts = Console::default().enter(l.trim(), &Now { sim, feel, changed: &BTreeMap::new() });
                 todo.extend(acts.into_iter().filter_map(|a| if let Act::Do(c) = a { Some(c) } else { None }));
+            }
+            if let Some(far) = args.meet.filter(|_| tick == 2 && sim.run.as_ref().is_some_and(|r| r.small.is_none())) {
+                // Nobody big here: then somebody ordinary, right in front of you.
+                let at = sim.player.pos + sim::look_dir(sim.player.yaw, 0.0) * far;
+                let e = sim::enemy::Enemy::new(9000, "reveller", &sim.data.enemies["reveller"], at, sim.player.yaw + std::f32::consts::PI);
+                sim.enemies.push(e);
             }
             if let Some(n) = args.crowd.filter(|_| tick == 2) {
                 sim.step(&Input::default(), &[Command::Crowd(n)]);

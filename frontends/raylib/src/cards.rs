@@ -81,6 +81,8 @@ struct Style {
 /// A place for a part: its name, and the box around everything that belongs to it.
 #[derive(Clone, Default)]
 struct Spot {
+    /// Only for this weapon, if there is one.
+    weapon: Option<String>,
     name: String,
     from: [f32; 4],
 }
@@ -133,7 +135,7 @@ impl Style {
         }
         for v in deck.and_then(|d| d.get("places")?.as_array()).into_iter().flatten() {
             let n = |k: &str, i: usize| v.get(k).and_then(|a| a.get(i)?.as_float()).unwrap_or(0.0) as f32;
-            s.places.push(Spot { name: v.get("name").and_then(Value::as_str).unwrap_or_default().into(), from: [0, 1, 2, 3].map(|i| n("from", i)) });
+            s.places.push(Spot { weapon: v.get("weapon").and_then(Value::as_str).map(str::to_string), name: v.get("name").and_then(Value::as_str).unwrap_or_default().into(), from: [0, 1, 2, 3].map(|i| n("from", i)) });
         }
         for (k, v) in deck.and_then(|d| d.get("wood")?.as_table()).into_iter().flatten() {
             s.wood.insert(k.clone(), [col(Some(v), "paint"), col(Some(v), "cloth")]);
@@ -547,23 +549,24 @@ impl Deck {
         if first || now.is_some() || now != b.drawn || over != self.shown {
             self.shown = over;
             b.drawn = now;
-            let with = new.as_ref().map(|n| fine.with(&b.weapon, &run.parts, &n.0));
-            let from = fine.frame(&b.weapon, &run.parts, WIDE);
-            let frame = match (&with, &new) {
-                (Some(w), Some(n)) => from.lerp(fine.frame(&b.weapon, w, WIDE), n.1),
-                _ => from,
+            let preview = new.as_ref().map(|n| gifts::preview(&sim.data, run, &n.0));
+            let parts = preview.as_ref().map_or(run.parts.as_slice(), |p| p.0.as_slice());
+            let spots = preview.as_ref().map_or(&run.spots, |p| &p.1);
+            let from = fine.frame(&b.weapon, &run.parts, Some(&run.spots), WIDE);
+            let frame = match &new {
+                Some(n) => from.lerp(fine.frame(&b.weapon, parts, Some(spots), WIDE), n.1),
+                None => from,
             };
             let o = Laid { new: new.as_ref().map(|n| n.0.as_str()), frame: Some(frame), held: Held { lean: 0.10, ..Default::default() } };
-            let parts = with.as_deref().unwrap_or(&run.parts);
-            fine.laid(&mut b.picture, &b.weapon, parts, &o);
+            fine.laid(&mut b.picture, &b.weapon, parts, Some(spots), &o);
             let all = sim.data.parts.get(&run.weapon);
             let part = |id: &str| all.and_then(|a| a.get(id));
-            let lit = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(part(id)?.place.clone()) } else { None });
+            let lit = over.and_then(|i| if let Thing::Part(id) = &self.cards.get(i)?.what { Some(run.place_for(&sim.data, id)) } else { None });
             b.on = fine
-                .places(&b.weapon, parts, WIDE, &o)
+                .places(&b.weapon, parts, Some(spots), WIDE, &o)
                 .into_iter()
                 .map(|(place, at)| {
-                    let id = parts.iter().find(|id| part(id).is_some_and(|p| p.place == place));
+                    let id = parts.iter().find(|id| spots.get(*id).map_or_else(|| run.slot_of(&sim.data, id).as_deref() == Some(place.as_str()), |s| *s == place));
                     let p = id.and_then(|id| part(id));
                     On { at, name: p.map(|p| p.name.clone()), text: p.map_or(String::new(), |p| p.text.clone()), new: new.as_ref().is_some_and(|n| Some(&n.0) == id), lit: lit.as_ref() == Some(&place), stays: stays && lit.as_ref() == Some(&place) && p.is_some(), place }
                 })
@@ -947,11 +950,15 @@ impl Deck {
     }
     /// Your weapon, with only one of its places lit up and the rest in one flat colour.
     fn weapon_map(&self, sim: &Sim, fine: &Fine, place: &str, rest: Rgb, tall: f32) -> Option<ffi::RenderTexture2D> {
-        let model = format!("laid_{}", sim.weapon()?.model);
-        let spot = self.style.places.iter().find(|p| p.name == place).filter(|_| fine.has(&model))?;
+        let weapon = &sim.weapon()?.model;
+        let model = format!("laid_{weapon}");
+        let here = |p: &&Spot, own: bool| p.name == place && if own { p.weapon.as_ref() == Some(weapon) } else { p.weapon.is_none() };
+        let all = &self.style.places;
+        let spot = all.iter().find(|p| here(p, true)).or(all.iter().find(|p| here(p, false))).filter(|_| fine.has(&model))?;
+        let (at, size) = fine.fits(weapon, LONG);
         let mut t = unsafe { ffi::LoadRenderTexture((tall * LONG) as i32, tall as i32) };
         let rest = rest.map(|c| c as f32 / 255.0);
-        fine.several(&mut t, &[(&model, sim::Vec3::ZERO, LAID, Held { lean: 0.06, spot: Some((spot.from, 1.0, [rest[0], rest[1], rest[2], 0.93])), ..Default::default() })]);
+        fine.several(&mut t, &[(&model, at, size, Held { lean: 0.06, spot: Some((spot.from, 1.0, [rest[0], rest[1], rest[2], 0.93])), ..Default::default() })]);
         Some(t)
     }
     /// What is written about something that isn't on a card. For a part also where it goes, on your weapon.
@@ -968,14 +975,20 @@ impl Deck {
             [[255, 216, 116], [250, 238, 212], [255, 216, 116]],
             [[250, 244, 226], [236, 234, 222], [255, 214, 120]],
         ][kind];
-        let map = part.and_then(|p| self.weapon_map(sim, fine, &p.place, [[92, 62, 38], [70, 124, 116], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
+        let place = part.map(|p| run.map_or_else(|| p.place.clone(), |r| r.place_for(&sim.data, &say.art)));
+        let goes = part.zip(run).and_then(|(_, r)| gifts::goes(&sim.data, r, &say.art));
+        let map = part.and_then(|_| self.weapon_map(sim, fine, place.as_deref().unwrap_or(""), [[92, 62, 38], [70, 124, 116], [118, 62, 62], [90, 90, 90]][kind], (92.0 * q).max(40.0)));
         // It would wait in your sack: a patch with an arrow says so.
-        let patch = part.zip(run).filter(|(_, r)| gifts::goes(&sim.data, r, &say.art).is_some_and(|g| g.waits)).map(|_| {
+        let patch = goes.as_ref().filter(|g| g.waits).and_then(|_| part).map(|_| {
             let mut t = printed(110.0 * q, 110.0 * q, || {});
             fine.draw(&mut t, "sack", Held { turn: 0.2, lean: 0.35, near: 0.95, ..Default::default() });
             t
         });
         let waits = patch.is_some();
+        let old = goes.as_ref().and_then(|g| g.off.as_ref()).filter(|_| !waits).and_then(|id| {
+            let r = run?;
+            sim.data.parts.get(&r.weapon)?.get(id)
+        });
         let paper = printed(W * q, H * q, || {
             print.layer(&format!("real/tag_{kind}"), false, 0.0, 0.0, W * q, H * q, [255; 3], 1.0);
             let bold = |s: &str, y: f32, px: f32, f: Face, c: Rgb| {
@@ -1002,8 +1015,7 @@ impl Deck {
                 let (tw, th) = (t.texture.width as f32, t.texture.height as f32);
                 let to = ffi::Rectangle { x: 56.0 * q, y: (792.0 - h * 0.5) * q, width: w * q, height: h * q };
                 unsafe { ffi::DrawTexturePro(t.texture, ffi::Rectangle { x: 0.0, y: 0.0, width: tw, height: -th }, to, ffi::Vector2 { x: 0.0, y: 0.0 }, 0.0, rgba([255; 3], 1.0)) };
-                let old = run.and_then(|r| r.parts.iter().filter(|o| *o != &say.art).filter_map(|o| sim.data.parts.get(&r.weapon)?.get(o)).find(|o| o.place == p.place));
-                let under = old.filter(|_| !waits).map(|o| format!("replaces {}", o.name));
+                let under = old.map(|o| format!("replaces {}", o.name));
                 if let Some(t) = &patch {
                     sack_patch(t, 556.0 * q, 806.0 * q, 74.0 * q);
                 }
@@ -1012,12 +1024,13 @@ impl Deck {
                     let px = 31.0 * (184.0 / (print.width(t, 31.0 * q, Face::Text) / q)).min(1.0);
                     print.write(t, 374.0 * q, (811.0 - px * 0.5) * q, px * q, Face::Text, ink, 1.0);
                 }
+                let place = place.as_deref().unwrap_or(&p.place);
                 let mut px = if under.is_some() { 40.0 } else { 46.0 };
-                px *= (if patch.is_some() { 104.0 } else { 204.0 } / (print.width(&p.place, px * q, Face::Title) / q)).min(1.0);
+                px *= (if patch.is_some() { 104.0 } else { 204.0 } / (print.width(place, px * q, Face::Title) / q)).min(1.0);
                 if kind > 0 {
-                    print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
+                    print.write(place, 374.0 * q, (782.0 - up - px * 0.5 + 2.5) * q, px * q, Face::Title, [16, 6, 10], 1.0);
                 }
-                print.write(&p.place, 374.0 * q, (782.0 - up - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
+                print.write(place, 374.0 * q, (782.0 - up - px * 0.5) * q, px * q, Face::Title, accent, 1.0);
             } else if !say.more.is_empty() {
                 bold(&say.more, 790.0, 42.0, Face::Text, accent);
             }

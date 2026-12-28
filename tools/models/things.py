@@ -459,10 +459,15 @@ def jingle(at, s, way=(0, -1, 0)):
 
 
 def bell_cord():
-    """The cord comes down from the top, goes once around, and ends in one big bell."""
-    from mounted import bell
-    m = plait([(0.62, 0.86, 0.02), (0.30, 0.66, 0.0), (-0.22, 0.74, -0.02), (-0.50, 0.56, 0.0), (-0.30, 0.36, 0.05), (-0.04, 0.42, 0.02), (0.0, 0.20, 0.0)], 0.044, 9)
-    return m + bell().moved((0.0, 0.16, 0.0), turn(x=-68, z=-9), 7.4)
+    """The cord swings down in two bows, and eight bells hang along it."""
+    import mounted
+    # Eight with everything on them would be too much for one picture.
+    one = mounted.bell(False)
+    p = [(-0.74, 0.80, 0.0), (-0.36, 0.50, 0.0), (0.24, 0.48, 0.0), (0.66, 0.62, 0.0), (0.80, 0.40, 0.0), (0.58, 0.10, 0.0), (0.10, -0.08, 0.0), (-0.44, -0.06, 0.0), (-0.74, 0.12, 0.0)]
+    m = plait(p, 0.040, 9) + sculpt([(ball(p[0], 0.062), "brass", 0), (ball(p[-1], 0.062), "brass", 0)], 0.014, 160)
+    for i, (at, w) in enumerate(mounted.along_line(np.array(curve(p, 8)), (0.09, 0.20, 0.305, 0.41, 0.605, 0.71, 0.815, 0.92))):
+        m = m + one.moved(tuple(at + v(0, -0.035, -0.03)), turn(x=-72, z=(-9, 6, -4, 8, 7, -6, 5, -8)[i]), 3.0)
+    return m
 
 
 def three_tails():
@@ -1119,7 +1124,7 @@ def laid_shotgun():
 # The parts that bring another second attack have a file of their own.
 import seconds
 def ball_and_chain():
-    """The ball in front, and the chain up to the iron on the end of the handle."""
+    """The ball in front, and the chain up to the iron on the end of the cord."""
     m = seconds.iron_ball(True).moved((0.12, -0.36, -0.08), turn(y=-160) @ turn(x=8, z=8), 0.40)
     line = curve([(0.06, 0.06, 0.14), (-0.10, 0.22, 0.10), (-0.36, 0.20, 0.0), (-0.46, 0.42, -0.02), (-0.24, 0.60, 0.0)], 10)
     far = np.cumsum([0] + [np.linalg.norm(b - a) for a, b in zip(line, line[1:])])
@@ -1133,7 +1138,7 @@ def ball_and_chain():
         flat = flat / np.linalg.norm(flat)
         r = np.stack([flat, np.cross(w, flat), w], axis=1)
         m = m + seconds.link((0, 0, 0), 0.042, 0.052, 0.021, False, None, "steel" if i % 2 else "steel2").moved(p, r)
-    return m + handle((0.62, 0.80, 0.02), (-0.10, 0.62, 0.0), 0.070, "leather") + tube([(-0.02, 0.64, 0), (-0.20, 0.595, 0)], 0.105, 14, "steel2")
+    return m + plait([(0.86, 0.60, 0.0), (0.62, 0.84, 0.02), (0.30, 0.78, 0.0), (-0.12, 0.615, 0.0)], 0.062, 9) + tube([(-0.02, 0.64, 0), (-0.20, 0.595, 0)], 0.105, 14, "steel2")
 
 
 PARTS += [ball_and_chain]
@@ -1145,6 +1150,35 @@ import shotgun
 PARTS += shotgun.CARDS
 import whip
 PARTS += whip.CARDS
+
+# The five gauntlet parts on their cards.
+import fists
+
+
+def clap():
+    return fists.clap(True).moved((0.0, 0.0, 0.0), turn(x=-20, y=18, z=-12), 4.8)
+
+
+def one_two():
+    return fists.one_two(True).moved((0.0, 0.0, 0.0), turn(x=-18, y=20, z=-10), 4.8)
+
+
+def too_many_hands():
+    a = fists.too_many_hands_0(True).moved((-0.13, 0.0, 0.0))
+    b = fists.too_many_hands_1(True).moved((0.13, 0.0, 0.0))
+    return (a + b).moved((0.0, 0.0, 0.0), turn(x=-48, y=12), 3.4)
+
+
+def handstand():
+    return fists.handstand(True).moved((0.0, 0.0, 0.0), turn(x=-30, y=24, z=16), 4.4)
+
+
+def piston():
+    m = fists.piston(True) + fists.piston_rod(True)
+    return m.moved((0.0, -0.03, 0.0), turn(x=-16, y=32, z=-10), 4.2)
+
+
+PARTS += [clap, one_two, too_many_hands, handstand, piston]
 
 # What fine.py makes besides the masks.
 FINE = {f.__name__: f for f in PARTS + [hook, drink, tooth, sack, pan] + ITEMS + [laid_whip, laid_shotgun, revolver.laid_revolver, gauntlet.laid_gauntlets]}

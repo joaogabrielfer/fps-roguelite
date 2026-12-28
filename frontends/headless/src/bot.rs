@@ -306,6 +306,10 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         let off = b.off;
         aim(g, at, off.0, off.1);
     }
+    if g.sim.arms.tail.as_ref().is_some_and(|t| t.out()) && fire {
+        // The Tailwhip is out: beat it back and forth.
+        g.hands.yaw += if g.sim.tick % 40 < 20 { 0.09 } else { -0.09 };
+    }
     let (sin, cos) = g.hands.yaw.sin_cos();
     g.hands.x = go.dot(Vec3::new(cos, 0.0, -sin));
     g.hands.z = go.dot(Vec3::new(-sin, 0.0, -cos));

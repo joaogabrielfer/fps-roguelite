@@ -64,7 +64,7 @@ fn part<'a>(sim: &'a Sim, r: &Run, id: &str) -> Option<&'a PartDef> {
 /// What is there.
 fn id_at(sim: &Sim, r: &Run, s: &Spot) -> Option<String> {
     match s {
-        Spot::Place(p) => r.parts.iter().find(|id| part(sim, r, id).is_some_and(|d| d.place == *p)).cloned(),
+        Spot::Place(p) => r.in_place(&sim.data, p).cloned(),
         Spot::Pocket(i) => r.sack.get(*i).cloned(),
     }
 }
@@ -110,13 +110,15 @@ impl Smith {
             (_, Some(s @ Spot::Pocket(_))) => id_at(sim, r, s),
             _ => None,
         };
-        let parts = new.as_ref().map_or(r.parts.clone(), |n| fine.with(&w.model, &r.parts, n));
+        let preview = new.as_ref().map(|n| gifts::preview(&sim.data, r, n));
+        let parts = preview.as_ref().map_or(r.parts.as_slice(), |p| p.0.as_slice());
+        let spots = preview.as_ref().map_or(&r.spots, |p| &p.1);
         self.lift += (new.is_some() as u8 as f32 - self.lift) * (1.0 - (-dt * 12.0).exp());
-        let frame = fine.frame(&w.model, &r.parts, WIDE).lerp(fine.frame(&w.model, &parts, WIDE), self.lift);
+        let frame = fine.frame(&w.model, &r.parts, Some(&r.spots), WIDE).lerp(fine.frame(&w.model, parts, Some(spots), WIDE), self.lift);
         let o = Laid { new: new.as_deref(), frame: Some(frame), held: Held { lean: 0.10, ..Default::default() } };
         fine.time.set(self.age);
-        fine.laid(on, &w.model, &parts, &o);
-        self.marks = fine.places(&w.model, &parts, WIDE, &o);
+        fine.laid(on, &w.model, parts, Some(spots), &o);
+        self.marks = fine.places(&w.model, parts, Some(spots), WIDE, &o);
         self.marks.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
         // Every part once, also those on the weapon: you can drag them.
         for id in r.parts.iter().chain(&r.sack) {
@@ -220,7 +222,7 @@ impl Smith {
             } else {
                 self.held = None;
                 let there = match &from {
-                    Spot::Place(_) => inside(mouse, sack),
+                    Spot::Place(_) => inside(mouse, sack) || matches!(under, Some(Spot::Place(_))),
                     Spot::Pocket(_) => inside(mouse, table),
                 };
                 if moved && inside(mouse, pan) {
@@ -240,15 +242,23 @@ impl Smith {
         if let Some((from, onto)) = go {
             let id = id_at(sim, r, &from);
             match (&self.asking, &from, id) {
-                (Some(new), Spot::Place(_), Some(old)) => out = Some(Command::PutOn { part: new.clone(), instead: Some(old) }),
-                (_, Spot::Place(_), Some(id)) if r.sack.len() < d.sack => out = Some(Command::TakeOff(id)),
+                (Some(new), Spot::Place(_), Some(old)) => out = Some(Command::PutOn { part: new.clone(), instead: Some(old), at: None }),
+                (_, Spot::Place(_), Some(id)) => match &onto {
+                    Some(Spot::Place(place)) => out = Some(Command::PutOn { part: id, instead: None, at: Some(place.clone()) }),
+                    _ if r.sack.len() < d.sack => out = Some(Command::TakeOff(id)),
+                    _ => self.sounds.push(("tick", 0.8, 0.6)),
+                },
                 (_, Spot::Pocket(_), Some(id)) => {
                     let asks = gifts::goes(&sim.data, r, &id).is_some_and(|g| g.asks);
-                    let old = onto.and_then(|s| id_at(sim, r, &s));
-                    if asks && old.is_none() {
+                    let old = onto.as_ref().and_then(|s| id_at(sim, r, s));
+                    if asks && old.is_none() && onto.is_none() {
                         self.asking = Some(id);
                     } else {
-                        out = Some(Command::PutOn { part: id, instead: old });
+                        let at = match &onto {
+                            Some(Spot::Place(place)) => Some(place.clone()),
+                            _ => None,
+                        };
+                        out = Some(Command::PutOn { part: id, instead: old, at });
                     }
                 }
                 _ => self.sounds.push(("tick", 0.8, 0.6)),
@@ -367,7 +377,7 @@ impl Smith {
                         hud.thing(t, cx, y + q(41.0), s, s, 1.0);
                     }
                     mid(&p.name, cx, y + h - q(43.0), q(18.0), Face::Title, if hot { LIT } else { PAPER }, w - q(10.0));
-                    mid(&format!("for the {}", p.place.to_lowercase()), cx, y + h - q(21.0), q(12.5), Face::Text, QUIET, w - q(10.0));
+                    mid(&format!("for the {}", r.place_for(&sim.data, id).to_lowercase()), cx, y + h - q(21.0), q(12.5), Face::Text, QUIET, w - q(10.0));
                 } else {
                     mid("empty", cx, y + h * 0.5 - q(8.0), q(14.0), Face::Text, FAINT, w);
                 }

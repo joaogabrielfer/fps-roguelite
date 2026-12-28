@@ -115,7 +115,17 @@ pub(crate) fn step(sim: &mut Sim) {
             }
             iron.side = -iron.side;
             iron.vel *= 0.45;
+            if let Some(t) = &mut sim.arms.tail {
+                t.hit.extend(s.hit.iter().map(|id| (*id, 0.0)));
+            }
         }
+    } else if let Some(far) = sim.arms.tail.as_ref().filter(|t| t.out()).and_then(|t| Some(t.def.as_ref()?.range)) {
+        // On the Tailwhip it hangs out there in front of you, and comes along when you turn.
+        let dir = look_dir(yaw, sim.player.pitch);
+        let goal = hand + dir * (sim.solid.ray(hand, dir, far).0 - IRON * 0.5).max(0.4);
+        iron.at += (goal - iron.at) * (16.0 * DT).min(1.0);
+        iron.vel = ((iron.at - before) / DT).clamp_length_max(26.0);
+        iron.on_ground = false;
     } else {
         iron.vel.y -= data.movement.air.gravity * DT;
         if iron.on_ground {
