@@ -105,6 +105,7 @@ pub fn body(m: &Model, p: &Palette, b: Bend, flap: f32) -> Mesh {
 pub struct Moves {
     from: Bend,
     to: Bend,
+    start: Mesh,
     all: Vec<Mesh>,
     winds: Vec<Mesh>,
 }
@@ -116,6 +117,7 @@ impl Moves {
         Moves {
             from,
             to,
+            start: body(m, p, from, 0.0),
             all: (1..=steps).map(|i| body(m, p, from.to(to, i as f32 / steps as f32), 0.0)).collect(),
             winds: (0..winds).map(|i| body(m, p, to, 1.0 + i as f32 * 2.1)).collect(),
         }
@@ -126,6 +128,16 @@ impl Moves {
         let i = (k * n as f32).round() as usize;
         if i == 0 {
             return None;
+        }
+        let mesh = if i >= n && !self.winds.is_empty() { &self.winds[beat % self.winds.len()] } else { &self.all[i.min(n) - 1] };
+        Some((mesh, self.from.to(self.to, i.min(n) as f32 / n as f32)))
+    }
+    /// The nearest picture even at the start, for a move that comes straight out of another pose.
+    pub fn nearest(&self, k: f32, beat: usize) -> Option<(&Mesh, Bend)> {
+        let n = self.all.len();
+        let i = (k.clamp(0.0, 1.0) * n as f32).round() as usize;
+        if i == 0 {
+            return Some((&self.start, self.from));
         }
         let mesh = if i >= n && !self.winds.is_empty() { &self.winds[beat % self.winds.len()] } else { &self.all[i.min(n) - 1] };
         Some((mesh, self.from.to(self.to, i.min(n) as f32 / n as f32)))

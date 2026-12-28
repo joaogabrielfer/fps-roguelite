@@ -199,8 +199,8 @@ pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
         kicks: bent::Moves::between(&body, &p, bent::TUCKS, bent::KICKS, 5, 2),
         kneels: moves(bent::KNEELS, 9, 0),
         lies: moves(bent::LIES, 9, 0),
-        hands: moves(bent::HANDS, 5, 2),
-        rolls: bent::Moves::between(&body, &p, bent::HANDS, bent::TUCKS, 5, 0),
+        hands: moves(bent::HANDS, 16, 2),
+        rolls: bent::Moves::between(&body, &p, bent::HANDS, bent::TUCKS, 16, 1),
     }))
 }
 

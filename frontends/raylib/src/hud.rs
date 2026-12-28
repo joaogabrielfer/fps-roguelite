@@ -2,7 +2,7 @@
 
 use crate::controls::{Burns, Controls};
 use crate::feel::Feel;
-use crate::gfx::{Rgb, arc, disc, rect, ring, stroke, triangle};
+use crate::gfx::{Rgb, arc, rect, ring, stroke, triangle};
 use crate::print::{Face, Print, turned};
 use crate::view::{Aim, View};
 use raylib::ffi;
@@ -278,9 +278,6 @@ impl<'a> Hud<'a> {
                 self.distance(&w.attack, from, &a);
             }
         }
-        if sim.run.as_ref().is_some_and(|r| r.part("piston") && r.cards.is_empty() && !r.waits()) {
-            self.piston(sim);
-        }
         let size = feel.get("hit_marker", "size");
         for m in &view.markers {
             let life = if m.kill { 0.35 } else { 0.18 };
@@ -451,45 +448,6 @@ impl<'a> Hud<'a> {
                 stroke(x + dx * r * 0.7, y + dy * r * 0.7, x + dx * r * 1.35, y + dy * r * 1.35, 2.0 * u, RED, 1.0);
             }
         }
-    }
-
-    /// Piston pressure: a small dial whose needle runs from empty to full, with steam venting as it fills.
-    fn piston(&self, sim: &Sim) {
-        let Some(r) = sim.run.as_ref().filter(|r| r.part("piston")) else { return };
-        let u = self.u as f32;
-        let (x, y, rad) = (self.w - self.px(46.0), self.h - self.px(112.0), self.px(23.0));
-        let s = r.steam.clamp(0.0, 1.0);
-        let full = s >= 0.999;
-        disc(x, y, rad + 3.5 * u, INK, 0.72);
-        disc(x, y, rad + u, [42, 30, 24], 0.94);
-        ring(x, y, rad, 1.5 * u, DIM, 0.55);
-        arc(x, y, rad - 3.0 * u, 2.2 * u, 150.0, 390.0, DIM, 0.42);
-        if s > 0.002 {
-            arc(x, y, rad - 3.0 * u, 2.4 * u, 150.0, 150.0 + 240.0 * s, if full { GOLD } else { PAPER }, 1.0);
-        }
-        for k in 0..=4 {
-            let a = (150.0 + 60.0 * k as f32).to_radians();
-            let (sn, cs) = a.sin_cos();
-            let on = full && k == 4;
-            stroke(x + cs * (rad - 6.5 * u), y + sn * (rad - 6.5 * u), x + cs * (rad - 2.0 * u), y + sn * (rad - 2.0 * u), 1.6 * u, if on { GOLD } else { DIM }, 0.85);
-        }
-        let a = (150.0 + 240.0 * s).to_radians();
-        let (nx, ny) = (x + a.cos() * (rad - 7.5 * u), y + a.sin() * (rad - 7.5 * u));
-        stroke(x, y, nx, ny, 3.2 * u, INK, 0.85);
-        stroke(x, y, nx, ny, 1.7 * u, if full { GOLD } else { PAPER }, 1.0);
-        disc(x, y, 3.4 * u, INK, 1.0);
-        disc(x, y, 2.0 * u, if full { GOLD } else { PAPER }, 1.0);
-        // Wisps over the dial as the steam builds.
-        for i in 0..3 {
-            let k = ((s * 3.0) - i as f32).clamp(0.0, 1.0);
-            if k <= 0.0 {
-                continue;
-            }
-            let wx = x + (i as f32 - 1.0) * 5.0 * u + (i as f32 * 1.7).sin() * 2.0 * u;
-            let wy = y - rad - (4.0 + i as f32 * 4.0 + k * 3.0) * u;
-            disc(wx, wy, (2.6 + k * 2.2) * u, if full { [255, 238, 190] } else { [232, 226, 216] }, 0.34 * k);
-        }
-        self.say_mid(if full { "full" } else { "steam" }, x, y + rad + 4.0 * u, 1, if full { GOLD } else { DIM });
     }
 
     /// For weapons that hit hardest at one distance: a small scale under the crosshair, from you to the end of the range.

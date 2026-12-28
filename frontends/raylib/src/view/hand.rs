@@ -259,9 +259,130 @@ impl View {
         let turn = |speed: f32| if speed == 0.0 { 0.0 } else { (self.time * speed + more * speed.signum()) * TAU };
         let leap = on.piece.jump * (-(reload * 5.0)).exp() * (reload * 40.0).min(1.0) * (1.0 + 0.35 * (reload * 34.0).cos()) * (reload > 0.0) as u8 as f32;
         let roll = if on.piece.driven == "spur" { self.spur.turn * TAU } else { turn(on.piece.roll) };
-        // The piston's rod comes out a little as the steam builds up.
-        let slide = if on.piece.driven == "piston" { sim.run.as_ref().map_or(0.0, |r| r.steam) * 0.045 } else { 0.0 };
+        // The piston's rod slides out behind the elbow as steam builds, and shoots forward on the launch.
+        let slide = if on.piece.driven == "piston" {
+            if self.piston_armed {
+                0.070 + 0.070 * (self.piston_launch / 0.07).clamp(0.0, 1.0)
+            } else if self.piston_fired < 0.36 {
+                let t = self.piston_fired;
+                if t < 0.045 {
+                    0.140 - 0.360 * (t / 0.045)
+                } else {
+                    let k = ((t - 0.045) / 0.315).clamp(0.0, 1.0);
+                    -0.220 * (1.0 - k * k * (3.0 - 2.0 * k))
+                }
+            } else {
+                sim.run.as_ref().map_or(0.0, |r| r.steam) * 0.045
+            }
+        } else {
+            0.0
+        };
         Mat4::from_scale_rotation_translation(Vec3::splat(on.size), on.turn, on.at + Vec3::Y * leap + Vec3::Z * slide) * Mat4::from_rotation_z(turn(on.piece.spin)) * Mat4::from_rotation_x(roll)
+    }
+
+    /// The Piston's dial, needle and steam, built on the right place of the gauntlet in your hand.
+    fn piston_face(&self, m: Mat4, sim: &Sim, eye: Vec3, loose: &mut Loose) {
+        let steam = sim.run.as_ref().map_or(0.0, |r| r.steam.clamp(0.0, 1.0));
+        let needle = if self.piston_armed {
+            1.0
+        } else if self.piston_fired < 0.20 {
+            1.0 - self.piston_fired / 0.20
+        } else {
+            steam
+        };
+        let smoke = if self.piston_armed {
+            1.0
+        } else if self.piston_fired < 0.36 {
+            1.0 - self.piston_fired / 0.36
+        } else {
+            steam
+        };
+        let c = Vec3::new(0.0, 0.158, 0.095);
+        let radius = 0.036;
+        let at = |x: f32, z: f32, lift: f32| m.transform_point3(c + Vec3::new(x, lift, z));
+        let disc = |rad: f32, lift: f32, color: Rgb, paint: Paint, loose: &mut Loose| {
+            let n = 20;
+            let center = at(0.0, 0.0, lift);
+            for i in 0..n {
+                let a0 = i as f32 / n as f32 * TAU;
+                let a1 = (i + 1) as f32 / n as f32 * TAU;
+                loose.tri([center, at(a0.cos() * rad, a0.sin() * rad, lift), at(a1.cos() * rad, a1.sin() * rad, lift)], color, paint);
+            }
+        };
+        let ring = |lo: f32, hi: f32, lift: f32, color: Rgb, paint: Paint, loose: &mut Loose| {
+            let n = 20;
+            for i in 0..n {
+                let a0 = i as f32 / n as f32 * TAU;
+                let a1 = (i + 1) as f32 / n as f32 * TAU;
+                loose.quad(
+                    [at(a0.cos() * lo, a0.sin() * lo, lift), at(a1.cos() * lo, a1.sin() * lo, lift), at(a1.cos() * hi, a1.sin() * hi, lift), at(a0.cos() * hi, a0.sin() * hi, lift)],
+                    color,
+                    paint,
+                );
+            }
+        };
+        let sector = |lo: f32, hi: f32, from: f32, to: f32, lift: f32, color: Rgb, paint: Paint, loose: &mut Loose| {
+            let steps = ((to - from).abs() * 0.35).ceil().max(1.0) as usize;
+            for i in 0..steps {
+                let a0 = (from + (to - from) * i as f32 / steps as f32).to_radians();
+                let a1 = (from + (to - from) * (i + 1) as f32 / steps as f32).to_radians();
+                loose.quad(
+                    [at(a0.cos() * lo, a0.sin() * lo, lift), at(a1.cos() * lo, a1.sin() * lo, lift), at(a1.cos() * hi, a1.sin() * hi, lift), at(a0.cos() * hi, a0.sin() * hi, lift)],
+                    color,
+                    paint,
+                );
+            }
+        };
+        let bar = |a: Vec3, b: Vec3, wide: f32, lift: f32, color: Rgb, loose: &mut Loose| {
+            let d = (b - a).normalize_or(Vec3::X);
+            let side = Vec3::new(-d.z, 0.0, d.x) * wide * 0.5;
+            let m = Mat4::from_translation(c + Vec3::Y * lift);
+            let (a, b) = (m.transform_point3(a), m.transform_point3(b));
+            let side = m.transform_vector3(side);
+            loose.quad([a - side, a + side, b + side, b - side], color, Paint::Glow);
+            loose.quad([a + side, a - side, b - side, b + side], color, Paint::Glow);
+        };
+        let full = needle >= 0.999;
+        disc(radius + 0.004, 0.0, hex("#211611"), Paint::Glow, loose);
+        disc(radius, 0.0008, hex("#d9c9a2"), Paint::Glow, loose);
+        ring(radius - 0.0018, radius + 0.0005, 0.0018, hex("#b37f31"), Paint::Glow, loose);
+        // The filled part of the dial.
+        if needle > 0.005 {
+            sector(radius * 0.76, radius * 0.89, 150.0, 150.0 + 240.0 * needle, 0.0018, if full { hex("#ffd873") } else { hex("#c9862c") }, Paint::Glow, loose);
+        }
+        for k in 0..=4 {
+            let a = (150.0 + 60.0 * k as f32).to_radians();
+            let (cx, sz) = (a.cos(), a.sin());
+            let p = |r: f32| Vec3::new(cx * r, 0.0, sz * r);
+            let on = full && k == 4;
+            bar(p(radius * 0.90), p(radius * 0.98), 0.0038, 0.0022, if on { hex("#ffd873") } else { hex("#3b2a20") }, loose);
+        }
+        // The needle.
+        let a = (150.0 + 240.0 * needle).to_radians();
+        let tip = Vec3::new(a.cos() * radius * 0.86, 0.0, a.sin() * radius * 0.86);
+        let back = Vec3::new(-a.cos() * radius * 0.20, 0.0, -a.sin() * radius * 0.20);
+        bar(back, tip, 0.0080, 0.0028, hex("#21130f"), loose);
+        bar(back, tip, 0.0034, 0.0034, if full { hex("#ffd873") } else { hex("#e2b96c") }, loose);
+        disc(0.0072, 0.0038, hex("#21130f"), Paint::Glow, loose);
+        disc(0.0038, 0.0045, hex("#d29a45"), Paint::Glow, loose);
+        // Steam rising from the chimney of the part itself.
+        if smoke > 0.02 {
+            let k = m.transform_vector3(Vec3::Y).length().max(1e-5);
+            let up = m.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+            let side = m.transform_vector3(Vec3::X).normalize_or(Vec3::X);
+            let hole = m.transform_point3(Vec3::new(0.0, 0.184, 0.1675));
+            let n = if smoke >= 0.999 { 9 } else { 5 };
+            for i in 0..n {
+                let phase = (self.time * (1.05 + 0.35 * smoke) + i as f32 / n as f32).fract();
+                let drift = ((i % 3) as f32 - 1.0) * 0.005 + (i as f32 * 1.9).sin() * 0.003;
+                let at = hole + up * ((0.003 + phase * (0.040 + 0.032 * smoke)) * k) + side * (drift * (0.35 + phase) * k);
+                let r = (0.005 + 0.010 * phase) * (0.50 + 0.50 * smoke) * k;
+                let alpha = ((1.0 - phase).powf(0.65) * (0.20 + 0.40 * smoke)).clamp(0.0, 0.65);
+                let pale = if full { hex("#ffe9ba") } else { hex("#eee9df") };
+                loose.thread(at, at + up * r * 1.05, r * 2.4, eye, pale, alpha * 0.55);
+                loose.thread(at, at + side * r * 0.85, r * 1.9, eye, pale, alpha * 0.40);
+            }
+        }
     }
 
     /// The dead arms of Too Many Hands, floating on their own beside you.
@@ -654,6 +775,12 @@ impl View {
         if pair {
             let sways = Mat4::from_translation(at - Vec3::from(wear.bare.held));
             self.fist_light(def, Vec3::from(wear.bare.held), false, [tiny * sways; 2], TINY, &mut loose);
+            if let Some(f) = fists.filter(|_| sim.run.as_ref().is_some_and(|r| r.part("piston"))) {
+                let left = sim.run.as_ref().and_then(|r| r.slot_of(&sim.data, "piston")).is_some_and(|p| p == "Left arm");
+                let m = tiny * f[if left { 1 } else { 0 }];
+                let m = if left { m * Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)) } else { m };
+                self.piston_face(m, sim, eye, &mut loose);
+            }
             if let Some((q, hard)) = self.fist_flash() {
                 // Where you look, right behind the knuckles.
                 let c = eye + (fwd * 1.45 - up * 0.05) * TINY;
@@ -1032,14 +1159,17 @@ impl View {
                     left = (left.0 + (0.5 - left.0) * tuck * k, left.1 + (1.5 - left.1) * tuck * k);
                 }
                 Name::Handstand => {
-                    // Down onto your hands, legs up, then over and off them.
+                    // Down onto your hands, hold the weight for a breath, then turn over and come off them.
                     let age = p.age;
                     let down = smooth(age / 0.14);
-                    let over = smooth((age - 0.24) / 0.22);
-                    bent = if age < 0.28 { who.hands.at(down, (self.time * 11.0) as usize) } else { who.rolls.at(over, 0) };
-                    headstand = down * (1.0 - over) * k;
+                    let over = smooth((age - 0.18) / 0.27);
+                    let up = down * (1.0 - over);
+                    bent = if age < 0.18 { who.hands.at(down, (self.time * 11.0) as usize) } else { who.rolls.nearest(over, 0) };
+                    headstand = up * k;
                     lean.y += (0.35 * (down - over) - lean.y) * k;
-                    lift += (0.10 * down * (1.0 - over) - lift) * k;
+                    // A small drop when the hands catch you, and a lift as you come off them.
+                    let dip = smooth(age / 0.09) * (1.0 - smooth((age - 0.14) / 0.12));
+                    lift += (0.09 * up - 0.06 * dip - lift) * k;
                     left = (left.0 + (0.3 - left.0) * down * k, left.1 + (2.4 - left.1) * down * k);
                 }
                 Name::WreckingBall => {

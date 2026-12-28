@@ -1900,9 +1900,15 @@ fn scene(sim: &Sim, feel: &Feel) -> sound::Scene {
 }
 
 /// For pictures: something an item does, as if it just happened.
-fn see(sim: &mut Sim, what: &str) {
+fn see(sim: &mut Sim, what: &str, ago: f32) {
     let (me, ahead) = (sim.player.pos, sim.player.look().with_y(0.0).normalize_or_zero());
     let q = sim.run.as_ref().and_then(|r| r.quirks.pair);
+    if what == "steam" {
+        if let Some(r) = &mut sim.run {
+            r.steam = ago.clamp(0.0, 1.0);
+        }
+        return;
+    }
     let e = match what {
         "kneel" => {
             sim.enemies.iter_mut().for_each(|e| (e.kneel, e.act) = (1.0, sim::enemy::Act::Rest(1.0)));
@@ -2050,8 +2056,8 @@ fn shots(
                 if inputs.is_empty() {
                     hands.yaw = sim.player.yaw;
                 }
-                if let Some((what, _)) = args.see.as_ref().filter(|s| (when - tick as f32 * DT - s.1).abs() < DT * 0.5) {
-                    see(sim, what);
+                if let Some((what, when_ago)) = args.see.as_ref().filter(|s| (when - tick as f32 * DT - s.1).abs() < DT * 0.5) {
+                    see(sim, what, *when_ago);
                 }
                 view.after_tick(sim, feel, snd);
                 if film.is_some() {

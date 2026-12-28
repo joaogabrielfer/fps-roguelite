@@ -425,8 +425,10 @@ pub struct View {
     layer: u32,
     cracks: Vec<Crack>,
     dust_due: f32,
-    /// Seconds until the full Piston vents another bit of steam.
-    steam_vent: f32,
+    /// The Piston's launch: waiting on the Lift, time since it started, and time since it fired.
+    piston_armed: bool,
+    piston_launch: f32,
+    piston_fired: f32,
     pub markers: Vec<Marker>,
     pub numbers: Vec<Number>,
     /// The camera of the last picture: where it was, ahead, up, and how wide a slope it sees.
@@ -636,7 +638,9 @@ impl View {
             layer: 0,
             cracks: vec![],
             dust_due: 0.0,
-            steam_vent: 0.0,
+            piston_armed: false,
+            piston_launch: 9.0,
+            piston_fired: 9.0,
             markers: vec![],
             aim: None,
             sight: RESTS,
@@ -1518,17 +1522,6 @@ impl View {
                 }
                 Event::Whistle { .. } => {
                     snd.play("ready", 1.0, 1.08);
-                    let fwd = sim::look_dir(p.yaw, p.pitch);
-                    let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
-                    let base = p.eye(&sim.data.movement) + fwd * 0.56 + right * 0.24 - Vec3::Y * 0.20;
-                    for _ in 0..10 {
-                        let jitter = self.rng.range(-0.05, 0.05);
-                        let along = self.rng.range(-0.04, 0.04);
-                        self.puff(base + fwd * along + Vec3::Y * jitter, 0.8);
-                        let b = self.bits.last_mut().unwrap();
-                        (b.color, b.glow, b.dust, b.left, b.size) = (hex("#ece8de"), false, true, 0.55, b.size * 1.5);
-                    }
-                    self.steam_vent = 0.1;
                 }
                 Event::Launch { .. } => {
                     snd.play("hiss", 1.0, 1.12);
@@ -1537,38 +1530,28 @@ impl View {
                     self.fov_extra += feel.get("perfect_sign", "kick") * 0.8;
                     self.rumble = (1.0, 0.16);
                     self.freeze = self.freeze.max(feel.get("hit_stop", "hit") / 1000.0);
-                    let fwd = sim::look_dir(p.yaw, p.pitch);
-                    let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
-                    let base = p.eye(&sim.data.movement) + fwd * 0.62 + right * 0.22 - Vec3::Y * 0.20;
-                    for _ in 0..18 {
-                        let off = fwd * self.rng.range(-0.3, 0.3) + right * self.rng.range(-0.1, 0.3) + Vec3::Y * self.rng.range(-0.15, 0.15);
-                        let pale = self.rng.unit() < 0.4;
-                        self.puff(base + off, 2.0);
-                        let b = self.bits.last_mut().unwrap();
-                        (b.color, b.glow, b.dust, b.left, b.size) = (hex(if pale { "#d8d0c4" } else { "#efebe2" }), false, true, 0.5, b.size * 1.6);
-                    }
                 }
                 _ => {}
             }
         }
-        // Steam keeps venting from the piston while it is full, and a little with every hit that builds it.
-        self.steam_vent = (self.steam_vent - DT).max(0.0);
-        if let Some(r) = sim.run.as_ref().filter(|r| r.part("piston")) {
-            let fwd = sim::look_dir(p.yaw, p.pitch);
-            let right = Vec3::new(p.yaw.cos(), 0.0, -p.yaw.sin());
-            let base = p.eye(&sim.data.movement) + fwd * 0.55 + right * 0.25 - Vec3::Y * 0.19;
-            let hit = sim.events.iter().any(|e| matches!(e, Event::Hit { .. }));
-            if (hit || r.steam >= 1.0) && self.steam_vent <= 0.0 && !sim.events.iter().any(|e| matches!(e, Event::Whistle { .. } | Event::Launch { .. })) {
-                self.steam_vent = if r.steam >= 1.0 { 0.11 } else { 0.08 };
-                let n = if r.steam >= 1.0 { 3 } else { 2 };
-                for _ in 0..n {
-                    let off = fwd * self.rng.range(-0.03, 0.05) + right * self.rng.range(-0.02, 0.04) + Vec3::Y * self.rng.range(-0.02, 0.04);
-                    self.puff(base + off, 0.55);
-                    let b = self.bits.last_mut().unwrap();
-                    (b.color, b.glow, b.dust, b.left, b.size) = (hex(if r.steam >= 1.0 { "#f2ead8" } else { "#d8d2c8" }), false, true, 0.42, b.size * if r.steam >= 1.0 { 1.3 } else { 0.9 });
-                }
-            }
+        let piston_on = sim.run.as_ref().is_some_and(|r| r.part("piston"));
+        let starting = sim.events.iter().any(|e| matches!(e, Event::Attack { second: true })) && sim.arms.launch;
+        if piston_on && starting {
+            self.piston_armed = true;
+            self.piston_launch = 0.0;
         }
+        if sim.events.iter().any(|e| matches!(e, Event::Launch { .. })) {
+            self.piston_armed = false;
+            self.piston_fired = 0.0;
+        }
+        if !piston_on {
+            self.piston_armed = false;
+            self.piston_fired = 9.0;
+        }
+        if self.piston_armed {
+            self.piston_launch = (self.piston_launch + DT).min(9.0);
+        }
+        self.piston_fired = (self.piston_fired + DT).min(9.0);
         self.six_nose(snd);
         self.bell(sim, snd);
         self.markers.truncate(40);
@@ -2092,6 +2075,9 @@ impl View {
         self.bits.clear();
         self.outside.reset();
         self.mask = 0.0;
+        self.piston_armed = false;
+        self.piston_launch = 9.0;
+        self.piston_fired = 9.0;
     }
 
     /// Ends the outside camera at once, for going into photo mode.
