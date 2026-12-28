@@ -276,10 +276,11 @@ pub fn grow(sim: &mut Sim, by: &str, amount: f32) {
     }
     let data = sim.data.clone();
     let Some(r) = &mut sim.run else { return };
+    let loads = r.gear.reloads();
     let mut up = None;
     for i in 0..r.masks.len() {
         let m = &r.masks[i];
-        if m.level >= data.run.masks.levels || data.masks.get(&m.id).is_none_or(|d| d.by != by) {
+        if m.level >= data.run.masks.levels || data.masks.get(&m.id).is_none_or(|d| d.says(loads).2 != by) {
             continue;
         }
         let needs = r.needs(&data, m);
@@ -373,8 +374,10 @@ pub fn clocks(sim: &mut Sim) {
     r.slide = if p.sliding { r.slide + DT } else { 0.0 };
     r.since_row = (r.since_row + DT).min(9.0);
     r.since_bang = (r.since_bang + DT).min(99.0);
+    r.quirks.clean = (r.quirks.clean + DT).min(99.0);
     if r.since_row > 1.4 {
         r.row = 0;
+        r.quirks.close_row = 0;
     }
     // The first landing of a slam makes the second wave.
     let slam = sim.events.iter().find_map(|e| match e {
@@ -574,6 +577,9 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
         paid = (paid as f32 * r.pays(&data)).round() as u32;
     }
     sim.events.push(Event::Door { kind: door });
+    if let Some(other) = other_door(sim, door) {
+        grant_door(sim, other);
+    }
     if matches!(door, DoorKind::Double | DoorKind::Small | DoorKind::Question) {
         crate::small::behind(sim, door);
     }
@@ -581,6 +587,43 @@ pub fn through(sim: &mut Sim, door: DoorKind) {
     if paid > 0 {
         take_teeth(sim, paid);
     }
+}
+
+/// What the Church Key gives you at a door: one of the other doors this room offered, if it still can in this act.
+fn other_door(sim: &mut Sim, taken: DoorKind) -> Option<DoorKind> {
+    let r = sim.run.as_ref()?;
+    if !r.item("church_key") || r.quirks.key_act == Some(r.place().act) {
+        return None;
+    }
+    let other = r.doors.iter().copied().find(|d| *d != taken && crate::items::door_words(*d).is_some())?;
+    if let Some(r) = sim.run.as_mut() {
+        r.quirks.key_act = Some(r.place().act);
+    }
+    Some(other)
+}
+
+/// What was behind another door, without going through it or meeting whoever guards it.
+fn grant_door(sim: &mut Sim, door: DoorKind) {
+    let data = sim.data.clone();
+    let mut paid = 0;
+    if let Some(r) = &mut sim.run {
+        match door {
+            DoorKind::Part => r.gifts.push_back(Gift::Part),
+            DoorKind::Mask => r.gifts.push_back(Gift::Mask),
+            DoorKind::Double => r.gifts.extend([Gift::Part, Gift::Mask]),
+            DoorKind::Cursed | DoorKind::Small | DoorKind::Question => r.gifts.push_back(Gift::Royal),
+            DoorKind::Vault => paid = data.run.teeth.vault,
+            DoorKind::Wax => taller(r, &data),
+            DoorKind::Shop | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => {}
+        }
+        if paid > 0 {
+            paid = (paid as f32 * r.pays(&data)).round() as u32;
+        }
+    }
+    if paid > 0 {
+        take_teeth(sim, paid);
+    }
+    sim.events.push(Event::ChurchKey { kind: door });
 }
 
 /// The candle grows for the rest of the run, and is full.
@@ -1052,7 +1095,7 @@ pub fn worth(sim: &mut Sim, id: u32, damage: f32, crit: bool, fresh: bool) -> (f
     if r.stitched("procession") && sim.enemies.iter().any(|e| e.id == id && e.pos.distance(me) < crate::heavy::NEAR) {
         d *= 1.3;
     }
-    if r.stitched("held_breath") && r.air > 1.5 {
+    if r.stitched("long_drop") && r.air > 1.5 {
         d *= 3.0;
         r.air = 0.0;
     }
@@ -1143,7 +1186,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     if a.pellets > 1 {
         add(attack, if gear.magazine > 0 { "Pellets" } else { "Cords" }, a.pellets as f32, "");
     }
-    add(attack, "Attacks a second", r.rate() / a.cooldown.max(0.01), "");
+    add(attack, "Attacks a second", r.rate(data) / a.cooldown.max(0.01), "");
     add(attack, "Reach", a.range, " m");
     add(attack, "Shove", a.push, "");
     add(attack, "Critical chance", r.crit_chance(data) * 100.0, "%");
@@ -1157,7 +1200,7 @@ fn measure(data: &Data, r: &Run, second_name: Option<&str>) -> Vec<Measure> {
     if let Some(a) = &gear.second {
         let second = second_name.map_or("Second attack".to_string(), |n| format!("Second attack: {n}"));
         add(&second, "Damage", hit(a.damage), "");
-        add(&second, "Attacks a second", r.rate() / a.cooldown.max(0.01), "");
+        add(&second, "Attacks a second", r.rate(data) / a.cooldown.max(0.01), "");
         add(&second, "Reach", a.range, " m");
         add(&second, "Shove", a.push, "");
     }
@@ -1418,6 +1461,10 @@ pub struct Detail {
 fn much(v: f32, whole: bool) -> String {
     if whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) }
 }
+/// What a level-up card says, in words that match the weapon in your hand.
+pub fn stat_text(data: &Data, run: &Run, s: Stat) -> String {
+    if s == Stat::Reach && run.gear.attack.head > 0.0 { "thicker bullets".into() } else { data.run.cards[&s].text.clone() }
+}
 /// Everything about a card that isn't written on it.
 pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &Card) -> Vec<Detail> {
     let line = |head: &str, text: String| Detail { head: head.into(), text, good: None };
@@ -1426,22 +1473,26 @@ pub fn details(data: &Data, run: &Run, seconds: &BTreeMap<String, String>, c: &C
         Thing::Stat(s) => {
             let d = &data.run.cards[s];
             let have = run.get(*s);
-            out.push(line("You have", if have > 0.0 { format!("{} {}", much(have, d.whole), d.text) } else { "none of it yet".into() }));
+            let text = stat_text(data, run, *s);
+            out.push(line("You have", if have > 0.0 { format!("{} {}", much(have, d.whole), text) } else { "none of it yet".into() }));
             out.push(Detail { head: "You get".into(), text: format!("{} in all", much(have + d.amounts[c.rank], d.whole)), good: Some(true) });
         }
         Thing::Mask(id) => {
             let Some(m) = data.masks.get(id) else { return out };
+            let loads = run.gear.reloads();
+            let (text, _, _) = m.says(loads);
             let level = run.mask(id).map_or(1, |w| w.level);
-            out.push(line(&format!("Level {level}"), format!("{} {}", much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole), m.text)));
-            out.push(Detail { head: format!("Level {}", data.run.masks.levels), text: format!("{} {}", much(m.amounts[1], m.whole), m.text), good: Some(true) });
-            out.extend(m.stitch.values().map(|s| line(&s.name, s.text.clone())));
+            out.push(line(&format!("Level {level}"), format!("{} {}", much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole), text)));
+            out.push(Detail { head: format!("Level {}", data.run.masks.levels), text: format!("{} {}", much(m.amounts[1], m.whole), text), good: Some(true) });
+            out.extend(m.stitch.iter().filter(|(_, s)| loads || !s.magazine).map(|(_, s)| line(&s.name, s.text.clone())));
         }
         Thing::Stitch { mask, .. } => {
             let Some(m) = data.masks.get(mask) else { return out };
+            let (text, grows, _) = m.says(run.gear.reloads());
             let worn = run.mask(mask);
             let now = worn.map_or(m.amounts[0], |_| run.power(mask));
-            out.push(line(&m.name, format!("{} {}", much(now, m.whole), m.text)));
-            out.push(line("Level", format!("{}. {}", worn.map_or(1, |w| w.level), m.grows)));
+            out.push(line(&m.name, format!("{} {}", much(now, m.whole), text)));
+            out.push(line("Level", format!("{}. {}", worn.map_or(1, |w| w.level), grows)));
             let on: Vec<&str> = worn.iter().flat_map(|w| &w.stitches).filter_map(|s| Some(m.stitch.get(s)?.name.as_str())).collect();
             out.push(line("Sewn on it", if on.is_empty() { "nothing yet".into() } else { on.join(", ") }));
         }
@@ -1535,18 +1586,21 @@ fn plain_words(data: &Data, run: &Run, c: &Card) -> Words {
                 art: stat_name(*s),
                 name: d.name.clone(),
                 much: much(d.amounts[c.rank], d.whole),
-                text: d.text.clone(),
+                text: stat_text(data, run, *s),
                 more: if c.rank == 2 { d.royal.clone() } else if have > 0.0 { format!("You have {}", much(have, d.whole)) } else { String::new() },
                 rank: RANKS[c.rank],
             }
         }
-        Thing::Mask(id) => data.masks.get(id).map_or_else(Words::default, |m| Words {
-            art: id.clone(),
-            name: m.name.clone(),
-            much: much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole),
-            text: m.text.clone(),
-            more: m.grows.clone(),
-            rank: "Mask",
+        Thing::Mask(id) => data.masks.get(id).map_or_else(Words::default, |m| {
+            let (text, grows, _) = m.says(run.gear.reloads());
+            Words {
+                art: id.clone(),
+                name: m.name.clone(),
+                much: much(run.mask(id).map_or(m.amounts[0], |_| run.power(id)), m.whole),
+                text: text.to_string(),
+                more: grows.to_string(),
+                rank: "Mask",
+            }
         }),
         Thing::Stitch { mask, name } => data.masks.get(mask).and_then(|m| Some((m, m.stitch.get(name)?))).map_or_else(Words::default, |(m, s)| Words {
             art: mask.clone(),

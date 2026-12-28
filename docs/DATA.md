@@ -98,6 +98,8 @@ Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. 
 
 `[shop]` is the quiet room behind a `shop` door: its `map`, the `chance` that one of the doors leads there, `from` which fight on, how many rooms to `rest` after offering one, how many `things` are on the counter and how many you can buy (`buys`). `dearer` in `[teeth]` makes everything cost more for every fight you had. `sell` in `[parts]` is what the smith pays.
 
+`[intro]` has `seconds`: how long the short intro before a boss or a small boss holds the fight still. Jump ends it early.
+
 `attackers` in `[room]` is how many attack at once in the first room, `attackers_more` how many more every room, `attackers_most` the end of it.
 
 ## A new enemy
@@ -178,14 +180,18 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 
 ### The band
 
-- `songs` in `sound.toml` says which songs there are. They take turns, `song_rooms` rooms each, and change on a bar. `""` in the list is the first song the game had, the files without a name in them.
+- `songs` in `sound.toml` says which songs there are, and `acts` which song each act plays, in the order of `run.toml` (Low Town and The Slopes play `stomp`, The Avenue plays `chase`). With "Each act has its own song" off, they take turns, `song_rooms` rooms each. They change on a bar. `""` in the list is the first song the game had, the files without a name in them.
 - Every song is one piece, 140 beats a minute, in layers: `sounds/band_stomp_drums.ogg` and so on. All of them run together all the time, so they never get out of step. Only their loudness changes, on a beat. `menu` and `stall` belong to all songs.
 - A song is written once from beginning to end, and the night plays pieces of it. `small`, `middle`, `big`, `boss` and `end` in `[band.song.NAME]` say from which bar to which. The first three are a third of an act each, and `[band.few.…]` says who plays less then. `boss` is for the boss, and `end` comes once when it's down. After it nobody plays until you go on.
+- `players` in `[band.song.NAME]` is the order kills in a row without a hit bring the players in. A fight starts with `players_start` of them, each kill adds one up to all of them, and a hit sends one home, but never those it started with. `players_least` is how soft `[band.few.…]` may make them. `players_loud` is how loud one of them is while the band grows this way. With "The band grows with a clean streak" off, `[band.fight]` follows the heat as before.
+- With the candle nearly out, the layers mix into `[band.tired]` as far as the candle has gone into the red quarter. `[band.solo]` says which layer plays as the solo while you burn (`use` is the layer that stands in until a song has its own `_solo` recording, `loud` and `tail` its loudness and fade). The solo starts on the next eighth.
+- A song may have a `[band.song.NAME.calm]` table with the same keys as `[band.calm]`. It plays in a cleared street, the shop, the Cane Field and while you choose cards, and the next bar brings the full song back. Without one, `[band.calm]` and the rests play as before.
 - When a fight is over the drums stop, and one `[[band.rest]]` goes on until the next one. Which one is a surprise, but never the same twice in a row.
 - `[band.calm]`, `[band.fight]` and the others in `sound.toml` say how loud each layer is then. A layer can follow `heat`, `flow`, `near` or `tired`.
 - Any sound can make the fight hotter (`heat`), show that you move well (`flow`), push the band back (`dip`), knock it (`knock`), or make it hold its breath and come back with everything (`hold`).
 - A layer can have any length that is a whole number of bars. `plan` in `[band.song.NAME]` has the chord of each bar, `[band.chords]` the notes that go with it, and `[band.triads]` the three that make the chord for the brass. New music needs a new plan.
 - `SONG=stomp python3 -I tools/sounds/music.py DIR drums` makes one layer again. The notes are written in there as numbers.
+- `--film LIST:OUT` writes the sound of a scripted game as numbers in `OUT.f32` (left and right, 44100 a second), including the band. It waits for the band's files first. `ffmpeg -f f32le -ar 44100 -ac 2 -i OUT.f32 -filter_complex ebur128=peak=true -f null -` checks its loudness and peak.
 
 ## A new room
 

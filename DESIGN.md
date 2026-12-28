@@ -151,7 +151,7 @@ Picked in the feel lab. All of it can be changed in the menu.
 - **The 10 launch pieces:** Meat Hook (Hook), False Step (Dash), Dead Man's Leap (Double jump), Greased Soles (Skates. Hard to stop, and hard to steer on the ground. You mostly move with them in the air), Cat Nails (Wall claws), Thin Blood (Ghost step), Coffin Springs (Pogo), Flayed Kite (Kite), Bone Stilts (tall, can't slide, slams twice as hard) and Pallbearers (Crowd surf, enemies carry you).
 - **Ballast is in:** you're heavy. Nothing pushes you, slams break weak floors, 20% more health and a bit slower.
 - **Three pieces get better while the candle burns:** Greased Soles leave a trail of fire. False Step leaves a burning copy of you behind, and everyone runs at that one for two seconds. Coffin Springs bounce twice as high, and each landing throws a ring of fire.
-- **Comet Tail, the eleventh piece,** is made for burning: the longer you've been burning, the further it throws you when you let go.
+- **Comet Tail, the eleventh piece,** is made for burning: every press of C throws you the way you're going, and each press in a row throws harder.
 - Maybe later: Bone rail, Heart in a jar.
 - Each has a passive bonus as well as its action. The stronger the action, the smaller the bonus.
 - A few pieces can be exceptions that aren't really about movement, such as one that gives max health. They should stay rare.

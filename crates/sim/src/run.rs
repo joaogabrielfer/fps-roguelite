@@ -133,6 +133,8 @@ pub struct Run {
     /// A second attack chosen by hand, for trying things out.
     pub(crate) forced: Option<String>,
     pub boss: Option<Boss>,
+    /// The short intro holding a boss or a small boss, until it ends.
+    pub intro: Option<crate::intro::Intro>,
     pub teeth: u32,
     /// What the ways out of this room offer, in the order of the map.
     pub doors: Vec<crate::data::DoorKind>,
@@ -181,6 +183,9 @@ pub struct Run {
     pub since_kill: f32,
     /// Kills that followed each other.
     pub streak: u32,
+    /// Kills since something last hurt you, less the hits. Each one brings a player into the band, each hit sends
+    /// one home.
+    pub clean: u32,
     pub(crate) sure_crit: bool,
     pub(crate) wave: usize,
     /// Who still has to come out.
@@ -209,10 +214,17 @@ impl Run {
         !self.cards.is_empty() || matches!(self.phase, Phase::Over(_))
     }
     /// How many times faster you attack.
-    pub fn rate(&self) -> f32 {
+    pub fn rate(&self, data: &crate::Data) -> f32 {
         let twice = self.has(Stat::Rate) && self.since_perfect < 2.0;
         let row = if self.part("hair_trigger") { 1.0 + 0.11 * self.row.min(9) as f32 } else { 1.0 };
-        (1.0 + self.get(Stat::Rate) * if twice { 2.0 } else { 1.0 }) * row
+        let rope = if self.item("tightrope") {
+            let per = data.items.get("tightrope").and_then(|d| d.much.first()).copied().unwrap_or(0.0);
+            let most = data.items.get("tightrope").and_then(|d| d.much.get(1)).copied().unwrap_or(0.0);
+            1.0 + (per * self.quirks.clean).min(most)
+        } else {
+            1.0
+        };
+        (1.0 + self.get(Stat::Rate) * if twice { 2.0 } else { 1.0 }) * row * rope
     }
     pub fn place(&self) -> &Place {
         &self.plan[(self.room as usize).min(self.plan.len() - 1)]
@@ -221,7 +233,7 @@ impl Run {
     pub fn heal(&mut self, by: f32) {
         let over = (self.health + by - self.most_health).max(0.0);
         self.health = (self.health + by).min(self.most_health);
-        if self.has(Stat::Health) || self.stitched("overfull") {
+        if self.has(Stat::Health) {
             self.shield = (self.shield + over).min(self.most_health * 0.3);
         }
     }
@@ -335,6 +347,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         quirks: Default::default(),
         forced: None,
         boss: None,
+        intro: None,
         teeth: 0,
         doors: vec![],
         offered_curse: Curse::ThinSkin,
@@ -365,6 +378,7 @@ pub(crate) fn blank(sim: &Sim, weapon: &str, seconds: &BTreeMap<String, String>)
         since_perfect: 9.0,
         since_kill: 9.0,
         streak: 0,
+        clean: 0,
         sure_crit: false,
         wave: 0,
         queue: vec![],
@@ -442,6 +456,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     r.wax = r.wax.max(data.run.candle.start.min(r.most_wax));
     r.neighbour = None;
     r.wave = 0;
+    r.clean = 0;
     r.queue.clear();
     r.nav = Arc::new(nav);
     r.field = Arc::default();
@@ -453,6 +468,7 @@ pub(crate) fn enter(sim: &mut Sim, number: u32, speed: f32) {
     sim.events.push(Event::Room { number });
     boss::enter(sim);
     crate::small::enter(sim);
+    crate::intro::start(sim);
     crate::items::enter(sim);
     crate::candle::enter(sim);
     if calm {
@@ -482,10 +498,16 @@ pub fn refresh(sim: &mut Sim) {
     let seconds = crate::items::seconds(&data, &sim.seconds, r);
     let Ok(mut w) = gifts::fit(&data, &seconds, &r.weapon, &r.parts) else { return };
     let reach = 1.0 + r.get(Stat::Reach);
+    let thick = w.attack.head > 0.0;
     for a in std::iter::once(&mut w.attack).chain(&mut w.second) {
-        a.range *= reach;
+        if thick {
+            // On the revolver, Reach makes the bullets thicker.
+            a.thickness *= reach;
+        } else {
+            a.range *= reach;
+            a.fade_from = a.fade_from.map(|f| f * reach);
+        }
         a.close_until *= 1.0;
-        a.fade_from = a.fade_from.map(|f| f * reach);
         a.push *= 1.0 + r.get(Stat::Shove);
         a.lift *= 1.0 + r.get(Stat::Shove) * 0.5;
     }
@@ -738,7 +760,7 @@ impl Sim {
         self.harm_by(damage, from, false);
     }
     fn harm_by(&mut self, damage: f32, from: Vec3, kill: bool) {
-        if self.safe {
+        if self.safe || self.run.as_ref().is_some_and(|r| r.intro.is_some()) {
             return;
         }
         let mercy = self.data.run.body.mercy;
@@ -758,6 +780,9 @@ impl Sim {
         let least = if r.practice || !kill { 1.0 } else { 0.0 };
         r.health = (r.health - (damage - blocked)).max(least);
         r.since_hurt = 0.0;
+        r.quirks.close_row = 0;
+        r.quirks.clean = 0.0;
+        r.clean = r.clean.saturating_sub(1);
         self.events.push(Event::Harmed { damage, from });
         if kill && r.health <= 0.0 {
             r.phase = Phase::Over(End::Killed);
@@ -789,9 +814,9 @@ pub fn step(sim: &mut Sim) {
         match e {
             // The leg of a stand is nobody.
             Event::Kill { enemy, .. } if sim.enemies.iter().any(|e| e.id == *enemy && data.enemies[&e.kind].thing()) => {}
-            Event::Kill { crash, at, enemy, .. } => {
+            Event::Kill { crash, at, enemy, thrown, .. } => {
                 let e = sim.enemies.iter().find(|e| e.id == *enemy);
-                kills.push((*crash, e.is_some_and(|e| e.second), e.map_or(1, |e| data.enemies[&e.kind].worth.max(1))));
+                kills.push((*crash, e.is_some_and(|e| e.second), e.map_or(1, |e| data.enemies[&e.kind].worth.max(1)), *thrown));
                 places.push(*at);
                 who.push((*enemy, *at));
             }
@@ -800,19 +825,39 @@ pub fn step(sim: &mut Sim) {
         }
     }
     let walks = crate::heavy::walks(sim);
+    let me = sim.player.pos;
+    let overfull = data.masks.get("butcher").and_then(|m| m.stitch.get("overfull")).and_then(|s| s.much.first()).copied().unwrap_or(1.0);
     let Some(r) = &mut sim.run else { return };
     r.walks = walks;
     let vigil = walks && r.stitched("vigil");
     let high = r.stitched("high_flame") && !sim.player.on_ground;
     let glove = if r.item("left_glove") { crate::items::much(&data, "left_glove", 0) } else { 1.0 };
-    for (crash, second, worth) in kills {
+    let burn = r.flame.burning;
+    let kindle = if burn && r.stitched("kindling") { crate::items::stitch_much(&data, "lantern", "kindling") } else { 1.0 };
+    let feast = if r.stitched("strong_feast") { crate::items::stitch_much(&data, "strongman", "strong_feast") } else { 1.0 };
+    let (mut burn_kills, mut thrown_kills) = (0u32, 0u32);
+    for ((crash, second, worth, thrown), at) in kills.into_iter().zip(places.iter().copied()) {
         let many = worth as f32;
         r.kills += 1;
+        if burn {
+            burn_kills += 1;
+        }
+        if thrown {
+            thrown_kills += 1;
+        }
+        r.clean = r.clean.saturating_add(1);
         r.streak = if r.since_kill < d.candle.streak_time { r.streak + 1 } else { 1 };
         r.since_kill = 0.0;
         let row = (r.streak - 1) as f32 / (d.candle.streak_most - 1.0).max(1.0);
-        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 };
-        r.wax = (r.wax + many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k).min(r.most_wax);
+        let k = (1.0 + d.candle.streak * row.min(1.0)) * if r.wax < d.candle.low && !r.night.has("no_mercy") { d.candle.low_refill } else { 1.0 } * if crash { d.candle.crash } else { 1.0 } * if high || vigil { 2.0 } else { 1.0 } * if second { glove } else { 1.0 } * if burn { kindle } else { 1.0 };
+        let mut feed = many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * k;
+        if r.stitched("overfull") && r.health + 0.001 >= r.most_health && at.distance(me) < 4.0 {
+            feed += many * d.candle.kill * (1.0 + r.get(Stat::Wax)) * overfull;
+        }
+        if thrown {
+            feed *= feast;
+        }
+        r.wax = (r.wax + feed).min(r.most_wax);
         r.heal(many * d.body.kill * if r.curse == Some(Curse::DryMouth) { 0.5 } else { 1.0 });
         r.got += if r.practice { 0 } else { worth };
         if r.got >= r.need {
@@ -821,6 +866,12 @@ pub fn step(sim: &mut Sim) {
             r.need += d.level.more;
             r.owed += 1;
         }
+    }
+    if burn_kills > 0 {
+        gifts::grow(sim, "burn_kills", burn_kills as f32);
+    }
+    if thrown_kills > 0 {
+        gifts::grow(sim, "thrown_kills", thrown_kills as f32);
     }
 
     gifts::notice(sim, &places);
@@ -984,6 +1035,9 @@ pub fn print(sim: &Sim, mut add: impl FnMut(Vec3)) {
         add(Vec3::new(c.at, c.speed, 0.0));
     }
     let Some(r) = &sim.run else { return };
+    if let Some(i) = &r.intro {
+        add(Vec3::new(i.age, 1.0, 0.0));
+    }
     add(Vec3::new(r.health, r.wax, r.got as f32));
     add(Vec3::new(r.time, r.room as f32, r.taken.len() as f32));
     add(Vec3::new(r.teeth as f32, r.parts.len() as f32, r.masks.iter().map(|m| m.got + m.level as f32 * 1000.0).sum()));

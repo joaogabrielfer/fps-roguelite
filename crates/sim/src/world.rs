@@ -130,7 +130,8 @@ pub enum Event {
     Threw { enemy: u32 },
     Hit { enemy: u32, damage: f32, sweet: bool, crit: bool, at: Vec3 },
     /// `crash`: it died from being knocked about, which feeds the candle more.
-    Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool },
+    /// `thrown`: it died from being thrown, or from being hit by somebody who was.
+    Kill { enemy: u32, at: Vec3, push: Vec3, crash: bool, thrown: bool },
     /// What they had on their head flies off, and that was all.
     Pot { enemy: u32, at: Vec3, push: Vec3 },
     /// You went into somebody at this speed.
@@ -234,6 +235,8 @@ pub enum Event {
     /// Not enough teeth for that.
     Poor,
     Door { kind: crate::data::DoorKind },
+    /// Church Key: what was behind a door you didn't take.
+    ChurchKey { kind: crate::data::DoorKind },
     Teeth { got: u32 },
     /// A mask reached a new level.
     Grew { mask: String, level: u32 },
@@ -281,6 +284,8 @@ pub enum Event {
     Letter { card: Card },
     /// You burn the candle on purpose, or stopped after so many seconds.
     Burn { on: bool, long: f32 },
+    /// You pressed the button for burning. `row` counts the presses in this row.
+    BurnPress { row: u32 },
     /// You wanted to, but there isn't enough of it.
     Fizzle,
     /// Somebody stands in a fire.
@@ -500,6 +505,10 @@ impl Sim {
                 (input.yaw, input.pitch) = (self.player.yaw, 0.0);
             }
         }
+        if self.run.as_ref().is_some_and(|r| r.intro.is_some()) {
+            crate::intro::step(self, &input);
+            return;
+        }
         if self.run.as_ref().is_some_and(Run::waits) {
             return;
         }
@@ -567,6 +576,10 @@ impl Sim {
             self.events.push(Event::Fell);
         }
         run::step(self);
+        let flies = self.data.movement.crash.flies;
+        for e in &mut self.enemies {
+            e.vel = e.vel.clamp_length_max(flies);
+        }
     }
 
     fn command(&mut self, c: &Command) {
@@ -605,7 +618,10 @@ impl Sim {
                 }
             }
             // Somebody big comes in through a door, and only one.
-            Command::Add { kind, .. } if self.in_run() && self.data.enemies.get(kind).is_some_and(|e| e.small) => crate::small::come(self, kind),
+            Command::Add { kind, .. } if self.in_run() && self.data.enemies.get(kind).is_some_and(|e| e.small) => {
+                crate::small::come(self, kind);
+                crate::intro::start(self);
+            }
             Command::Add { kind, count } => self.surround(kind, *count),
             Command::Kill => {
                 run::empty(self);
@@ -852,12 +868,16 @@ impl Sim {
         let at = e.middle(d);
         self.events.push(if h.burn { Event::Singed { enemy: id, damage, at } } else { Event::Hit { enemy: id, damage, sweet: h.sweet, crit: h.crit, at } });
         if e.health <= 0.0 {
+            // Running into somebody isn't throwing them. What they hit after that is.
+            let rammed = h.crash && e.since_ram == 0.0;
+            let thrown = (e.thrown || h.crash) && !rammed;
             e.health = 0.0;
             e.dead_for = 0.0;
             e.grabbed = false;
             e.hooked = None;
+            e.stuck = 0.0;
             e.act = enemy::Act::None;
-            self.events.push(Event::Kill { enemy: id, at, push: h.push, crash: h.crash });
+            self.events.push(Event::Kill { enemy: id, at, push: h.push, crash: h.crash, thrown });
             if h.crit {
                 run::crit_kill(self, at, h.damage);
             }
@@ -1039,12 +1059,13 @@ impl Sim {
     fn thrown(&mut self) {
         let data = self.data.clone();
         let c = &data.movement.crash;
+        let grip = self.run.as_ref().map_or(1.0, |r| crate::items::crash_power(&data, r));
         let mut hits = vec![];
         let mut walls = vec![];
         for (i, t) in self.enemies.iter().enumerate().filter(|(_, e)| e.thrown || e.crash > 0.0) {
             let td = &data.enemies[&t.kind];
             if t.crash > 0.0 {
-                walls.push((t.id, t.crash, t.middle(td)));
+                walls.push((t.id, t.crash, t.middle(td), t.into_wall));
             }
             if !t.thrown {
                 continue;
@@ -1054,16 +1075,25 @@ impl Sim {
                 let reach = (td.width + d.width) * 0.5 + 0.35;
                 if flat(e.pos - t.pos).length() < reach && (e.middle(d).y - t.middle(td).y).abs() < d.height {
                     let speed = (t.vel - e.vel).length();
-                    let damage = c.hurts(speed).max(t.thrown_least);
+                    let damage = (c.hurts(speed) * grip).max(t.thrown_least);
                     if damage > 0.0 {
                         hits.push((i, t.id, e.id, speed, damage, t.vel, e.middle(d)));
                     }
                 }
             }
         }
-        for (id, speed, at) in walls {
+        let nail = self.run.as_ref().is_some_and(|r| r.item("coffin_nail"));
+        for (id, speed, at, wall) in walls {
             self.events.push(Event::Crash { enemy: id, at, speed, into: None });
-            self.hurt(id, Hurt { damage: c.hurts(speed), push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            self.hurt(id, Hurt { damage: c.hurts(speed) * grip, push: Vec3::ZERO, sweet: false, crit: false, knock: true, crash: true, burn: false });
+            if nail && wall
+                && let Some(e) = self.enemy_mut(id).filter(|e| e.alive())
+            {
+                e.stuck = crate::items::much(&data, "coffin_nail", 0);
+                (e.vel, e.thrown, e.down, e.hop) = (Vec3::ZERO, false, 0.0, None);
+                e.on_ground = false;
+                e.act = enemy::Act::None;
+            }
         }
         for (i, from, id, speed, damage, vel, at) in hits {
             let t = &mut self.enemies[i];

@@ -284,15 +284,219 @@ fn coffin_springs_bounce_twice_as_high_while_you_burn() {
 }
 
 #[test]
-fn comet_tail_throws_you_further_the_longer_you_burned() {
-    let thrown = |seconds: f32| {
-        let mut s = quiet(&["comet_tail"]);
+fn comet_tail_throws_on_every_press_and_harder_in_a_row() {
+    let comets = |e: &[Event]| -> Vec<f32> { e.iter().filter_map(|e| if let Event::Comet { hard } = e { Some(*hard) } else { None }).collect() };
+    let mut s = quiet(&["comet_tail"]);
+    run(&mut s).wax = 1.0;
+    // Holding it down is only one press.
+    let e = go(&mut s, 0.3, Input::BURN, 0.0);
+    let one = comets(&e);
+    assert_eq!(one.len(), 1);
+    // Another press while it still burns throws harder.
+    let mut hard = one.clone();
+    for _ in 0..4 {
+        go(&mut s, 0.01, 0, 0.0);
+        let e = go(&mut s, 0.05, Input::BURN, 0.0);
+        hard.extend(comets(&e));
+    }
+    assert!(hard.len() == 5 && hard[0] < hard[1] && hard[1] < hard[2] && hard[2] < hard[3] && hard[3] <= hard[4], "{hard:?}");
+    // The most is the most.
+    assert!(hard[4] <= s.data.items["comet_tail"].much[2] + 0.001, "{hard:?}");
+    // After a while it is a new row.
+    go(&mut s, 0.9, 0, 0.0);
+    let e = go(&mut s, 0.05, Input::BURN, 0.0);
+    assert_eq!(comets(&e), vec![s.data.items["comet_tail"].much[0]]);
+}
+
+#[test]
+fn hammering_the_button_with_comet_tail_is_no_flying() {
+    let mut s = quiet(&["comet_tail"]);
+    let from = s.player.pos.y;
+    let (mut fast, mut high): (f32, f32) = (0.0, 0.0);
+    for i in 0..60 {
         run(&mut s).wax = 1.0;
-        go(&mut s, seconds, Input::BURN, 0.0);
-        let e = go(&mut s, 0.02, 0, 0.0);
-        e.iter().find_map(|e| if let Event::Comet { hard } = e { Some(*hard) } else { None }).unwrap_or(0.0)
+        go(&mut s, 0.05, if i % 2 == 0 { Input::BURN } else { 0 }, 1.0);
+        fast = fast.max(s.player.speed());
+        high = high.max(s.player.pos.y - from);
+    }
+    assert!(fast > 25.0 && fast < 64.0 && high < 6.0, "{fast} m/s, {high} m up");
+}
+
+#[test]
+fn comet_tail_steers_a_little_better_in_the_air_and_not_a_lot() {
+    let turned = |items: &[&str]| {
+        let mut s = quiet(items);
+        s.player.pos = Vec3::new(0.0, 4.0, 10.0);
+        (s.player.vel, s.player.on_ground) = (Vec3::new(0.0, 4.0, -14.0), false);
+        s.player.yaw = std::f32::consts::FRAC_PI_2;
+        go(&mut s, 0.15, 0, 1.0);
+        assert!(!s.player.on_ground);
+        s.player.vel.x.atan2(-s.player.vel.z).abs()
     };
-    assert!(thrown(3.0) > thrown(1.0) + 5.0 && thrown(0.1) == 0.0);
+    let (without, with) = (turned(&[]), turned(&["comet_tail"]));
+    assert!(without > 0.1 && (1.02..1.3).contains(&(with / without)), "{without} {with}");
+}
+
+#[test]
+fn coffin_nail_holds_somebody_against_the_wall_for_two_seconds() {
+    let mut s = quiet(&["coffin_nail"]);
+    s.player.pos = Vec3::new(0.0, 0.0, 12.0);
+    s.player.yaw = 0.0;
+    go(&mut s, 0.1, 0, 0.0);
+    let id = put(&mut s, "dummy", Vec3::new(0.0, 0.0, 9.5));
+    s.enemy_mut(id).unwrap().health = 999.0;
+    go(&mut s, 0.15, Input::SECOND, 0.0);
+    assert_eq!(s.arms.holding, Some(id));
+    let e = go(&mut s, 0.6, 0, 0.0);
+    assert!(has(&e, |e| matches!(e, Event::Crash { enemy, into: None, .. } if *enemy == id)), "{e:?}");
+    let held = s.enemy(id).unwrap();
+    assert!(held.stuck > 1.0, "{}", held.stuck);
+    let at = held.pos;
+    go(&mut s, 1.0, 0, 0.0);
+    let still = s.enemy(id).unwrap();
+    assert!(still.stuck > 0.0 && still.pos.distance(at) < 0.05, "{:?} at {:?} stuck {}", still.pos, at, still.stuck);
+    go(&mut s, 1.3, 0, 0.0);
+    let free = s.enemy(id).unwrap();
+    assert_eq!(free.stuck, 0.0);
+    assert!(free.pos.y < at.y - 0.1, "it falls again: {:?} from {:?}", free.pos, at);
+}
+
+#[test]
+fn lamp_oil_makes_the_ring_from_c_wider_with_every_press() {
+    let widths = |items: &[&str]| {
+        let mut s = quiet(items);
+        run(&mut s).wax = 1.0;
+        let mut out = vec![];
+        for _ in 0..5 {
+            let e = go(&mut s, 0.05, Input::BURN, 0.0);
+            out.extend(e.iter().filter_map(|e| if let Event::Flare { wide, what: Flare::Burn, .. } = e { Some(*wide) } else { None }));
+            go(&mut s, 0.01, 0, 0.0);
+        }
+        out
+    };
+    // Without it the ring is only a picture.
+    assert!(widths(&[]).is_empty());
+    let oil = widths(&["lamp_oil"]);
+    assert!(oil.len() == 5 && oil[0] < oil[1] && oil[1] < oil[2] && oil[2] < oil[3] && oil[3] == oil[4], "{oil:?}");
+    let hit = |items: &[&str]| {
+        let mut s = quiet(items);
+        run(&mut s).wax = 1.0;
+        let me = s.player.pos;
+        let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -2.8));
+        let before = s.enemy(id).unwrap().health;
+        go(&mut s, 0.1, Input::BURN, 0.0);
+        before - s.enemy(id).unwrap().health
+    };
+    assert_eq!(hit(&[]), 0.0);
+    assert!(hit(&["lamp_oil"]) > 0.0);
+}
+fn s_burn_ring() -> f32 {
+    let d = data();
+    d.run.burn.ring
+}
+
+#[test]
+fn the_lantern_widens_the_fire_while_you_burn_and_grows_with_burning_kills() {
+    let ring_width = |lantern: bool| {
+        let mut s = quiet(&[]);
+        if lantern {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+        }
+        run(&mut s).wax = 1.0;
+        let e = go(&mut s, 0.05, Input::BURN, 0.0);
+        e.iter().find_map(|e| if let Event::Flare { wide, what: Flare::Burn, .. } = e { Some(*wide) } else { None })
+    };
+    assert_eq!(ring_width(false), None);
+    let (base, wider) = (s_burn_ring(), ring_width(true).unwrap());
+    assert!((wider / base - 1.2).abs() < 0.01, "{wider} and {base}");
+
+    let mut s = quiet(&[]);
+    sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+    run(&mut s).wax = 1.0;
+    let me = s.player.pos;
+    let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -2.0));
+    s.enemy_mut(id).unwrap().health = 1.0;
+    go(&mut s, 0.2, Input::BURN | Input::ATTACK, 0.0);
+    assert!(s.enemy(id).is_none_or(|e| !e.alive()));
+    let m = the(&s).mask("lantern").unwrap();
+    assert!(m.got > 0.9, "{}", m.got);
+}
+
+#[test]
+fn the_lantern_stitches_do_their_things() {
+    // Wildfire: the ring leaves burning ground.
+    let mut s = quiet(&[]);
+    for t in [sim::gifts::Thing::Mask("lantern".into()), sim::gifts::Thing::Stitch { mask: "lantern".into(), name: "wildfire".into() }] {
+        sim::gifts::give(&mut s, &t);
+    }
+    run(&mut s).wax = 1.0;
+    go(&mut s, 0.05, Input::BURN, 0.0);
+    assert!(!s.fires.is_empty());
+    // Kindling: a kill while burning feeds the candle twice as much.
+    let gain = |kindling: bool| {
+        let mut s = quiet(&[]);
+        sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+        if kindling {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Stitch { mask: "lantern".into(), name: "kindling".into() });
+        }
+        run(&mut s).wax = 0.5;
+        let me = s.player.pos;
+        let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -2.0));
+        s.enemy_mut(id).unwrap().health = 1.0;
+        go(&mut s, 0.2, Input::BURN | Input::ATTACK, 0.0);
+        the(&s).wax
+    };
+    assert!(gain(true) > gain(false) + 0.02);
+    // Hot Hand: hits hurt a quarter more while burning.
+    let hit = |hot: bool| {
+        let mut s = quiet(&[]);
+        sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("lantern".into()));
+        if hot {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Stitch { mask: "lantern".into(), name: "hot_hand".into() });
+        }
+        let me = s.player.pos;
+        run(&mut s).wax = 1.0;
+        // The ring comes first, so only the hit counts.
+        go(&mut s, 0.05, Input::BURN, 0.0);
+        let id = put(&mut s, "dummy", me + Vec3::new(0.0, 0.0, -3.5));
+        s.enemy_mut(id).unwrap().health = 999.0;
+        s.rng = sim::Rng::new(4);
+        let e = go(&mut s, 0.2, Input::BURN | Input::ATTACK, 0.0);
+        e.iter().filter_map(|e| if let Event::Hit { damage, .. } = e { Some(*damage) } else { None }).sum::<f32>()
+    };
+    assert!((hit(true) / hit(false) - 1.25).abs() < 0.02);
+}
+
+#[test]
+fn running_into_somebody_is_no_throw() {
+    let mut s = quiet(&[]);
+    sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("strongman".into()));
+    let id = put(&mut s, "dummy", Vec3::new(0.0, 0.0, 9.0));
+    s.enemy_mut(id).unwrap().health = 1.0;
+    s.player.vel = Vec3::new(0.0, 0.0, -20.0);
+    let e = go(&mut s, 0.5, Input::SLIDE, 1.0);
+    assert!(has(&e, |e| matches!(e, Event::Kill { enemy, crash: true, thrown: false, .. } if *enemy == id)), "{e:?}");
+    assert_eq!(the(&s).mask("strongman").unwrap().got, 0.0);
+}
+
+#[test]
+fn iron_grip_makes_thrown_people_hit_harder() {
+    let lost = |stitch: bool| {
+        let mut s = quiet(&[]);
+        sim::gifts::give(&mut s, &sim::gifts::Thing::Mask("strongman".into()));
+        if stitch {
+            sim::gifts::give(&mut s, &sim::gifts::Thing::Stitch { mask: "strongman".into(), name: "iron_grip".into() });
+        }
+        s.player.pos = Vec3::new(0.0, 0.0, 12.0);
+        s.player.yaw = 0.0;
+        go(&mut s, 0.1, 0, 0.0);
+        let id = put(&mut s, "dummy", Vec3::new(0.0, 0.0, 9.5));
+        s.enemy_mut(id).unwrap().health = 999.0;
+        go(&mut s, 0.1, Input::SECOND, 0.0);
+        go(&mut s, 0.6, 0, 0.0);
+        999.0 - s.enemy(id).unwrap().health
+    };
+    assert!(lost(true) > lost(false) + 0.1);
 }
 
 #[test]

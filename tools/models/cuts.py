@@ -1200,6 +1200,84 @@ def ballast():
     return m + loop((-0.005, 0.46, 0)), (-0.005, 0.58, 0)
 
 
+def coffin_nail():
+    """As long as an arm, forged by hand, and still in a piece of the lid it was made for."""
+    # The lid: a little coffin of three boards, hanging crooked.
+    lid = Mesh()
+    out = [(-0.17, 0.46), (0.17, 0.46), (0.30, 0.18), (0.16, -0.50), (-0.16, -0.50), (-0.30, 0.18)]
+    lid = lid + slab(out, 0.03, 0.10, "dark", 0.025) + slab([(x * 0.80, y * 0.86) for x, y in out], -0.030, 0.06, "red", 0.018)
+    lid = lid + block((0, 0.03, -0.070), (0.055, 0.60, 0.03), "cream", None, 0.008) + block((0, 0.17, -0.070), (0.25, 0.055, 0.03), "cream", None, 0.008)
+    for x, y in ((-0.13, 0.41), (0.13, 0.41), (-0.255, 0.18), (0.255, 0.18), (-0.125, -0.45), (0.125, -0.45)):
+        lid = lid + nail((x, y, -0.022), "gold", None, 0.024)
+    m = lid.moved((-0.05, -0.20, 0.05), turn(z=15))
+    # The nail goes in at the top and comes out below. Four sides, a little bent, with a head beaten flat.
+    p = [(0.10, 0.46, -0.16), (0.085, 0.22, -0.155), (0.050, -0.10, -0.150), (0.015, -0.42, -0.135), (-0.055, -0.72, -0.135), (-0.120, -0.90, -0.140)]
+    m = m + limb(p, [0.074, 0.070, 0.064, 0.055, 0.040, 0.006], "iron", 4, 1, 0.75)
+    m = m + limb([(0.104, 0.44, -0.16), (0.106, 0.50, -0.16), (0.110, 0.555, -0.16)], [0.120, 0.165, 0.115], "iron", 7, 0.95, 0.4)
+    for y, r in ((0.33, 0.082), (0.27, 0.083)):
+        m = m + limb([(0.092, y, -0.158), (0.088, y - 0.035, -0.157)], [r, r], "rust", 4, 1, 0.75)
+    # A strip of red cloth around it, so nobody is hurt by accident.
+    for i in range(3):
+        y = 0.10 - i * 0.050
+        m = m + limb([(0.072 - i * 0.006, y, -0.152), (0.068 - i * 0.006, y - 0.052, -0.152)], [0.088, 0.092], "ochre", 6, 1, 0.3 + i * 0.5)
+    m = m + ribbon([(0.12, 0.02, -0.20), (0.21, -0.04, -0.22), (0.24, -0.16, -0.20), (0.31, -0.25, -0.22)], 0.075, "ochre", (0.3, 1, 0)) + ribbon([(0.11, 0.00, -0.21), (0.16, -0.12, -0.24), (0.15, -0.24, -0.22), (0.20, -0.33, -0.24)], 0.070, "ochre", (1, 0.3, 0))
+    # And the dent it left in the board.
+    return m + loop((0.110, 0.54, -0.16)), (0.110, 0.66, -0.16)
+
+
+def lamp_oil():
+    """A can with a long neck. Whoever filled it last wasn't careful."""
+    n = 10
+    m = lathe([(-0.62, 0.001), (-0.62, 0.34), (-0.57, 0.36), (-0.52, 0.335), (-0.12, 0.315), (-0.07, 0.335), (-0.02, 0.315), (0.14, 0.13), (0.19, 0.095), (0.25, 0.105), (0.29, 0.070), (0.30, 0.001)], n, ["gold", "gold", "gold", "red", "gold", "gold", "red", "teal", "gold", "gold", "gold"])
+    # The label: a flame on cream paper, glued on by hand.
+    m = m + slab([(-0.165, -0.47), (0.165, -0.47), (0.180, -0.32), (0.160, -0.17), (-0.160, -0.17), (-0.180, -0.32)], -0.318, 0.03, "cream", 0.008)
+    m = m + hull([v(x, y, z) for x, y in ((0, -0.445), (-0.085, -0.39), (-0.075, -0.31), (0, -0.19), (0.080, -0.32), (0.080, -0.39)) for z in (-0.350, -0.325)], "red") + hull([v(x, y, z) for x, y in ((0, -0.435), (-0.045, -0.395), (0, -0.300), (0.045, -0.395)) for z in (-0.366, -0.340)], "ochre")
+    # The neck comes out of the side and goes up and over.
+    q = curve([(-0.22, -0.02, 0), (-0.36, 0.10, 0), (-0.42, 0.30, 0), (-0.50, 0.44, 0), (-0.62, 0.45, 0)], 4)
+    m = m + tube(q, list(np.linspace(0.070, 0.026, len(q))), 7, "gold") + limb([(-0.60, 0.452, 0), (-0.66, 0.445, 0)], [0.042, 0.046], "red", 7, 1)
+    # A drop that already burns, and one that's about to.
+    m = m + hull([v(-0.665 + math.cos(a) * r, y, math.sin(a) * r) for y, r in ((0.40, 0.004), (0.32, 0.036), (0.27, 0.045), (0.225, 0.026)) for a in np.arange(6) / 6 * TAU], "ochre")
+    m = m + fire((-0.665, 0.03, 0), 0.20, 0.070)
+    # The handle, and oil that ran down.
+    h = curve([(0.26, -0.02, 0), (0.45, 0.10, 0), (0.50, -0.14, 0), (0.45, -0.38, 0), (0.33, -0.44, 0)], 4)
+    m = m + tube(h, 0.036, 6, "teal")
+    for x, l in ((0.215, 0.30), (0.268, 0.19), (-0.225, 0.24)):
+        z = -math.sqrt(max(0.0, 0.330 ** 2 - x * x))
+        m = m + limb([(x, -0.05, z), (x, -0.06 - l * 0.6, z), (x, -0.06 - l, z)], [0.022, 0.018, 0.030], "ochre", 5)
+    return m + loop((0, 0.28, 0)), (0, 0.40, 0)
+
+
+def tightrope():
+    """A toy: whoever stands on it never falls, as long as nobody touches it."""
+    m = Mesh()
+    # Two crosses of painted poles, and the rope between them.
+    for d, c, e in ((-1, "red", "teal"), (1, "teal", "red")):
+        for k, col in ((-1, c), (1, e)):
+            m = m + limb([(d * 0.52 - k * 0.13, -0.80, k * 0.11), (d * 0.52 + k * 0.045, -0.14, -k * 0.02)], [0.046, 0.038], col, 6, 1) + limb([(d * 0.52 - k * 0.135, -0.84, k * 0.11), (d * 0.52 - k * 0.125, -0.78, k * 0.11)], [0.060, 0.054], "gold", 6, 1)
+        m = m + tube([v(d * 0.52 + math.cos(a) * 0.052, -0.245 + math.sin(a) * 0.030, math.sin(a) * 0.052) for a in np.linspace(0, TAU, 9)], 0.022, 5, "rope", caps=False)
+    m = m + tube([(-0.52, -0.215, 0), (-0.25, -0.265, 0), (0, -0.290, 0), (0.25, -0.265, 0), (0.52, -0.215, 0)], 0.028, 6, "rope")
+    for d in (-1, 1):
+        m = m + tube([(d * 0.52, -0.22, 0), (d * 0.60, -0.40, 0.03), (d * 0.57, -0.56, 0.02)], [0.024, 0.022, 0.012], 5, "rope")
+    # The one who walks: one foot on the rope, the other one in the air.
+    m = m + limb([(0.0, -0.255, -0.02), (0.012, -0.08, 0), (0.0, 0.08, 0)], [0.034, 0.046, 0.066], "cream", 6, 1) + limb([(0.0, -0.265, 0.05), (0.0, -0.245, -0.10)], [0.036, 0.022], "ink", 5, 0.8)
+    m = m + limb([(0.03, 0.07, 0), (0.17, -0.02, -0.06), (0.25, -0.13, -0.02)], [0.062, 0.046, 0.032], "red", 6, 1) + limb([(0.24, -0.12, -0.02), (0.33, -0.17, -0.05)], [0.036, 0.018], "ink", 5, 0.8)
+    m = m + hull([v(x, y, z) for y, w, t in ((0.05, 0.075, 0.062), (0.17, 0.062, 0.052), (0.32, 0.105, 0.066), (0.36, 0.060, 0.050)) for x in (-w, w) for z in (-t, t)], "red")
+    m = m + limb([(0, 0.055, 0), (0, 0.10, 0)], [0.150, 0.080], "ochre", 9, 0.8)
+    for i in range(3):
+        m = m + nail((0, 0.17 + i * 0.06, -0.058 - i * 0.003), "gold", None, 0.016)
+    m = m + limb([(0, 0.35, 0), (0, 0.40, 0), (0, 0.50, 0), (0, 0.565, 0)], [0.034, 0.072, 0.080, 0.046], "cream", 8, 1) + limb([(-0.005, 0.53, 0.01), (0.03, 0.66, 0.02)], [0.074, 0.010], "teal", 7, 1) + limb([(0, 0.518, 0), (0, 0.545, 0)], [0.088, 0.084], "gold", 8, 1)
+    m = m + limb([(0.0, 0.455, -0.075), (0.0, 0.445, -0.110)], [0.020, 0.014], "red", 5, 1)
+    for d in (-1, 1):
+        m = m + block((d * 0.030, 0.475, -0.074), (0.016, 0.026, 0.02), "ink", None, 0.003)
+        m = m + limb([(d * 0.095, 0.32, 0), (d * 0.18, 0.24, -0.06), (d * 0.24, 0.255, -0.13)], [0.040, 0.034, 0.028], "red", 6, 1)
+    # A pole as long as the whole thing, that bends at both ends.
+    pole = [(-0.58, 0.13, -0.13), (-0.34, 0.225, -0.14), (0, 0.255, -0.14), (0.34, 0.225, -0.14), (0.58, 0.13, -0.13)]
+    m = m + tube(curve(pole, 3), 0.021, 6, "wood")
+    for d in (-1, 1):
+        m = m + limb([(d * 0.56, 0.14, -0.13), (d * 0.64, 0.10, -0.13)], [0.036, 0.030], "gold", 6, 1)
+    return m + loop((0.03, 0.64, 0.02)), (0.03, 0.76, 0.02)
+
+
 # ---------- the file ----------
 
 def pack(name, m, top):
@@ -1242,6 +1320,7 @@ ALL = {
     "steel": steel, "ribbon": ribbon_loop, "gold": gold,
     "crown_of_teeth": crown,
     "sign_claw": sign_claw, "sign_rush": sign_rush, "sign_spit": sign_spit, "cork": cork, "thirteenth_chair": thirteenth_chair, "black_powder": black_powder, "ballast": ballast,
+    "coffin_nail": coffin_nail, "lamp_oil": lamp_oil, "tightrope": tightrope,
 }
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

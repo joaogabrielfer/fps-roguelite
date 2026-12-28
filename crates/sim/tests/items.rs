@@ -1,10 +1,10 @@
 //! Items, relics and what is one of a kind.
 
-use sim::data::{DoorKind, ItemKind};
+use sim::data::{DoorKind, ItemKind, Stat};
 use sim::enemy::Enemy;
 use sim::gifts::{Ask, Thing, fit};
 use sim::items::Grave;
-use sim::run::{Card, Run};
+use sim::run::{Card, Phase, Run};
 use sim::{Command, Data, Event, HZ, Input, Sim, Vec3};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -413,6 +413,166 @@ fn rare_things_are_as_rare_as_they_should_be() {
     let every = |n: u32| runs as f32 / n as f32;
     assert!((1.2..2.0).contains(&every(relics)), "a relic every {} runs", every(relics));
     assert!((10.0..22.0).contains(&every(singles)), "one of a kind every {} runs", every(singles));
+}
+
+#[test]
+fn censer_and_yo_yo_do_not_come_up_for_the_whip_and_stage_fright_waits() {
+    for weapon in ["whip", "shotgun"] {
+        let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+        s.step(&Input::default(), &[Command::Run(weapon.into())]);
+        let mut seen = vec![];
+        for _ in 0..600 {
+            if let Some(card) = sim::items::any_item(&mut s) {
+                if let Thing::Item(id) = card.what {
+                    seen.push(id);
+                }
+            }
+        }
+        assert!(seen.iter().any(|i| i == "rooster"), "{weapon}: no item came up");
+        assert!(!seen.iter().any(|i| i == "censer" || i == "yo_yo"), "{weapon}: {seen:?}");
+        assert!(!seen.iter().any(|i| i == "stage_fright"), "{weapon}: stage fright came up");
+    }
+}
+
+#[test]
+fn the_church_key_gives_what_another_door_had_once_in_an_act() {
+    let mut s = Sim::new(data(), "grey_room", 7).unwrap();
+    s.step(&Input::default(), &[Command::Run("whip".into()), Command::Give(item("church_key"))]);
+    // It doesn't double the first hit any more.
+    let mut plain = with("whip", &[]);
+    let (a, b) = (put(&mut s, "dummy", 5.0, 0.0), put(&mut plain, "dummy", 5.0, 0.0));
+    s.enemy_mut(a).unwrap().health = 999.0;
+    plain.enemy_mut(b).unwrap().health = 999.0;
+    let (ea, eb) = (go(&mut s, 0.3, Input::ATTACK), go(&mut plain, 0.3, Input::ATTACK));
+    assert!((damage(&ea, a) - damage(&eb, b)).abs() < 0.01 && damage(&ea, a) > 0.0);
+    // The door you took, then another one you didn't.
+    s.events.clear();
+    let r = s.run.as_mut().unwrap();
+    r.doors = vec![DoorKind::Part, DoorKind::Mask];
+    r.gifts.clear();
+    sim::gifts::through(&mut s, DoorKind::Part);
+    assert_eq!(s.events.iter().filter(|e| matches!(e, Event::ChurchKey { .. })).count(), 1);
+    assert!(s.events.contains(&Event::ChurchKey { kind: DoorKind::Mask }));
+    let gifts: Vec<_> = the(&s).gifts.iter().cloned().collect();
+    assert!(gifts.contains(&sim::gifts::Gift::Part) && gifts.contains(&sim::gifts::Gift::Mask));
+    // Not a second time in the same act.
+    s.events.clear();
+    s.run.as_mut().unwrap().gifts.clear();
+    sim::gifts::through(&mut s, DoorKind::Mask);
+    assert!(!s.events.iter().any(|e| matches!(e, Event::ChurchKey { .. })));
+    // And again in the next act.
+    s.step(&Input::default(), &[Command::Visit("long_stairs".into())]);
+    s.events.clear();
+    let r = s.run.as_mut().unwrap();
+    r.doors = vec![DoorKind::Part, DoorKind::Mask];
+    r.gifts.clear();
+    sim::gifts::through(&mut s, DoorKind::Part);
+    assert!(s.events.contains(&Event::ChurchKey { kind: DoorKind::Mask }));
+}
+
+#[test]
+fn overfull_feeds_the_candle_at_full_health_instead_of_a_shield() {
+    let wax = |overfull: bool| {
+        let mut all = vec![Thing::Mask("butcher".into())];
+        if overfull {
+            all.push(Thing::Stitch { mask: "butcher".into(), name: "overfull".into() });
+        }
+        let mut s = with("whip", &all);
+        let r = s.run.as_mut().unwrap();
+        (r.practice, r.phase, r.health, r.wax) = (false, Phase::Fight, r.most_health, 0.5);
+        s.enemies.clear();
+        let id = put(&mut s, "dummy", 2.0, 0.0);
+        s.enemy_mut(id).unwrap().health = 1.0;
+        go(&mut s, 0.5, Input::ATTACK);
+        assert!(!s.enemy(id).unwrap().alive());
+        the(&s).wax
+    };
+    let gain = wax(true) - wax(false);
+    let want = 0.028;
+    assert!((gain - want).abs() < 0.002, "{gain} instead of {want}");
+    let mut s = with("whip", &[Thing::Mask("butcher".into()), Thing::Stitch { mask: "butcher".into(), name: "overfull".into() }]);
+    let r = s.run.as_mut().unwrap();
+    r.health = r.most_health;
+    r.heal(10.0);
+    assert_eq!(r.shield, 0.0);
+}
+
+#[test]
+fn reach_makes_revolver_bullets_thicker_so_near_misses_still_hit() {
+    let mut s = with("revolver", &[]);
+    let base = s.data.weapons["revolver"].attack.clone();
+    s.step(&Input::default(), &[Command::Try { what: Thing::Stat(Stat::Reach), rank: 2 }]);
+    let w = s.weapon().unwrap();
+    assert_eq!(w.attack.range, base.range, "revolver reach does not add length");
+    assert!((w.attack.thickness / base.thickness - 1.22).abs() < 1e-4);
+    let card = Card { what: Thing::Stat(Stat::Reach), rank: 2, price: 0 };
+    assert_eq!(sim::gifts::words(&s.data, the(&s), &card).text, "thicker bullets");
+    // Another weapon still gets more reach.
+    let mut w2 = with("whip", &[]);
+    w2.step(&Input::default(), &[Command::Try { what: Thing::Stat(Stat::Reach), rank: 2 }]);
+    assert!((w2.weapon().unwrap().attack.range / s.data.weapons["whip"].attack.range - 1.22).abs() < 1e-4);
+    // A shot just past the side of a dummy hits when the bullet is thicker.
+    let side = 0.46;
+    let mut strong = with("revolver", &[]);
+    strong.step(&Input::default(), &[Command::Try { what: Thing::Stat(Stat::Reach), rank: 2 }]);
+    let id = put(&mut strong, "dummy", 10.0, side);
+    strong.enemy_mut(id).unwrap().health = 999.0;
+    strong.player.pitch = 0.0;
+    let e = go(&mut strong, 0.25, Input::ATTACK);
+    assert!(damage(&e, id) > 0.0, "the 22% thicker bullet should reach {side} m to the side");
+}
+
+#[test]
+fn tightrope_speeds_up_attacks_until_something_hits_you() {
+    let mut s = with("whip", &[item("tightrope")]);
+    s.run.as_mut().unwrap().quirks.clean = 0.0;
+    let base = the(&s).rate(&s.data);
+    assert_eq!(base, 1.0);
+    go(&mut s, 4.0, 0);
+    let four = the(&s).rate(&s.data);
+    assert!((four - 1.24).abs() < 0.02, "{four}");
+    let fill = sim::items::fill(&s.data, the(&s), "tightrope").unwrap();
+    assert!((fill - 0.4).abs() < 0.03, "{fill}");
+    assert!(sim::items::state(&s.data, the(&s), "tightrope").unwrap().contains("+24%"));
+    go(&mut s, 10.0, 0);
+    let top = the(&s).rate(&s.data);
+    assert!((top - 1.6).abs() < 0.001, "{top}");
+    assert_eq!(sim::items::fill(&s.data, the(&s), "tightrope").unwrap(), 1.0);
+    // A hit starts it again.
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).rate(&s.data), 1.0);
+    assert_eq!(sim::items::fill(&s.data, the(&s), "tightrope").unwrap(), 0.0);
+    assert!(sim::items::state(&s.data, the(&s), "tightrope").unwrap().starts_with("Hit"));
+    go(&mut s, 5.0, 0);
+    assert!((the(&s).rate(&s.data) - 1.3).abs() < 0.02);
+}
+
+#[test]
+fn the_strongman_throws_people_further_and_grows_from_throws() {
+    let throw_speed = |all: &[Thing]| {
+        let mut s = with("whip", all);
+        let id = put(&mut s, "dummy", 4.0, 0.0);
+        s.enemy_mut(id).unwrap().health = 999.0;
+        go(&mut s, 0.1, Input::SECOND);
+        assert_eq!(s.arms.holding, Some(id));
+        go(&mut s, 1.0 / HZ as f32, 0);
+        let v = s.enemy(id).unwrap().vel;
+        Vec3::new(v.x, 0.0, v.z).length()
+    };
+    let plain = throw_speed(&[]);
+    let strong = throw_speed(&[Thing::Mask("strongman".into())]);
+    assert!((strong / plain - 1.2).abs() < 0.02, "{strong} and {plain}");
+    let longer = throw_speed(&[Thing::Mask("strongman".into()), Thing::Stitch { mask: "strongman".into(), name: "long_arm".into() }]);
+    assert!((longer / plain - 1.5).abs() < 0.02, "{longer} and {plain}");
+
+    let mut s = with("whip", &[Thing::Mask("strongman".into())]);
+    let first = s.data.masks["strongman"].first;
+    s.run.as_mut().unwrap().masks[0].got = first - 1.0;
+    let id = put(&mut s, "dummy", 4.0, 0.0);
+    s.enemy_mut(id).unwrap().health = 1.0;
+    go(&mut s, 0.1, Input::SECOND);
+    go(&mut s, 0.1, 0);
+    assert_eq!(the(&s).mask("strongman").unwrap().level, 2);
 }
 
 #[test]

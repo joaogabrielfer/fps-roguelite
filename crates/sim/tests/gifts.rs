@@ -545,6 +545,88 @@ fn everything_can_be_tried_out_in_the_grey_room() {
 }
 
 #[test]
+fn the_beggar_works_for_the_whip_and_gauntlets_too() {
+    // It comes up for both, and its text is about the weapon in your hand.
+    for weapon in ["whip", "gauntlets"] {
+        let mut s = cleared(weapon, 0);
+        let mut seen = false;
+        for _ in 0..300 {
+            if let Some(c) = sim::gifts::any_mask(&mut s)
+                && c.what == Thing::Mask("beggar".into())
+            {
+                seen = true;
+            }
+        }
+        assert!(seen, "{weapon}: the Beggar did not come up");
+        let m = &s.data.masks["beggar"];
+        let close = m.close.as_ref().unwrap();
+        let card = Card { what: Thing::Mask("beggar".into()), rank: 0, price: 0 };
+        let say = words(&s.data, the(&s), &card);
+        assert_eq!(say.text, close.text);
+        assert_eq!(say.more, close.grows);
+        assert_eq!(close.row, 4);
+        // No reload stitches for them.
+        let all = everything(&s);
+        assert!(!all.iter().any(|e| matches!(&e.card.what, Thing::Stitch { mask, .. } if mask == "beggar")), "{weapon}");
+    }
+    let s = cleared("shotgun", 0);
+    let card = Card { what: Thing::Mask("beggar".into()), rank: 0, price: 0 };
+    let say = words(&s.data, the(&s), &card);
+    assert_eq!(say.text, "faster reload");
+    assert!(say.more.contains("reload"));
+    let all = everything(&s);
+    assert_eq!(all.iter().filter(|e| matches!(&e.card.what, Thing::Stitch { mask, .. } if mask == "beggar")).count(), 3);
+
+    // Finishing rows of four hits without being hit grows it, and a hit starts the row again.
+    let mut s = cleared("whip", 0);
+    give(&mut s, Thing::Mask("beggar".into()));
+    let at = s.player.pos + sim::look_dir(s.player.yaw, 0.0) * 4.0;
+    put(&mut s, at);
+    let id = s.enemies.last().unwrap().id;
+    s.enemy_mut(id).unwrap().health = 999.0;
+    let one = {
+        let m = the(&s);
+        s.data.masks["beggar"].first + s.data.masks["beggar"].more * (m.mask("beggar").unwrap().level - 1) as f32
+    };
+    s.run.as_mut().unwrap().masks[0].got = one - 1.0;
+    let hit = |s: &mut Sim| {
+        s.step(&Input { yaw: s.player.yaw, buttons: Input::ATTACK, ..Default::default() }, &[]);
+        wait(s, 0.45);
+    };
+    for _ in 0..4 {
+        hit(&mut s);
+    }
+    assert_eq!(the(&s).mask("beggar").unwrap().level, 2);
+    s.run.as_mut().unwrap().masks[0].got = 0.0;
+    for _ in 0..3 {
+        hit(&mut s);
+    }
+    assert_eq!(the(&s).mask("beggar").unwrap().got, 0.0);
+    s.harm(1.0, Vec3::ZERO);
+    wait(&mut s, 0.5);
+    for _ in 0..3 {
+        hit(&mut s);
+    }
+    assert_eq!(the(&s).mask("beggar").unwrap().got, 0.0);
+    hit(&mut s);
+    assert!((the(&s).mask("beggar").unwrap().got - 1.0).abs() < 0.001);
+
+    // The second attack comes back sooner.
+    let cd = |has: bool, weapon: &str| {
+        let mut s = cleared(weapon, 0);
+        if has {
+            give(&mut s, Thing::Mask("beggar".into()));
+        }
+        s.step(&Input { yaw: s.player.yaw, buttons: Input::SECOND, ..Default::default() }, &[]);
+        s.arms.cooldown
+    };
+    for weapon in ["whip", "gauntlets"] {
+        let (a, b) = (cd(false, weapon), cd(true, weapon));
+        assert!((a / b - 1.1).abs() < 0.02, "{weapon}: {a} and {b}");
+    }
+}
+
+#[test]
 fn things_work_in_the_grey_room_as_on_a_run() {
     let mut s = grey("whip");
     tried(&mut s, Thing::Part("drovers_cord".into()), 0);
@@ -691,7 +773,7 @@ fn your_numbers_are_the_ones_the_rules_use() {
         assert!((now.parse::<f32>().unwrap() - hit).abs() < 0.51, "{weapon}: {now} on the sheet, {hit} in a fight");
         let a = s.weapon().unwrap().attack.cooldown;
         let every: f32 = number(&s, "Attack", "Attacks a second").0.parse().unwrap();
-        assert!((every - the(&s).rate() / a).abs() < 0.02);
+        assert!((every - the(&s).rate(&s.data) / a).abs() < 0.02);
         assert_eq!(number(&s, "Attack", "Critical chance").2, Some(true));
         assert_eq!(number(&s, "Second attack", "Damage").2, Some(true));
     }

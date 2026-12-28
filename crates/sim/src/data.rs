@@ -142,6 +142,7 @@ pub struct Crash {
     pub keeps: f32,
     pub passes: f32,
     pub most: f32,
+    pub flies: f32,
     pub bounce: f32,
 }
 
@@ -595,9 +596,17 @@ pub struct RunDef {
     pub body: RunBody,
     pub neighbour: NeighbourDef,
     pub room: RoomRules,
+    pub intro: IntroDef,
     pub level: LevelDef,
     pub cards: BTreeMap<Stat, CardDef>,
 }
+/// How long the short intro before a boss or a small boss holds everything still.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntroDef {
+    pub seconds: f32,
+}
+
 /// A part of the night: some rooms, somebody at the end, and a quiet place.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -828,8 +837,30 @@ pub struct MaskDef {
     /// What it does for everybody else, once they wear it in the ash.
     #[serde(default)]
     pub crowd: String,
+    /// What it is about for weapons that don't reload.
+    #[serde(default)]
+    pub close: Option<CloseDef>,
     #[serde(default)]
     pub stitch: BTreeMap<String, StitchDef>,
+}
+impl MaskDef {
+    /// What it does, how it grows, and the name the rules know that by. `loads` is whether your weapon reloads.
+    pub fn says(&self, loads: bool) -> (&str, &str, &str) {
+        match self.close.as_ref().filter(|_| !loads) {
+            Some(c) => (&c.text, &c.grows, &c.by),
+            None => (&self.text, &self.grows, &self.by),
+        }
+    }
+}
+/// The same mask in other hands.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloseDef {
+    pub text: String,
+    pub grows: String,
+    pub by: String,
+    /// So many hits one after the other are a row, for a weapon that has no row of its own.
+    pub row: u32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -838,6 +869,9 @@ pub struct StitchDef {
     pub text: String,
     #[serde(default)]
     pub magazine: bool,
+    /// The numbers it works with.
+    #[serde(default)]
+    pub much: Vec<f32>,
 }
 
 /// Something that goes on one weapon.
@@ -898,6 +932,12 @@ pub struct ItemDef {
     /// Only a boss leaves it.
     #[serde(default)]
     pub boss: bool,
+    /// It doesn't come up for now. You can still try it in the grey room.
+    #[serde(default)]
+    pub waits: bool,
+    /// Not for these weapons.
+    #[serde(default)]
+    pub not: Vec<String>,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -937,6 +977,16 @@ pub struct BurnDef {
     pub offer_chance: f32,
     pub offer_light: f32,
     pub offer_teeth: u32,
+    /// The button can be up for so many seconds between two presses, and it burns on.
+    pub gap: f32,
+    /// Presses this many seconds after it went out still count as one row.
+    pub row: f32,
+    /// The most presses one row can hold.
+    pub press_most: u32,
+    /// The ring of fire around you when you press the button: how wide, how hard, and how far it pushes.
+    pub ring: f32,
+    pub ring_damage: f32,
+    pub ring_push: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1515,8 +1565,8 @@ impl Data {
         if let Some(w) = s.who.iter().chain([&s.stroller]).find(|w| self.enemies.get(*w).is_none_or(|e| !e.small || e.mind != Mind::Chase)) {
             return Err(format!("night: \"{w}\" has to be an enemy with small = true and mind = \"chase\""));
         }
-        if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 {
-            return Err("run: it needs a room, three cards and a candle that lasts more than 0 seconds".into());
+        if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 || self.run.intro.seconds <= 0.0 {
+            return Err("run: it needs a room, three cards, a candle that lasts more than 0 seconds and an intro that lasts more than 0".into());
         }
         Ok(())
     }
