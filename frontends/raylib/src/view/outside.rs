@@ -29,7 +29,8 @@ const ROOM: f32 = 1.1;
 /// Kept clear of walls, floors and ceilings.
 const MARGIN: f32 = 0.3;
 
-/// What is seen from outside: the big attacks, Handstand, and falling under the Paper Umbrella.
+/// What is seen from outside: the big attacks, Handstand, falling under the Paper Umbrella, and holding the button
+/// to look at yourself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Name {
     WreckingBall,
@@ -38,10 +39,11 @@ pub(super) enum Name {
     BothFeet,
     Handstand,
     Umbrella,
+    Watch,
 }
 
 impl Name {
-    const ALL: [Name; 6] = [Name::WreckingBall, Name::SpinningTop, Name::Stomp, Name::BothFeet, Name::Handstand, Name::Umbrella];
+    const ALL: [Name; 7] = [Name::WreckingBall, Name::SpinningTop, Name::Stomp, Name::BothFeet, Name::Handstand, Name::Umbrella, Name::Watch];
 
     fn word(self) -> &'static str {
         match self {
@@ -51,20 +53,21 @@ impl Name {
             Name::BothFeet => "both_feet",
             Name::Handstand => "handstand",
             Name::Umbrella => "umbrella",
+            Name::Watch => "watch",
         }
     }
     fn parse(s: &str) -> Option<Name> {
         Name::ALL.into_iter().find(|n| n.word() == s)
     }
     fn allowed(self, mode: f32) -> bool {
-        mode >= 1.5 || mode >= 0.5 && matches!(self, Name::WreckingBall | Name::SpinningTop | Name::Umbrella)
+        self == Name::Watch || mode >= 1.5 || mode >= 0.5 && matches!(self, Name::WreckingBall | Name::SpinningTop | Name::Umbrella)
     }
     fn duration(self) -> f32 {
         match self {
             Name::Stomp => 0.62,
             Name::BothFeet => 0.60,
             Name::Handstand => 0.50,
-            Name::WreckingBall | Name::SpinningTop | Name::Umbrella => HELD,
+            Name::WreckingBall | Name::SpinningTop | Name::Umbrella | Name::Watch => HELD,
         }
     }
 }
@@ -119,8 +122,10 @@ pub(super) struct Pose {
 }
 
 pub(super) struct Outside {
-    params: [Params; 6],
+    params: [Params; 7],
     mode: f32,
+    /// The button to see yourself is held.
+    watching: bool,
     /// For pictures: a state at a fixed time after an attack starts.
     force: Option<(Name, f32)>,
     name: Option<Name>,
@@ -143,10 +148,11 @@ pub(super) struct Outside {
 }
 
 impl Outside {
-    fn new(params: [Params; 6]) -> Outside {
+    fn new(params: [Params; 7]) -> Outside {
         Outside {
             params,
             mode: 0.0,
+            watching: false,
             force: None,
             name: None,
             state: State::Off,
@@ -169,8 +175,8 @@ impl Outside {
 
     pub(super) fn load(raw: &Table) -> Result<Outside, String> {
         let t = raw.get("outside").and_then(Value::as_table).ok_or("data/outside.toml is missing")?;
-        let mut params = [Params::default(); 6];
-        let mut seen = [false; 6];
+        let mut params = [Params::default(); 7];
+        let mut seen = [false; 7];
         for (name, v) in t {
             let n = Name::parse(name).ok_or_else(|| format!("data/outside.toml: there is no attack called \"{name}\""))?;
             let table = v.as_table().ok_or_else(|| format!("outside: {name} has to be a table"))?;
@@ -198,9 +204,14 @@ impl Outside {
 
     /// For `--outside NAME:SECONDS`.
     pub(super) fn force(&mut self, name: &str, at: f32) -> Result<(), String> {
-        let n = Name::parse(name).ok_or_else(|| format!("--outside has no attack \"{name}\", only wrecking_ball, spinning_top, stomp, both_feet, handstand and umbrella"))?;
+        let n = Name::parse(name).ok_or_else(|| format!("--outside has no attack \"{name}\", only wrecking_ball, spinning_top, stomp, both_feet, handstand, umbrella and watch"))?;
         self.force = Some((n, at.max(0.0)));
         Ok(())
+    }
+
+    /// The button to see yourself is held, or let go.
+    pub(super) fn watch(&mut self, on: bool) {
+        self.watching = on;
     }
 
     pub(super) fn cover(&self) -> f32 {
@@ -219,13 +230,29 @@ impl Outside {
     /// Ends at once and does not start again until the attack that was going stops.
     pub(super) fn hurt(&mut self, sim: &Sim) {
         let spin = spins(sim);
-        let active = self.active_name(sim, spin).or(self.name);
+        let active = self.active_name(sim, spin).or(self.name.filter(|n| *n != Name::Watch));
+        self.hush = active;
+        self.clear_pose();
+        if self.watching {
+            // Still looking at yourself: an attack camera goes back to the held view instead of your eyes.
+            self.cover = 0.0;
+            if self.name == Some(Name::Watch) && matches!(self.state, State::Hold) {
+                return;
+            }
+            if self.name.is_some() {
+                let from = match self.state {
+                    State::Out(t) => From::Out { t, params: self.old_params() },
+                    State::Back { t: b, start, params } => From::Back { b, start, params },
+                    State::Hold | State::Turn { .. } | State::Off => From::Hold(self.old_params()),
+                };
+                self.start_turn(Name::Watch, from);
+                return;
+            }
+        }
         self.name = None;
         self.state = State::Off;
         self.drift = 0.0;
         self.cover = 0.0;
-        self.hush = active;
-        self.clear_pose();
     }
 
     pub(super) fn reset(&mut self) {
@@ -309,7 +336,7 @@ impl Outside {
             self.hurt(sim);
             return;
         }
-        if self.mode < 0.5 {
+        if self.mode < 0.5 && !self.watching {
             if !matches!(self.state, State::Off) || self.name.is_some() {
                 self.reset();
             }
@@ -339,7 +366,8 @@ impl Outside {
             return;
         }
 
-        let want = self.active_name(sim, spin).filter(|n| n.allowed(self.mode));
+        let want = if self.mode >= 0.5 { self.active_name(sim, spin).filter(|n| n.allowed(self.mode)) } else { None };
+        let want = want.or_else(|| self.watching.then_some(Name::Watch));
         let want = self.step(want, sim, dt);
         let active = if let State::Turn { .. } = self.state { self.name } else { want };
         self.update_pose(active, sim, None, dt);
@@ -459,7 +487,7 @@ impl Outside {
             Name::Stomp | Name::BothFeet => sim.arms.since_second,
             Name::Handstand => sim.player.since_hands,
             Name::WreckingBall => sim.arms.held_for,
-            Name::SpinningTop | Name::Umbrella => 0.0,
+            Name::SpinningTop | Name::Umbrella | Name::Watch => 0.0,
         };
         let age = age.clamp(0.0, n.duration().max(OUT));
         let state = if age >= OUT { State::Hold } else { State::Out(age) };
@@ -565,7 +593,7 @@ impl Outside {
                 Name::Stomp | Name::BothFeet => forced.unwrap_or(sim.arms.since_second),
                 Name::Handstand => forced.unwrap_or(sim.player.since_hands),
                 Name::WreckingBall => forced.unwrap_or(sim.arms.held_for),
-                Name::SpinningTop | Name::Umbrella => 0.0,
+                Name::SpinningTop | Name::Umbrella | Name::Watch => 0.0,
             };
             if n == Name::SpinningTop {
                 self.pose_spin = forced.map_or(self.pose_spin + dt * 18.0, |t| t * 18.0);
@@ -587,7 +615,7 @@ impl Outside {
                 Name::Stomp | Name::BothFeet => forced.unwrap_or(sim.arms.since_second),
                 Name::Handstand => forced.unwrap_or(sim.player.since_hands),
                 Name::WreckingBall => forced.unwrap_or(sim.arms.held_for),
-                Name::SpinningTop | Name::Umbrella => 0.0,
+                Name::SpinningTop | Name::Umbrella | Name::Watch => 0.0,
             };
             if n == Name::SpinningTop {
                 self.pose_spin = forced.map_or(0.0, |t| t * 18.0);
@@ -682,7 +710,8 @@ impl Outside {
     }
 
     pub(super) fn lens(&self, sim: &Sim, eye: Vec3, look: (f32, f32), base_fov: f32) -> Option<Lens> {
-        if self.mode < 0.5 || matches!(self.state, State::Off) {
+        let watching = self.watching || self.name == Some(Name::Watch);
+        if matches!(self.state, State::Off) || self.mode < 0.5 && !watching {
             return None;
         }
         let aim = Self::aim_point(sim, eye, look);
@@ -1000,6 +1029,63 @@ mod tests {
         assert!(last < floor && floor - last < 0.45, "{last} {floor}");
         assert_eq!(fall(&mut sim, 1.5, Input::JUMP).0, None, "a hop");
         assert_eq!(fall(&mut sim, 8.0, 0).0, None, "without the button");
+    }
+
+    #[test]
+    fn holding_the_button_shows_you_and_never_fights_an_attack() {
+        let (data, mut sim, mut out) = open();
+        let feel = Feel::load(&data.raw, &crate::feel::Settings::default()).unwrap();
+        let eye = sim.player.eye(&sim.data.movement);
+        let look = (sim.player.yaw, 0.0);
+        let dt = 1.0 / 120.0;
+        out.watch(true);
+        for _ in 0..30 {
+            out.animate(&sim, &feel, dt);
+        }
+        assert_eq!(out.name, Some(Name::Watch));
+        let lens = out.lens(&sim, eye, look, 90.0).expect("not outside");
+        assert!(lens.you && lens.at.distance(eye) > 1.0 && lens.light > 0.0);
+        // The same works with the outside setting off, because you asked for it.
+        let mut off = Outside::load(&data.raw).unwrap();
+        off.mode = 0.0;
+        off.watch(true);
+        for _ in 0..30 {
+            off.step(Some(Name::Watch), &sim, dt);
+        }
+        assert!(off.lens(&sim, eye, look, 90.0).is_some());
+
+        // An attack takes the camera smoothly, and lets it come back when it's done.
+        let mut last = lens.at;
+        let mut jump = 0.0f32;
+        for _ in 0..40 {
+            sim.player.since_hands = 0.0;
+            out.animate(&sim, &feel, dt);
+            let now = out.lens(&sim, eye, look, 90.0).expect("camera dropped").at;
+            jump = jump.max(now.distance(last));
+            last = now;
+        }
+        assert_eq!(out.name, Some(Name::Handstand));
+        assert!(jump < 0.6, "camera jumped {jump} m into the attack");
+        sim.player.since_hands = 9.0;
+        for _ in 0..50 {
+            out.animate(&sim, &feel, dt);
+        }
+        assert_eq!(out.name, Some(Name::Watch), "it should come back to you");
+        // Getting hurt while holding still shows you.
+        out.hurt(&sim);
+        for _ in 0..20 {
+            out.animate(&sim, &feel, dt);
+        }
+        assert_eq!(out.name, Some(Name::Watch));
+        // Let go: back into your own eyes, and the mask covers the way back.
+        out.watch(false);
+        let mut covered = false;
+        for _ in 0..80 {
+            out.animate(&sim, &feel, dt);
+            covered |= out.cover() > 0.0;
+        }
+        assert!(out.name.is_none() && matches!(out.state, State::Off) && covered);
+        assert!(out.lens(&sim, eye, look, 90.0).is_none());
     }
 
     #[test]

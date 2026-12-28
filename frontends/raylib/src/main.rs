@@ -1133,6 +1133,7 @@ fn play() -> Result<(), String> {
             }
         }
         let choosing = choosing || tip.is_some();
+        view.watch(keys.held("third") && !menu.open && !choosing && !over && watching.is_none());
 
         if !menu.open {
             played += dt;

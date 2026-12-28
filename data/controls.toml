@@ -27,6 +27,7 @@ revolver = ["THREE"]
 gauntlets = ["FOUR"]
 restart = ["T"]
 try = ["V"]             # the next version of your second attack
+third = ["H"]           # hold to see yourself from outside. It only changes the picture
 crowd = ["B"]
 clear = ["X"]
 place = ["G"]

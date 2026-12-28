@@ -138,7 +138,7 @@ const SETTINGS: usize = 14;
 /// The last of them starts something.
 const BENCH: usize = SETTINGS - 1;
 
-const KEYS: [(&str, &str); 17] = [
+const KEYS: [(&str, &str); 18] = [
     ("jump", "Jump. Press it as you land to turn a fall into height"),
     ("slide", "Slide. In the air: slam"),
     ("attack", "Attack"),
@@ -146,6 +146,7 @@ const KEYS: [(&str, &str); 17] = [
     ("burn", "Burn your candle, and run faster"),
     ("gear", "Your gear"),
     ("reload", "Reload"),
+    ("third", "Hold to see yourself from outside"),
     ("bag", "What you carry, in a run"),
     ("try", "Next version of the second attack"),
     ("restart", "Time trial from the start (grey room)"),

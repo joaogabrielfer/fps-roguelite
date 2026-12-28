@@ -2192,6 +2192,11 @@ impl View {
         self.mask = 0.0;
     }
 
+    /// Holding the button to see yourself from outside. Only the picture changes.
+    pub fn watch(&mut self, on: bool) {
+        self.outside.watch(on);
+    }
+
     /// For pictures: shows an attack from outside at a fixed time after it starts.
     pub fn set_outside(&mut self, name: &str, at: f32) -> Result<(), String> {
         self.outside.force(name, at)
