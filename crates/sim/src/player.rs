@@ -211,6 +211,29 @@ impl Player {
     }
 
     /// Thrown back up by something you landed on.
+    /// A jump pressed just before or as you land, for Coffin Springs. It uses up the press.
+    pub(crate) fn spring_press(&mut self, window: f32) -> bool {
+        let timed = self.since_jump <= window;
+        if timed {
+            self.jump_ready = false;
+        }
+        timed
+    }
+    /// Off the ground again from a spring: it keeps your speed and adds a little.
+    pub(crate) fn spring(&mut self, up: f32, add: f32, m: &Movement) {
+        self.gain(add, m);
+        self.vel.y = up;
+        (self.on_ground, self.sliding, self.slamming) = (false, false, false);
+        self.jumped = true;
+        self.jump_ready = false;
+        self.since_ground = LONG_AGO;
+        self.peak = self.pos.y;
+        self.from = None;
+        self.fresh = 1.0;
+        self.kicked = None;
+    }
+
+    /// Thrown back up by something you landed on.
     pub fn bounce(&mut self, m: &Movement) {
         self.vel.y = m.slam.bounce_min.max(-self.vel.y * m.slam.bounce_keep);
         self.gain(m.slam.bounce_gain, m);

@@ -39,6 +39,8 @@ pub struct Flame {
     /// False Step: which way, seconds left, and how fast you were.
     dash: Option<(Vec3, f32, f32)>,
     pub dash_rest: f32,
+    /// Coffin Springs: bounces in a row, up to the most that add speed.
+    pub springs: u32,
     /// What lies in this room and only shows in good light.
     pub offers: Vec<Vec3>,
 }
@@ -340,10 +342,10 @@ fn dash(sim: &mut Sim, input: &Input, pressed: u8, data: &Data) {
 }
 
 /// Right after you moved, while the landing of this step can still be seen.
-pub(crate) fn moved(sim: &mut Sim, input: &Input) {
+pub(crate) fn moved(sim: &mut Sim, _input: &Input) {
     let data = sim.data.clone();
     let landed = sim.events.iter().find_map(|e| match e {
-        Event::Land { fall, .. } => Some(*fall),
+        Event::Land { fall, slam, .. } => Some((*fall, *slam)),
         _ => None,
     });
     let p = &mut sim.player;
@@ -360,16 +362,35 @@ pub(crate) fn moved(sim: &mut Sim, input: &Input) {
     if burning && p.on_ground && r.item("ballast") && sim.events.iter().any(|e| matches!(e, Event::Land { slam: true, .. })) {
         sim.fires.push(Fire { at: p.pos, wide: much(&data, "ballast", 4) * lantern, left: much(&data, "ballast", 5), damage: data.run.burn.fire, next: 0.0 });
     }
-    // Coffin Springs send you up again.
-    if let Some(fall) = landed.filter(|_| p.on_ground && input.has(Input::JUMP) && r.item("coffin_springs")) {
-        let up = (fall * much(&data, "coffin_springs", 0)).clamp(data.movement.jump.speed, much(&data, "coffin_springs", 1));
-        // Twice as high takes this much more speed.
-        p.vel.y = up * if burning { std::f32::consts::SQRT_2 } else { 1.0 };
-        (p.on_ground, p.sliding, p.slamming) = (false, false, false);
-        let at = p.pos;
-        sim.events.push(Event::Boing { at });
-        if burning {
-            ring(sim, at, much(&data, "coffin_springs", 3), much(&data, "coffin_springs", 4), 7.0, Flare::Springs);
+    // Coffin Springs send you up again, when the jump is pressed as you land.
+    if r.item("coffin_springs") {
+        if let Some((fall, slam)) = landed.filter(|_| p.on_ground) {
+            let window = much(&data, "coffin_springs", 8);
+            if p.spring_press(window) {
+                let mut up = (fall * much(&data, "coffin_springs", 0)).clamp(much(&data, "coffin_springs", 7), much(&data, "coffin_springs", 1));
+                // A slam, or burning the candle, throws you twice as high. That takes this much more speed.
+                if slam {
+                    up *= std::f32::consts::SQRT_2;
+                }
+                if burning {
+                    up *= std::f32::consts::SQRT_2;
+                }
+                let most = much(&data, "coffin_springs", 6) as u32;
+                let before = r.flame.springs;
+                let row = (before + 1).min(most);
+                r.flame.springs = row;
+                // Each bounce in a row adds a little speed, up to the limit.
+                let add = if before < most { much(&data, "coffin_springs", 5) } else { 0.0 };
+                let legs = r.legs.clone();
+                p.spring(up, add, &legs);
+                let at = p.pos;
+                sim.events.push(Event::Boing { at });
+                if burning {
+                    ring(sim, at, much(&data, "coffin_springs", 3), much(&data, "coffin_springs", 4), 7.0, Flare::Springs);
+                }
+            } else {
+                r.flame.springs = 0;
+            }
         }
     }
 }
@@ -464,7 +485,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let f = &mut r.flame;
     (f.burning, f.pressed, f.out, f.lure, f.dash) = (false, None, 0.0, None, None);
-    (f.gap, f.presses, f.since_out) = (0.0, 0, 9.0);
+    (f.gap, f.presses, f.since_out, f.springs) = (0.0, 0, 9.0, 0);
     f.offers.clear();
     if r.practice || r.place().kind != Stop::Room {
         return;

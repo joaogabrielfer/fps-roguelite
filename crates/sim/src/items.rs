@@ -196,6 +196,7 @@ pub fn fill(data: &Data, r: &Run, id: &str) -> Option<f32> {
             let most = much(data, id, 1).max(0.001);
             Some((r.quirks.clean * much(data, id, 0) / most).clamp(0.0, 1.0))
         }
+        "coffin_springs" => Some((r.flame.springs as f32 / much(data, id, 6).max(1.0)).clamp(0.0, 1.0)),
         _ => None,
     }
 }
@@ -224,6 +225,7 @@ pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
             let speed = (much(data, id, 0) * q.clean).min(much(data, id, 1)) * 100.0;
             if speed <= 0.0 { "Hit since you came in. It starts again".into() } else { format!("+{speed:.0}% attack speed until something hits you") }
         }
+        "coffin_springs" => format!("{} of {} bounces in a row", r.flame.springs, much(data, id, 6) as u32),
         "letter_to_yourself" if q.found_letter => "You found it".into(),
         "letter_to_yourself" if q.letter.is_some() => "It lies in this room".into(),
         _ => return None,

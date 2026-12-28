@@ -236,8 +236,8 @@ much = [30, 0.22, 0.9, 1.05, 2.0, 1.4] # speed at rest, seconds, seconds between
 [coffin_springs]
 kind = "gear"
 name = "Coffin Springs"
-text = "Hold jump as you land and you bounce. While you burn your candle twice as high, with a ring of fire"
-much = [0.78, 21, 1.07, 4.2, 34] # part of the fall, the most, jumping, how wide the ring is, how hard
+text = "Jump just as you land to bounce. A slam bounces twice as high, and each bounce in a row adds speed. While you burn your candle twice as high, with a ring of fire"
+much = [0.78, 21, 1.07, 4.2, 34, 3.0, 5, 12.5, 0.14] # part of the fall, the most, jumping, how wide the ring is, how hard, speed for each bounce in a row, how many in a row count, the least a bounce throws you, and seconds a press counts as timed
 [comet_tail]
 kind = "gear"
 name = "Comet Tail"

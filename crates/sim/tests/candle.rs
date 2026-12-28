@@ -295,25 +295,181 @@ fn false_step_always_adds_speed_and_goes_further_the_faster_you_are() {
     assert!(slow_top >= slow_min && slow_min > 25.0, "{slow_min} {slow_top}");
 }
 
-#[test]
-fn coffin_springs_bounce_twice_as_high_while_you_burn() {
-    let high = |buttons: u8| {
-        let mut s = quiet(&["coffin_springs"]);
-        go(&mut s, 0.1, buttons & !Input::JUMP, 0.0);
-        s.player.pos.y = 4.0;
-        s.player.on_ground = false;
-        go(&mut s, 0.2, buttons & !Input::JUMP, 0.0);
-        let e = go(&mut s, 0.5, buttons, 0.0);
-        let mut top = 0.0f32;
-        assert!(has(&e, |e| matches!(e, Event::Boing { .. })), "{e:?} {:?}", s.player.pos);
-        for _ in 0..HZ {
-            go(&mut s, 1.0 / HZ as f32, buttons & !Input::JUMP, 0.0);
+/// The open stretch of the grey room, with these on you.
+fn open(items: &[&str]) -> Sim {
+    let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+    s.enemies.clear();
+    let mut todo: Vec<Command> = items.iter().map(|i| Command::Try { what: sim::gifts::Thing::Item(i.to_string()), rank: 0 }).collect();
+    todo.push(Command::Safe(true));
+    s.step(&Input::default(), &todo);
+    (s.player.pos, s.player.vel, s.player.yaw) = (Vec3::new(-80.0, 0.0, 45.0), Vec3::ZERO, 0.0);
+    go(&mut s, 0.1, 0, 0.0);
+    s
+}
+
+/// Falls from `height` and presses jump just before touching the ground. Gives the events and the highest point after.
+fn timed_bounce(items: &[&str], height: f32, slam: bool, burn: bool) -> (Vec<Event>, f32, Sim) {
+    let mut s = open(items);
+    s.safe = true;
+    if burn {
+        go(&mut s, 0.05, Input::BURN, 0.0);
+    }
+    s.player.pos.y = height;
+    s.player.on_ground = false;
+    s.player.vel = Vec3::ZERO;
+    let mut all = vec![];
+    let mut bounced = false;
+    let mut top = 0.0f32;
+    for _ in 0..(2.0 * HZ as f32) as u32 {
+        let mut buttons = if burn { Input::BURN } else { 0 };
+        if slam && !s.player.on_ground && s.player.vel.y > -20.0 && !bounced {
+            buttons |= Input::SLIDE;
+        }
+        // Press jump once, when the ground is a few steps away.
+        if !bounced && !s.player.on_ground && s.player.vel.y < 0.0 && s.player.pos.y < 0.9 {
+            buttons |= Input::JUMP;
+        }
+        s.step(&Input { yaw: s.player.yaw, buttons, ..Default::default() }, &[]);
+        s.check().unwrap();
+        all.extend(s.events.clone());
+        if s.events.iter().any(|e| matches!(e, Event::Boing { .. })) {
+            bounced = true;
+        }
+        if bounced {
             top = top.max(s.player.pos.y);
         }
-        (top, has(&e, |e| matches!(e, Event::Flare { what: Flare::Springs, .. })))
+    }
+    (all, top, s)
+}
+
+#[test]
+fn coffin_springs_bounce_twice_as_high_while_you_burn() {
+    let (a, a_top, _) = timed_bounce(&["coffin_springs"], 4.0, false, false);
+    let (b, b_top, _) = timed_bounce(&["coffin_springs"], 4.0, false, true);
+    assert!(has(&a, |e| matches!(e, Event::Boing { .. })), "{a:?}");
+    assert!(has(&b, |e| matches!(e, Event::Boing { .. })));
+    assert!(!has(&a, |e| matches!(e, Event::Flare { what: Flare::Springs, .. })));
+    assert!(has(&b, |e| matches!(e, Event::Flare { what: Flare::Springs, .. })));
+    assert!((1.7..2.3).contains(&(b_top / a_top)), "{a_top} {b_top}");
+}
+
+#[test]
+fn coffin_springs_need_a_timed_jump_and_a_slam_bounces_twice_as_high() {
+    // Holding jump all the way down doesn't bounce.
+    let mut s = open(&["coffin_springs"]);
+    go(&mut s, 0.1, Input::JUMP, 0.0);
+    s.player.pos.y = 4.0;
+    s.player.vel = Vec3::ZERO;
+    s.player.on_ground = false;
+    let e = go(&mut s, 1.0, Input::JUMP, 0.0);
+    assert!(!has(&e, |e| matches!(e, Event::Boing { .. })), "{e:?}");
+    assert!(s.player.on_ground, "still in the air at {:?}, {:?}", s.player.pos, s.player.vel);
+    // A press right before landing bounces, and a slam bounces twice as high.
+    let (_, plain, _) = timed_bounce(&["coffin_springs"], 4.0, false, false);
+    let (e, hard, _) = timed_bounce(&["coffin_springs"], 4.0, true, false);
+    assert!(has(&e, |e| matches!(e, Event::Boing { .. })));
+    assert!(hard > plain * 1.8, "slam went {hard} m, plain {plain} m");
+    // The row shows its limit, and a missed landing clears it.
+    let mut s = open(&["coffin_springs"]);
+    let mut row = 0;
+    for height in [2.0, 2.0] {
+        s.player.pos = Vec3::new(-80.0, height, 45.0);
+        s.player.on_ground = false;
+        s.player.vel = Vec3::ZERO;
+        let mut bounced = false;
+        for _ in 0..(1.0 * HZ as f32) as u32 {
+            let mut buttons = 0;
+            if !s.player.on_ground && s.player.vel.y < 0.0 && s.player.pos.y < 0.9 {
+                buttons |= Input::JUMP;
+            }
+            s.step(&Input { yaw: s.player.yaw, buttons, ..Default::default() }, &[]);
+            if s.events.iter().any(|e| matches!(e, Event::Boing { .. })) {
+                bounced = true;
+                break;
+            }
+        }
+        assert!(bounced);
+        row += 1;
+        assert_eq!(the(&s).flame.springs, row);
+        assert!(sim::items::fill(&s.data, the(&s), "coffin_springs").unwrap() > 0.0);
+    }
+    s.player.vel = Vec3::ZERO;
+    s.player.pos.y = 0.5;
+    s.player.on_ground = false;
+    go(&mut s, 0.6, 0, 0.0);
+    assert_eq!(the(&s).flame.springs, 0);
+}
+
+#[test]
+fn coffin_springs_add_speed_in_a_row_up_to_the_limit() {
+    let mut s = open(&["coffin_springs"]);
+    let mut speeds = vec![];
+    let mut row = 0;
+    // Start with a jump, then bounce on every landing for a while.
+    let mut jumped = false;
+    for _ in 0..(8.0 * HZ as f32) as u32 {
+        let mut buttons = 0;
+        if !jumped && s.player.on_ground {
+            buttons = Input::JUMP;
+            jumped = true;
+        } else if !s.player.on_ground && s.player.vel.y < 0.0 && s.player.pos.y < 0.9 && s.player.since_jump > 0.3 {
+            buttons = Input::JUMP;
+        }
+        s.step(&Input { yaw: s.player.yaw, z: 1.0, buttons, ..Default::default() }, &[]);
+        s.check().unwrap();
+        if s.events.iter().any(|e| matches!(e, Event::Boing { .. })) {
+            row += 1;
+            speeds.push(s.player.speed());
+            if row == 1 {
+                assert!(sim::items::fill(&s.data, the(&s), "coffin_springs").unwrap() > 0.0);
+            }
+        }
+    }
+    let most = s.data.items["coffin_springs"].much[6] as usize;
+    assert!(row > most, "only {row} bounces: {speeds:?}");
+    assert!(speeds[0] > 8.0, "a bounce kept your speed: {}", speeds[0]);
+    assert!(speeds[most - 1] > speeds[0] + 4.0, "it added speed in a row: {speeds:?}");
+    assert!(speeds[most] <= speeds[most - 1] + 0.05, "past the limit it adds no more: {speeds:?}");
+    assert!(speeds.windows(most).all(|w| w.windows(2).all(|q| q[1] >= q[0] - 0.05)), "{speeds:?}");
+}
+
+#[test]
+fn coffin_springs_beat_plain_jumping_over_a_hundred_metres() {
+    let start = |items: &[&str]| {
+        let mut s = Sim::new(data(), "grey_room", 3).unwrap();
+        let mut todo: Vec<Command> = items.iter().map(|i| Command::Try { what: sim::gifts::Thing::Item(i.to_string()), rank: 0 }).collect();
+        todo.push(Command::Safe(true));
+        s.step(&Input::default(), &todo);
+        (s.player.pos, s.player.vel, s.player.yaw) = (Vec3::new(-80.0, 0.0, 45.0), Vec3::ZERO, 0.0);
+        go(&mut s, 0.1, 0, 0.0);
+        s
     };
-    let (a, b) = (high(Input::JUMP), high(Input::JUMP | Input::BURN));
-    assert!(!a.1 && b.1 && (1.7..2.3).contains(&(b.0 / a.0)), "{a:?} {b:?}");
+    let run = |mut s: Sim, springs: bool| {
+        let from = s.player.pos.z;
+        let mut started = false;
+        for tick in 0..(40.0 * HZ as f32) as u32 {
+            let mut buttons = 0;
+            if springs {
+                if !started && s.player.on_ground {
+                    buttons = Input::JUMP;
+                    started = true;
+                } else if !s.player.on_ground && s.player.vel.y < 0.0 && s.player.pos.y < 0.9 && s.player.since_jump > 0.3 {
+                    buttons = Input::JUMP;
+                }
+            } else if s.player.on_ground && s.player.since_jump > 0.2 {
+                buttons = Input::JUMP;
+            }
+            s.step(&Input { yaw: s.player.yaw, z: 1.0, buttons, ..Default::default() }, &[]);
+            s.check().unwrap();
+            if from - s.player.pos.z >= 100.0 {
+                return tick as f32 / HZ as f32;
+            }
+        }
+        panic!("didn't get 100 metres in 40 seconds");
+    };
+    let plain = run(start(&[]), false);
+    let springs = run(start(&["coffin_springs"]), true);
+    assert!(springs < plain * 0.75, "plain jumping {plain:.2} s, springs {springs:.2} s");
 }
 
 #[test]
