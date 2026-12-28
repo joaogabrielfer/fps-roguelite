@@ -13,8 +13,7 @@ pub fn words(r: Rule) -> (&'static str, &'static str) {
     match r {
         Rule::Ground => ("No ground", "You stayed on the ground"),
         Rule::Still => ("No standing still", "You stood still"),
-        Rule::Reload => ("No reloading", "You reloaded"),
-        Rule::Miss => ("No missing", "You missed"),
+        Rule::Second => ("No second attack", "You used your second attack"),
     }
 }
 /// Every judge has a colour of their own, on their tag up here and over their head.
@@ -134,15 +133,32 @@ impl Hud<'_> {
         }
         let spared = matches!(&b.kind, Kind::King(k) if k.silent.is_none());
         let open = matches!(&b.kind, Kind::Flood(f) if f.open > 0.0);
-        let n = b.who.len().max(1);
-        let each = (long * grow - gap * (n - 1) as f32) / n as f32;
-        for (i, id) in b.who.iter().enumerate() {
-            let part = sim.enemy(*id).filter(|e| e.alive()).map_or(0.0, |e| e.health / (b.most / n as f32)).clamp(0.0, 1.0);
-            let x = mid - long * grow * 0.5 + (each + gap) * i as f32;
-            let c = if spared { [126, 112, 120] } else if open { GOLD } else { RED };
-            self.bar(x, y, each.max(1.0), high, part, c);
+        let c = if spared { [126, 112, 120] } else if open { GOLD } else { RED };
+        let rounds = b.rounds.max(1) as usize;
+        if rounds > 1 {
+            // One bar split into a part for each round. Each part drains to the left of the next.
+            let gap = self.px(8.0);
+            let each = (long * grow - gap * (rounds - 1) as f32) / rounds as f32;
+            let total = (b.health / b.most.max(1.0)).clamp(0.0, 1.0);
+            for i in 0..rounds {
+                let x = mid - long * grow * 0.5 + (each + gap) * i as f32;
+                let part = (total * rounds as f32 - i as f32).clamp(0.0, 1.0);
+                self.bar(x, y, each.max(1.0), high, part, if part > 0.0 { c } else { [72, 56, 66] });
+            }
+        } else {
+            let n = b.who.len().max(1);
+            let each = (long * grow - gap * (n - 1) as f32) / n as f32;
+            for (i, id) in b.who.iter().enumerate() {
+                let part = sim.enemy(*id).filter(|e| e.alive()).map_or(0.0, |e| e.health / (b.most / n as f32)).clamp(0.0, 1.0);
+                let x = mid - long * grow * 0.5 + (each + gap) * i as f32;
+                self.bar(x, y, each.max(1.0), high, part, c);
+            }
         }
         let mut under = self.px(17.0);
+        if b.freeing.is_some() {
+            self.say_mid("It breaks free", mid, y + under + self.px(4.0), 2, GOLD);
+            under += self.px(28.0);
+        }
         match &b.kind {
             Kind::King(k) if spared => {
                 // The drums that still play.

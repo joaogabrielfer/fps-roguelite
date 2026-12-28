@@ -92,7 +92,7 @@ impl View {
         for (what, mesh) in &self.scenes[&self.now].movers {
             let at = match what {
                 What::Float(i, model, mid) => {
-                    let by = self.rail(sim, *i, k);
+                    let by = self.rail(sim, *i, k) + crate::intro::float_offset(sim);
                     if let Some(m) = self.things.get(model) {
                         let look = crowd::Look { light: self.light_of(super::FLOATS + *i as u32), ..Default::default() };
                         crowd.add(m, 0, Mat4::from_translation(*mid + by), &look);
@@ -285,7 +285,7 @@ pub fn things(files: &crate::files::Files, data: &sim::Data) -> Result<BTreeMap<
     let mut names: Vec<&String> = floats.chain(worn).chain(whole).filter(|n| !n.is_empty()).collect();
     names.sort();
     names.dedup();
-    let mine = ["iron_ball", "open_umbrella"].map(String::from);
+    let mine = ["iron_ball", "open_umbrella", "stand_leg_1", "stand_leg_2", "sign_still", "sign_ground", "sign_second", "bad_mark"].map(String::from);
     names.extend(&mine);
     names.into_iter().map(|n| Ok((n.clone(), models::copies(files, n)?))).collect()
 }

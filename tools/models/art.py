@@ -792,6 +792,14 @@ def pic_item_snuffer():
     return woodcut(m, 0, 4, lines=17, n=256, seed=54, chips=0, fill=0.96)
 
 
+def pic_item_tightrope():
+    from cuts import lathe, limb, tube, curve
+    m = tube([(-0.78, -0.40, 0), (0, -0.50, 0), (0.78, -0.40, 0)], 0.055, 6, "rope") + tube(curve([(-0.72, 0.00, -0.1), (0, 0.16, -0.1), (0.72, 0.00, -0.1)], 4), 0.050, 6, "wood")
+    m = m + limb([(0, -0.46, 0), (0.02, -0.18, 0), (0, 0.06, 0)], [0.07, 0.10, 0.13], "cloth0", 7, 1) + limb([(0.04, 0.02, 0), (0.30, -0.16, 0)], [0.11, 0.06], "cloth0", 7, 1) + limb([(0, 0.02, 0), (0, 0.38, 0)], [0.13, 0.19], "cloth0", 7, 0.8)
+    m = m + limb([(0, 0.40, 0), (0, 0.50, 0), (0, 0.64, 0), (0, 0.72, 0)], [0.06, 0.14, 0.14, 0.06], "skin", 9, 1)
+    return woodcut(m, 0, 4, lines=17, n=256, seed=56, chips=0, fill=0.96)
+
+
 def pic_stitch():
     return woodcut(things.stitch(), 0, 6, lines=26, seed=52, chips=0)
 

@@ -282,15 +282,20 @@ laid = [{ file = "on_spinning_top", at = [-0.165, 0.020, 0.0], turn = [0.0, 8.0,
 [whip.flail_grip]
 hand = [{ file = "on_flail_grip" }]
 laid = [{ file = "on_flail_grip" }]
-moves = { Cord = { hand = [0.0, 0.0, -0.120] } }
+hides = ["handle"]
+moves = { Cord = { hand = [-0.105, -0.025, -0.262] } }
 
 [whip.fishermans_reel]
-hand = [{ file = "on_fishermans_reel" }, { file = "on_reel_crank", at = [-0.040, 0.082, -0.165], roll = 0.12 }]
+hand = [{ file = "on_fishermans_reel" }, { file = "on_reel_crank", at = [-0.048, 0.0257, -0.150], roll = 0.12 }]
 laid = [{ file = "on_fishermans_reel" }]
+hides = ["handle"]
+moves = { Cord = { hand = [0.0, 0.002, -0.036] } }
 
+# A claw. Each finger turns around its own x, at its origin: that opens and closes it.
 [whip.wrecking_ball]
-hand = [{ file = "on_wrecking_ball" }]
-laid = [{ file = "on_wrecking_ball" }]
+hand = [{ file = "on_wrecking_ball" }, { file = "on_claw_finger", at = [-0.0, 0.0717, -0.236], turn = [0.0, 0.0, 0.0] }, { file = "on_claw_finger", at = [-0.0346, 0.0117, -0.236], turn = [0.0, 0.0, 120.0] }, { file = "on_claw_finger", at = [0.0346, 0.0117, -0.236], turn = [0.0, 0.0, 240.0] }]
+laid = [{ file = "on_wrecking_ball" }, { file = "on_claw_finger", at = [-0.236, 0.0576, 0.0], turn = [0.0, 0.0, 0.0] }, { file = "on_claw_finger", at = [-0.236, -0.0024, 0.0346], turn = [120.0, 0.0, 0.0] }, { file = "on_claw_finger", at = [-0.236, -0.0024, -0.0346], turn = [240.0, 0.0, 0.0] }]
+hides = ["handle"]
 
 [whip.ball_and_chain]
 hand = [{ file = "on_ball_and_chain" }]

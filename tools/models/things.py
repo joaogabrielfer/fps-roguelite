@@ -284,6 +284,107 @@ def mask_penitent():
     return m
 
 
+def mask_lantern():
+    # The sun from the banners of Olinda, hollow, with a fire inside that shows wherever there is a hole.
+    g = [(ball((0, 0.0, 0), (0.285, 0.285, 0.19)), "skin", 0), (ball((0, -0.20, -0.09), (0.13, 0.085, 0.09)), "skin", 0.06), (stick((0, 0.13, -0.18), (0, 0.025, -0.245), 0.022, 0.040), "nose", 0.03),
+         (ball((0, -0.128, -0.20), (0.150, 0.062, 0.16)), "ink", 0.014, "cut"), (path(curve([(-0.135, -0.090, -0.150), (0, -0.056, -0.205), (0.135, -0.090, -0.150)], 5), 0.020), "lip", 0.012)]
+    for d in (-1, 1):
+        g += [(ball((d * 0.185, -0.055, -0.135), (0.080, 0.072, 0.060)), "cheek", 0.025), (path(curve([(d * 0.035, 0.150, -0.205), (d * 0.10, 0.225, -0.175), (d * 0.205, 0.195, -0.115)], 5), [0.016, 0.022, 0.026, 0.028, 0.028, 0.026, 0.022, 0.017, 0.012, 0.009, 0.006]), "brow", 0.012),
+              (ball((d * 0.112, 0.085, -0.20), (0.066, 0.066, 0.12)), "ink", 0.010, "cut")]
+        # Punched like the tin of a lantern.
+        for a, r in ((0.10, 0.245), (0.42, 0.240), (-0.20, 0.245)):
+            g.append((ball((d * math.cos(a) * r, math.sin(a) * r + 0.02, -0.10), (0.013, 0.013, 0.09)), "ink", 0.003, "cut"))
+    for x, y in ((0, 0.205), (-0.050, 0.248), (0.050, 0.248)):
+        g.append((ball((x, y, -0.13), (0.014, 0.018, 0.09)), "ink", 0.003, "cut"))
+
+    def paint(p, n, mat):
+        # Smoke has blackened it around the holes.
+        for d in (-1, 1):
+            r = np.hypot(p[:, 0] - d * 0.112, p[:, 1] - 0.085)
+            mat[(mat == "skin") & (r < 0.088 + 0.014 * np.sin(np.arctan2(p[:, 1] - 0.085, p[:, 0] - d * 0.112) * 7)) & (p[:, 2] < -0.05)] = "brow"
+        mat[(mat == "skin") & (np.hypot(p[:, 0] / 0.180, (p[:, 1] + 0.128) / 0.088) < 1) & (p[:, 2] < -0.10)] = "lip"
+    m = sculpt(g, 0.0120, 1900, paint, 55)
+    # The fire inside.
+    m = m + sculpt([(ball((0, -0.02, -0.02), (0.225, 0.215, 0.115)), "eye", 0)], 0.013, 260)
+    for d in (-1, 1):
+        m = m + sculpt([(ball((d * 0.112, 0.082, -0.125), (0.046, 0.046, 0.040)), "eye", 0)], 0.009, 90)
+    for i in range(5):
+        x = -0.092 + i * 0.046
+        h = 0.058 - 0.55 * abs(x) ** 1.4
+        m = m + tube([(x, -0.185, -0.150), (x + 0.008 * (-1) ** i, -0.165 + h * 0.4, -0.158), (x - 0.004, -0.170 + h, -0.150)], [0.020, 0.017, 0.002], 7, "eye" if i % 2 == 0 else "trim")
+    # Tongues of flame all the way round, taller at the top. The far ones are darker.
+    r = random.Random(4)
+    for row, (mat, n, big) in enumerate((("cloth0", 17, 1.25), ("cloth1", 16, 1.0), ("trim", 15, 0.66))):
+        for i in range(n):
+            a = TAU * (i + 0.5 * (row % 2)) / n + 0.08 * row
+            c, s = math.cos(a), math.sin(a)
+            if s < -0.90 and row < 2:
+                continue
+            long = big * (0.150 + 0.125 * max(0, s) ** 1.5) * r.uniform(0.86, 1.12)
+            side = long * 0.24 * (-1 if i % 2 else 1)
+            o, q = v(c, s, 0), v(-s, c, 0)
+            z = 0.075 - 0.045 * row
+            up = v(0, 0.055 * (1 - abs(s)), 0)
+            # Few points: fine.py rounds them.
+            p = [v(*q) for q in (o * 0.235 + v(0, 0, z), o * (0.27 + long * 0.35) + q * side * 0.9 + up * 0.3 + v(0, 0, z - 0.02), o * (0.27 + long * 0.72) - q * side * 0.8 + up * 0.8 + v(0, 0, z - 0.005), o * (0.27 + long) + q * side * 0.4 + up * 1.2 + v(0, 0, z - 0.02))]
+            m = m + tube(p, [0.052, 0.050, 0.034, 0.003], 6, mat, flat=0.55)
+    # A ring of tin that holds it together.
+    return m + tube([(math.cos(a) * 0.262, math.sin(a) * 0.262 , -0.052) for a in np.arange(25) / 24 * TAU], 0.013, 5, "brass", caps=False)
+
+
+def mask_strongman():
+    # Whoever lifts the piano at the fair. Everything about him is wide, and the moustache is wider.
+    g = [(ball((0, 0.10, 0.01), (0.255, 0.285, 0.21)), "skin", 0), (box((0, -0.175, -0.035), (0.225, 0.125, 0.135), 0.075), "skin", 0.10), (ball((0, -0.265, -0.150), (0.105, 0.062, 0.060)), "skin", 0.035), (ball((0, -0.262, -0.215), (0.010, 0.050, 0.03)), "", 0.014, "cut"),
+         # A nose that was broken twice.
+         (path([(0.004, 0.135, -0.195), (0.030, 0.075, -0.245), (0.012, 0.035, -0.268), (-0.006, 0.000, -0.290)], [0.028, 0.036, 0.040, 0.058]), "nose", 0.02), (ball((-0.060, 0.000, -0.245), (0.034, 0.030, 0.036)), "nose", 0.015), (ball((0.050, 0.000, -0.245), (0.034, 0.030, 0.036)), "nose", 0.015),
+         (box((0, -0.150, -0.205), (0.118, 0.040, 0.07), 0.018), "ink", 0.010, "cut"),
+         (path(curve([(0.16, 0.36, -0.10), (0.185, 0.27, -0.155), (0.165, 0.215, -0.175)], 4), 0.008), "", 0.006, "cut")]
+    for d in (-1, 1):
+        g += [(path(curve([(d * 0.010, 0.150, -0.215), (d * 0.10, 0.185, -0.205), (d * 0.215, 0.150, -0.120)], 5), 0.036), "skin", 0.03),
+              (ball((d * 0.175, -0.010, -0.135), (0.072, 0.066, 0.058)), "cheek", 0.03), (ball((d * 0.225, -0.215, -0.02), (0.065, 0.085, 0.10)), "skin", 0.05),
+              # Ears like cauliflowers.
+              (ball((d * 0.268, 0.070, 0.02), (0.045, 0.080, 0.055)), "nose", 0.02), (ball((d * 0.295, 0.105, 0.005), (0.036, 0.040, 0.040)), "nose", 0.012), (ball((d * 0.290, 0.030, 0.005), (0.030, 0.032, 0.036)), "nose", 0.012), (ball((d * 0.300, 0.068, -0.030), (0.016, 0.026, 0.03)), "ink", 0.008, "cut"),
+              (ball((d * 0.030, -0.006, -0.310), (0.016, 0.014, 0.03)), "ink", 0.004, "cut")]
+    g += eyehole(0.118, 0.092, -0.20, (0.056, 0.036, 0.10), 10)
+
+    def paint(p, n, mat):
+        # Not shaved since the last fair.
+        chin = (mat == "skin") & (p[:, 1] < -0.115 - 0.30 * np.maximum(0, 0.18 - np.abs(p[:, 0]))) & (p[:, 1] > -0.36) & (p[:, 2] < 0.05)
+        mat[chin] = "cloth2"
+    m = sculpt(g, 0.0125, 1900, paint, 50)
+    for d in (-1, 1):
+        m = m + sculpt([(ball((d * 0.118, 0.088, -0.150), 0.031), "white", 0)], 0.010, 80) + sculpt([(ball((d * 0.110, 0.086, -0.178), (0.012, 0.014, 0.008)), "ink", 0)], 0.005, 40)
+        # One brow, nearly.
+        m = m + tube(curve([(d * 0.016, 0.158, -0.250), (d * 0.10, 0.212, -0.232), (d * 0.200, 0.205, -0.165), (d * 0.246, 0.165, -0.105)], 2), [0.018, 0.026, 0.030, 0.030, 0.026, 0.015, 0.003], 6, "hair", flat=0.75)
+        # The moustache: thick under the nose, waxed, and curled up at the ends.
+        for k, (z, fat) in enumerate(((-0.262, 1.0), (-0.238, 0.80))):
+            p = curve([(d * 0.004, -0.050 - 0.012 * k, z - 0.012), (d * 0.095, -0.092 - 0.022 * k, z - 0.010), (d * 0.225, -0.108 - 0.018 * k, z + 0.055), (d * 0.375, -0.040 - 0.010 * k, z + 0.085), (d * 0.425, 0.060, z + 0.080), (d * 0.365, 0.105, z + 0.070), (d * 0.330, 0.062, z + 0.065)], 2)
+            t = np.linspace(0, 1, len(p))
+            m = m + tube(p, list(fat * (0.030 + 0.026 * np.sin(np.minimum(t * 3.6, math.pi / 2 + t)) ) * (1 - t ** 2.2) + 0.004), 7, "hair")
+    # Teeth pressed together. One is gold.
+    for i in range(6):
+        for y, h in ((-0.132, 0.034), (-0.168, 0.032)):
+            m = m + block((-0.085 + i * 0.034, y, -0.180 + 0.9 * abs(-0.085 + i * 0.034) ** 1.6), (0.031, h, 0.030), "brass" if (i, y) == (4, -0.132) else "white", turn(y=(i - 2.5) * -5), 0.007)
+    # A leather band with studs, and one curl that is all he has left.
+    n = 36
+    def band(u, w):
+        a = u * TAU
+        y = 0.245 + 0.075 * w
+        k = math.sqrt(max(0.02, 1 - ((y - 0.10) / 0.285) ** 2)) * 1.035
+        return (math.cos(a) * 0.255 * k, y - 0.018 * math.sin(a), 0.01 + math.sin(a) * 0.21 * k)
+    m = m + sheet(band, n, 3, "leather2", wrap=True, smooth=40)
+    for w in (0.0, 1.0):
+        m = m + tube([band(i / n, w) for i in range(0, n + 1, 2)], 0.009, 5, "leather", caps=False)
+    for i in range(9):
+        a = math.radians(200 + i * 17.5)
+        x, y, z = band(a / TAU, 0.5)
+        big = 1.5 if i == 4 else 1.0
+        m = m + sculpt([(ball((x, y, z), (0.020 * big, 0.020 * big, 0.018 * big)), "brass", 0)], 0.007, 80)
+    p = [v(0.0 + math.cos(a) * r_ - 0.005, 0.352 + math.sin(a) * r_, -0.155 - 0.002 * i) for i, (a, r_) in enumerate(zip(np.linspace(math.radians(95), math.radians(95 + 470), 14), np.linspace(0.056, 0.012, 14)))]
+    p = [v(0.020, 0.405, -0.02), v(0.012, 0.425, -0.08)] + p
+    return m + tube(p, list(np.linspace(0.020, 0.006, len(p))), 5, "hair")
+
+
 MASKS = {k[5:]: f for k, f in list(globals().items()) if k.startswith("mask_")}
 
 
@@ -1037,13 +1138,15 @@ def ball_and_chain():
     return m + handle((0.62, 0.80, 0.02), (-0.10, 0.62, 0.0), 0.070, "leather") + tube([(-0.02, 0.64, 0), (-0.20, 0.595, 0)], 0.105, 14, "steel2")
 
 
-PARTS += seconds.CARDS["whip"] + [ball_and_chain]
+PARTS += [ball_and_chain]
 # And so has the revolver, with everything that goes on it.
 import gauntlet
 import revolver
 PARTS += revolver.CARDS
 import shotgun
 PARTS += shotgun.CARDS
+import whip
+PARTS += whip.CARDS
 
 # The five gauntlet parts on their cards.
 import fists

@@ -9,12 +9,14 @@
 name = "Low Town"
 rooms = ["bandstand", "clothesline_yard", "fish_quay"]
 until = 5.25
+layer = "paper"
 boss = ["the_stand"]
 after = "cane_field"
 [[act]]
 name = "The Slopes"
 rooms = ["long_stairs", "church_roof", "three_terraces"]
 until = 11.75
+layer = "wax"
 boss = ["the_flood"]
 after = "cemetery_hill"
 people = 0.88
@@ -25,6 +27,7 @@ others = { big_head = 0.09 }
 name = "The Avenue"
 rooms = ["float_shed", "the_stands", "the_club"]
 until = 20.0
+layer = "gold"
 boss = ["kings_avenue"]
 people = 0.92
 tougher = 1.45
@@ -119,6 +122,12 @@ offers = 2              # up to this many things in a room that only show in goo
 offer_chance = 0.4      # each this likely
 offer_light = 0.75      # with the candle at least this full you can see and take them
 offer_teeth = 9
+gap = 0.05              # the button can be up this long between two presses, and it burns on
+row = 0.6               # presses this soon after it went out still count as one row
+press_most = 5          # the most presses one row can hold
+ring = 5.0              # the ring of fire when you press the button only hurts with the Lantern or Lamp Oil: how wide,
+ring_damage = 10.0      # how hard,
+ring_push = 5.0         # and how far it pushes
 
 [body]
 health = 100.0
@@ -148,6 +157,9 @@ attackers_most = 7      # up to this many
 last = 3                # the last ones come to you
 arrive = 0.8            # seconds before the first ones come out
 dressed = 0.3           # the part of them who wear something from the second act on. What, is in their own files
+
+[intro]
+seconds = 2.6           # how long the short intro before a boss or a small boss holds everything still
 
 [level]
 first = 7               # kills for the first level-up

@@ -2101,3 +2101,11 @@ Every message about the game, in João's own words, from the first one on. Nothi
 ### 193. Opus only for design and models, 2026-12-27
 
 > you got my message right? opus only for design/modeling
+
+### 194. The click that starts a room also attacks, 2026-12-27
+
+> one fix i saw now: when i press the button before going into some room (be that choosing from card, clicking from the main menu, etc) i also attack. fix this
+
+### 195. The new masks have the wrong style, 2026-12-27
+
+> why are the masks on this style? it was not the one i wanted

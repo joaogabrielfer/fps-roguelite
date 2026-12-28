@@ -94,9 +94,11 @@ The rules are in `crates/sim/src/candle.rs`, what you see of it in `frontends/ra
 
 ## Acts, doors and the stall
 
-Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `people`, `tougher` and `harder` make an act worse than `[room]` says. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
+Each `[[act]]` in `run.toml` plays `length` rooms from its list in a new order. `layer` names what everybody here is dipped in: `data/layers.toml` has `paper`, `wax` and `gold`, each with `name`, `on`, and for a `shell` layer the damage `hard` that breaks shell and body at once. A map wears its act's layer when its `[room]` says `layer = true`. Only wax is switched on, and only `long_stairs` asks for it so far. A soft hit cracks the shell (`Event::Cracked`); the next hits are normal. `boss` is a map with somebody in it and `after` is a quiet map. Both can be left out. `people`, `tougher` and `harder` make an act worse than `[room]` says. `[doors]` says how often each reward is behind a door, `[teeth]` has the prices.
 
 `[shop]` is the quiet room behind a `shop` door: its `map`, the `chance` that one of the doors leads there, `from` which fight on, how many rooms to `rest` after offering one, how many `things` are on the counter and how many you can buy (`buys`). `dearer` in `[teeth]` makes everything cost more for every fight you had. `sell` in `[parts]` is what the smith pays.
+
+`[intro]` has `seconds`: how long the short intro before a boss or a small boss holds the fight still. Jump ends it early.
 
 `attackers` in `[room]` is how many attack at once in the first room, `attackers_more` how many more every room, `attackers_most` the end of it.
 
@@ -109,8 +111,9 @@ Add a file with a body (health, size, weight, speed) and an `[attack]`. There ar
 | `claw` | Hits what's right in front | `reach` |
 | `rush` | Runs in a straight line and hits anyone in it, other enemies too | `speed`, `time`, and `row` on the enemy: how many come side by side |
 | `spit` | Throws a slow ball in a curve | `speed`, `burst`, `swallow`, `swallow_damage` |
+| `stab` | Stabs down from above, after a longer warning | `lead` |
 
-All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. `lead` in an attack is how much of your movement they count on: 1 aims at where you'll be if you keep going like that, 0 at where you are. `lead` on the enemy itself does the same for how it runs to you. How many attack at once is in `run.toml`. `model` picks a look that exists in `frontends/raylib/src/models.rs`.
+All have `range`, `windup` (the warning, at least 0.5), `rest` and `damage`. An enemy with `[fall]` (`damage`, `wide`, `time`) never flies: what would throw it or knock it down makes it fall over like a tree in that direction, it hurts whoever it lands on, and lies there until somebody finishes it. `steps` lets it step over walls up to that high. `lead` in an attack is how much of your movement they count on: 1 aims at where you'll be if you keep going like that, 0 at where you are. `lead` on the enemy itself does the same for how it runs to you. How many attack at once is in `run.toml`. `model` picks a look that exists in `frontends/raylib/src/models.rs`.
 
 ## The picture
 
@@ -178,14 +181,18 @@ cargo run --release -p game -- --run whip --room 0 --over --doors mask,part --fr
 
 ### The band
 
-- `songs` in `sound.toml` says which songs there are. They take turns, `song_rooms` rooms each, and change on a bar. `""` in the list is the first song the game had, the files without a name in them.
+- `songs` in `sound.toml` says which songs there are, and `acts` which song each act plays, in the order of `run.toml` (Low Town and The Slopes play `stomp`, The Avenue plays `chase`). With "Each act has its own song" off, they take turns, `song_rooms` rooms each. They change on a bar. `""` in the list is the first song the game had, the files without a name in them.
 - Every song is one piece, 140 beats a minute, in layers: `sounds/band_stomp_drums.ogg` and so on. All of them run together all the time, so they never get out of step. Only their loudness changes, on a beat. `menu` and `stall` belong to all songs.
 - A song is written once from beginning to end, and the night plays pieces of it. `small`, `middle`, `big`, `boss` and `end` in `[band.song.NAME]` say from which bar to which. The first three are a third of an act each, and `[band.few.…]` says who plays less then. `boss` is for the boss, and `end` comes once when it's down. After it nobody plays until you go on.
+- `players` in `[band.song.NAME]` is the order kills in a row without a hit bring the players in. A fight starts with `players_start` of them, each kill adds one up to all of them, and a hit sends one home, but never those it started with. `players_least` is how soft `[band.few.…]` may make them. `players_loud` is how loud one of them is while the band grows this way. With "The band grows with a clean streak" off, `[band.fight]` follows the heat as before.
+- With the candle nearly out, the layers mix into `[band.tired]` as far as the candle has gone into the red quarter. `[band.solo]` says which layer plays as the solo while you burn (`use` is the layer that stands in until a song has its own `_solo` recording, `loud` and `tail` its loudness and fade). The solo starts on the next eighth.
+- A song may have a `[band.song.NAME.calm]` table with the same keys as `[band.calm]`. It plays in a cleared street, the shop, the Cane Field and while you choose cards, and the next bar brings the full song back. Without one, `[band.calm]` and the rests play as before.
 - When a fight is over the drums stop, and one `[[band.rest]]` goes on until the next one. Which one is a surprise, but never the same twice in a row.
 - `[band.calm]`, `[band.fight]` and the others in `sound.toml` say how loud each layer is then. A layer can follow `heat`, `flow`, `near` or `tired`.
 - Any sound can make the fight hotter (`heat`), show that you move well (`flow`), push the band back (`dip`), knock it (`knock`), or make it hold its breath and come back with everything (`hold`).
 - A layer can have any length that is a whole number of bars. `plan` in `[band.song.NAME]` has the chord of each bar, `[band.chords]` the notes that go with it, and `[band.triads]` the three that make the chord for the brass. New music needs a new plan.
 - `SONG=stomp python3 -I tools/sounds/music.py DIR drums` makes one layer again. The notes are written in there as numbers.
+- `--film LIST:OUT` writes the sound of a scripted game as numbers in `OUT.f32` (left and right, 44100 a second), including the band. It waits for the band's files first. `ffmpeg -f f32le -ar 44100 -ac 2 -i OUT.f32 -filter_complex ebur128=peak=true -f null -` checks its loudness and peak.
 
 ## A new room
 
@@ -230,7 +237,7 @@ python3 tools/maps/make.py the_club float_shed
 
 A map with `[room.boss]` is a boss's place, and `boss` of an act in `run.toml` says which ones can wait there. `name`, `face` (the model on the posters and on the clock), `wax` (what they give back when they fall), and `who`, `keep` and `every` for the people who keep coming. One of these says how the fight goes, and each has its own rules in `crates/sim/src/boss/`:
 
-- `judges`: they sit on the box called `stand`, on `legs` that can be broken. When you hit one from closer than `near`, their signs don't count for `flinch` seconds. A weapon without shells may miss `misses_close` times
+- `judges`: they sit on the box called `stand`, on `legs` that can be broken. Each `seat` has a `rule`: `still`, `ground` or `second` (your second attack). Break it, and the one who holds that sign jumps down for `stay` seconds and attacks in their own way: `slam` (a wave to jump over), `sweep` (slide under it) or `mark` (paper to hit back). When you hit one from closer than `near`, their signs don't count for `flinch` seconds. `downs`, `more_down` and `faster` say how it gets worse each round. Every boss can have `rounds`, `free` (seconds between two), `close` and `close_every` (how near it comes by itself, and how often) and `far`.
 - `flood`: water that rises, and balls you hit back
 - `king`: a float that drives through the street
 

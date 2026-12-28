@@ -10,7 +10,9 @@ pub mod data;
 pub mod enemy;
 pub mod gifts;
 pub mod heavy;
+pub mod intro;
 pub mod items;
+pub mod layer;
 pub mod map;
 pub mod nav;
 pub mod night;
@@ -20,6 +22,7 @@ pub mod replay;
 pub mod revolver;
 pub mod run;
 pub mod small;
+pub mod stilt;
 pub mod weapon;
 pub mod world;
 

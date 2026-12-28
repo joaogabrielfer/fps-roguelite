@@ -91,6 +91,29 @@ fn the_candle_burns_and_every_kill_gives_some_back() {
 }
 
 #[test]
+fn kills_without_a_hit_bring_players_and_a_hit_sends_one_home() {
+    let mut s = quiet();
+    assert_eq!(the(&s).clean, 0);
+    kill(&mut s);
+    kill(&mut s);
+    assert_eq!(the(&s).clean, 2);
+    // One hit sends one home, not all of them.
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).clean, 1);
+    wait(&mut s, 0.5);
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).clean, 0);
+    wait(&mut s, 0.5);
+    s.harm(1.0, Vec3::ZERO);
+    assert_eq!(the(&s).clean, 0, "nobody left to send home");
+    // The next street starts with nobody more.
+    kill(&mut s);
+    assert_eq!(the(&s).clean, 1);
+    s.step(&Input::default(), &[Command::Room(1)]);
+    assert_eq!(the(&s).clean, 0);
+}
+
+#[test]
 fn a_full_street_burns_the_candle_faster_and_an_empty_one_hardly() {
     let mut s = quiet();
     crowd(&mut s);
@@ -552,8 +575,18 @@ fn everything_on_a_card_has_its_picture() {
     let mut missing: Vec<String> = d.masks.values().flat_map(|m| m.stitch.keys()).map(|s| format!("art/real/sewn_{s}.png")).collect();
     missing.extend(d.masks.keys().chain(d.parts.values().flat_map(|p| p.keys())).map(|s| format!("art/{s}.png")));
     missing.extend(d.items.keys().map(|s| format!("models/cut_{s}.cut")));
+    // The painted mask in its carved frame. Without it the card is the old black print.
+    missing.extend(d.masks.keys().map(|m| format!("models/fine_{m}.mask")));
+    let all = missing.clone();
     missing.retain(|f| !root.join(f).exists());
     assert!(missing.is_empty(), "{missing:?}");
+    // And none is borrowed from something else.
+    let mut seen: std::collections::HashMap<Vec<u8>, String> = Default::default();
+    for f in all {
+        if let Some(other) = seen.insert(std::fs::read(root.join(&f)).unwrap(), f.clone()) {
+            panic!("{f} is a copy of {other}");
+        }
+    }
 }
 
 #[test]

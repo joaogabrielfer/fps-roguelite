@@ -831,6 +831,7 @@ impl Bag {
             What::Mask(i) => {
                 let m = &r.masks[*i];
                 let Some(def) = sim.data.masks.get(&m.id) else { return };
+                let (text, grows, _) = def.says(r.gear.reloads());
                 let levels = sim.data.run.masks.levels;
                 let mut y = title(&def.name, &format!("Mask, level {} of {levels}", m.level), BLOOD);
                 let much = |v: f32| if def.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
@@ -838,16 +839,16 @@ impl Bag {
                 let v = much(r.power(&m.id));
                 write(&v, tx, y, px, Face::Digits, BLOOD);
                 let nw = print.width(&v, px, Face::Digits) + q(12.0);
-                let lines = wrapped(print, &def.text, q(16.0), wide - nw);
-                block(&def.text, tx + nw, y + px * 0.5 - lines.len() as f32 * q(8.5), wide - nw, q(16.0), INK);
+                let lines = wrapped(print, text, q(16.0), wide - nw);
+                block(text, tx + nw, y + px * 0.5 - lines.len() as f32 * q(8.5), wide - nw, q(16.0), INK);
                 y += px + q(6.0);
                 pips(hud, tx + wide * 0.5, y + q(4.0), wide / levels as f32 * 0.45, m.level, levels, (m.got / r.needs(&sim.data, m).max(0.01)).min(1.0));
                 y += q(17.0);
-                let how = if m.level < levels { format!("{}. {:.0} of {:.0} to the next level", def.grows, m.got.floor(), r.needs(&sim.data, m).ceil()) } else { "It can't grow any more".into() };
+                let how = if m.level < levels { format!("{}. {:.0} of {:.0} to the next level", grows, m.got.floor(), r.needs(&sim.data, m).ceil()) } else { "It can't grow any more".into() };
                 y = block(&how, tx, y, wide, q(14.0), FADED) + q(8.0);
                 rule(y);
                 y += q(8.0);
-                for (id, s) in &def.stitch {
+                for (id, s) in def.stitch.iter().filter(|(_, s)| r.gear.reloads() || !s.magazine) {
                     let on = m.stitches.contains(id);
                     let (cx, cy, r) = (tx + q(22.0), y + q(23.0), q(19.0));
                     let a = if on { 1.0 } else { 0.38 };
@@ -1190,15 +1191,16 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
         What::Mask(i) => {
             let m = &r.masks[*i];
             let Some(def) = sim.data.masks.get(&m.id) else { return };
+            let (text, grows, _) = def.says(r.gear.reloads());
             let levels = sim.data.run.masks.levels;
             let mut at = title(&def.name, &format!("Mask, level {} of {levels}", m.level), BLOOD);
             at = big(&amount(r.power(&m.id), def.whole), at);
-            at = block(&def.text, at, q(16.0), INK) + q(12.0);
+            at = block(text, at, q(16.0), INK) + q(12.0);
             pips(hud, tx + wide * 0.5, at, wide / levels as f32 * 0.45, m.level, levels, (m.got / r.needs(&sim.data, m).max(0.01)).min(1.0));
             at += q(14.0);
-            let how = if m.level < levels { format!("{}. {:.0} of {:.0} to the next level", def.grows, m.got.floor(), r.needs(&sim.data, m).ceil()) } else { "It can't grow any more".into() };
+            let how = if m.level < levels { format!("{}. {:.0} of {:.0} to the next level", grows, m.got.floor(), r.needs(&sim.data, m).ceil()) } else { "It can't grow any more".into() };
             at = block(&how, at, q(13.5), FADED) + q(10.0);
-            for (id, s) in def.stitch.iter().filter(|s| m.stitches.contains(s.0)) {
+            for (id, s) in def.stitch.iter().filter(|(_, s)| r.gear.reloads() || !s.magazine).filter(|(id, _)| m.stitches.contains(*id)) {
                 let (cx, cy, rad) = (tx + q(13.0), at + q(15.0), q(12.0));
                 disc(cx, cy, rad + q(2.0), [158, 106, 58], k);
                 disc(cx, cy, rad, [240, 230, 204], k);
@@ -1244,7 +1246,7 @@ fn explain(hud: &Hud, sim: &Sim, r: &Run, deck: &Deck, what: &What, [x, y, w, h]
             let v = amount(r.get(*s), def.whole);
             deck.stamp(hud, &say.art, if r.has(*s) { 2 } else { 1 }, &v, [tx + (wide - q(78.0)) * 0.5, at, q(78.0), q(100.0)]);
             at += q(112.0);
-            at = block(&format!("{v} {}", def.text), at, q(18.0), INK) + q(10.0);
+            at = block(&format!("{v} {}", gifts::stat_text(&sim.data, r, *s)), at, q(18.0), INK) + q(10.0);
             scratch(hud, tx, at, wide, k);
             write("The Royal one also gives you", tx, at + q(10.0), q(13.0), Face::Text, FADED);
             at = block(&def.royal, at + q(27.0), q(15.0), if r.has(*s) { INK } else { FADED });

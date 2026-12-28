@@ -200,6 +200,49 @@ def hold_5():
     return m
 
 
+def sign(what):
+    """What a judge brings down to the street: a painted board on a pole, and on both sides what isn't allowed.
+    It hangs from the hand like the nought does, and out from the hand is up."""
+    at = v(0.15, -0.78, -0.27)
+    way = turn(x=122)
+    out = way @ v(0, 0, 1)
+    m = tube([at - out * 0.42, at + out * 0.10, at + out * 0.72], [0.026, 0.024, 0.022], 7, "wood") + ring(0, 0.03, 0.03, 0.012, "gold", 10).moved(at + out * 0.52, way @ turn(x=90))
+    frame = {"still": "ribbon", "ground": "satin", "second": "velvet"}[what]
+    d = lathe([(-0.030, 0.0), (-0.030, 0.36), (-0.045, 0.375), (-0.045, 0.43), (0.0, 0.455), (0.045, 0.43), (0.045, 0.375), (0.030, 0.36), (0.030, 0.0)], 28, ["lace", frame, frame, frame, frame, frame, frame, "lace"], smooth=30)
+    for i in range(14):
+        a = i / 14 * TAU
+        d = d + sculpt([(ball((math.cos(a) * 0.445, 0, math.sin(a) * 0.445), (0.050, 0.046, 0.050)), "gold", 0)], 0.017, 46)
+    if what == "still":
+        strokes = [([(0, 0.10), (0, -0.05)], 0.046), ([(-0.030, -0.04), (-0.034, -0.24)], 0.026), ([(0.030, -0.04), (0.034, -0.24)], 0.026), ([(-0.045, 0.10), (-0.090, 0.0), (-0.092, -0.09)], 0.021), ([(0.045, 0.10), (0.090, 0.0), (0.092, -0.09)], 0.021), ([(0, 0.185), (0, 0.186)], 0.058)]
+    elif what == "ground":
+        strokes = [([(-0.25, -0.13), (0.25, -0.13)], 0.024), ([(-0.055, 0.22), (-0.050, 0.02), (-0.045, -0.055)], 0.046), ([(-0.045, -0.060), (0.095, -0.072)], 0.040)] + [([(x, -0.15), (x - 0.05, -0.215)], 0.013) for x in (-0.15, -0.03, 0.09, 0.21)]
+    else:
+        strokes = [(curve([(-0.115, 0.105, 0), (-0.045, 0.205, 0), (0.075, 0.185, 0), (0.095, 0.070, 0), (-0.010, -0.075, 0), (-0.120, -0.195, 0)], 4), 0.033), ([(-0.120, -0.200), (0.130, -0.200)], 0.033)]
+    for s in (-1, 1):
+        place = lambda q, h: v(-s * q[0], s * h, q[1])
+        for line, fat in strokes:
+            d = d + tube([place(q, 0.031) for q in line], fat, 6, "ink", flat=0.35 if len(line) == 2 and abs(line[0][0] - line[1][0]) < 0.001 and abs(line[0][1] - line[1][1]) < 0.01 else 1.0)
+        d = d + tube([place((math.cos(a) * 0.305, math.sin(a) * 0.305), 0.036) for a in np.arange(29) / 28 * TAU], 0.030, 5, "red", caps=False)
+        d = d + tube([place((-0.215, 0.215), 0.050), place((0.215, -0.215), 0.050)], 0.028, 5, "red")
+    return m + d.moved(at + out * 1.10, way)
+
+
+def bad_mark():
+    """A sheet somebody was very angry with."""
+    r = random.Random(3)
+    bump = [[r.uniform(-0.045, 0.045) for _ in range(6)] for _ in range(8)]
+
+    def f(u, w, side=1):
+        i, j = min(int(w * 7), 6), min(int(u * 5), 4)
+        x, y = (u - 0.5) * 0.52, (w - 0.5) * 0.68
+        return (x, y, bump[int(round(w * 7))][int(round(u * 5))] + 0.55 * x * x - 0.10 * y + 0.004 * side)
+    m = sheet(f, 5, 7, "lace", smooth=12) + sheet(lambda u, w: f(1 - u, w, -1), 5, 7, "lace", smooth=12)
+    for s in (-1, 1):
+        o = [(math.cos(a) * 0.105, 0.03 + math.sin(a) * 0.165, s * 0.040 + 0.55 * (math.cos(a) * 0.105) ** 2) for a in np.arange(19) / 18 * TAU]
+        m = m + tube(o, 0.024, 5, "red", caps=False) + tube([(-0.15, -0.22, s * 0.045), (0.02, -0.235, s * 0.040), (0.16, -0.205, s * 0.045)], 0.012, 4, "red")
+    return m
+
+
 # ---------- the King ----------
 
 def ermine(p, seed=0):
@@ -357,6 +400,119 @@ def arm_7():
     return m
 
 
+# ---------- the Stilt Walker ----------
+
+def body_8():
+    """A short jacket of diamonds, and a ruff as wide as the shoulders. The legs are pieces of their own."""
+    def cloth(u, w):
+        if w < 0.10:
+            return "trim"
+        a, b = u * 14, w * 5.2
+        return "lace" if (int(math.floor(a + b)) + int(math.floor(a - b))) % 2 else ("velvet" if int(u * 7) % 2 else "robe2")
+    m = robe([(0.66, 0.27, 0.22), (0.78, 0.245, 0.20), (0.95, 0.19, 0.155), (1.10, 0.20, 0.155), (1.25, 0.26, 0.17), (1.40, 0.27, 0.17), (1.50, 0.13, 0.12)], 5, 5, 0.03, cloth, 0.02, 42)
+    # The top of the trousers, tied with a rope.
+    m = m + sculpt([(ball((0, 0.76, 0), (0.215, 0.13, 0.165)), "robe2", 0)], 0.026, 160) + rope(0.90, 0.215, 0.180, 4)
+    # Two tails down the back.
+    for d in (-1, 1):
+        m = m + tube(curve([(d * 0.09, 0.92, 0.17), (d * 0.13, 0.66, 0.26), (d * 0.17, 0.28, 0.27), (d * 0.19, -0.02, 0.22)], 4), [0.085] * 5 + [0.095] * 5 + [0.060, 0.045, 0.012], 6, "velvet", flat=0.35)
+        m = m + sculpt([(ball((d * 0.30, 1.38, 0), (0.125, 0.115, 0.125)), "robe2", 0)], 0.022, 130)
+    for i in range(3):
+        m = m + sculpt([(ball((0, 1.30 - i * 0.13, -0.180 + 0.010 * i), (0.030, 0.030, 0.018)), "gold", 0)], 0.010, 40)
+
+    # The ruff, in deep folds.
+    def ruff(u, w):
+        a = u * TAU
+        r = 0.115 + w * 0.255
+        return (math.cos(a) * r, 1.475 + 0.045 * w + 0.052 * math.sin(u * TAU * 15) * min(1.0, w * 1.6), math.sin(a) * r * 0.92)
+    return m + sheet(ruff, 90, 3, lambda u, w: "trim" if w > 0.8 else "lace", wrap=True, smooth=25) + sheet(lambda u, w: v(*ruff(-u, w)) - v(0, 0.014, 0), 90, 3, "lace", wrap=True, smooth=25)
+
+
+def leg_8():
+    """From the hip down to the street: far too much trouser, and at the end of it a piece of wood."""
+    r = random.Random(11)
+    line = [(0, 0.04, 0), (0.005, -0.30, -0.012), (0.012, -0.72, -0.020), (0.010, -1.10, 0.0), (0.012, -1.50, 0.004), (0.016, -1.88, 0.0), (0.018, -2.16, 0.0)]
+    m = tube(curve(line, 3), [0.118, 0.117, 0.114, 0.110, 0.107, 0.104, 0.101, 0.099, 0.098, 0.097, 0.098, 0.100, 0.104, 0.110, 0.118, 0.128, 0.140, 0.152, 0.160][:len(curve(line, 3))], 12,
+             lambda a, b: "trim" if b > 0.955 else ("lace" if int(a * 12) % 2 else "robe2"), caps=False, smooth=30)
+    m.pos[-12:] += np.array([[r.uniform(-0.02, 0.02), r.uniform(-0.07, 0.03), r.uniform(-0.02, 0.02)] for _ in range(12)])
+    # Where the real foot is tied to the wood.
+    m = m + ring(-1.36, 0.105, 0.105, 0.020, "rope", 14) + ring(-1.31, 0.104, 0.104, 0.017, "rope", 14)
+    for i in range(3):
+        a = -math.pi / 2 + (i - 1) * 0.75
+        c = v(math.cos(a) * 0.125 + 0.01, -1.42, math.sin(a) * 0.125)
+        m = m + sculpt([(ball(c, 0.034), "brass", 0), (box(c + v(0, -0.028, 0), (0.035, 0.014, 0.005)), "ink", 0, "cut")], 0.008, 60)
+    # A patch, sewn on in a hurry.
+    m = m + block((0.012, -0.66, -0.122), (0.115, 0.135, 0.012), "cloth0", turn(z=9), 0.005)
+    m = m + tube([(0.018, -2.02, 0), (0.018, -2.30, 0), (0.018, -2.56, 0)], [0.046, 0.041, 0.037], 8, "wood")
+    m = m + ring(-2.47, 0.043, 0.043, 0.012, "iron", 12)
+    return m + block((0.018, -2.572, -0.012), (0.110, 0.050, 0.165), "wood", bevel=0.014)
+
+
+def head_8():
+    """The moon, bent over by its own nose, and very pleased to look down on somebody. Candles burn on top."""
+    back = curve([(0, -0.02, -0.33), (0, 0.045, -0.17), (0, 0.22, -0.035), (0, 0.44, -0.005), (0, 0.66, -0.055), (0, 0.84, -0.20), (0, 0.90, -0.40)], 4)
+    n = len(back)
+    fat = [0.028 + 0.195 * math.sin(math.pi * i / (n - 1)) ** 0.85 for i in range(n)]
+    grin_z = lambda x: -0.222 + 0.95 * x * x
+    line = [(x, 0.185 + 2.3 * x * x, grin_z(x)) for x in np.linspace(-0.135, 0.135, 11)]
+    wide = [0.010 + 0.027 * (1 - (q[0] / 0.14) ** 2) for q in line]
+    parts = [
+        (path(back, fat), "skin", 0),
+        (ball((0, 0.41, -0.045), (0.315, 0.285, 0.185)), "skin", 0.07),
+        (path(line, [w + 0.017 for w in wide]), "lip", 0.012),
+        (path(curve([(0, 0.52, -0.19), (0, 0.41, -0.29), (0, 0.30, -0.385), (0, 0.245, -0.375)], 4), [0.030] * 3 + [0.040] * 4 + [0.046] * 3 + [0.034] * 3), "nose", 0.03),
+    ]
+    for d in (-1, 1):
+        parts += [
+            (ball((d * 0.195, 0.315, -0.165), (0.075, 0.068, 0.050)), "cheek", 0.025),
+            (path(curve([(d * 0.035, 0.535, -0.235), (d * 0.125, 0.610, -0.200), (d * 0.235, 0.545, -0.125)], 4), [0.021] * 5 + [0.013] * 4), "brow", 0.01),
+        ]
+    eyes(parts, 0.115, 0.450, -0.205, (0.060, 0.043, 0.07), 14)
+    parts += [(path([(q[0], q[1], q[2] - 0.022) for q in line], wide), "ink", 0.006, "cut")]
+    m = sculpt(parts, 0.0125, 1500, None, 50)
+    for i in range(7):
+        x = -0.096 + i * 0.032
+        k = 0.027 * (1 - (x / 0.14) ** 2)
+        m = m + block((x, 0.185 + 2.3 * x * x + k * 0.55, grin_z(x) - 0.004), (0.025, k * 0.95 + 0.006, 0.020), "gold" if i == 4 else "teeth", turn(y=-60 * x, z=50 * x), 0.004)
+    # Craters, and a crack.
+    for x, y, z, k in ((0.10, 0.70, -0.215, 0.026), (-0.075, 0.76, -0.275, 0.020), (-0.13, 0.64, -0.16, 0.017)):
+        m = m + sculpt([(hoop((x, y, z), k, 0.007, turn(x=62, z=-x * 200)), "seam", 0)], 0.007, 60)
+    # A cap over the back of it, down to the collar.
+    m = m + sculpt([(ball((0, 0.42, 0.115), (0.265, 0.33, 0.150)), "velvet", 0), (ball((0, 0.08, 0.06), (0.135, 0.16, 0.115)), "velvet", 0.06), (stick((0, 0.02, 0.03), (0, -0.10, 0.0), 0.095, 0.10), "velvet", 0.04)], 0.022, 420, smooth=50)
+    # A bell on the tip of the horn.
+    m = m + tube([(0, 0.895, -0.41), (0, 0.85, -0.445), (0, 0.80, -0.445)], 0.007, 5, "rope") + sculpt([(ball((0, 0.765, -0.445), 0.040), "brass", 0), (box((0, 0.735, -0.445), (0.045, 0.014, 0.006)), "ink", 0, "cut")], 0.009, 90)
+    # Three candles in their own wax.
+    m = m + sculpt([(ball((0, 0.80, 0.02), (0.150, 0.045, 0.085), turn(x=22)), "wax", 0)] + [(stick((x, 0.80, z), (x * 1.15, 0.80 - l, z + 0.03 * s), 0.022, 0.013), "wax", 0.02) for x, z, l, s in ((-0.12, 0.01, 0.17, 1), (0.125, 0.03, 0.12, 1), (0.05, 0.09, 0.20, 1), (-0.05, 0.10, 0.13, 1))], 0.015, 260)
+    for x, tall in ((-0.085, 0.15), (0.0, 0.22), (0.085, 0.11)):
+        top = v(x, 0.82 + tall, 0.02)
+        m = m + tube([(x, 0.79, 0.02), top], [0.033, 0.029], 8, "wax") + tube([top, top + v(0, 0.018, 0)], 0.005, 4, "ink")
+        m = m + tube([top + v(0, 0.012, 0), top + v(0, 0.040, 0), top + v(0.004, 0.070, 0), top + v(0.0, 0.110, 0.004)], [0.008, 0.021, 0.015, 0.001], 6, "glow", caps=False)
+    return m
+
+
+def arm_8():
+    m = named(arm(2), {"cloth0": "velvet", "cloth1": "velvet", "cloth2": "robe2", "trim": "trimmed", "skin": "lace", "glove": "lace"})
+    m.pos[:, 1] *= 1.38
+    m.pos[:, [0, 2]] *= 0.90
+    return m
+
+
+def hold_8():
+    """An umbrella for dancing frevo, closed. Somebody gave it a point of iron."""
+    colours = ["red", "trimmed", "leaf", "cloth2"]
+    m = tube([(0, 0.34, 0), (0, -1.24, 0)], [0.013, 0.013], 7, "wood")
+    m = m + tube(curve([(0, 0.32, 0), (0, 0.42, 0.0), (0, 0.45, 0.05), (0, 0.41, 0.095), (0, 0.36, 0.10)], 4), 0.017, 6, "wood")
+
+    def fold(u, w):
+        a = u * TAU
+        h = -0.12 - 0.84 * w
+        r = (0.105 - 0.075 * w) * (1 + 0.28 * math.sin(u * TAU * 8 + w * 2.5)) * (0.55 + 0.45 * min(1.0, w * 7))
+        return (math.cos(a) * r, h + (0.025 * math.sin(u * TAU * 8) if w == 0 else 0), math.sin(a) * r)
+    m = m + outward(sheet(fold, 48, 8, lambda u, w: "lace" if w < 0.09 else colours[int(u * 8) % 4], wrap=True, smooth=28))
+    m = m + ring(-0.42, 0.088, 0.088, 0.011, "rope", 14)
+    m = m + lathe([(-1.42, 0.0), (-1.18, 0.017), (-0.98, 0.030), (-0.93, 0.034), (-0.92, 0.0)], 8, "steel", smooth=30)
+    return m.moved((0.137, -1.075, -0.245), turn(x=-16))
+
+
 # ---------- things ----------
 
 def drum(r, high, shell, rim="gold", skin="lace", n=20):
@@ -466,6 +622,46 @@ def barrel():
         l = r.uniform(0.15, 0.6)
         m = m + tube([(c * 0.93, 2.66, s * 0.93), (c * 1.03, 2.50, s * 1.03), (c * (wide(2.5 - l) + 0.03), 2.5 - l, s * (wide(2.5 - l) + 0.03))], [0.06, 0.06, 0.045], 6, "wax", flat=0.7)
     return m + tatters(2.32, 1.02, 1.02, 34, 0.30, 0.07, ["trim", "red", "ribbon", "nose"], 12, 0.06)
+
+
+def splinters(y, r0, n, long, seed):
+    """Raw wood where something broke, all around, up and down."""
+    r = random.Random(seed)
+    m = Mesh()
+    for i in range(n):
+        a = (i + r.uniform(-0.3, 0.3)) / n * TAU
+        side, up = v(math.cos(a), 0, math.sin(a)), 1 if i % 2 else -1
+        p = v(0, y, 0.10) + side * r0 * r.uniform(0.75, 1.0)
+        l = long * r.uniform(0.6, 1.3)
+        tip = p + side * l * r.uniform(0.25, 0.75) + v(0, up * l, 0)
+        across = v(-side[2], 0, side[0]) * r.uniform(0.035, 0.065)
+        m = m + hull([p - across, p + across, p - side * 0.06, p + v(0, up * 0.05, 0) + side * 0.03, tip], "bone" if i % 3 else "horn")
+    return m
+
+
+def broken_leg(k):
+    """The same leg after a few hard hits: its faces no longer stand on top of each other."""
+    m = Mesh()
+    for y, h, w in ((0.14, 0.28, 0.98), (0.36, 0.16, 0.80), (5.30, 0.14, 0.80), (5.46, 0.28, 0.98)):
+        m = m + block((0, y, 0.08), (w, h, w), ["cloth0", "gold", "gold", "cloth0"][[0.14, 0.36, 5.30, 5.46].index(y)], bevel=0.03)
+    # How far each face went to the side, and how crooked it is.
+    off = [[(0.02, 3), (0.13, -8), (0.0, 2)], [(-0.09, 9), (0.22, -17), (-0.10, 13)]][k - 1]
+    for i, (head, s) in enumerate(((head_2, 1.15), (head_0, 1.20), (head_1, 1.22))):
+        low, high = (0.0, 1.98, 3.62)[i], (1.90, 3.54, 5.6)[i]
+        q = head().moved((0, 0.62 + i * 1.58, -0.06), None, s) + ring(0.53 + i * 1.58, 0.34, 0.34, 0.055, "gold", 16).moved((0, 0, 0.10))
+        gap = 0.05 * k
+        q = q + block((0, (low + high) / 2, 0.14), (0.44, high - low - gap, 0.44), "wood", bevel=0.05)
+        mid = v(0, (low + high) / 2, 0.1)
+        q.pos -= mid
+        m = m + q.moved(mid + v(off[i][0], 0, 0), turn(z=off[i][1], x=off[i][1] * 0.4))
+    m = m + splinters(1.94, 0.25, 11 + 5 * k, 0.24 + 0.14 * k, 5)
+    if k > 1:
+        m = m + splinters(3.58, 0.25, 16, 0.50, 6) + splinters(5.12, 0.24, 11, 0.32, 7)
+        # A long one that came off almost completely.
+        m = m + hull([v(0.24, 0.70, -0.10), v(0.32, 0.72, 0.04), v(0.25, 0.62, 0.05), v(0.62, 1.95, -0.02), v(0.56, 1.98, 0.05)], "bone")
+    else:
+        m = m + splinters(3.58, 0.23, 9, 0.22, 6)
+    return m
 
 
 def stand_leg():
@@ -661,7 +857,9 @@ MODELS = {
     "body_5": (body_5, 0.35), "head_5": (head_5, 0.22), "arm_5": (arm_5, 0.20), "hold_5": (hold_5, 0.15),
     "body_6": (body_6, 0.45), "head_6": (head_6, 0.24), "arm_6": (arm_6, 0.20), "hold_6": (hold_6, 0.15),
     "body_7": (body_7, 0.40), "head_7": (head_7, 0.24), "arm_7": (arm_7, 0.20),
-    "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "judges_stand": (judges_stand, 0.6),
+    "body_8": (body_8, 0.35), "head_8": (head_8, 0.22), "arm_8": (arm_8, 0.20), "hold_8": (hold_8, 0.15), "leg_8": (leg_8, 0.25),
+    "drum_cart": (drum_cart, 0.5), "barrel": (barrel, 0.6), "stand_leg": (stand_leg, 0.5), "stand_leg_1": (lambda: broken_leg(1), 0.5), "stand_leg_2": (lambda: broken_leg(2), 0.5),
+    "sign_still": (lambda: sign("still"), 0.15), "sign_ground": (lambda: sign("ground"), 0.15), "sign_second": (lambda: sign("second"), 0.15), "bad_mark": (bad_mark, 0.15), "judges_stand": (judges_stand, 0.6),
     "iron_ball": (iron_ball, 0.3), "open_umbrella": (open_umbrella, 0.25), "king_float": (king_float, 0.8), "shed_float_a": (lambda: shed_float(0), 0.8), "shed_float_b": (lambda: shed_float(1), 0.8),
     "dress_pot": (dress_pot, 0.15), "dress_nails": (dress_nails, 0.10), "dress_crackers": (dress_crackers, 0.12),
     "dress_torch": (lambda: dress_torches(1), 0.12), "dress_torches": (lambda: dress_torches(2), 0.12),

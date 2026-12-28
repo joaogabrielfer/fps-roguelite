@@ -40,6 +40,21 @@ pub struct Hunt<'a> {
     pub slow: f32,
 }
 
+/// A Stilt Walker falling like a tree: the way it falls, how long it has been falling, and whether it landed.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Tip {
+    pub dir: Vec3,
+    pub age: f32,
+    pub landed: bool,
+}
+impl Tip {
+    /// How far over it is, as an angle. Slow at first, like a tree.
+    pub fn lean(&self, def: &Def) -> f32 {
+        let q = if self.landed { 1.0 } else { (self.age / def.fall.map_or(0.45, |f| f.time)).min(1.0) };
+        q * q * 1.5
+    }
+}
+
 /// Where something at `speed` meets you if you keep doing what you're doing. It takes between `least` and `most` seconds.
 fn meet(from: Vec3, you: &Player, lead: f32, speed: f32, least: f32, most: f32) -> Vec3 {
     let mut goal = you.pos;
@@ -88,6 +103,8 @@ pub struct Enemy {
     pub crash: f32,
     /// Seconds since you ran into it.
     pub since_ram: f32,
+    /// Seconds held against a wall by the Coffin Nail.
+    pub stuck: f32,
     /// Goes away for good when it dies.
     pub crowd: bool,
     pub act: Act,
@@ -105,6 +122,10 @@ pub struct Enemy {
     /// What it wears, counted from 1, and whether the first hit still goes into that.
     pub dress: u32,
     pub pot: bool,
+    /// The wax shell is still whole.
+    pub shell: bool,
+    /// Falling like a tree after it was tripped.
+    pub tip: Option<Tip>,
     /// Hits or runs that still follow this one.
     pub more: u32,
     /// Where it was when it last got somewhere, and for how long it has wanted to walk and didn't.
@@ -140,6 +161,7 @@ impl Enemy {
             hooked: None,
             crash: 0.0,
             since_ram: 9.0,
+            stuck: 0.0,
             crowd: false,
             act: Act::None,
             hop: None,
@@ -150,6 +172,8 @@ impl Enemy {
             toothless: false,
             dress: 0,
             pot: false,
+            shell: false,
+            tip: None,
             more: 0,
             last: at,
             held: 0.0,
@@ -186,7 +210,19 @@ impl Enemy {
         self.thrown_hits.clear();
     }
     pub fn middle(&self, def: &Def) -> Vec3 {
-        self.pos + Vec3::Y * def.height * 0.5
+        let up = self.up(def);
+        self.pos + up * def.height * 0.5 + Vec3::Y * (1.0 - up.y) * 0.3
+    }
+    /// The way from their feet to their head.
+    pub fn up(&self, def: &Def) -> Vec3 {
+        let Some(tip) = self.tip else { return Vec3::Y };
+        let (s, c) = libm::sincosf(tip.lean(def));
+        tip.dir * s + Vec3::Y * c
+    }
+    /// How far this place is from them, seen from above. Somebody who fell like a tree is as long as they were tall.
+    pub fn beside(&self, def: &Def, at: Vec3) -> f32 {
+        let (rel, body) = (flat(at - self.pos), flat(self.up(def)) * def.height);
+        (rel - body * (rel.dot(body) / body.length_squared().max(1e-6)).clamp(0.0, 1.0)).length()
     }
 }
 
@@ -206,7 +242,7 @@ pub fn step_all(
     let g = data.movement.air.gravity;
     // Where everyone stood at the start, so the order of the list doesn't matter.
     let spots: Vec<(Vec3, f32, bool)> =
-        list.iter().map(|e| (e.pos, data.enemies[&e.kind].width * 0.5, e.alive() && e.down <= 0.0)).collect();
+        list.iter().map(|e| (e.pos, data.enemies[&e.kind].width * 0.5, e.alive() && e.down <= 0.0 && e.tip.is_none())).collect();
 
     for (i, e) in list.iter_mut().enumerate() {
         let def = &data.enemies[&e.kind];
@@ -214,6 +250,19 @@ pub fn step_all(
         e.since_bounce = (e.since_bounce + DT).min(9.0);
         e.since_ram = (e.since_ram + DT).min(9.0);
         (e.crash, e.into_wall) = (0.0, false);
+        if e.stuck > 0.0 {
+            if e.alive() {
+                e.stuck = (e.stuck - DT).max(0.0);
+                (e.vel, e.thrown, e.down, e.hop) = (Vec3::ZERO, false, 0.0, None);
+                e.act = Act::None;
+                e.kneel = (e.kneel - DT).max(0.0);
+                if e.stuck > 0.0 {
+                    continue;
+                }
+            } else {
+                e.stuck = 0.0;
+            }
+        }
         if e.since_hurt > STEADY {
             e.shaken = 0.0;
         }
@@ -238,7 +287,7 @@ pub fn step_all(
 
         let to = flat(player - e.pos);
         let far = to.length();
-        let awake = e.alive() && e.down <= 0.0 && !e.grabbed;
+        let awake = e.alive() && e.down <= 0.0 && e.tip.is_none() && !e.grabbed;
         let mut push = Vec3::ZERO;
         if awake {
             for (j, (p, r, solid)) in spots.iter().enumerate() {
@@ -283,7 +332,7 @@ pub fn step_all(
                 let mut stop_at = def.stop_at;
                 let mut near = far;
                 if let Some(h) = hunt.as_ref().filter(|_| def.attack.is_some()) {
-                    let claw = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Claw);
+                    let claw = def.attack.as_ref().is_some_and(|a| matches!(a.kind, BlowKind::Claw | BlowKind::Stab));
                     let shoots = def.attack.as_ref().is_some_and(|a| a.kind == BlowKind::Spit);
                     if h.last {
                         stop_at = stop_at.min(2.0);
@@ -422,8 +471,9 @@ pub fn step_all(
             *left = 0.0;
         }
         if wall && e.on_ground && awake {
-            // Climb low steps.
-            let high = mid + Vec3::Y * 0.5 * solid.trace(mid, Vec3::Y * 0.5, half).t;
+            // Climb low steps, or higher walls for long legs.
+            let step = if def.steps > 0.0 { def.steps } else { 0.5 };
+            let high = mid + Vec3::Y * step * solid.trace(mid, Vec3::Y * step, half).t;
             let (over, v2, ..) = slide_move(solid, high, flat(e.vel), half, DT, 0.6, true);
             let drop = Vec3::NEG_Y * (high.y - mid.y + 0.02);
             let d = solid.trace(over, drop, half);
@@ -531,7 +581,7 @@ pub fn fight(sim: &mut Sim) {
         if e.alive() && e.strolls.is_some() {
             continue;
         }
-        if !e.alive() || e.down > 0.0 || e.grabbed {
+        if !e.alive() || e.down > 0.0 || e.tip.is_some() || e.grabbed || e.stuck > 0.0 {
             if matches!(e.act, Act::Wind(_) | Act::Rush { .. }) {
                 busy -= 1;
             }
@@ -545,13 +595,16 @@ pub fn fight(sim: &mut Sim) {
         let away = sim.run.as_ref().is_some_and(|r| r.nav().0.out_of_reach(e.pos, feet));
         let wears = e.dress.checked_sub(1).and_then(|i| def.dress.get(i as usize));
         let longer = wears.map_or(0.0, |d| d.reach) + if slides && a.kind == BlowKind::Claw { 1.2 } else { 0.0 };
-        let near = |reach: f32| far < reach + longer && rise < def.height * 0.85 && rise > -1.7;
+        let near = |reach: f32| {
+            let (high, low) = if a.kind == BlowKind::Stab { (def.height * 0.9, -2.6) } else { (def.height * 0.85, -1.7) };
+            far < reach + longer && rise < high && rise > low
+        };
         let rest = |t: f32| if begs { t * 0.5 } else { t };
         let next = match e.act {
             Act::None => {
                 let never = def.fixed() || no_rush && a.kind == BlowKind::Rush || no_spit && a.kind == BlowKind::Spit;
                 let start = !never && (busy < limit || def.small) && !away && e.on_ground && e.hop.is_none() && far >= a.from && far <= match a.kind {
-                    BlowKind::Claw => a.range + 5.0,
+                    BlowKind::Claw | BlowKind::Stab => a.range + 5.0,
                     // The last ones come to you, so you don't have to look for them.
                     BlowKind::Spit if last => a.range.min(7.0),
                     _ => a.range,
@@ -561,7 +614,7 @@ pub fn fight(sim: &mut Sim) {
                     let sees = || sim.solid.ray(eye, look.normalize_or_zero(), look.length()).1.is_none();
                     (match a.kind {
                         // Right here, or running past in a moment.
-                        BlowKind::Claw => near(a.range) || {
+                        BlowKind::Claw | BlowKind::Stab => near(a.range) || {
                             let soon = flat(feet + you.ahead(a.windup) * a.lead - e.pos);
                             near(a.range + 5.0) && soon.length() < a.range
                         },
@@ -580,7 +633,7 @@ pub fn fight(sim: &mut Sim) {
             }
             Act::Wind(t) if t + DT < a.windup => Act::Wind(t + DT),
             Act::Wind(_) => match a.kind {
-                BlowKind::Claw => {
+                BlowKind::Claw | BlowKind::Stab => {
                     busy -= 1;
                     let hit = near(a.reach) && real;
                     sim.events.push(Event::Swing { enemy: e.id, hit });
@@ -687,13 +740,15 @@ fn fly(sim: &mut Sim) {
     let middle = sim.player.middle(&sim.data.movement);
     let mut landed = vec![];
     let solid = sim.solid.clone();
-    let bodies: Vec<(Vec3, f32, f32)> = sim
+    let bodies: Vec<(Vec3, Vec3, f32)> = sim
         .enemies
         .iter()
         .filter(|e| e.alive())
         .map(|e| {
             let d = &sim.data.enemies[&e.kind];
-            (e.middle(d), d.width * 0.5, d.height * 0.5)
+            // The lower end and the upper end of a line through them, and how thick they are.
+            let r = d.width * 0.5;
+            (e.pos + Vec3::Y * r, e.pos + Vec3::Y * r + e.up(d) * (d.height - d.width), r)
         })
         .collect();
     let homes: Vec<(u32, Vec3, f32)> = sim.enemies.iter().filter(|e| e.alive() && sim.data.enemies[&e.kind].fixed()).map(|e| (e.id, e.middle(&sim.data.enemies[&e.kind]), sim.data.enemies[&e.kind].width)).collect();
@@ -711,12 +766,24 @@ fn fly(sim: &mut Sim) {
             b.at += b.vel * DT;
             return true;
         }
-        b.vel.y -= BALL_PULL * DT;
+        if b.home.is_some() && !b.wax && !b.yours {
+            // A bad mark drifts after you, slowly, and doesn't fall while it does.
+            let to = middle - b.at;
+            let want = to.normalize_or(b.vel.normalize_or(Vec3::Z)) * b.vel.length().clamp(3.0, 8.0);
+            b.vel = b.vel.lerp(want, (2.2 * DT).min(1.0));
+            b.vel.y += BALL_PULL * 0.7 * DT;
+        } else {
+            b.vel.y -= BALL_PULL * DT;
+        }
         let d = b.vel * DT;
         let t = solid.trace(b.at, d, Vec3::splat(0.15)).t;
         b.at += d * t;
         let touches = if b.yours {
-            bodies.iter().any(|(at, r, h)| flat(*at - b.at).length() < r + 0.4 && (b.at.y - at.y).abs() < h + 0.3)
+            bodies.iter().any(|(low, high, r)| {
+                let body = *high - *low;
+                let at = *low + body * ((b.at - *low).dot(body) / body.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                at.distance(b.at) < r + 0.4
+            })
         } else {
             (b.at - middle).abs().cmple(half + Vec3::splat(0.3)).all()
         };
@@ -728,6 +795,7 @@ fn fly(sim: &mut Sim) {
     });
     for (enemy, at) in home {
         sim.events.push(Event::Back { enemy, at });
+        crate::boss::back(sim, enemy, at);
     }
     for b in landed {
         if b.yours {

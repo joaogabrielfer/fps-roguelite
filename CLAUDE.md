@@ -30,6 +30,7 @@ João designs this game over many long conversations, and conversations get cut 
 
 - **Design in rounds, build a lot at once.** João wants back and forth about the design: show it first, wait for the answer. What is agreed gets built side by side, with several helpers (message 191).
 - **Helpers that write code are DeepSeek V4.1 Flash,** and there can be many of them. **Opus helpers are only for models and design,** one or two at a time, because they use up João's limit (messages 143, 192 and 193). All code from helpers is read before it goes in.
+- **Nothing new goes into the game with a picture borrowed from something else, or in a style João turned down.** Its own model and picture first, then merge (message 195).
 - Plans are a page João can mark and copy a report from. Keep old pages and their pictures.
 - Plain, simple sentences, because everything gets translated to Portuguese.
 - João's picture and feel settings are the defaults. Keep tries as options in the settings.

@@ -65,6 +65,8 @@ fn mask_colours(id: &str) -> Palette {
         "beggar" => ["#a5854f", "#8a5a3a", "#6a5030", "#a5854f", "#4a2b1d", "#7a4a3a", "#5a5a4a", "#6a4a35", "#8f7a3f"],
         "penitent" => ["#a89a86", "#7d5a50", "#5e5248", "#9a8470", "#6a332e", "#6a2230", "#4a2a3a", "#3a3140", "#4a4652"],
         "runaway" => ["#b07a45", "#c23a2c", "#5a3018", "#b07a45", "#7a1d27", "#2f7f78", "#c23a2c", "#4e2560", "#e0b040"],
+        "lantern" => ["#d9702a", "#b8301e", "#2e1a16", "#e08a34", "#7a1d14", "#a3241a", "#d8541e", "#4a2a1a", "#f0b23c"],
+        "strongman" => ["#d08a62", "#c04a34", "#5a2a20", "#c8694a", "#7a1d22", "#8e2e2c", "#6a3a2a", "#8f7566", "#e0b040"],
         _ => return palette(4),
     })
 }
@@ -132,15 +134,20 @@ pub struct Stranger {
     pub arm: Many,
     /// What is in the right hand.
     pub hold: Option<Many>,
+    /// The left one and the right one, for those whose robe doesn't hide them.
+    pub leg: Option<Many>,
 }
 
 pub const PERSON_HEIGHT: f32 = 2.2;
 pub const NECK: Vec3 = Vec3::new(0.0, 1.45, 0.0);
+/// Where a leg hangs, and how far it is from there to the ground for somebody on stilts.
+pub const HIP: Vec3 = Vec3::new(0.11, 0.78, 0.0);
+pub const STILT: f32 = 2.6;
 pub const SHOULDER: Vec3 = Vec3::new(0.36, 1.38, 0.0);
 /// How many sorts of people there are, and in how many colours each.
 pub const KINDS: usize = 3;
 /// The kinds after those have only one set of colours each, and these come in one piece.
-const ALONE: [usize; 5] = [3, 0, 1, 2, 0];
+const ALONE: [usize; 6] = [3, 0, 1, 2, 0, 0];
 pub const THINGS: [&str; 3] = ["barrel", "drum_cart", "stand_leg"];
 pub const COLOURS: usize = 4;
 
@@ -156,6 +163,7 @@ pub fn who(model: &str, id: u32) -> (usize, usize, f32) {
         "judge" => (0, 5, 1.0),
         "king" => (0, 6, 1.0),
         "gentleman" => (0, 7, 0.92),
+        "stilt_walker" => (0, 8, 1.0),
         // The dummies of the grey room are all mixed.
         _ => (id as usize * 7 % COLOURS, id as usize % KINDS, 1.0),
     }
@@ -170,13 +178,13 @@ pub fn people(files: &Files) -> Result<(Vec<Stranger>, Person), String> {
         let (body, head, arm) = (body?, head?, arm?);
         for i in 0..COLOURS {
             let p = palette(i);
-            all.push(Stranger { body: body.many(&p), head: head.many(&p), arm: arm.many(&p), hold: None });
+            all.push(Stranger { body: body.many(&p), head: head.many(&p), arm: arm.many(&p), hold: None, leg: None });
         }
     }
     for (i, colours) in ALONE.iter().enumerate() {
         let (kind, p) = (KINDS + i, palette(*colours));
         let part = |n: &str| Ok::<_, String>(Model::read(files, &format!("{n}_{kind}"))?.many(&p));
-        all.push(Stranger { body: part("body")?, head: part("head")?, arm: part("arm")?, hold: part("hold").ok() });
+        all.push(Stranger { body: part("body")?, head: part("head")?, arm: part("arm")?, hold: part("hold").ok(), leg: part("leg").ok() });
     }
     let p = palette(COLOURS);
     let mesh = |n: &str| Ok::<_, String>(Model::read(files, n)?.mesh(&p));

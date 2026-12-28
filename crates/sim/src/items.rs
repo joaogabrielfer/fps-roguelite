@@ -24,14 +24,18 @@ pub struct Grave {
 #[derive(Clone, Debug)]
 pub struct Quirks {
     pub kills: u32,
-    /// The Church Key has a hit left in this room.
-    pub(crate) knock: bool,
+    /// The Church Key was used in this act.
+    pub(crate) key_act: Option<usize>,
     /// Seconds the Candle Stub still burns, and whether it was used here.
     pub stub: f32,
     pub(crate) stubbed: bool,
     /// Who died in this room, and whether the Cork was used in it.
     pub blood: u32,
     pub(crate) corked: bool,
+    /// Hits in a row for the Beggar, for weapons that don't reload.
+    pub(crate) close_row: u32,
+    /// Seconds in this room since somebody hit you.
+    pub clean: f32,
     /// Hits in time, up to the one that pushes.
     pub drum: u32,
     pub(crate) crow: f32,
@@ -66,11 +70,13 @@ impl Default for Quirks {
     fn default() -> Self {
         Quirks {
             kills: 0,
-            knock: true,
+            key_act: None,
             stub: 0.0,
             stubbed: false,
             blood: 0,
             corked: false,
+            close_row: 0,
+            clean: 0.0,
             drum: 0,
             crow: 0.0,
             cake: false,
@@ -105,6 +111,38 @@ impl Run {
 /// One of the numbers an item works with.
 pub(crate) fn much(data: &Data, id: &str, i: usize) -> f32 {
     data.items.get(id).and_then(|d| d.much.get(i)).copied().unwrap_or(1.0)
+}
+
+/// One of the numbers a stitch works with.
+pub(crate) fn stitch_much(data: &Data, mask: &str, name: &str) -> f32 {
+    data.masks.get(mask).and_then(|m| m.stitch.get(name)).and_then(|s| s.much.first()).copied().unwrap_or(0.0)
+}
+
+/// How much further the Strongman throws people and the Long Arm stitch helps.
+pub(crate) fn throw_power(data: &Data, r: &Run) -> f32 {
+    if r.mask("strongman").is_none() {
+        return 1.0;
+    }
+    let long_arm = if r.stitched("long_arm") { stitch_much(data, "strongman", "long_arm") } else { 0.0 };
+    1.0 + r.power("strongman") + long_arm
+}
+
+/// How much harder the Iron Grip stitch makes thrown people hit.
+pub(crate) fn crash_power(data: &Data, r: &Run) -> f32 {
+    if r.stitched("iron_grip") { 1.0 + stitch_much(data, "strongman", "iron_grip") } else { 1.0 }
+}
+
+/// What lies behind a door, in a few words. None for the ones with nothing to give.
+pub fn door_words(kind: DoorKind) -> Option<&'static str> {
+    match kind {
+        DoorKind::Part => Some("a part for your weapon"),
+        DoorKind::Mask => Some("a mask"),
+        DoorKind::Vault => Some("gold teeth"),
+        DoorKind::Wax => Some("a taller candle"),
+        DoorKind::Double => Some("a part and a mask"),
+        DoorKind::Cursed | DoorKind::Small | DoorKind::Question => Some("a Royal level-up"),
+        DoorKind::Shop | DoorKind::Onward | DoorKind::Home | DoorKind::Ash => None,
+    }
 }
 
 /// The second attacks as they are now: what a part brings goes first, then the last item, then the one you chose.
@@ -151,6 +189,10 @@ pub fn fill(data: &Data, r: &Run, id: &str) -> Option<f32> {
         "marching_drum" => Some(part(r.quirks.drum)),
         "lead_sash" => Some(r.quirks.sash),
         "snuffer" => Some(1.0 - (r.flame.rest / (much(data, id, 0) + much(data, id, 1)).max(0.1)).clamp(0.0, 1.0)),
+        "tightrope" => {
+            let most = much(data, id, 1).max(0.001);
+            Some((r.quirks.clean * much(data, id, 0) / most).clamp(0.0, 1.0))
+        }
         _ => None,
     }
 }
@@ -168,13 +210,17 @@ pub fn state(data: &Data, r: &Run, id: &str) -> Option<String> {
     Some(match id {
         "firecracker_string" | "drowned_rosary" => left(id),
         "marching_drum" => format!("{} of {} hits in time", q.drum, much(data, id, 0) as u32),
-        "church_key" => if q.knock { "Ready for your first hit" } else { "Used in this room" }.into(),
+        "church_key" => if q.key_act != Some(r.place().act) { "Ready for a door you don't take" } else { "Used in this act" }.into(),
         "candle_stub" => if q.stubbed { "Used in this room" } else { "Still here if your candle goes out" }.into(),
         "spare_spring" => if q.spring { "Wound up" } else { "Winding up" }.into(),
         "snuffer" if r.flame.out > 0.0 => "Your candle is out. Nobody sees you".into(),
         "snuffer" if r.flame.rest > 0.0 => format!("Again in {:.0} seconds", r.flame.rest.ceil()),
         "snuffer" => "Ready. Tap the button for burning".into(),
         "lead_sash" => format!("+{:.0}% damage right now", much(data, id, 0) * q.sash * 100.0),
+        "tightrope" => {
+            let speed = (much(data, id, 0) * q.clean).min(much(data, id, 1)) * 100.0;
+            if speed <= 0.0 { "Hit since you came in. It starts again".into() } else { format!("+{speed:.0}% attack speed until something hits you") }
+        }
         "letter_to_yourself" if q.found_letter => "You found it".into(),
         "letter_to_yourself" if q.letter.is_some() => "It lies in this room".into(),
         _ => return None,
@@ -193,6 +239,8 @@ fn left(sim: &Sim, kind: ItemKind) -> Vec<Card> {
             && !d.boss
             && !r.item(id)
             && !r.quirks.gone.iter().any(|g| g == id)
+            && !d.waits
+            && !d.not.iter().any(|w| w == main)
             && (d.weapon.is_empty() || d.weapon == *main)
             && (!d.loads || w.magazine > 0)
             && (!d.fighting || w.second.is_some())
@@ -277,6 +325,7 @@ pub(crate) fn take(sim: &mut Sim, id: &str) {
     let Some(r) = sim.run.as_mut().filter(|r| data.items.contains_key(id) && !r.item(id)) else { return };
     r.items.push(id.into());
     match id {
+        "church_key" => r.quirks.key_act = None,
         "rewound" => {
             let n = r.quirks.past.len().saturating_sub(much(&data, id, 0) as usize);
             let teeth: u32 = r.quirks.past.clone()[n..].iter().map(|d| again(r, &data, *d)).sum();
@@ -343,7 +392,7 @@ pub(crate) fn enter(sim: &mut Sim) {
     let Some(r) = &mut sim.run else { return };
     let fight = r.place().kind != Stop::Calm;
     let q = &mut r.quirks;
-    (q.knock, q.stub, q.stubbed, q.pair, q.letter, q.crow) = (true, 0.0, false, None, None, 0.0);
+    (q.stub, q.stubbed, q.pair, q.letter, q.crow, q.close_row, q.clean) = (0.0, false, None, None, 0.0, 0, 0.0);
     (q.sways, q.blood, q.corked) = (false, 0, false);
     if fight {
         q.sways = std::mem::take(&mut q.cake);
@@ -412,12 +461,6 @@ pub(crate) fn instead(sim: &mut Sim, kind: String) -> String {
 /// What they do to a hit, before anything that masks do. The bool says it's surely critical.
 pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
     let mut k = 1.0;
-    if r.quirks.knock {
-        r.quirks.knock = false;
-        if r.item("church_key") {
-            k *= much(data, "church_key", 0);
-        }
-    }
     k *= crate::candle::strong(data, Some(r));
     if r.item("lead_sash") {
         k *= 1.0 + much(data, "lead_sash", 0) * r.quirks.sash;
@@ -425,15 +468,41 @@ pub(crate) fn worth(data: &Data, r: &mut Run, second: bool) -> (f32, bool) {
     if r.item("crown_of_teeth") {
         k *= 1.0 + (much(data, "crown_of_teeth", 0) * r.teeth as f32).min(much(data, "crown_of_teeth", 1));
     }
+    if r.flame.burning && r.stitched("hot_hand") {
+        k *= 1.0 + stitch_much(data, "lantern", "hot_hand");
+    }
     let crit = !second && std::mem::take(&mut r.quirks.button) && r.item("loose_button");
     (k, crit)
 }
 
-/// How long you wait after a second attack.
+/// How long you wait after a second attack, with the Spare Spring.
 pub(crate) fn wait(sim: &mut Sim, normal: f32) -> f32 {
     let data = sim.data.clone();
     let Some(r) = sim.run.as_mut().filter(|r| r.item("spare_spring")) else { return normal };
     if std::mem::take(&mut r.quirks.spring) { normal.min(much(&data, "spare_spring", 0)) } else { normal }
+}
+
+/// How long a second attack takes to come back. For weapons that don't reload, the Beggar makes it shorter.
+pub(crate) fn second_time(sim: &Sim, normal: f32) -> f32 {
+    let Some(r) = &sim.run else { return normal };
+    if r.gear.reloads() { normal } else { normal / (1.0 + r.power("beggar")) }
+}
+
+/// A hit landed with the weapon. For weapons that don't reload, a row of them grows the Beggar.
+pub(crate) fn close_hit(sim: &mut Sim) {
+    let data = sim.data.clone();
+    let Some(r) = &mut sim.run else { return };
+    if r.gear.reloads() || r.mask("beggar").is_none() {
+        return;
+    }
+    let Some(close) = data.masks.get("beggar").and_then(|m| m.close.as_ref()) else { return };
+    r.quirks.close_row += 1;
+    if r.quirks.close_row < close.row.max(1) {
+        return;
+    }
+    r.quirks.close_row = 0;
+    let by = close.by.clone();
+    crate::gifts::grow(sim, &by, 1.0);
 }
 
 /// A second attack was started.

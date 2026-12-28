@@ -190,6 +190,7 @@ fn pip(i: u32, levels: u32) -> [f32; 4] {
 
 fn make(sim: &Sim, deck: &Deck, print: &Print, fine: &Fine, high: i32, n: &New) -> Option<Up> {
     let d = sim.data.masks.get(&n.mask)?;
+    let (text, _, _) = d.says(sim.weapon().is_some_and(|w| w.reloads()));
     let levels = sim.data.run.masks.levels;
     let at = |level: u32| d.amounts[0] + (d.amounts[1] - d.amounts[0]) * (level.clamp(1, levels) - 1) as f32 / (levels - 1).max(1) as f32;
     let much = |v: f32| if d.whole { format!("+{v:.0}") } else { format!("+{:.0}%", v * 100.0) };
@@ -259,8 +260,8 @@ fn make(sim: &Sim, deck: &Deck, print: &Print, fine: &Fine, high: i32, n: &New) 
             triangle([(ax, ay - 13.0 * q), (ax, ay + 13.0 * q), (ax + 21.0 * q, ay)], BLOOD, 1.0);
             // What that is.
             let mut px = 46.0;
-            px *= (430.0 / (print.width(&d.text, px * q, Face::Text) / q)).min(1.0);
-            print.write(&d.text, 597.0 * q - print.width(&d.text, px * q, Face::Text) * 0.5, (286.0 - px * 0.52) * q, px * q, Face::Text, INK, 1.0);
+            px *= (430.0 / (print.width(text, px * q, Face::Text) / q)).min(1.0);
+            print.write(text, 597.0 * q - print.width(text, px * q, Face::Text) * 0.5, (286.0 - px * 0.52) * q, px * q, Face::Text, INK, 1.0);
             // How far it is, on the wood below.
             block(392.0, 322.0, 452.0, 38.0, 8.0, INK, 1.0);
             for i in 0..levels {

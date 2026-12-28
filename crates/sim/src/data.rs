@@ -22,6 +22,8 @@ pub struct Data {
     pub parts: BTreeMap<String, BTreeMap<String, PartDef>>,
     pub items: BTreeMap<String, ItemDef>,
     pub night: NightDef,
+    /// What everybody in an act is dipped in, by name.
+    pub layers: BTreeMap<String, LayerDef>,
     /// Everything that was read, for parts of the program that have their own files (feel, controls, look).
     pub raw: Table,
     pub mods: Vec<String>,
@@ -151,6 +153,7 @@ pub struct Crash {
     pub keeps: f32,
     pub passes: f32,
     pub most: f32,
+    pub flies: f32,
     pub bounce: f32,
 }
 
@@ -502,6 +505,12 @@ pub struct Enemy {
     /// Jumps onto things up to this high to get to you.
     #[serde(default)]
     pub climb: f32,
+    /// Steps over walls up to this high without going around. 0 is the usual low step.
+    #[serde(default)]
+    pub steps: f32,
+    /// Whatever would throw them or knock them down makes them fall over like a tree instead, and they stay down.
+    #[serde(default)]
+    pub fall: Option<Fall>,
     /// How much of your own movement they count on when they run to you. 1 is all of it, 0 runs at where you are.
     #[serde(default)]
     pub lead: f32,
@@ -561,12 +570,25 @@ impl Enemy {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Fall {
+    /// What it does to everybody it lands on. You only take as much as from the attack.
+    pub damage: f32,
+    /// How wide the falling body hurts.
+    pub wide: f32,
+    /// Seconds to fall like a tree.
+    pub time: f32,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BlowKind {
     /// Hits whoever is still close when the wind-up ends.
     #[default]
     Claw,
+    /// A stab from above, with a longer warning.
+    Stab,
     /// Runs in a straight line and can't stop.
     Rush,
     /// A ball in a high curve. Being hit during the wind-up makes it burst.
@@ -614,9 +636,32 @@ pub struct RunDef {
     pub body: RunBody,
     pub neighbour: NeighbourDef,
     pub room: RoomRules,
+    pub intro: IntroDef,
     pub level: LevelDef,
     pub cards: BTreeMap<Stat, CardDef>,
 }
+/// How long the short intro before a boss or a small boss holds everything still.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntroDef {
+    pub seconds: f32,
+}
+/// What everybody in an act is dipped in.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LayerDef {
+    pub name: String,
+    /// Switched on yet.
+    #[serde(default)]
+    pub on: bool,
+    /// The first hit only cracks this shell.
+    #[serde(default)]
+    pub shell: bool,
+    /// A hit this hard breaks shell and body at once.
+    #[serde(default)]
+    pub hard: f32,
+}
+
 /// A part of the night: some rooms, somebody at the end, and a quiet place.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -639,6 +684,9 @@ pub struct ActDef {
     /// Who else comes among the normal ones, and which part of them.
     #[serde(default)]
     pub others: BTreeMap<String, f32>,
+    /// What everybody here is dipped in, by the name in layers.toml.
+    #[serde(default)]
+    pub layer: String,
 }
 fn one() -> f32 {
     1.0
@@ -847,8 +895,30 @@ pub struct MaskDef {
     /// What it does for everybody else, once they wear it in the ash.
     #[serde(default)]
     pub crowd: String,
+    /// What it is about for weapons that don't reload.
+    #[serde(default)]
+    pub close: Option<CloseDef>,
     #[serde(default)]
     pub stitch: BTreeMap<String, StitchDef>,
+}
+impl MaskDef {
+    /// What it does, how it grows, and the name the rules know that by. `loads` is whether your weapon reloads.
+    pub fn says(&self, loads: bool) -> (&str, &str, &str) {
+        match self.close.as_ref().filter(|_| !loads) {
+            Some(c) => (&c.text, &c.grows, &c.by),
+            None => (&self.text, &self.grows, &self.by),
+        }
+    }
+}
+/// The same mask in other hands.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloseDef {
+    pub text: String,
+    pub grows: String,
+    pub by: String,
+    /// So many hits one after the other are a row, for a weapon that has no row of its own.
+    pub row: u32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -857,6 +927,9 @@ pub struct StitchDef {
     pub text: String,
     #[serde(default)]
     pub magazine: bool,
+    /// The numbers it works with.
+    #[serde(default)]
+    pub much: Vec<f32>,
 }
 
 /// Something that goes on one weapon.
@@ -926,6 +999,12 @@ pub struct ItemDef {
     /// Only a boss leaves it.
     #[serde(default)]
     pub boss: bool,
+    /// It doesn't come up for now. You can still try it in the grey room.
+    #[serde(default)]
+    pub waits: bool,
+    /// Not for these weapons.
+    #[serde(default)]
+    pub not: Vec<String>,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -965,6 +1044,16 @@ pub struct BurnDef {
     pub offer_chance: f32,
     pub offer_light: f32,
     pub offer_teeth: u32,
+    /// The button can be up for so many seconds between two presses, and it burns on.
+    pub gap: f32,
+    /// Presses this many seconds after it went out still count as one row.
+    pub row: f32,
+    /// The most presses one row can hold.
+    pub press_most: u32,
+    /// The ring of fire around you when you press the button: how wide, how hard, and how far it pushes.
+    pub ring: f32,
+    pub ring_damage: f32,
+    pub ring_push: f32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1107,6 +1196,9 @@ pub struct Room {
     pub exit: Vec<Exit>,
     /// Without any, it's a quiet place.
     pub wave: Vec<Wave>,
+    /// Whether this room wears its act's layer.
+    #[serde(default)]
+    pub layer: bool,
     /// Where somebody sells things.
     pub stall: Option<Spot>,
     /// Where somebody works on your weapon.
@@ -1154,10 +1246,29 @@ pub struct BossDef {
     /// Items they leave behind. You take one.
     #[serde(default)]
     pub drop: Vec<String>,
+    /// Rounds a fight has. In one round it can lose only its share of the health it started with.
+    #[serde(default = "rounds_default")]
+    pub rounds: u32,
+    /// Seconds it breaks free between two rounds.
+    #[serde(default = "free_default")]
+    pub free: f32,
+    /// How close it has to come to you by itself, and how often.
+    #[serde(default = "close_default")]
+    pub close: f32,
+    #[serde(default = "close_every_default")]
+    pub close_every: f32,
+    /// Stay this far away and it throws more at you.
+    #[serde(default = "far_default")]
+    pub far: f32,
     pub judges: Option<JudgesDef>,
     pub flood: Option<FloodDef>,
     pub king: Option<KingDef>,
 }
+fn rounds_default() -> u32 { 3 }
+fn free_default() -> f32 { 1.5 }
+fn close_default() -> f32 { 3.2 }
+fn close_every_default() -> f32 { 10.0 }
+fn far_default() -> f32 { 20.0 }
 /// Three on a stand. Each of them forbids something, and all of them throw fire when you do it anyway.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1178,13 +1289,10 @@ pub struct JudgesDef {
     pub down_size: Vec3,
     /// Seconds from the last leg to the fall.
     pub creak: f32,
-    /// Seconds on the ground, seconds slower than `slow`, and misses in a row that are too much.
+    /// Seconds on the ground, seconds slower than `slow`.
     pub ground: f32,
     pub still: f32,
     pub slow: f32,
-    pub misses: f32,
-    /// The same for a weapon without shells.
-    pub misses_close: f32,
     /// Hit one of them or a leg from this close, and for `flinch` seconds nothing you do counts.
     pub near: f32,
     pub flinch: f32,
@@ -1192,6 +1300,25 @@ pub struct JudgesDef {
     pub balls: u32,
     pub apart: f32,
     pub peace: f32,
+    /// Seconds one who jumped down stays on the ground, how long the jump takes, and how fast it walks there.
+    pub stay: f32,
+    pub jump: f32,
+    pub walk: f32,
+    /// The sign slammed on the ground: warning, how far the wave runs, how fast, what it does.
+    pub slam: [f32; 4],
+    /// The sign swung in a circle above your knees: warning, how far, what it does.
+    pub sweep: [f32; 3],
+    /// Bad marks: warning, how slow they fly, what they do, how wide they burst, and what one sent back does.
+    pub mark: [f32; 5],
+    /// Seconds between two attacks on the ground, and how many marks come at once.
+    pub rest: f32,
+    pub marks: u32,
+    /// Seconds between volleys thrown at somebody who stays far away.
+    pub far_every: f32,
+    /// How many can be on the ground at once in the first round, how many more in each round, and how much faster attacks get.
+    pub downs: u32,
+    pub more_down: u32,
+    pub faster: f32,
 }
 /// A barrel in a street that floods. The water stops at one height after the other and hurts whoever stands in it.
 #[derive(Clone, Debug, Deserialize)]
@@ -1220,7 +1347,15 @@ pub struct FloodDef {
     pub back: f32,
     pub open: f32,
     pub soft: f32,
+    /// Metres a second it drifts to you when it has to come within reach.
+    #[serde(default = "come_default")]
+    pub come: f32,
+    /// Seconds between two balls of wax at somebody who stays far away.
+    #[serde(default = "far_throw_default")]
+    pub far_throw: f32,
 }
+fn come_default() -> f32 { 11.0 }
+fn far_throw_default() -> f32 { 1.2 }
 /// The King on his float. While the drums play nobody dies.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1264,10 +1399,8 @@ pub enum Rule {
     Ground,
     /// Standing still.
     Still,
-    /// Reloading. With a weapon that doesn't, it's `Miss`.
-    Reload,
-    /// Hitting nobody.
-    Miss,
+    /// Using your second attack.
+    Second,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1421,6 +1554,7 @@ impl Data {
             parts: parts(&raw, "parts")?,
             items: part(raw.get("items").cloned(), "items")?,
             night: part(raw.get("night").cloned(), "night")?,
+            layers: parts(&raw, "layers")?,
             raw,
             mods,
         };
@@ -1458,6 +1592,9 @@ impl Data {
             if !(e.weight > 0.0 && e.width > 0.0 && e.height >= e.width) {
                 return Err(format!("enemies/{id}: weight and width must be more than 0, and height at least width"));
             }
+            if let Some(f) = e.fall && !(f.damage > 0.0 && f.wide > 0.0 && f.time > 0.0) {
+                return Err(format!("enemies/{id}: fall needs damage, wide and time above 0"));
+            }
         }
         let kinds = self.enemies.values().flat_map(|e| e.splits.keys()).chain(self.run.act.iter().flat_map(|a| a.others.keys()));
         if let Some(k) = kinds.into_iter().find(|k| !self.enemies.contains_key(*k)) {
@@ -1491,9 +1628,17 @@ impl Data {
                 return Err(format!("maps/{id}: a course needs at least two gates"));
             }
         }
+        for (id, l) in &self.layers {
+            if l.shell && l.hard <= 0.0 {
+                return Err(format!("layers/{id}: shell needs hard above 0"));
+            }
+        }
         for a in &self.run.act {
             if a.rooms.is_empty() || a.boss.is_empty() || a.until.is_nan() {
                 return Err(format!("run: the act \"{}\" needs rooms, a boss and minutes", a.name));
+            }
+            if !a.layer.is_empty() && !self.layers.contains_key(&a.layer) {
+                return Err(format!("run: the act \"{}\" is dipped in \"{}\", which is no layer", a.name, a.layer));
             }
             if let Some(b) = a.boss.iter().find(|b| self.maps.get(*b).and_then(|m| m.room.as_ref()).is_none_or(|r| r.boss.is_none())) {
                 return Err(format!("run: nobody waits in \"{b}\", it needs a [room.boss]"));
@@ -1566,8 +1711,8 @@ impl Data {
         if let Some(w) = s.who.iter().chain([&s.stroller]).find(|w| self.enemies.get(*w).is_none_or(|e| !e.small || e.mind != Mind::Chase)) {
             return Err(format!("night: \"{w}\" has to be an enemy with small = true and mind = \"chase\""));
         }
-        if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 {
-            return Err("run: it needs a room, three cards and a candle that lasts more than 0 seconds".into());
+        if self.run.act.is_empty() || self.run.cards.len() < 3 || self.run.candle.seconds <= 0.0 || self.run.intro.seconds <= 0.0 {
+            return Err("run: it needs a room, three cards, a candle that lasts more than 0 seconds and an intro that lasts more than 0".into());
         }
         Ok(())
     }

@@ -475,7 +475,7 @@ Built and not played by João yet: light flying into the candle, the bell for ki
     - [ ] The rules on the page: yes. "they should be balanced for all types of weapons. do this also for the other bosses we dont talk about here and come back to me on the next report"
     - [ ] The Big Mouth, the Godmother, the Triplets, the Gentleman: "Good, build it". The Gentleman first
     - [x] The Gentleman: "make it 15% and he can only appear once per match"
-    - [ ] "we should have these sort of small intros for every boss ... a bit of a zoom in, they do something, etc. sort of like how hades does it too"
+    - [x] Built 2026-12-27, 2.6 seconds, jump ends them, no new sounds yet: "we should have these sort of small intros for every boss ... a bit of a zoom in, they do something, etc. sort of like how hades does it too"
   - The boss that plays with the music
     - [ ] A, the Block is the band. The Conductor: yes, later. The sound truck: no
   - Open things
@@ -491,20 +491,27 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - [x] "the candle does not have the sound indicator it should have every time i press C": it sat in the part of the program that only runs after a console command, so it was never heard while playing. The Gentleman's film was in the same place. Both work now, checked with real keys and without the console
   - [x] "we should make it less time. half of what is right now": 0.75 s a press, 3 s at most
   - [x] "the goat hook is making the shotgun sound too": reaching out swings through the air, and only catching somebody makes the hook's sound
-  - [~] An Opus helper makes the models (branch of its own). The ideas are on `board/sprint-2.html`. "you should also get going on the parts redesign. on this next report come to me with ideas of the ones i asked to re-do the feel while you spawn a opus subagent to do the models for me"
+  - [~] An Opus helper made the models: all four groups are finished and on main since 27 December, João's marks are asked on `board/sprint-3.html`. What still has to move (claw, screw, eyeball, both fists): `~/.cache/fps-gaunt/tasks/model-notes.md`. The ideas are on `board/sprint-2.html`. "you should also get going on the parts redesign. on this next report come to me with ideas of the ones i asked to re-do the feel while you spawn a opus subagent to do the models for me"
   - [x] "both feet on 3rd person is weird": it's a real kick now. The knees come up, both feet go out, you hang flat in the air behind them, and the camera stands more to the side
   - [~] On the page. "the music also should have calmer variants and be reactive"
   - [x] "give better visual indicator for slamming too": while you fall, a ring lies where you'll land, as wide as the slam hits. It's gold when the slam is hard enough to throw people, and pale when it isn't. A second ring closes in as you get close, thin lines go by, and a wave runs out as far as it hits. Setting: Camera, Sign of a slam
 
 - [ ] **Message 190 (27 December), the answers to `board/sprint-2.html`**
   - The acts: yes to water, procession, parade and to paper, wax, gold
-    - [ ] The Slopes first, starting with the Long Stairs and the Stilt Walker
+    - [~] The Slopes first, starting with the Long Stairs and the Stilt Walker
+        - [x] The Stilt Walker, with its own model: a moon for a face, long striped trousers, a closed frevo umbrella with an iron point (the look is our proposal). A kick, a punch, a slide or the whip's catch makes it fall like a tree, and it crushes who is there. Check: `run whip`, then `visit long_stairs`
+        - [x] Wax: the first hit only cracks the shell, a hard one goes through all of it. Only in the Long Stairs so far
+        - [ ] How the Long Stairs look (no lamps, candles, violet cloth, bells, rain down the stairs), its song, a real sound for the wax
     - [ ] The ways between acts, "with the acts"
   - The band
     - [ ] A calm version of every song. One song for each act
-    - [ ] It reacts to: burning (a wild solo), kills in a row without being hit (one more player each, a hit sends one home), the candle nearly out (only the bass and one voice)
+    - [x] Built, but the recordings for the solo are missing: It reacts to: burning (a wild solo), kills in a row without being hit (one more player each, a hit sends one home), the candle nearly out (only the bass and one voice)
   - Bosses
-    - [ ] Three rounds, small ones two. 60 seconds, small ones 25. Close and far both fair
+    - [~] Three rounds, small ones two. 60 seconds, small ones 25. Close and far both fair
+        - [x] The big ones: a third of their life per round, then they break free. Whoever stays far away gets more thrown at them, and every boss comes within reach of a fist by itself
+        - [x] The Judges come down: the one whose sign you break jumps down in front of you, sign in hand, for about ten seconds. A wave to jump over, a swing to slide under, bad marks to hit back. The legs of the stand break in two steps you can see. "No second attack" is the third sign. Bots need 30 to 90 seconds
+        - [ ] The Entrudo and the King are still too short (15 to 25 seconds for bots), that comes with their new attacks. The Entrudo has 10,000 health until then, with 14,000 no bot won
+        - [ ] The small ones: two rounds, 25 seconds (branch `t3/small-bosses-new-attacks-and-two-rounds`)
     - [ ] The Entrudo and the King as on the page. All intros, always
     - [~] "we should have more indicators to when the health is low: red edges on the screen, heartbeat, etc". Built: red edges that beat with a heart, faded colours, the health bar swells. Can be turned down in the settings ("Low health")
   - The fists
@@ -513,14 +520,15 @@ Built and not played by João yet: light flying into the candle, the bell for ki
   - Parts that feel new
     - [ ] Bell Cord ("it should still be hurting more"), Tailwhip, Fish Hooks, Wrecking Ball, Loose Screw, Glass Eye: "Build it"
     - [ ] Dead Man's Hand: "Change it. too much"
-    - [ ] Range on the revolver: thicker bullets
+    - [x] Range on the revolver: thicker bullets
   - What doesn't fit
-    - [ ] Comet Tail: yes. "lets also make blaze burns be 1s/5s max" (the 1 s and 5 s are built, Comet Tail is not)
+    - [x] Comet Tail: yes. "lets also make blaze burns be 1s/5s max". Never faster than one hard throw at top speed (62 m/s), and only the first press in the air lifts you
     - [ ] Snuffer: "Change it"
-    - [ ] Stage Fright waits. Held Breath of the Buzzard becomes Long Drop. Church Key, Overfull, Censer and Yo-Yo, the Beggar for whip and fists: yes
+    - [x] Stage Fright waits. Held Breath of the Buzzard becomes Long Drop. Church Key, Overfull, Censer and Yo-Yo, the Beggar for whip and fists: yes
     - [ ] Critical hits: yes, "but now i dont think we need crit chance anymore, since those special attacks are already crit. the card now does only damage and the mask allows for normal attacks to crit maybe? lets think this one through next round also"
     - [ ] "think of more level ups for the melees and the guns also. i would also like them to be almost the same amount"
-    - [ ] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope
+    - [x] Masks Lantern and Strongman. Items Coffin Nail, Lamp Oil, Tightrope
+    - [x] João (195): "why are the masks on this style? it was not the one i wanted". Both new masks had the old black print. Now painted and carved like the others, on the card and on the belt, and the three items and the new stitches have their own pictures. Check: a test fails if a card has no picture or one from another card
     - [ ] "think of more weapon parts too, i feel like there are too little. maybe we have more slots?"
   - What João looked at
     - [x] Main menu, choosing a weapon, which night, cards, Both Feet, the Gentleman, the sound of C: good
@@ -560,3 +568,6 @@ Built and not played by João yet: light flying into the candle, the bell for ki
 - Rarity, parts, hooks, drinks and stitches easy to tell apart, and pointing at something tells more
 - Sounds and music that react to play
 - Your picture and feel settings as the defaults
+- [~] **The third design round:** `board/sprint-3.html`, waiting for João's report. Eight code tasks run with DeepSeek helpers next to it (see `board/handoff.md`)
+- [x] **Message 194:** "when i press the button before going into some room (be that choosing from card, clicking from the main menu, etc) i also attack. fix this". Fixed: a button pressed in a menu only counts after you let go of it. A button you already held in the fight goes on
+- [~] **The band reacts** (message 190): built and on main on 27 December, João hasn't heard it yet. A fight starts with drums and bass, each kill without a hit brings one more (guitars, then the saxophone or trumpet), a hit sends one home. Candle nearly out: bass and one voice. One song for each act, the Slopes play the heavy one until theirs exists. **Missing:** a solo of its own (the saxophone or trumpet layer stands in), calm versions of both songs, the song for the Slopes

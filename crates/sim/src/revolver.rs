@@ -405,7 +405,7 @@ pub fn along(sim: &Sim, data: &Data, def: &Attack, id: u32, from: Vec3, dir: Vec
     let lying = e.down > 0.0 && e.on_ground;
     // Where the shot passes the middle of them, not where it comes in.
     let at = from + dir * (dist + kind.width * 0.4);
-    let head = !lying && at.y > e.pos.y + kind.height * HEAD;
+    let head = !lying && (at - e.pos).dot(e.up(kind)) > kind.height * HEAD;
     let line = if part(sim, "needles_eye") { 1.0 + LINE * n as f32 } else { 1.0 };
     (if head { def.head } else { 1.0 } * further(sim, dist) * line, head)
 }

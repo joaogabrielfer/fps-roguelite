@@ -64,8 +64,11 @@ pub(super) fn dry(sim: &mut Sim) {
     walk_again(sim);
 }
 
-pub(super) fn step(sim: &mut Sim, d: &FloodDef, f: &mut Flood, fight: bool, trick: bool) {
+pub(super) fn step(sim: &mut Sim, d: &FloodDef, f: &mut Flood, fight: bool, trick: bool, _round: u32, paused: bool, far: bool, come: bool) {
     let data = sim.data.clone();
+    if paused {
+        return;
+    }
     // The water, a bit slower down than up.
     let goal = d.levels[f.level];
     if (f.height - goal).abs() > 0.001 {
@@ -87,13 +90,20 @@ pub(super) fn step(sim: &mut Sim, d: &FloodDef, f: &mut Flood, fight: bool, tric
     }
     f.open = (f.open - DT).max(0.0);
 
-    // It drifts around on the water.
+    // It drifts around on the water. Every so often it comes to where you stand, so every weapon reaches it.
     let age = sim.run.as_ref().and_then(|r| r.boss.as_ref()).map_or(0.0, |b| b.age);
     let (s, c) = libm::sincosf(age / d.round * std::f32::consts::TAU);
-    let at = d.at.with_y(0.0) + Vec3::new(c, 0.0, s) * d.out;
-    let float = f.height.max(d.at.y);
+    let orbit = d.at.with_y(0.0) + Vec3::new(c, 0.0, s) * d.out;
+    let play = sim.player.pos;
+    let (at, float, speed) = if come {
+        let toward = d.at.with_y(0.0) + flat(play - d.at).clamp_length_max(19.0);
+        let high = f.height.max(d.at.y).max(play.y);
+        (toward, high, d.come)
+    } else {
+        (orbit, f.height.max(d.at.y), 4.0)
+    };
     if let Some(e) = sim.enemy_mut(f.barrel) {
-        let to = (at.with_y(float) - e.pos).clamp_length_max(4.0 * DT);
+        let to = (at.with_y(float) - e.pos).clamp_length_max(speed * DT);
         e.pos += to;
         e.vel = Vec3::ZERO;
     }
@@ -126,6 +136,7 @@ pub(super) fn step(sim: &mut Sim, d: &FloodDef, f: &mut Flood, fight: bool, tric
     });
     f.throw -= DT;
     let ready = 0.75;
+    let gap = if far { d.far_throw } else { d.throws };
     if f.throw <= ready && f.throw + DT > ready && f.open <= 0.0 {
         sim.events.push(Event::Warn { enemy: f.barrel, what: BlowKind::Spit, at: mid });
         if let Some(e) = sim.enemy_mut(f.barrel) {
@@ -133,11 +144,13 @@ pub(super) fn step(sim: &mut Sim, d: &FloodDef, f: &mut Flood, fight: bool, tric
         }
     }
     if f.throw <= 0.0 {
-        f.throw = d.throws;
+        f.throw = gap;
         if f.open <= 0.0 {
-            now += 1;
+            now += 1 + far as u32;
             let many = if trick { d.many } else { 1 };
-            f.more.extend((1..many).map(|i| i as f32 * 0.28));
+            if many > 1 {
+                f.more.extend((1..many).map(|i| i as f32 * 0.28));
+            }
         }
         if let Some(e) = sim.enemy_mut(f.barrel) {
             e.act = crate::enemy::Act::None;

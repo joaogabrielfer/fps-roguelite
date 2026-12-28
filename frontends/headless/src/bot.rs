@@ -47,8 +47,12 @@ fn worth(s: &sim::Sim, e: &sim::enemy::Enemy, straight: bool) -> bool {
     match s.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind) {
         Some(Kind::King(k)) => k.king != e.id || k.silent.is_some(),
         Some(Kind::Judges(_)) if straight => !s.data.enemies[&e.kind].thing(),
-        // First the legs of the stand.
-        Some(Kind::Judges(j)) => j.fallen.is_some() || j.creak.is_none() && !j.judges.iter().any(|x| x.0 == e.id),
+        // Whoever came down, and the legs of the stand until it falls.
+        Some(Kind::Judges(j)) => {
+            j.fallen.is_some()
+                || j.down.iter().any(|g| g.id == e.id)
+                || j.creak.is_none() && !j.judges.iter().any(|x| x.0 == e.id)
+        }
         _ => true,
     }
 }
@@ -134,7 +138,7 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
         .map(|e| {
             let kind = &s.data.enemies[&e.kind];
             // Whoever has a gun that likes heads aims at heads.
-            let mid = if run.gear.attack.head > 1.0 && e.down <= 0.0 { e.pos + Vec3::Y * kind.height * 0.82 } else { e.middle(kind) };
+            let mid = if run.gear.attack.head > 1.0 && e.down <= 0.0 && e.tip.is_none() { e.pos + Vec3::Y * kind.height * 0.82 } else { e.middle(kind) };
             let far = mid.distance(eye);
             let turn = angle_diff(angles_to(mid - eye).0, g.hands.yaw).abs();
             let hidden = !sees(mid);
@@ -311,7 +315,33 @@ fn play(g: &mut Game, b: &mut Bot, careful: bool) -> Result<(), String> {
             _ => false,
         })
         || g.skill.think > 0.0 && g.sim.run.as_ref().and_then(|r| r.small.as_ref()).is_some_and(|s| s.twirl.is_some_and(|t| t > 0.5) && g.sim.enemy(s.id).is_some_and(|e| e.pos.distance(me) < 5.0));
-    g.hands.buttons = if dodge || slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { if auto { Input::SECOND } else if clicks && g.sim.tick % 24 >= 12 { 0 } else { Input::ATTACK } } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck || lost && g.sim.tick % 50 < 20 { Input::JUMP } else { 0 };
+    // A judge on the ground swings at your knees, or slams a wave along the ground.
+    let (mut judge_slide, mut judge_jump) = (false, false);
+    let judges = g.sim.run.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| match &b.kind {
+        Kind::Judges(j) => Some(j),
+        _ => None,
+    });
+    let jdef = g.sim.map_def().room.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| b.judges.as_ref());
+    if let (Some(j), Some(d)) = (judges, jdef) {
+        for dj in &j.down {
+            if let Some((mv, t)) = dj.windup
+                && let Some(e) = g.sim.enemy(dj.id)
+            {
+                let dist = flat(me - e.pos).length();
+                if mv == sim::boss::judges::Move::Sweep && dist < d.sweep[1] + 1.0 && t > d.sweep[0] * 0.55 {
+                    judge_slide = true;
+                }
+            }
+        }
+        for w in &j.waves {
+            let r = d.slam[2] * w.age;
+            let dist = flat(me - w.at).length();
+            if !w.hit && w.at.y + 1.8 > me.y && dist - r < d.slam[2] * 0.14 + 0.35 && dist >= r - 0.4 && g.sim.player.on_ground {
+                judge_jump = true;
+            }
+        }
+    }
+    g.hands.buttons = if dodge || slide || judge_slide { Input::SLIDE } else { 0 } | if grab { Input::SECOND } else { 0 } | if fire { if auto { Input::SECOND } else if clicks && g.sim.tick % 24 >= 12 { 0 } else { Input::ATTACK } } else { 0 } | if hop && g.sim.tick % 20 < 8 || stuck || lost && g.sim.tick % 50 < 20 || judge_jump { Input::JUMP } else { 0 };
     // Burns some candle when the next ones are far away and there's plenty of it.
     let far = g.sim.enemies.iter().filter(|e| e.alive()).all(|e| e.pos.distance(me) > 12.0);
     let run = g.sim.run.as_ref();

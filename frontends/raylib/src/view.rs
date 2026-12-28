@@ -29,6 +29,7 @@ mod den;
 mod six;
 mod fists;
 mod hand;
+mod judges;
 mod movers;
 mod outside;
 pub use hand::fallen::Fallen;
@@ -908,7 +909,12 @@ impl View {
                     let ms = feel.get("hit_stop", if *sweet { "sweet" } else { "hit" });
                     self.freeze = self.freeze.max(ms / 1000.0);
                     self.shake = self.shake.max(if *sweet { 0.55 } else { 0.2 });
-                    if wooden(sim, *enemy) { self.splinters(*at, Vec3::ZERO, 7) } else { self.gore(*at, Vec3::ZERO, 0.25, feel) }
+                    if wooden(sim, *enemy) {
+                        let n = if sim.enemy(*enemy).is_some_and(|e| e.kind == "stand_leg") { 16 } else { 7 };
+                        self.splinters(*at, Vec3::ZERO, n);
+                    } else {
+                        self.gore(*at, Vec3::ZERO, 0.25, feel)
+                    }
                 }
                 Event::Pulled => {
                     snd.play("pulled", 1.0, 1.0);
@@ -937,7 +943,54 @@ impl View {
                         self.puff(*at, 4.0 + 3.0 * k);
                     }
                 }
-                Event::Kill { at, push, enemy, crash } => {
+                Event::Cracked { at, enemy } => {
+                    let (loud, side) = heard(*at);
+                    // Closest sound we have to a shell cracking: a dry snap, pitched low.
+                    snd.play_from("snap", 0.35 + 0.55 * loud, 0.58, side * 0.6);
+                    self.freeze = self.freeze.max(feel.get("hit_stop", "hit") / 1000.0 * 0.6);
+                    self.shake = self.shake.max(0.3);
+                    let tall = sim.enemy(*enemy).map_or(1.2, |e| sim.data.enemies[&e.kind].height);
+                    // Wax shards fall off the shell to the ground.
+                    for i in 0..16 {
+                        let r = &mut self.rng;
+                        let a = r.range(0.0, PI * 2.0);
+                        let out = r.range(0.3, 1.4);
+                        let p = *at + Vec3::new(a.cos() * 0.32, r.range(-0.42, 0.30) * tall.min(2.0), a.sin() * 0.32);
+                        let c = ["#d9bc7a", "#eeddb4", "#c9a26a", "#e6cf9a"][i % 4];
+                        self.bits.push(Bit {
+                            at: p,
+                            vel: Vec3::new(a.cos() * out, r.range(0.5, 2.2), a.sin() * out),
+                            size: r.range(0.028, 0.07),
+                            color: hex(c),
+                            left: r.range(0.7, 1.5),
+                            spin: r.range(0.0, 6.0),
+                            wet: false,
+                            dust: false,
+                            glow: false,
+                        });
+                    }
+                    for _ in 0..3 {
+                        self.puff(*at, 1.6);
+                        self.bits.last_mut().unwrap().color = hex("#c9a26a");
+                    }
+                }
+                Event::Topple { at, dir, length, enemy } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("crash", (0.4 + 0.6 * loud).min(1.1), 0.68, side * 0.5);
+                    self.shake = self.shake.max(0.55 + 0.35 * loud);
+                    self.rumble = (0.8, 0.14);
+                    // A line of dust where the body hit the ground.
+                    let n = 16;
+                    for i in 0..n {
+                        let p = *at + *dir * (*length * (i as f32 + 0.5) / n as f32);
+                        self.puff(p, 2.4);
+                        let b = self.bits.last_mut().unwrap();
+                        b.color = hex(if i % 3 == 0 { "#c9a26a" } else { "#8a6a44" });
+                        b.left = 0.5;
+                    }
+                    let _ = enemy;
+                }
+                Event::Kill { at, push, enemy, crash, .. } => {
                     if let Some(n) = self.numbers.iter_mut().rev().find(|n| n.enemy == *enemy) {
                         n.kill = true;
                     }
@@ -1015,7 +1068,7 @@ impl View {
                 Event::Warn { what, at, enemy } => {
                     let (loud, side) = heard(*at);
                     let name = match what {
-                        BlowKind::Claw => "claw",
+                        BlowKind::Claw | BlowKind::Stab => "claw",
                         BlowKind::Rush => "rush",
                         BlowKind::Spit => "breath",
                     };
@@ -1065,6 +1118,7 @@ impl View {
                         snd.play("curse", 1.0, 1.0);
                     }
                 }
+                Event::ChurchKey { .. } => snd.play("letter", 0.7, 1.2),
                 Event::Teeth { got } => {
                     if *got > 5 {
                         snd.play("paid", 1.0, 1.0);
@@ -1093,6 +1147,59 @@ impl View {
                 Event::Broke { .. } => {
                     snd.play("nought", 1.0, 1.0);
                     self.shake = self.shake.max(0.35);
+                }
+                Event::BreaksFree { at, .. } => {
+                    snd.play("got_up", 1.0, 0.86);
+                    self.shake = self.shake.max(1.1);
+                    self.rumble = (1.0, 0.32);
+                    self.freeze = self.freeze.max(0.045);
+                    self.wave(*at, 8.0);
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.2, wide: 9.0, age: 0.0, color: hex("#ffcf5a") });
+                    for i in 0..36 {
+                        self.puff(*at + Vec3::Y * (0.2 + (i % 6) as f32 * 0.35), 6.0);
+                        let b = self.bits.last_mut().unwrap();
+                        b.size *= 1.5;
+                        b.color = hex(["#ffcf5a", "#ff5a70", "#efe4c8"][i % 3]);
+                    }
+                }
+                Event::JudgeDown { at, .. } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("jump", 0.55 + loud * 0.4, 0.72, side);
+                    for _ in 0..8 {
+                        self.puff(*at + Vec3::Y * 0.1, 2.6);
+                    }
+                }
+                Event::JudgeUp { enemy, at } => {
+                    let (loud, side) = heard(*at);
+                    snd.play_from("jump", 0.4 + loud * 0.35, 1.15, side);
+                    if let Some(e) = sim.enemy(*enemy) {
+                        for _ in 0..4 {
+                            self.puff(e.pos + Vec3::Y * 0.1, 2.0);
+                        }
+                    }
+                }
+                Event::JudgeWarn { at, rule, .. } => {
+                    let (loud, side) = heard(*at);
+                    let (name, pitch) = match rule {
+                        sim::data::Rule::Still => ("claw", 0.82),
+                        sim::data::Rule::Ground => ("swing", 1.15),
+                        sim::data::Rule::Second => ("breath", 1.22),
+                    };
+                    snd.play_from(name, 0.35 + loud * 0.6, pitch, side);
+                }
+                Event::SignSlam { at, wide } => {
+                    snd.play("quake", 0.95, 1.08);
+                    self.shake = self.shake.max(0.9);
+                    self.rumble = (0.9, 0.25);
+                    self.wave(*at, *wide);
+                    for _ in 0..10 {
+                        self.puff(*at + Vec3::Y * 0.08, 2.4);
+                    }
+                }
+                Event::SignSweep { at, wide, hit } => {
+                    snd.play("swing", if *hit { 1.0 } else { 0.8 }, 0.8);
+                    self.shake = self.shake.max(if *hit { 0.6 } else { 0.25 });
+                    self.rings.push(Ring { at: *at + Vec3::Y * 0.9, wide: *wide, age: 0.0, color: hex(if *hit { "#ff5a70" } else { "#e8dcc8" }) });
                 }
                 Event::Creak { .. } => {
                     snd.play("creak", 1.0, 1.0);
@@ -1327,6 +1434,11 @@ impl View {
                         let b = self.bits.last_mut().unwrap();
                         (b.color, b.glow) = (hex(["#ffd070", "#ff8a30"][i % 2]), true);
                     }
+                }
+                // Its picture is the ring in blaze.rs.
+                Event::Flare { wide, what: sim::candle::Flare::Burn, .. } => {
+                    self.blaze.wide = *wide;
+                    snd.play("ring", 0.5, 1.1);
                 }
                 Event::Flare { at, wide, what } => {
                     let big = !matches!(what, sim::candle::Flare::Bellows);
@@ -2110,6 +2222,9 @@ impl View {
             self.movers(g, sim, k, &mut crowd);
             self.iron.set(sim.iron.as_ref().map(|i| if i.was.distance(i.at) > 2.0 { i.at } else { i.was.lerp(i.at, k) }));
             self.ball(sim, &mut crowd, &mut shadows);
+            for b in sim.balls.iter().filter(|b| judges::paper(b)) {
+                judges::mark(self.things.get("bad_mark"), b.at + b.vel * (k - 1.0) * DT, b.vel, self.time, &mut crowd);
+            }
             g.crowd(&crowd);
             g.crowd(&shadows);
             self.horizon(g, sim, eye, far);
@@ -2136,6 +2251,7 @@ impl View {
                 }
             }
             self.dangers(sim, k, &mut loose);
+            crate::intro::effects(sim, eye, &mut loose);
             self.teeth(sim, k, &mut loose);
             self.carried(sim, k, eye, &mut loose);
             for (at, wide, high, age) in &self.broken {
@@ -2241,6 +2357,12 @@ impl View {
                 (up, lean.x) = (hit * 0.07, hit * 0.03);
                 size = Vec3::new(1.0 + hit * 0.02, 1.0 - hit * 0.03, 1.0 + hit * 0.02);
             }
+            "stand_leg" => {
+                // It wobbles on every hit.
+                let hit = if e.since_hurt < 0.45 { (1.0 - e.since_hurt / 0.45).powi(2) } else { 0.0 };
+                lean.z += (self.time * 47.0).sin() * 0.14 * hit;
+                lean.x += (self.time * 39.0).sin() * 0.08 * hit;
+            }
             _ => {}
         }
         let mut warn = 0.0;
@@ -2267,7 +2389,10 @@ impl View {
         let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
         let c = hex("#ff3050").map(|c| c as f32 / 255.0);
         let look = crowd::Look { light: self.light_of(e.id), flash, tint: if warn > 0.0 && flash <= 0.0 { [c[0], c[1], c[2], warn] } else { [0.0; 4] } };
-        crowd.add(m, copy, Mat4::from_scale_rotation_translation(size, Quat::from_euler(EulerRot::YXZ, yaw, lean.x, lean.z), at + Vec3::Y * up), &look);
+        let (lift_add, lean_add) = crate::intro::thing_pose(sim, e);
+        (up, lean) = (up + lift_add, lean + lean_add);
+        let mat = Mat4::from_scale_rotation_translation(size, Quat::from_euler(EulerRot::YXZ, yaw, lean.x, lean.z), at + Vec3::Y * up);
+        crowd.add(m, copy, mat, &look);
         shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * 0.03, Vec3::Y, 0.0, d.width * 1.5), &look);
     }
 
@@ -2358,6 +2483,7 @@ impl View {
         let from = feel.get("speed_lines", "from");
         let fast = ((sim.player.vel.length() - from) / 14.0).clamp(0.0, 1.0);
         let mut polish = polish(feel, self.half_view, self.time);
+        crate::intro::polish(sim, &mut polish);
         polish.mask = self.mask;
         // When time slows down the colours step back and the edges come in.
         polish.saturation *= 1.0 - 0.75 * self.six.slow;
@@ -2431,11 +2557,17 @@ impl View {
                 }
             }
         }
+        for (at, wide) in judges::waves(sim) {
+            self.spikes(sim, at, wide, 0.30, loose);
+            judges::edge(at, wide, loose);
+        }
         let wet = matches!(sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind), Some(sim::boss::Kind::Flood(_)));
         for b in &sim.balls {
             let (hot, pink, dark) = if b.yours { (hex("#ffc040"), hex("#fff0c0"), hex("#d08020")) } else { (hot, pink, dark) };
             let at = b.at + b.vel * (k - 1.0) * DT;
-            if wet && !b.yours || b.wax {
+            if judges::paper(b) {
+                // It has a model of its own.
+            } else if wet && !b.yours || b.wax {
                 // A ball of wax with water in it. The big one has a ring of gold: hit it, and it goes back.
                 let shell = if b.wax { hex("#b59a62") } else { [hex("#3f9f94"), hex("#d0503e"), hex("#e0a83c"), hex("#6487c8")][(b.vel.x.abs() * 10.0) as usize % 4] };
                 let r = if b.wax { 0.52 } else { 0.27 };
@@ -2673,6 +2805,7 @@ impl View {
         let (from, from_yaw) = self.before.get(&e.id).copied().unwrap_or((e.pos, e.yaw));
         // Position and hitbox move smoothly, only the pose jumps.
         let at = if from.distance(e.pos) > 3.0 { e.pos } else { from.lerp(e.pos, k) };
+        let at = at + crate::intro::enemy_offset(sim, e);
         let yaw = from_yaw + angle_diff(e.yaw, from_yaw) * k;
         let hanging = d.model == "hanging";
         let dead = !e.alive();
@@ -2688,12 +2821,16 @@ impl View {
         }
         let copy = Many::copy(distance * dots);
         let (colours, kind_of, wide) = models::who(&d.model, e.id);
-        if let Some(m) = self.things.get(&d.model) {
+        if let Some(m) = self.things.get(judges::broken(sim, e.id).unwrap_or(&d.model)) {
+            let yaw = crate::intro::face_camera(sim, e, at, eye, yaw);
             return self.thing(sim, feel, e, m, at, yaw, copy, crowd, shadows);
         }
         let who = self.who(kind_of, colours);
         let t = (self.time * self.pic.poses).floor() / self.pic.poses + e.id as f32 * 0.37;
         let speed = flat(e.vel).length();
+        if let Some(leg) = &who.leg {
+            return self.on_stilts(feel, e, d, who, leg, at, yaw, t, copy, crowd, shadows);
+        }
         let s = d.height / PERSON_HEIGHT;
 
         let mut lift = 0.0;
@@ -2799,14 +2936,27 @@ impl View {
                 warn = 0.25 + 0.3 * (age * 16.0).sin().abs();
             }
         }
-        if d.model == "judge" && !dead
-            && let Some(sim::boss::Kind::Judges(j)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind)
-            && j.since_broke < 1.1
-        {
-            // A nought from all of them.
-            let q = (j.since_broke * 7.0).min(1.0) * ((1.1 - j.since_broke) * 5.0).min(1.0);
-            right = (right.0 * (1.0 - q) + 2.5 * q, right.1 * (1.0 - q) + 0.15 * q);
+        if d.model == "judge" && !dead {
+            if let Some(sim::boss::Kind::Judges(j)) = sim.run.as_ref().and_then(|r| r.boss.as_ref()).map(|b| &b.kind)
+                && j.since_broke < 1.1
+            {
+                // A nought from all of them.
+                let q = (j.since_broke * 7.0).min(1.0) * ((1.1 - j.since_broke) * 5.0).min(1.0);
+                right = (right.0 * (1.0 - q) + 2.5 * q, right.1 * (1.0 - q) + 0.15 * q);
+            }
+            judges::pose(sim, e.id, t, &mut left, &mut right, &mut lean, &mut warn);
         }
+        // Whoever broke free shakes with it, arms up.
+        if !dead
+            && sim.run.as_ref().and_then(|r| r.boss.as_ref()).is_some_and(|b| b.freeing.is_some() && b.who.contains(&e.id))
+        {
+            let q = 1.0 - (sim.run.as_ref().and_then(|r| r.boss.as_ref()).and_then(|b| b.freeing).unwrap_or(0.0) / 1.5).clamp(0.0, 1.0);
+            warn = warn.max(0.25 + 0.25 * (t * 17.0).sin().abs());
+            lean.x += 0.10 * (q * 6.0).sin() * q;
+            left.1 += 0.9 * (0.4 + 0.6 * q);
+            right.1 += 0.9 * (0.4 + 0.6 * q);
+        }
+        crate::intro::pose(sim, e, &mut lean, &mut lift, &mut left, &mut right, &mut puffed, &mut warn);
         if e.kneel > 0.0 && !dead && !hanging && e.down <= 0.0 {
             // On their knees with the robe on the ground, bent over their hands. Down fast, up slowly.
             let q = (e.kneel * 4.0).min(1.0);
@@ -2858,13 +3008,28 @@ impl View {
             tint(hex("#ff3050"), warn);
         } else if glows && flash <= 0.0 && feel.get("crosshair", "reach") > 0.0 {
             tint(hex("#ffc040"), 0.26 + 0.08 * (self.time * 9.0).sin());
+        } else if e.shell && flash <= 0.0 {
+            // A pale coat of wax, until the first hit cracks it.
+            tint(hex(WAXED.0), WAXED.1);
         }
         crowd.add(&who.body, copy, base, &look);
         let bow = if e.kneel > 0.0 && !dead { -0.45 * (e.kneel * 4.0).min(1.0) } else { 0.0 };
-        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12, bow, (t * 2.3).sin() * 0.07);
+        let (turn, nod_pitch, nod_roll) = crate::intro::head_turn(sim, e);
+        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.12 + turn, bow + nod_pitch, (t * 2.3).sin() * 0.07 + nod_roll);
         let big = Vec3::splat(if kind == Some(BlowKind::Spit) { puffed } else { 1.0 }) / Vec3::new(wide, 1.0, wide).max(Vec3::ONE);
         let head = base * Mat4::from_scale_rotation_translation(big, nod, NECK);
-        crowd.add(&who.head, copy, head, &look);
+        if let Some(heads) = crate::intro::triplet_heads(sim, e, head, big) {
+            for (m, kind_of) in heads {
+                let hw = self.who(kind_of, 0);
+                crowd.add(&hw.head, copy, m, &look);
+            }
+        } else {
+            crowd.add(&who.head, copy, head, &look);
+        }
+        if let Some((m, kind_of)) = crate::intro::small_face(sim, e, base, big) {
+            let fw = self.who(kind_of, 0);
+            crowd.add(&fw.head, copy, m, &look);
+        }
         // What they wear on top of that, later in the night.
         let worn = e.dress.checked_sub(1).and_then(|i| d.dress.get(i as usize)).filter(|w| !w.pot || e.pot);
         let worn = worn.and_then(|w| Some((w.on.as_str(), self.things.get(&w.model)?)));
@@ -2881,7 +3046,8 @@ impl View {
                 Vec3::new(SHOULDER.x * mirror, SHOULDER.y, SHOULDER.z),
             );
             crowd.add(&who.arm, copy, base * m, &look);
-            if let Some(h) = who.hold.as_ref().filter(|_| mirror > 0.0) {
+            let sign = judges::sign(sim, e.id).and_then(|n| self.things.get(n));
+            if let Some(h) = sign.or(who.hold.as_ref()).filter(|_| mirror > 0.0) {
                 crowd.add(h, copy, base * m, &look);
             }
             if let Some(("hands", h)) = worn {
@@ -2898,7 +3064,101 @@ impl View {
         }
     }
 
+    /// Somebody on stilts. The legs are pieces of their own, and all of it goes over like a tree.
+    #[allow(clippy::too_many_arguments)]
+    fn on_stilts<'a>(&'a self, feel: &Feel, e: &Enemy, d: &sim::data::Enemy, who: &'a Stranger, leg: &'a Many, at: Vec3, yaw: f32, t: f32, copy: usize, crowd: &mut Crowd<'a>, shadows: &mut Crowd<'a>) {
+        let dead = !e.alive();
+        let speed = flat(e.vel).length();
+        // How far each leg is in front, how the upper body leans, and the arms.
+        let (mut step, mut sway) = (0.0, (t * 1.3).sin() * 0.035);
+        let mut lean = Vec3::new(-0.10, 0.0, 0.0);
+        let (mut left, mut right) = ((0.25 + (t * 1.6).sin() * 0.1, 0.55), (0.35, 0.18));
+        if speed > 0.8 && e.on_ground {
+            let a = t * 6.5;
+            (step, sway) = (a.sin() * 0.42, a.cos() * 0.07);
+            left = (-a.sin() * 0.7, 0.75);
+            right = (0.45 + a.sin() * 0.25, 0.2);
+        }
+        let mut warn = 0.0;
+        let blow = d.attack.as_ref();
+        match e.act {
+            _ if dead || e.tip.is_some() => {
+                // Arms out, as if there was something to hold on to.
+                (left, right, lean, step) = ((0.9, 1.6), (0.7, 1.3), Vec3::new(0.15, 0.0, 0.0), 0.14);
+            }
+            Act::Wind(age) => {
+                // The umbrella goes all the way up and stays there, so you see it over everybody's head.
+                let q = (age / blow.map_or(1.0, |b| b.windup)).min(1.0);
+                let fast = (q * 4.0).min(1.0);
+                warn = 0.2 + 0.35 * (q * PI * 5.0).sin().abs();
+                lean = Vec3::new(0.24 * fast, 0.0, (t * 50.0).sin() * 0.03);
+                (left, right, step, sway) = ((1.5 * fast, 0.2), (3.0 * fast, 0.1), 0.2, 0.0);
+            }
+            Act::Rest(rest) if blow.is_some_and(|b| b.rest - rest < 0.4 && b.rest >= rest) => {
+                // And down, with everything above the hips behind it.
+                (left, right, lean, step) = ((-0.9, 0.5), (1.0, 0.0), Vec3::new(-0.78, 0.0, 0.0), 0.3);
+            }
+            _ => {}
+        }
+        if e.grabbed {
+            (left, right, sway) = ((1.8, 0.9), (1.6, 0.9), (t * 40.0).sin() * 0.06);
+        }
+        if e.since_hurt < 0.25 {
+            let q = (1.0 - e.since_hurt / 0.25) * feel.get("hurt_look", "flinch");
+            lean.x += 0.35 * q;
+            left.1 += 0.8 * q;
+            right.1 += 0.6 * q;
+        }
+        // Killed on their feet, they go over backwards.
+        let over = match e.tip {
+            Some(tip) => Some((tip.dir, tip.lean(d))),
+            None if dead => Some((-sim::look_dir(yaw, 0.0), (e.dead_for / 0.45).min(1.0).powi(2) * 1.5)),
+            None => None,
+        };
+        let fallen = over.map_or(Quat::IDENTITY, |(dir, a)| Quat::from_axis_angle(Vec3::Y.cross(dir).normalize_or(Vec3::X), a));
+        let lying = over.map_or(0.0, |o| o.1 / 1.5);
+        let flatter = if dead { 1.0 - (e.dead_for - 0.9).clamp(0.0, 0.7) * 1.3 } else { 1.0 };
+        let ground = Mat4::from_scale_rotation_translation(Vec3::new(1.0, flatter, 1.0), Quat::IDENTITY, at + Vec3::Y * 0.12 * lying);
+        // Both feet stay on the ground, so the hips come down a little with every step.
+        let hips = ground * Mat4::from_quat(fallen) * Mat4::from_rotation_translation(Quat::from_euler(EulerRot::YXZ, yaw, 0.0, sway), Vec3::Y * models::STILT * step.cos());
+        let flash = if e.since_hurt < 0.09 { feel.get("hurt_look", "flash") } else { 0.0 };
+        let glows = self.aim.is_some_and(|a| a.strong && a.id == e.id) && feel.get("crosshair", "reach") > 0.0;
+        let tint = match () {
+            _ if flash > 0.0 => None,
+            _ if warn > 0.0 => Some(("#ff3050", warn)),
+            _ if glows => Some(("#ffc040", 0.26 + 0.08 * (self.time * 9.0).sin())),
+            _ if e.shell => Some(WAXED),
+            _ => None,
+        };
+        let tint = tint.map_or([0.0; 4], |(c, k)| {
+            let c = hex(c).map(|x| x as f32 / 255.0);
+            [c[0], c[1], c[2], k]
+        });
+        let look = crowd::Look { light: self.light_of(e.id), flash, tint };
+        let hip = models::HIP;
+        for mirror in [-1.0, 1.0] {
+            let q = Quat::from_euler(EulerRot::ZXY, 0.05 * mirror, step * mirror, 0.0);
+            crowd.add(leg, copy, hips * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, Vec3::X * hip.x * mirror), &look);
+        }
+        // Everything else turns around the hips.
+        let body = hips * Mat4::from_quat(Quat::from_euler(EulerRot::YXZ, lean.y, lean.x, lean.z)) * Mat4::from_translation(Vec3::NEG_Y * hip.y);
+        crowd.add(&who.body, copy, body, &look);
+        let nod = Quat::from_euler(EulerRot::YXZ, (t * 1.3).sin() * 0.14, -0.22 - lean.x * 0.5, (t * 1.9).sin() * 0.06);
+        crowd.add(&who.head, copy, body * Mat4::from_rotation_translation(nod, NECK), &look);
+        for (mirror, (swing, raise)) in [(-1.0, left), (1.0, right)] {
+            let q = Quat::from_euler(EulerRot::ZXY, raise * mirror, swing, 0.0);
+            let m = body * Mat4::from_scale_rotation_translation(Vec3::new(mirror, 1.0, 1.0), q, Vec3::new(SHOULDER.x * 0.84 * mirror, SHOULDER.y, SHOULDER.z));
+            crowd.add(&who.arm, copy, m, &look);
+            if let Some(h) = who.hold.as_ref().filter(|_| mirror > 0.0) {
+                crowd.add(h, copy, m, &look);
+            }
+        }
+        shadows.add(&self.blob, 0, models::lay(at + Vec3::Y * 0.03, Vec3::Y, 0.0, d.width * 1.6), &look);
+    }
 }
+
+/// The pale coat somebody wears until the first hit cracks it, and how much of it you see.
+const WAXED: (&str, f32) = ("#ffdf9c", 0.36);
 
 /// Where in a heartbeat the second, weaker beat comes.
 const DUB: f32 = 0.26;

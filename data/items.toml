@@ -2,7 +2,8 @@
 # kind: "item" comes up among the level-ups and at the stall. "relic" is rare, on a metal card, and lies behind a door.
 #       "single" is one of a kind: at most one in a run, and only behind a double door, a red one or a small boss.
 # much: the numbers it works with. second: the second attack it brings, from `others` in the weapon's file.
-# weapon: only for this one. loads: only for weapons that reload. fighting: only for weapons with a second attack.
+# weapon: only for this one. not: never for these weapons. loads: only for weapons that reload. fighting: only for weapons with a second attack.
+# waits: it doesn't come up for now. You can still try it in the grey room.
 
 # --- On its own -----------------------------------------------------------------
 
@@ -14,8 +15,7 @@ much = [10, 4.5, 45]            # every so many kills, this wide, this much dama
 [church_key]
 kind = "item"
 name = "Church Key"
-text = "The first hit after you enter a room counts twice"
-much = [2]
+text = "Once in every act, a door you didn't take gives you what was behind it"
 [paper_umbrella]
 kind = "item"
 name = "Paper Umbrella"
@@ -25,6 +25,11 @@ much = [0.3, 5.0]               # part of the normal pull, and never faster than
 kind = "item"
 name = "Loose Tooth"
 text = "Everyone you send into a wall drops a tooth"
+[coffin_nail]
+kind = "item"
+name = "Coffin Nail"
+text = "Whoever you throw into a wall stays stuck there for two seconds"
+much = [2.0]                    # seconds
 [candle_stub]
 kind = "item"
 name = "Candle Stub"
@@ -45,6 +50,11 @@ kind = "item"
 name = "Rum Cake"
 text = "The next stall costs half, and then everything sways for a room"
 much = [0.5]
+[tightrope]
+kind = "item"
+name = "Tightrope"
+text = "While nobody has hit you in this room, you attack faster and faster"
+much = [0.06, 0.6]              # attack speed for each second without a hit, and the most
 
 # --- For any second attack --------------------------------------------------------
 
@@ -85,12 +95,14 @@ kind = "item"
 name = "Censer"
 text = "Second attack: hold to swing the one you caught through the others"
 weapon = "whip"
+not = ["whip"]                  # the whip has the same as parts
 second = "swing"
 [yo_yo]
 kind = "item"
 name = "Yo-Yo"
 text = "Second attack: you fly at each other, and they bounce to where you look"
 weapon = "whip"
+not = ["whip"]                  # the whip has the same as parts
 second = "yank"
 
 # --- Relics -------------------------------------------------------------------------
@@ -139,6 +151,7 @@ kind = "single"
 name = "Stage Fright"
 text = "Special ones become normal people. Every tenth normal one becomes special"
 much = [10]
+waits = true                    # until the acts have special enemies
 [crown_of_teeth]
 kind = "single"
 name = "Crown of Teeth"
@@ -171,6 +184,11 @@ much = [3.0, 9.0, 5.0, 45]      # seconds out, seconds until you can do it again
 kind = "relic"
 name = "Black Wick"
 text = "In the red part of your candle you are as fast as with a full one"
+[lamp_oil]
+kind = "item"
+name = "Lamp Oil"
+text = "The ring of fire from C hurts, and gets wider with every press in a row"
+much = [5.0, 1.0, 8.0]          # first ring width, more for every press after, and the most
 
 # --- What a boss leaves -----------------------------------------------------------
 # Relics that lie nowhere else.
@@ -223,8 +241,8 @@ much = [0.78, 21, 1.07, 4.2, 34] # part of the fall, the most, jumping, how wide
 [comet_tail]
 kind = "gear"
 name = "Comet Tail"
-text = "The longer you burned your candle, the further letting go throws you"
-much = [6.5, 26, 1.1]           # for every second, the most, and steering in the air
+text = "Every press of C throws you the way you're going, and each press in a row throws harder"
+much = [6.5, 5.0, 26, 1.1]      # first throw, more for every press after, the most, and steering in the air
 
 [ballast]
 kind = "gear"

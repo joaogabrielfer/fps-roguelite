@@ -155,6 +155,8 @@ butcher = { paint = "#8e2e2c", cloth = "#73302f" }
 beggar = { paint = "#74734a", cloth = "#5e5f42" }
 runaway = { paint = "#9c4f2a", cloth = "#8a4c30" }
 penitent = { paint = "#6b5a86", cloth = "#574a70" }
+lantern = { paint = "#b5642a", cloth = "#8a4a28" }
+strongman = { paint = "#6f3a2e", cloth = "#5a3030" }
 # Level-ups are prints. A Worn one only has the first of these colours, a Fine one has both, and a Royal one gold too.
 [deck.levels]
 damage = ["red", "slate"]
@@ -310,5 +312,7 @@ butcher = { scene = "flames", colors = ["#7a1820", "#d85a3c"], wave = 0.6 }
 beggar = { scene = "rings", colors = ["#5a5236", "#b8a878"], wave = 0.4 }
 runaway = { scene = "streaks", colors = ["#a8481e", "#f0c060"], wave = 0.4 }
 penitent = { scene = "rays", colors = ["#3a2c52", "#a08a6a"], turn = 3 }
+lantern = { scene = "flames", colors = ["#7a3a1a", "#f0a038"], wave = 0.6 }
+strongman = { scene = "rings", colors = ["#6a2a2a", "#e8b050"], turn = 2 }
 luck = { scene = "party", colors = ["#246a50", "#f0c45a"], turn = 2 }
 difficulty = { scene = "flames", colors = ["#5c1a2a", "#d8603a"], wave = 0.7 }
